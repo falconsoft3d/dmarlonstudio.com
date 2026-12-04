@@ -1343,13 +1343,23 @@ struct Syncer {
       res.error = fmt(tx::E_LOCAL_MISSING, {p.local});
       return res;
     }
-    // La carpeta nueva en Odoo, con el nombre de la local.
+    // La carpeta nueva en Odoo, con el nombre de la local; con un enlace, dentro
+    // de su carpeta (fuera de ella el enlace no puede crear nada).
     if (p.remote_id <= 0) {
+      std::string parent, inside;
+      if (s.link || link_key(s.key)) {
+        Resp r = rpc(s, "info", "{}");
+        J j;
+        if (r.code != 200) { res.error = odoo_error(r); return res; }
+        if (!parse_json(trim(r.body), j) || j.t != J::OBJ || j["id"].num() <= 0) { res.error = tx::E_BAD_ANSWER; return res; }
+        parent = ",\"parent_id\":" + std::to_string((long long)j["id"].num());
+        inside = j["name"].str() + " › ";
+      }
       int id = 0;
-      std::string e = create("\"name\":" + json_str(base_name(p.local)) + ",\"is_folder\":true", id);
+      std::string e = create("\"name\":" + json_str(base_name(p.local)) + ",\"is_folder\":true" + parent, id);
       if (!e.empty()) { res.error = e; return res; }
       p.remote_id = id;
-      p.remote_path = base_name(p.local);
+      p.remote_path = inside + base_name(p.local);
       Ev x;
       x.kind = EV_REMOTE;
       x.pair = p.id;

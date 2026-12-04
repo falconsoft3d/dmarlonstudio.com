@@ -3,6 +3,10 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.160 — 2026-12-04
+
+- **Sincronizar Documentos (C++)**: con el enlace de una carpeta, «Una carpeta nueva con el nombre de la local» se crea dentro de la carpeta del enlace (antes se pedía en la raíz de Documentos, donde el enlace no puede crear nada, y la sincronización fallaba).
+
 ## 1.0.159 — 2026-12-04
 
 - Pruebas: la del diseñador de Flutter busca Python antes de abrir la pantalla; en los ejecutores lentos de GitHub su límite de tiempo quedaba pendiente al terminar y la compilación de la 1.0.158 falló por eso.

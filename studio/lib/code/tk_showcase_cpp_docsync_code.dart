@@ -698,6 +698,14 @@ struct Server {
 };
 // Las llamadas con un enlace: las mismas que la API JSON-2, solo en la carpeta enlazada.
 const char* const SYNC_PATH = "/falcon_document/sync/1/";
+// La clave de un enlace de carpeta (fds_<id>_<…>): con ella se llama a las rutas
+// del enlace, no a JSON-2, aunque se haya pegado en el campo de la clave API.
+bool link_key(const std::string& k) {
+  if (!starts(k, "fds_") || k.size() < 40) return false;
+  for (char c : k)
+    if (!std::isalnum((unsigned char)c) && c != '_' && c != '-') return false;
+  return true;
+}
 // Una llamada a un método de falcon.document (u otro modelo) por JSON-2.
 Resp rpc(const Server& s, const std::string& method, const std::string& body, const std::string& out_file = "", int max_time = 60,
          const std::string& model = "falcon.document") {
@@ -707,7 +715,8 @@ Resp rpc(const Server& s, const std::string& method, const std::string& body, co
   q.base = s.url;
   q.token = s.key;
   q.db = s.db;
-  q.path = s.link ? std::string(SYNC_PATH) + method : "/json/2/" + model + "/" + method;
+  bool link = s.link || link_key(s.key);
+  q.path = link ? std::string(SYNC_PATH) + method : "/json/2/" + model + "/" + method;
   q.body_file = bf;
   q.out_file = out_file;
   q.max_time = max_time;
@@ -721,7 +730,7 @@ Resp rpc(const Server& s, const std::string& method, const std::string& body, co
   fl_unlink(cf.c_str());
   fl_unlink(bf.c_str());
   r = parse_resp(out, code);
-  r.link = s.link;
+  r.link = link;
   // Con «output», un error de Odoo también va al archivo: se lee para el mensaje.
   if (!out_file.empty() && r.code != 200 && r.code > 0) read_file(out_file, r.body, 65536);
   return r;
@@ -761,9 +770,7 @@ bool parse_link(const std::string& text, Server& out) {
   size_t hash = t.find('#'), at = t.find("/falcon_document/sync");
   if (hash == std::string::npos || at == std::string::npos || at > hash) return false;
   std::string key = trim(t.substr(hash + 1));
-  if (!starts(key, "fds_") || key.size() < 40) return false;
-  for (char c : key)
-    if (!std::isalnum((unsigned char)c) && c != '_' && c != '-') return false;
+  if (!link_key(key)) return false;
   std::string base = normalize_base(t.substr(0, at));
   if (base.empty()) return false;
   std::string query = t.substr(at, hash - at), db;
@@ -2159,6 +2166,8 @@ int selftest() {
           !parse_link("https://erp.example.com/falcon_document/sync#fds_1_corta", lk) &&
           !parse_link("https://erp.example.com/falcon_document/sync#" + KEY + "\"", lk),
       "lo que no es un enlace");
+  chk(link_key(KEY) && !link_key("fds_1_corta") && !link_key("37ca375c5992450f76ddd32959a9f9b7436fa945") && !link_key(KEY + " x"),
+      "la clave de un enlace (fds_…), no una clave API");
   Settings sl;
   sl.servers.push_back(lk);
   sl.servers[0].id = 7;
@@ -3110,7 +3119,8 @@ public:
   // Los datos de la ventana; "" si valen, o lo que falta.
   std::string sv_read(ds::Server& v) {
     ds::Server lk;
-    if (ds::parse_link(sw.url->value(), lk)) {   // un enlace pegado en la dirección
+    // un enlace pegado en la dirección o en la clave
+    if (ds::parse_link(sw.url->value(), lk) || ds::parse_link(sw.key->value(), lk)) {
       v = lk;
       v.name = ds::clean(sw.name->value());
       if (v.name.empty()) v.name = v.url.substr(v.url.find("://") + 3);
@@ -3129,6 +3139,7 @@ public:
     }
     v.db = ds::clean(sw.db->value());
     v.key = ds::trim(sw.key->value());
+    if (!v.key.empty()) v.link = ds::link_key(v.key);   // solo la clave de un enlace (fds_…) en la clave
     if (v.key.empty() && sw.sel >= 0) v.key = live ? ds::secret_get(ds::server_service(st.servers[(size_t)sw.sel].id)) : "guardada";
     if (v.key.empty()) return tx::SV_ERR_KEY;
     return "";
@@ -3738,6 +3749,21 @@ public:
     t.folders = {{1, "A"}, {2, "B"}};
     apply(t);
     chk(std::string(sw.note->label()) == ds::fmt(tx::SV_TEST_OK, {"2"}), "probar la conexión");
+    // el enlace de una carpeta (o solo su clave) pegado en la clave API
+    {
+      const std::string fkey = "fds_9_" + std::string(40, 'k');
+      ds::Server r;
+      sw.url->value("mi-odoo.example.com");
+      sw.key->value(("https://obra.example.com/falcon_document/sync?db=obra#" + fkey).c_str());
+      chk(sv_read(r).empty() && r.link && r.url == "https://obra.example.com" && r.db == "obra" && r.key == fkey, "el enlace en la clave");
+      sw.url->value("https://erp.example.com");
+      sw.db->value("erp");
+      sw.key->value(fkey.c_str());
+      chk(sv_read(r).empty() && r.link && r.url == "https://erp.example.com" && r.db == "erp", "solo la clave del enlace en la clave");
+      sw.key->value("clave-123");
+      chk(sv_read(r).empty() && !r.link, "una clave API");
+      sv_load(2);
+    }
     // una carpeta nueva
     pair_dialog(-1);
     pw.server->value(2);

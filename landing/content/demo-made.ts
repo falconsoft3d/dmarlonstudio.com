@@ -1642,7 +1642,8 @@ const dsRpc = `Resp rpc(const Server& s, const std::string& method, const std::s
   q.base = s.url;
   q.token = s.key;
   q.db = s.db;
-  q.path = s.link ? std::string(SYNC_PATH) + method : "/json/2/" + model + "/" + method;
+  bool link = s.link || link_key(s.key);
+  q.path = link ? std::string(SYNC_PATH) + method : "/json/2/" + model + "/" + method;
   q.body_file = bf;
   q.out_file = out_file;
   q.max_time = max_time;
@@ -1656,20 +1657,26 @@ const dsRpc = `Resp rpc(const Server& s, const std::string& method, const std::s
   fl_unlink(cf.c_str());
   fl_unlink(bf.c_str());
   r = parse_resp(out, code);
-  r.link = s.link;
+  r.link = link;
   // Con «output», un error de Odoo también va al archivo: se lee para el mensaje.
   if (!out_file.empty() && r.code != 200 && r.code > 0) read_file(out_file, r.body, 65536);
   return r;
 }`;
 
-const dsLink = `bool parse_link(const std::string& text, Server& out) {
+const dsLink = `// La clave de un enlace de carpeta (fds_<id>_<…>): con ella se llama a las rutas
+// del enlace, no a JSON-2, aunque se haya pegado en el campo de la clave API.
+bool link_key(const std::string& k) {
+  if (!starts(k, "fds_") || k.size() < 40) return false;
+  for (char c : k)
+    if (!std::isalnum((unsigned char)c) && c != '_' && c != '-') return false;
+  return true;
+}
+bool parse_link(const std::string& text, Server& out) {
   std::string t = trim(text);
   size_t hash = t.find('#'), at = t.find("/falcon_document/sync");
   if (hash == std::string::npos || at == std::string::npos || at > hash) return false;
   std::string key = trim(t.substr(hash + 1));
-  if (!starts(key, "fds_") || key.size() < 40) return false;
-  for (char c : key)
-    if (!std::isalnum((unsigned char)c) && c != '_' && c != '-') return false;
+  if (!link_key(key)) return false;
   std::string base = normalize_base(t.substr(0, at));
   if (base.empty()) return false;
   std::string query = t.substr(at, hash - at), db;

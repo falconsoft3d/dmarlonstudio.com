@@ -3,6 +3,10 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.158 — 2026-12-04
+
+- **Sincronizar Documentos (C++)**: el enlace de una carpeta (o solo su clave `fds_…`) pegado en el campo «Clave API» de «Servidores de Odoo…» ya funciona: antes solo se reconocía en «Dirección» y la clave se usaba como clave API, y Odoo respondía «no acepta la clave API». Un servidor ya guardado así se arregla solo: una clave `fds_…` siempre va a las rutas del enlace.
+
 ## 1.0.157 — 2026-12-04
 
 - Nueva demo **Sincronizar Documentos (C++)**: mantiene iguales carpetas del equipo y carpetas de Documentos (falcon_document) de Odoo 19 o posterior, en los dos sentidos y con sus subcarpetas, con varias carpetas y varios servidores, cada una con su sentido (los dos, solo subir o solo bajar) y cada cuánto (de cada minuto a cada hora, o a mano). Se conecta con la API JSON-2 y una clave API (que va al Llavero) o con el enlace de una carpeta («Sincronizar con un equipo» en falcon_document 20.0.1.1.9), que solo llega a esa carpeta y se revoca. Lo borrado va a la papelera del otro lado, si un archivo cambia en los dos se quedan los dos y una sincronización automática no borra en masa. Vive en la barra de menús de macOS y junto al reloj de Windows como una caja verde dibujada en código (azul al sincronizar, roja si falla). Con su página de demo (cómo funciona y cómo se hizo), capturas en español e inglés, icono y manual.

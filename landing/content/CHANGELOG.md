@@ -3,6 +3,10 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.159 — 2026-12-04
+
+- Pruebas: la del diseñador de Flutter busca Python antes de abrir la pantalla; en los ejecutores lentos de GitHub su límite de tiempo quedaba pendiente al terminar y la compilación de la 1.0.158 falló por eso.
+
 ## 1.0.158 — 2026-12-04
 
 - **Sincronizar Documentos (C++)**: el enlace de una carpeta (o solo su clave `fds_…`) pegado en el campo «Clave API» de «Servidores de Odoo…» ya funciona: antes solo se reconocía en «Dirección» y la clave se usaba como clave API, y Odoo respondía «no acepta la clave API». Un servidor ya guardado así se arregla solo: una clave `fds_…` siempre va a las rutas del enlace.

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:dmarlon_studio/code/tk_flutter.dart';
 import 'package:dmarlon_studio/code/tk_model.dart';
+import 'package:dmarlon_studio/code/tk_run.dart';
 import 'package:dmarlon_studio/core/project_store.dart';
 import 'package:dmarlon_studio/core/studio_db.dart';
 import 'package:dmarlon_studio/main.dart';
@@ -31,6 +32,9 @@ void main() {
         design: TkDesign(target: tkTargetFlutter),
       );
       TkProject.open((await ProjectStore.get(path))!);
+      // Python se busca de verdad antes de abrir la pantalla: si no, su
+      // «timeout» queda pendiente cuando el ejecutor es lento (GitHub).
+      await TkRunner.detect();
     });
 
     Future<void> settle([int rounds = 10]) async {

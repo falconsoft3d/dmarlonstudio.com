@@ -1602,6 +1602,95 @@ const twRobot = `void robot(int cx, int by, unsigned col, int state, double phas
   }
 }`;
 
+const dsPlan = `  for (const auto& k : keys) {
+    auto l = lm.find(k);
+    auto r = rm.find(k);
+    auto n = km.find(k);
+    bool L = l != lm.end(), R = r != rm.end(), K = n != km.end();
+    if (L && R) {
+      if (l->second.dir != r->second.dir) continue;   // un archivo y una carpeta con el mismo nombre: no se toca
+      if (l->second.dir) {
+        if (!K || n->second.rid != r->second.id) add(RECORD, k);
+        continue;
+      }
+      bool lc = !K || l->second.mtime != n->second.mtime || l->second.size != n->second.size;
+      bool rc = !K || r->second.wd != n->second.wd;
+      if (!K && l->second.size == r->second.size) { add(RECORD, k); continue; }   // ya estaba en los dos
+      if (lc && rc) add(mode == M_UP ? UP_CHANGE : mode == M_DOWN ? DOWN : CONFLICT, k);
+      else if (lc && mode != M_DOWN) add(UP_CHANGE, k);
+      else if (rc && mode != M_UP) add(DOWN, k);
+    } else if (L) {
+      bool synced = K && !n->second.dir == !l->second.dir;
+      if (synced && mode != M_UP) add(TRASH_LOCAL, k);   // se borró en Odoo
+      else if (mode != M_DOWN) add(l->second.dir ? MKDIR_REMOTE : UP_NEW, k);
+      else if (K) add(FORGET, k);
+    } else if (R) {
+      if (K && mode != M_DOWN) add(TRASH_REMOTE, k);   // se borró en el equipo
+      else if (mode != M_UP) add(r->second.dir ? MKDIR_LOCAL : DOWN, k);
+      else if (K) add(FORGET, k);
+    } else {
+      add(FORGET, k);
+    }
+  }
+`;
+
+const dsRpc = `Resp rpc(const Server& s, const std::string& method, const std::string& body, const std::string& out_file = "", int max_time = 60,
+         const std::string& model = "falcon.document") {
+  Resp r;
+  std::string bf = temp_file("body"), cf = temp_file("req");
+  Req q;
+  q.base = s.url;
+  q.token = s.key;
+  q.db = s.db;
+  q.path = s.link ? std::string(SYNC_PATH) + method : "/json/2/" + model + "/" + method;
+  q.body_file = bf;
+  q.out_file = out_file;
+  q.max_time = max_time;
+  if (!write_private(bf, body) || !write_private(cf, curl_config(q))) {
+    fl_unlink(bf.c_str());
+    r.error = fmt(tx::E_FOLDER, {config_dir()});
+    return r;
+  }
+  std::string out;
+  int code = run_capture(cf, out);
+  fl_unlink(cf.c_str());
+  fl_unlink(bf.c_str());
+  r = parse_resp(out, code);
+  r.link = s.link;
+  // Con «output», un error de Odoo también va al archivo: se lee para el mensaje.
+  if (!out_file.empty() && r.code != 200 && r.code > 0) read_file(out_file, r.body, 65536);
+  return r;
+}`;
+
+const dsLink = `bool parse_link(const std::string& text, Server& out) {
+  std::string t = trim(text);
+  size_t hash = t.find('#'), at = t.find("/falcon_document/sync");
+  if (hash == std::string::npos || at == std::string::npos || at > hash) return false;
+  std::string key = trim(t.substr(hash + 1));
+  if (!starts(key, "fds_") || key.size() < 40) return false;
+  for (char c : key)
+    if (!std::isalnum((unsigned char)c) && c != '_' && c != '-') return false;
+  std::string base = normalize_base(t.substr(0, at));
+  if (base.empty()) return false;
+  std::string query = t.substr(at, hash - at), db;
+  size_t q = query.find("db=");
+  if (q != std::string::npos && (query[q - 1] == '?' || query[q - 1] == '&')) db = url_decode(query.substr(q + 3, query.find('&', q) - q - 3));
+  out.url = base;
+  out.db = db;
+  out.key = key;
+  out.link = true;
+  return true;
+}`;
+
+const dsBox = `  const std::vector<Face> faces = {
+      {{{0.5, 0.05}, {0.95, 0.27}, {0.5, 0.49}, {0.05, 0.27}}, 0x4ade80},       // la tapa
+      {{{0.05, 0.27}, {0.5, 0.49}, {0.5, 0.97}, {0.05, 0.75}}, 0x16a34a},       // el lado izquierdo
+      {{{0.5, 0.49}, {0.95, 0.27}, {0.95, 0.75}, {0.5, 0.97}}, 0x166534},       // el derecho
+      {{{0.23, 0.182}, {0.32, 0.138}, {0.77, 0.358}, {0.68, 0.402}}, 0xbbf7d0},  // la cinta
+      {{{0.68, 0.402}, {0.77, 0.358}, {0.77, 0.6}, {0.68, 0.644}}, 0x86efac},   // y por el lado
+  };
+`;
+
 const cbSlot = `long long next_slot(long long from, int every, int hour, int wday) {
   struct tm d = local(from);
   d.tm_min = 0;
@@ -2966,6 +3055,65 @@ const es: Record<string, DemoMade> = {
       },
     ],
   },
+  cpp_docsync: {
+    intro:
+      "Se hizo en DMarlon Studio con el destino C++ (FLTK): el Diseñador pone la barra de arriba (servidores, añadir carpeta, cada cuánto, sincronizar, abrir al iniciar sesión y minimizar a la barra), el marco de la lista, la barra de estado, el menú y el reloj de cada segundo; el código de Form1.cpp compara cada carpeta del equipo con la suya de Documentos, sube y baja con curl en otro hilo, dibuja la lista y pone la caja verde en la barra de menús de macOS y en el área de notificación de Windows.",
+    tech: {
+      language: "C++17",
+      target: "Escritorio con FLTK 1.4: destino C++ del estudio, una app nativa para macOS (Apple Silicon e Intel) y Windows",
+      components: [
+        { name: "Form1", kind: "Ventana", text: "Las carpetas sincronizadas: las compara, sube y baja, y vive en la barra." },
+        { name: "Menu1", kind: "Menu", text: "Archivo (sincronizar ahora, añadir carpeta, servidores de Odoo, ver el historial, minimizar a la barra, salir) y Ayuda." },
+        { name: "BtnServers, BtnAdd", kind: "Button", text: "Los servidores de Odoo (dirección, base de datos y clave API, que va al Llavero) y una carpeta nueva, también con el enlace de una carpeta." },
+        { name: "Every", kind: "Combobox", text: "Cada cuánto: cada 1, 5, 15, 30 o 60 minutos, o solo a mano." },
+        { name: "BtnSync, BtnBar", kind: "Button", text: "Sincronizar todo ahora y minimizar a la barra." },
+        { name: "Login", kind: "Checkbutton", text: "Abrir al iniciar sesión, ya en la barra." },
+        { name: "Board", kind: "Frame", text: "Donde el código dibuja una tarjeta por carpeta: la del equipo, la de Odoo, el sentido, el estado y sus botones." },
+        { name: "Tick", kind: "Timer", text: "Cada segundo: el progreso y, cuando toca, la sincronización." },
+        { name: "Status", kind: "StatusBar", text: "Cuántas carpetas, la próxima sincronización y la última." },
+      ],
+      apis: [
+        "La API JSON-2 de Odoo 19 y 20 con una clave API: POST /json/2/falcon.document/search_read, read, create, write y action_trash, con Authorization: Bearer y X-Odoo-Database",
+        "El enlace de una carpeta (falcon_document 20.0.1.1.9, «Sincronizar con un equipo»): las mismas llamadas en /falcon_document/sync/1/, solo en esa carpeta y revocable",
+        "curl (el de macOS y el de Windows 10 y posteriores) con un archivo de configuración que solo lee el usuario y el cuerpo en otro archivo (--data-binary @); un hilo que avisa a la ventana con Fl::awake",
+        "NSStatusItem, NSMenu y una NSImage dibujada píxel a píxel desde C++ con el runtime de Objective-C; en Windows, Shell_NotifyIconW con un HICON de CreateIconIndirect, TrackPopupMenu y sus globos",
+        "El Llavero de macOS (security) para las claves; abrir al iniciar sesión con un LaunchAgent en macOS y la clave Run del registro en Windows",
+      ],
+    },
+    steps: [
+      {
+        title: "1. La ventana en el Diseñador",
+        text: "Un proyecto con destino C++ (FLTK): arriba un Frame con los botones Servidores y Añadir carpeta, el combo de cada cuánto, Sincronizar, la casilla de abrir al iniciar sesión y Minimizar a la barra; debajo, el Frame Board para la lista; la barra de estado, el Menu y un Timer de un segundo.",
+        shot: "design",
+      },
+      {
+        title: "2. El código que genera el estudio",
+        text: "La clase FormDesign (pestaña «C++ generado») trae los widgets y los métodos virtuales BtnServers_click, BtnAdd_click, Every_select, BtnSync_click, Login_click, BtnBar_click, Tick_timer y Menu1_click; Form1 los sobrescribe y pone dentro de Board la lista dibujada.",
+        shot: "generated",
+      },
+      {
+        title: "3. Qué hacer con cada archivo",
+        text: "Cada vez se juntan tres listas por ruta (en minúsculas): lo que hay en el equipo (fecha y tamaño), lo que hay en Odoo (write_date y tamaño) y lo que había la última vez que quedaron iguales. Con ellas se sabe qué cambió y dónde: se sube, se baja, se borra en el otro lado (a su papelera) o, si cambió en los dos, se quedan los dos. Solo subir y solo bajar usan la misma tabla.",
+        shot: "code",
+        code: { file: "Form1.cpp", text: dsPlan },
+      },
+      {
+        title: "4. La API de Odoo con curl",
+        text: "C++ no trae cliente HTTP: cada llamada es curl con un archivo de configuración (la dirección, la cabecera Authorization: Bearer, la base de datos y el cuerpo en otro archivo), escritos con permisos 0600 y borrados al terminar; así la clave no sale en la lista de procesos. Un archivo bajado va primero a un .dspart y solo se renombra cuando llega entero.",
+        code: { file: "Form1.cpp", text: dsRpc },
+      },
+      {
+        title: "5. El enlace de una carpeta",
+        text: "Sin clave API: en Odoo, una carpeta con «Sincronizar con un equipo» da un enlace que se muestra una vez. La app lo lee (la dirección, la base de datos y, tras el #, la clave, que un navegador nunca manda al servidor) y hace las mismas llamadas en otra ruta, que solo llega a esa carpeta y sus subcarpetas, como quien hizo el enlace. Si se revoca, deja de funcionar al momento.",
+        code: { file: "Form1.cpp", text: dsLink },
+      },
+      {
+        title: "6. La caja verde",
+        text: "El icono se dibuja en código: tres caras de una caja (la tapa clara, los lados más oscuros) y una cinta, con 16 muestras por píxel para los bordes suaves; un punto azul mientras sincroniza y rojo si algo falló. El mismo dibujo va a la barra de menús de macOS (una NSImage para Retina), a la bandeja de Windows (un HICON) y a la ventana.",
+        code: { file: "Form1.cpp", text: dsBox },
+      },
+    ],
+  },
   cpp_cshbackup: {
     intro:
       "Se hizo en DMarlon Studio con el destino C++ (FLTK): el Diseñador pone los campos del panel, el token y la carpeta, los combos de la secuencia y de cuántos conservar, las casillas, los botones, el marco de la lista, la barra de estado, el menú y el reloj de cada segundo; el código de Form1.cpp llama a la API del panel con curl en otro hilo, dibuja la lista y pone el icono en la barra de menús de macOS y en el área de notificación de Windows.",
@@ -4131,6 +4279,65 @@ const en: Record<string, DemoMade> = {
         title: "7. Choosing the area on Windows",
         text: "Windows has no command-line screencapture: the screen is taken with BitBlt and a borderless window opens on top with that image darkened, where you drag the area or click a window (those from EnumWindows, front to back). Esc cancels.",
         code: { file: "Form1.cpp", text: cpOverlay },
+      },
+    ],
+  },
+  cpp_docsync: {
+    intro:
+      "It was made in DMarlon Studio with the C++ (FLTK) target: the Designer provides the top bar (servers, add folder, how often, sync, open at login and minimize to the bar), the list frame, the status bar, the menu and the one-second timer; the code in Form1.cpp compares each folder of the computer with its folder in Documents, uploads and downloads with curl on another thread, draws the list and puts the green box in the macOS menu bar and the Windows notification area.",
+    tech: {
+      language: "C++17",
+      target: "Desktop with FLTK 1.4: the studio's C++ target, a native app for macOS (Apple Silicon and Intel) and Windows",
+      components: [
+        { name: "Form1", kind: "Window", text: "The synced folders: compares them, uploads and downloads, and lives in the bar." },
+        { name: "Menu1", kind: "Menu", text: "File (sync now, add folder, Odoo servers, see the history, minimize to the bar, quit) and Help." },
+        { name: "BtnServers, BtnAdd", kind: "Button", text: "The Odoo servers (address, database and API key, kept in the Keychain) and a new folder, also with the link of a folder." },
+        { name: "Every", kind: "Combobox", text: "How often: every 1, 5, 15, 30 or 60 minutes, or only by hand." },
+        { name: "BtnSync, BtnBar", kind: "Button", text: "Sync everything now and minimize to the bar." },
+        { name: "Login", kind: "Checkbutton", text: "Open at login, already in the bar." },
+        { name: "Board", kind: "Frame", text: "Where the code draws a card per folder: the one on the computer, the one in Odoo, the direction, the state and its buttons." },
+        { name: "Tick", kind: "Timer", text: "Every second: the progress and, when it is time, the sync." },
+        { name: "Status", kind: "StatusBar", text: "How many folders, the next sync and the last one." },
+      ],
+      apis: [
+        "Odoo 19 and 20's JSON-2 API with an API key: POST /json/2/falcon.document/search_read, read, create, write and action_trash, with Authorization: Bearer and X-Odoo-Database",
+        "The link of a folder (falcon_document 20.0.1.1.9, “Sync with a Computer”): the same calls on /falcon_document/sync/1/, only in that folder and revocable",
+        "curl (the one in macOS and in Windows 10 and later) with a config file only the user can read and the body in another file (--data-binary @); a thread that tells the window with Fl::awake",
+        "NSStatusItem, NSMenu and an NSImage drawn pixel by pixel from C++ with the Objective-C runtime; on Windows, Shell_NotifyIconW with an HICON from CreateIconIndirect, TrackPopupMenu and its balloons",
+        "The macOS Keychain (security) for the keys; open at login with a LaunchAgent on macOS and the registry Run key on Windows",
+      ],
+    },
+    steps: [
+      {
+        title: "1. The window in the Designer",
+        text: "A project with the C++ (FLTK) target: at the top a Frame with the Servers and Add folder buttons, the how-often combo, Sync, the open-at-login checkbox and Minimize to the bar; below, the Board Frame for the list; the status bar, the Menu and a one-second Timer.",
+        shot: "design",
+      },
+      {
+        title: "2. The code the studio generates",
+        text: "The FormDesign class (“Generated C++” tab) brings the widgets and the virtual methods BtnServers_click, BtnAdd_click, Every_select, BtnSync_click, Login_click, BtnBar_click, Tick_timer and Menu1_click; Form1 overrides them and puts the drawn list inside Board.",
+        shot: "generated",
+      },
+      {
+        title: "3. What to do with each file",
+        text: "Each time three lists are joined by path (lowercase): what is on the computer (date and size), what is in Odoo (write_date and size) and what there was the last time they were the same. With them it knows what changed and where: upload, download, delete on the other side (to its trash) or, if it changed on both, keep both. Upload only and download only use the same table.",
+        shot: "code",
+        code: { file: "Form1.cpp", text: dsPlan },
+      },
+      {
+        title: "4. Odoo's API with curl",
+        text: "C++ has no HTTP client: each call is curl with a config file (the address, the Authorization: Bearer header, the database and the body in another file), written with 0600 permissions and deleted at the end, so the key does not show in the process list. A downloaded file first goes to a .dspart and is only renamed when it has arrived whole.",
+        code: { file: "Form1.cpp", text: dsRpc },
+      },
+      {
+        title: "5. The link of a folder",
+        text: "No API key: in Odoo, a folder with “Sync with a Computer” gives a link shown once. The app reads it (the address, the database and, after the #, the key, which a browser never sends to the server) and makes the same calls on another route, which only reaches that folder and its subfolders, as whoever made the link. If it is revoked, it stops working at once.",
+        code: { file: "Form1.cpp", text: dsLink },
+      },
+      {
+        title: "6. The green box",
+        text: "The icon is drawn in code: three faces of a box (the light lid, the darker sides) and a tape, with 16 samples per pixel for smooth edges; a blue dot while syncing and a red one if something failed. The same drawing goes to the macOS menu bar (an NSImage for Retina), to the Windows tray (an HICON) and to the window.",
+        code: { file: "Form1.cpp", text: dsBox },
       },
     ],
   },

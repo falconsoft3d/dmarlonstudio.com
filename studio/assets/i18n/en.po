@@ -421,7 +421,7 @@ msgstr "Open a note"
 msgid "Acerca de"
 msgstr "About"
 
-#: lib/code/tk_examples.dart lib/code/tk_showcase.dart lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_capture.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_clocks.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_radio.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_electron.dart lib/code/tk_showcase_pascal_docker.dart lib/code/tk_showcase_pascal_launcher.dart lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_pascal_travel.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_mp3_player.dart lib/code/tk_showcase_util_pdf_editor.dart lib/code/tk_showcase_web.dart lib/ui/screens/dev_tools.dart
+#: lib/code/tk_examples.dart lib/code/tk_showcase.dart lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_capture.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_clocks.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_radio.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_electron.dart lib/code/tk_showcase_pascal_docker.dart lib/code/tk_showcase_pascal_launcher.dart lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_pascal_travel.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_mp3_player.dart lib/code/tk_showcase_util_pdf_editor.dart lib/code/tk_showcase_web.dart lib/ui/screens/dev_tools.dart
 msgid "Archivo"
 msgstr "File"
 
@@ -437,7 +437,7 @@ msgstr "Self-employed"
 msgid "Avisar por"
 msgstr "Notify by"
 
-#: lib/code/tk_examples.dart lib/code/tk_flutter_templates.dart lib/code/tk_showcase.dart lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_blocks.dart lib/code/tk_showcase_cpp_capture.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_clocks.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_racing.dart lib/code/tk_showcase_cpp_radio.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_domino.dart lib/code/tk_showcase_electron.dart lib/code/tk_showcase_pascal_docker.dart lib/code/tk_showcase_pascal_launcher.dart lib/code/tk_showcase_pascal_malecon.dart lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_pascal_travel.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_pdf_editor.dart lib/ui/screens/tk_designer.dart lib/ui/screens/tk_flutter_designer.dart lib/ui/screens/tk_help_panel.dart
+#: lib/code/tk_examples.dart lib/code/tk_flutter_templates.dart lib/code/tk_showcase.dart lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_blocks.dart lib/code/tk_showcase_cpp_capture.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_clocks.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_racing.dart lib/code/tk_showcase_cpp_radio.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_domino.dart lib/code/tk_showcase_electron.dart lib/code/tk_showcase_pascal_docker.dart lib/code/tk_showcase_pascal_launcher.dart lib/code/tk_showcase_pascal_malecon.dart lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_pascal_travel.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_pdf_editor.dart lib/ui/screens/tk_designer.dart lib/ui/screens/tk_flutter_designer.dart lib/ui/screens/tk_help_panel.dart
 msgid "Ayuda"
 msgstr "Help"
 
@@ -645,7 +645,7 @@ msgstr "Saved: {0}"
 msgid "Guardado: {0} ({1}), avisar por: {2}"
 msgstr "Saved: {0} ({1}), notify by: {2}"
 
-#: lib/code/tk_examples.dart lib/code/tk_flutter_templates.dart lib/code/tk_showcase.dart lib/code/tk_showcase_chrome.dart lib/code/tk_showcase_cpp_capture.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_electron.dart lib/code/tk_showcase_flutter_cloud.dart lib/code/tk_showcase_flutter_desktop.dart lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_pascal_odoo.dart lib/code/tk_showcase_util_pdf_editor.dart lib/code/tk_showcase_util_pos.dart lib/code/tk_showcase_web.dart lib/code/tk_showcase_windows.dart lib/ui/screens/budget_screen.dart lib/ui/screens/code_git.dart lib/ui/screens/code_studio.dart lib/ui/screens/dev_tools.dart lib/ui/screens/settings_screen.dart lib/ui/screens/tk_designer.dart
+#: lib/code/tk_examples.dart lib/code/tk_flutter_templates.dart lib/code/tk_showcase.dart lib/code/tk_showcase_chrome.dart lib/code/tk_showcase_cpp_capture.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_electron.dart lib/code/tk_showcase_flutter_cloud.dart lib/code/tk_showcase_flutter_desktop.dart lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_pascal_odoo.dart lib/code/tk_showcase_util_pdf_editor.dart lib/code/tk_showcase_util_pos.dart lib/code/tk_showcase_web.dart lib/code/tk_showcase_windows.dart lib/ui/screens/budget_screen.dart lib/ui/screens/code_git.dart lib/ui/screens/code_studio.dart lib/ui/screens/dev_tools.dart lib/ui/screens/settings_screen.dart lib/ui/screens/tk_designer.dart
 msgid "Guardar"
 msgstr "Save"
 
@@ -749,7 +749,7 @@ msgstr "My tasks"
 msgid "No se pudo consultar: {0}"
 msgstr "Could not query: {0}"
 
-#: lib/code/tk_examples.dart lib/code/tk_flutter_templates.dart lib/code/tk_showcase.dart lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_flutter_desktop.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_pascal_odoo.dart lib/code/tk_showcase_web.dart lib/code/tk_showcase_windows.dart lib/ui/screens/code_git.dart lib/ui/screens/dev_tools.dart lib/ui/screens/diagrams.dart lib/ui/screens/project_browser.dart lib/ui/screens/tk_designer.dart lib/ui/screens/tk_flutter_designer.dart lib/ui/screens/tk_inspector.dart
+#: lib/code/tk_examples.dart lib/code/tk_flutter_templates.dart lib/code/tk_showcase.dart lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_flutter_desktop.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_pascal_odoo.dart lib/code/tk_showcase_web.dart lib/code/tk_showcase_windows.dart lib/ui/screens/code_git.dart lib/ui/screens/dev_tools.dart lib/ui/screens/diagrams.dart lib/ui/screens/project_browser.dart lib/ui/screens/tk_designer.dart lib/ui/screens/tk_flutter_designer.dart lib/ui/screens/tk_inspector.dart
 msgid "Nombre"
 msgstr "Name"
 
@@ -761,7 +761,7 @@ msgstr "New note"
 msgid "Notas"
 msgstr "Notes"
 
-#: lib/code/tk_examples.dart lib/code/tk_showcase.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_electron.dart lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_pascal_odoo.dart lib/code/tk_showcase_web.dart lib/ui/screens/diagrams.dart
+#: lib/code/tk_examples.dart lib/code/tk_showcase.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_electron.dart lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_pascal_odoo.dart lib/code/tk_showcase_web.dart lib/ui/screens/diagrams.dart
 msgid "Nuevo"
 msgstr "New"
 
@@ -805,11 +805,11 @@ msgstr "Reset"
 msgid "Rellene servidor, base, usuario y clave."
 msgstr "Fill in server, database, user and key."
 
-#: lib/code/tk_examples.dart lib/code/tk_showcase.dart lib/code/tk_showcase_animals.dart lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_blocks.dart lib/code/tk_showcase_cpp_capture.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_clocks.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_racing.dart lib/code/tk_showcase_cpp_radio.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_domino.dart lib/code/tk_showcase_electron.dart lib/code/tk_showcase_pascal_docker.dart lib/code/tk_showcase_pascal_launcher.dart lib/code/tk_showcase_pascal_malecon.dart lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_pascal_travel.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_pdf_editor.dart lib/code/tk_showcase_web.dart
+#: lib/code/tk_examples.dart lib/code/tk_showcase.dart lib/code/tk_showcase_animals.dart lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_blocks.dart lib/code/tk_showcase_cpp_capture.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_clocks.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_racing.dart lib/code/tk_showcase_cpp_radio.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_domino.dart lib/code/tk_showcase_electron.dart lib/code/tk_showcase_pascal_docker.dart lib/code/tk_showcase_pascal_launcher.dart lib/code/tk_showcase_pascal_malecon.dart lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_pascal_travel.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_pdf_editor.dart lib/code/tk_showcase_web.dart
 msgid "Salir"
 msgstr "Exit"
 
-#: lib/code/tk_examples.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/ui/screens/dev_tools.dart lib/ui/screens/tk_flutter_designer.dart
+#: lib/code/tk_examples.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/ui/screens/dev_tools.dart lib/ui/screens/tk_flutter_designer.dart
 msgid "Servidor"
 msgstr "Server"
 
@@ -1121,7 +1121,7 @@ msgstr "Detail"
 msgid "Direcciones"
 msgstr "Addresses"
 
-#: lib/code/tk_flutter_templates.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_flutter.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_pascal_odoo.dart lib/ui/screens/mcp_settings.dart
+#: lib/code/tk_flutter_templates.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_flutter.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_pascal_odoo.dart lib/ui/screens/mcp_settings.dart
 msgid "Dirección"
 msgstr "Address"
 
@@ -3349,7 +3349,7 @@ msgstr "The calculator as a native C++ app with FLTK: the same design, with the 
 msgid "%"
 msgstr "%"
 
-#: lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_pascal_malecon.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_mp3_player.dart
+#: lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_pascal_malecon.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_mp3_player.dart
 msgid ","
 msgstr "."
 
@@ -4072,7 +4072,7 @@ msgstr "Fix the product form of my ERP according to the captures. Keep the style
 msgid "Ctrl+Alt+Mayús+{0}"
 msgstr "Ctrl+Alt+Shift+{0}"
 
-#: lib/code/tk_showcase_cpp_capture.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_clocks.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_radio.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_next_world.dart lib/code/tk_showcase_pascal_docker.dart lib/code/tk_showcase_pascal_launcher.dart lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_pascal_travel.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_pascal_odoo.dart
+#: lib/code/tk_showcase_cpp_capture.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_clocks.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_radio.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_next_world.dart lib/code/tk_showcase_pascal_docker.dart lib/code/tk_showcase_pascal_launcher.dart lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_pascal_travel.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_pascal_odoo.dart
 msgid "Cómo funciona"
 msgstr "How it works"
 
@@ -4148,7 +4148,7 @@ msgstr "Line"
 msgid "Medio"
 msgstr "Medium"
 
-#: lib/code/tk_showcase_cpp_capture.dart lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_capture.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "Minimizar a la barra"
 msgstr "Minimize to the bar"
 
@@ -4306,7 +4306,7 @@ msgstr "Oval"
 msgid "API de administración (Admin API)"
 msgstr "Admin API"
 
-#: lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_tower.dart
+#: lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_tower.dart
 msgid "Abrir la ventana…"
 msgstr "Open the window…"
 
@@ -4420,7 +4420,7 @@ msgstr "The budget must be a number, like 200 or 150.50"
 msgid "El uso de Claude Code nativo en C++ con FLTK: tokens, coste y sesiones de cada día en un mapa de calor como el de GitHub, por modelo y por proyecto, desde los registros del equipo o la API de administración, y en la barra de menús con lo gastado hoy."
 msgstr "Claude Code usage, native in C++ with FLTK: tokens, cost and sessions per day in a GitHub-style heatmap, by model and by project, from the computer's logs or the Admin API, and in the menu bar with today's spend."
 
-#: lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_file_renamer.dart lib/ui/screens/code_git.dart
+#: lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_file_renamer.dart lib/ui/screens/code_git.dart
 msgid "Elegir…"
 msgstr "Choose…"
 
@@ -4520,7 +4520,7 @@ msgstr "Reading the Claude Code logs…"
 msgid "Menos"
 msgstr "Less"
 
-#: lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_clocks.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/ui/bottom_panel.dart
+#: lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_clocks.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/ui/bottom_panel.dart
 msgid "Minimizar"
 msgstr "Minimize"
 
@@ -4532,7 +4532,7 @@ msgstr "Minimize to the menu bar"
 msgid "Más"
 msgstr "More"
 
-#: lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_webmon.dart
+#: lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_webmon.dart
 msgid "No encuentro curl"
 msgstr "curl not found"
 
@@ -5092,7 +5092,7 @@ msgstr "Portugal · Lisbon"
 msgid "Puerto Rico · San Juan"
 msgstr "Puerto Rico · San Juan"
 
-#: lib/code/tk_showcase_cpp_clocks.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_pascal_odoo.dart lib/ui/attachment_chips.dart lib/ui/screens/code_git.dart lib/ui/screens/dev_tools.dart lib/ui/screens/diagrams.dart lib/ui/screens/tk_debug_panel.dart
+#: lib/code/tk_showcase_cpp_clocks.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_sites.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_pascal_odoo.dart lib/ui/attachment_chips.dart lib/ui/screens/code_git.dart lib/ui/screens/dev_tools.dart lib/ui/screens/diagrams.dart lib/ui/screens/tk_debug_panel.dart
 msgid "Quitar"
 msgstr "Remove"
 
@@ -5242,7 +5242,7 @@ msgstr ""
 "\n"
 "View changes the look (ten, from Classic to Paper) and the font size (⌘+ and ⌘−). Full-screen programs (vim, top) look basic."
 
-#: lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_tower.dart lib/ui/code_find_panel.dart lib/ui/tk_launch.dart lib/ui/screens/budget_screen.dart lib/ui/screens/code_claude.dart lib/ui/screens/code_git.dart lib/ui/screens/code_studio.dart lib/ui/screens/diagrams.dart lib/ui/screens/github_dialog.dart lib/ui/screens/tk_claude_panel.dart lib/ui/screens/tk_designer.dart lib/ui/screens/tk_help_panel.dart
+#: lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_tower.dart lib/ui/code_find_panel.dart lib/ui/tk_launch.dart lib/ui/screens/budget_screen.dart lib/ui/screens/code_claude.dart lib/ui/screens/code_git.dart lib/ui/screens/code_studio.dart lib/ui/screens/diagrams.dart lib/ui/screens/github_dialog.dart lib/ui/screens/tk_claude_panel.dart lib/ui/screens/tk_designer.dart lib/ui/screens/tk_help_panel.dart
 msgid "Cerrar"
 msgstr "Close"
 
@@ -5573,11 +5573,11 @@ msgstr "saved commands and shortcuts"
 msgid "↑ ↓ elegir · Intro escribirla · Supr quitarla · Esc cerrar"
 msgstr "↑ ↓ choose · Enter type it · Del remove · Esc close"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "Abrir al iniciar sesión"
 msgstr "Open at login"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart
 msgid "Abrir la carpeta"
 msgstr "Open the folder"
 
@@ -5617,7 +5617,7 @@ msgstr "Database on the server"
 msgid "Buscando el último respaldo…"
 msgstr "Looking for the latest backup…"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_file_renamer.dart lib/ui/screens/project_browser.dart lib/ui/screens/tk_designer.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_file_renamer.dart lib/ui/screens/project_browser.dart lib/ui/screens/tk_designer.dart
 msgid "Carpeta"
 msgstr "Folder"
 
@@ -5665,7 +5665,7 @@ msgstr "Leave the password blank to keep the saved one."
 msgid "Descargar"
 msgstr "Download"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "EN ESTE EQUIPO"
 msgstr "ON THIS COMPUTER"
 
@@ -5757,7 +5757,7 @@ msgstr "Choose the folder where the backups go"
 msgid "Empieza el respaldo de {0}"
 msgstr "Backup of {0} starts"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "En cola"
 msgstr "Queued"
 
@@ -5855,7 +5855,7 @@ msgstr "Backups will be saved in {0}"
 msgid "Marque al menos una instancia"
 msgstr "Tick at least one instance"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_windows.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_windows.dart
 msgid "No"
 msgstr "No"
 
@@ -5863,11 +5863,11 @@ msgstr "No"
 msgid "No encuentro el programa ssh (en Windows: Configuración › Aplicaciones › Características opcionales › Cliente OpenSSH)"
 msgstr "I can't find the ssh program (on Windows: Settings › Apps › Optional features › OpenSSH Client)"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "No he podido cambiar el inicio de sesión"
 msgstr "I couldn't change the login item"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "No puedo escribir en la carpeta {0}"
 msgstr "I can't write to the folder {0}"
 
@@ -5899,11 +5899,11 @@ msgstr "Odoo {0} · {1}"
 msgid "PostgreSQL · {0} · {1}"
 msgstr "PostgreSQL · {0} · {1}"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "Probando {0}…"
 msgstr "Testing {0}…"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_mail.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_mail.dart
 msgid "Probar la conexión"
 msgstr "Test the connection"
 
@@ -5951,7 +5951,7 @@ msgstr "community.sh Backups in C++ with FLTK: downloads the backups of the pane
 msgid "Respaldos de community.sh ya está abierta: búsquela en la barra de menús (en Windows, junto al reloj)."
 msgstr "community.sh Backups is already open: look for it in the menu bar (on Windows, next to the clock)."
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "Se abrirá al iniciar sesión, ya en la barra"
 msgstr "It will open at login, straight into the bar"
 
@@ -5975,11 +5975,11 @@ msgstr "Not connected: type the panel and your token above"
 msgid "Sin instancias"
 msgstr "No instances"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "Sin servidores: rellene los datos y pulse Guardar."
 msgstr "No servers: fill in the details and press Save."
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_windows.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_pass.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_windows.dart
 msgid "Sí"
 msgstr "Yes"
 
@@ -5999,7 +5999,7 @@ msgstr "A DMarlon Studio demo made in C++ with FLTK. The window, its menu, the f
 msgid "Vacío: las claves de ~/.ssh"
 msgstr "Empty: the keys in ~/.ssh"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "Ver el historial"
 msgstr "View the history"
 
@@ -6011,7 +6011,7 @@ msgstr "Already downloaded · {0} · {1}"
 msgid "Ya hay un respaldo en curso"
 msgstr "A backup is already running"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "Ya no se abrirá al iniciar sesión"
 msgstr "It will no longer open at login"
 
@@ -6019,7 +6019,7 @@ msgstr "It will no longer open at login"
 msgid "a las"
 msgstr "at"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "ayer {0}"
 msgstr "yesterday {0}"
 
@@ -6051,7 +6051,7 @@ msgstr "every 6 hours"
 msgid "cada día"
 msgstr "every day"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "cada hora"
 msgstr "every hour"
 
@@ -6071,7 +6071,7 @@ msgstr "with the attachments (filestore)"
 msgid "el"
 msgstr "on"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "hoy {0}"
 msgstr "today {0}"
 
@@ -6083,11 +6083,11 @@ msgstr "Mon,Tue,Wed,Thu,Fri,Sat,Sun"
 msgid "lunes,martes,miércoles,jueves,viernes,sábado,domingo"
 msgstr "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "mañana {0}"
 msgstr "tomorrow {0}"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_util_pascal_odoo.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_util_pascal_odoo.dart
 msgid "nunca"
 msgstr "never"
 
@@ -6175,9 +6175,539 @@ msgstr "Last: {0}"
 msgid "✓ {0}: {1} ({2})"
 msgstr "✓ {0}: {1} ({2})"
 
-#: lib/code/tk_showcase_cpp_cshbackup.dart
+#: lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart
 msgid "✗ {0}: {1}"
 msgstr "✗ {0}: {1}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid " (copia local {0})"
+msgstr " (local copy {0})"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Abrir Documentos en Odoo"
+msgstr "Open Documents in Odoo"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Acerca de Sincronizar Documentos"
+msgstr "About Documents Sync"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Añada un servidor de Odoo 19 o posterior con el módulo Documentos: su dirección y una clave API (en Odoo: su usuario › Preferencias › Seguridad de la cuenta › Nueva clave API)."
+msgstr "Add an Odoo 19 or later server with the Documents module: its address and an API key (in Odoo: your user › Preferences › Account Security › New API Key)."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Añada una carpeta"
+msgstr "Add a folder"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Añada una carpeta para sincronizar"
+msgstr "Add a folder to sync"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Añadir carpeta…"
+msgstr "Add folder…"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Añadir un servidor…"
+msgstr "Add a server…"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Añadir una carpeta…"
+msgstr "Add a folder…"
+
+#: lib/code/tk_showcase_cpp_docsync.dart lib/ui/screens/dev_tools.dart lib/ui/screens/diagrams.dart
+msgid "Base de datos"
+msgstr "Database"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Cargando las carpetas de {0}…"
+msgstr "Loading the folders of {0}…"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Carpeta sincronizada"
+msgstr "Synced folder"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Casas › Obra Las Palmas"
+msgstr "Houses › Las Palmas Site"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Clave API"
+msgstr "API key"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Clientes › Contratos"
+msgstr "Customers › Contracts"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Como https://mi-empresa.odoo.com, o pegue aquí el enlace de una carpeta"
+msgstr "Like https://my-company.odoo.com, or paste the link of a folder here"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Comparando los dos lados…"
+msgstr "Comparing both sides…"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Comprobando el enlace…"
+msgstr "Checking the link…"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Conectado: {0} carpetas en Documentos"
+msgstr "Connected: {0} folders in Documents"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Conecte su Odoo"
+msgstr "Connect your Odoo"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Contratos"
+msgstr "Contracts"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Dejar de sincronizar"
+msgstr "Stop syncing"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Deje la clave en blanco para mantener la guardada."
+msgstr "Leave the key empty to keep the saved one."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Documentos Base BIM 2.0"
+msgstr "BIM 2.0 Base Documents"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "EN DOCUMENTOS DE ODOO"
+msgstr "IN ODOO DOCUMENTS"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "ESTADO"
+msgstr "STATE"
+
+#: lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_sites.dart lib/ui/screens/dev_tools.dart
+msgid "Editar"
+msgstr "Edit"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "El enlace de una carpeta: en Odoo, ábrala y pulse «Sincronizar con un equipo». Sin clave API: solo llega a esa carpeta."
+msgstr "The link of a folder: in Odoo, open it and press “Sync with a Computer”. No API key: it only reaches that folder."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "El enlace ya no vale: se revocó o la carpeta está en la papelera. Cree otro en Odoo con «Sincronizar con un equipo»."
+msgstr "The link no longer works: it was revoked or the folder is in the trash. Create another one in Odoo with “Sync with a Computer”."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "El servidor de esta carpeta ya no está"
+msgstr "The server of this folder is gone"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Elija la carpeta de Documentos"
+msgstr "Choose the folder in Documents"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Elija una carpeta de este equipo que exista"
+msgstr "Choose a folder of this computer that exists"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Elija una carpeta de este equipo y la carpeta de Documentos con la que se sincroniza: lo que ponga en una aparece en la otra."
+msgstr "Choose a folder of this computer and the folder in Documents it syncs with: what you put in one appears in the other."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "En Documentos"
+msgstr "In Documents"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "En este equipo"
+msgstr "On this computer"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "En los dos sentidos"
+msgstr "Both ways"
+
+#: lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_webmon.dart lib/ui/screens/tk_debug_panel.dart
+msgid "En pausa"
+msgstr "Paused"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Enlazada con «{0}» como {1}: elija la carpeta de este equipo y pulse Guardar."
+msgstr "Linked to “{0}” as {1}: choose the folder of this computer and press Save."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Esa carpeta choca con {0}, que ya se sincroniza"
+msgstr "That folder clashes with {0}, which is already synced"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Esa carpeta de Documentos ya se sincroniza con {0}"
+msgstr "That folder in Documents is already synced with {0}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Esa dirección no vale: escriba algo como mi-empresa.odoo.com"
+msgstr "That address is not valid: type something like my-company.odoo.com"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Escriba la clave API"
+msgstr "Type the API key"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Ese Odoo no tiene el módulo Documentos"
+msgstr "That Odoo does not have the Documents module"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Ese Odoo no tiene los enlaces de sincronización: actualice el módulo Documentos."
+msgstr "That Odoo does not have sync links: update the Documents module."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Eso no es un enlace de sincronización de Documentos: en Odoo, abra la carpeta y pulse «Sincronizar con un equipo»."
+msgstr "That is not a Documents sync link: in Odoo, open the folder and press “Sync with a Computer”."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Facturas 2026"
+msgstr "Invoices 2026"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Falta la clave API del servidor: escríbala en Servidores de Odoo"
+msgstr "The API key of the server is missing: type it in Odoo Servers"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Fotos de la obra"
+msgstr "Site photos"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Guardado: {0}. Ya puede añadir sus carpetas."
+msgstr "Saved: {0}. You can now add your folders."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Historial de la sincronización"
+msgstr "Sync history"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "La carpeta de Documentos ya no está (¿se envió a la papelera?): elija otra en Editar"
+msgstr "The folder in Documents is gone (was it sent to the trash?): choose another one in Edit"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "La carpeta {0} no está (¿un disco sin conectar?)"
+msgstr "The folder {0} is not there (a disk not connected?)"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "La lista de carpetas sincronizadas la dibuja el código de Form1.cpp"
+msgstr "The list of synced folders is drawn by the code in Form1.cpp"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid ""
+"Lo más sencillo: en Odoo abra la carpeta, pulse «Sincronizar con un equipo» y cree el enlace; aquí, en «Añadir carpeta…», pulse «Pegar un enlace…» y péguelo. El enlace solo llega a esa carpeta y se puede revocar en Odoo.\n"
+"\n"
+"O con una clave API: en «Servidores de Odoo…» añada su Odoo (19 o posterior, con el módulo Documentos): la dirección y una clave API (en Odoo: su usuario › Preferencias › Seguridad de la cuenta › Nueva clave API). Si el servidor tiene varias bases de datos, escriba también la suya.\n"
+"\n"
+"En «Añadir carpeta…» elija una carpeta de este equipo, el servidor y la carpeta de Documentos con la que se une (o una nueva con el mismo nombre), y el sentido: en los dos sentidos, solo subir o solo bajar.\n"
+"\n"
+"Lo que pone en la carpeta local se sube y lo que se sube en Odoo se baja, con sus subcarpetas. Lo que se borra en un lado va a la papelera del otro (en Odoo, a la Papelera de Documentos; en el equipo, a la carpeta oculta .docsync-trash). Si un archivo cambia en los dos lados, se quedan los dos: el de este equipo como «… (copia local …)». Los archivos de más de 100 MB no se sincronizan.\n"
+"\n"
+"Una sincronización automática nunca borra más de la mitad de lo que había (un disco sin conectar, una carpeta vaciada por error): pulse «Sincronizar» en esa carpeta para hacerlo a propósito.\n"
+"\n"
+"Cerrar la ventana la esconde: sigue en la barra de menús (en Windows, junto al reloj), con cada carpeta y «Sincronizar todo»."
+msgstr ""
+"The easiest way: in Odoo open the folder, press “Sync with a Computer” and create the link; here, in “Add folder…”, press “Paste a link…” and paste it. The link only reaches that folder and can be revoked in Odoo.\n"
+"\n"
+"Or with an API key: in “Odoo Servers…” add your Odoo (19 or later, with the Documents module): the address and an API key (in Odoo: your user › Preferences › Account Security › New API Key). If the server has several databases, type yours too.\n"
+"\n"
+"In “Add folder…” choose a folder of this computer, the server and the folder in Documents it is joined to (or a new one with the same name), and the direction: both ways, upload only or download only.\n"
+"\n"
+"What you put in the local folder is uploaded and what is uploaded in Odoo is downloaded, with its subfolders. What is deleted on one side goes to the trash of the other (in Odoo, to the Documents Trash; on the computer, to the hidden folder .docsync-trash). If a file changes on both sides, both stay: the one on this computer as “… (local copy …)”. Files over 100 MB are not synced.\n"
+"\n"
+"An automatic sync never deletes more than half of what there was (a disconnected disk, a folder emptied by mistake): press “Sync” on that folder to do it on purpose.\n"
+"\n"
+"Closing the window hides it: it stays in the menu bar (on Windows, next to the clock), with each folder and “Sync all”."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "No encuentro en Odoo la carpeta de {0}"
+msgstr "I cannot find the folder of {0} in Odoo"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "No encuentro la API de Odoo: hace falta Odoo 19 o posterior (¿es correcta la dirección o falta la base de datos?)"
+msgstr "I cannot find the Odoo API: Odoo 19 or later is needed (is the address right, or is the database missing?)"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "No puedo escribir {0}"
+msgstr "I cannot write {0}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "No puedo leer {0}"
+msgstr "I cannot read {0}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "No se pudo sincronizar"
+msgstr "Could not sync"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "No se pudo sincronizar {0}"
+msgstr "Could not sync {0}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "No se puede conectar con Odoo: {0}"
+msgstr "Cannot connect to Odoo: {0}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Odoo 19 o posterior con el módulo Documentos. La clave API se crea en Odoo: su usuario › Preferencias › Seguridad de la cuenta › Nueva clave API; se guarda en el Llavero de este equipo. Con la clave, la app ve lo mismo que usted en Documentos."
+msgstr "Odoo 19 or later with the Documents module. The API key is created in Odoo: your user › Preferences › Account Security › New API Key; it is kept in the Keychain of this computer. With the key, the app sees the same as you in Documents."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Odoo contestó algo que no entiendo"
+msgstr "Odoo answered something I do not understand"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Odoo contestó {0}"
+msgstr "Odoo answered {0}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Odoo no acepta la clave API: puede estar mal copiada, haber caducado o ser de otra base de datos"
+msgstr "Odoo does not accept the API key: it may be miscopied, expired or from another database"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Odoo pide esperar un poco: demasiadas peticiones"
+msgstr "Odoo asks to wait a little: too many requests"
+
+#: lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_pass.dart
+msgid "Oficina"
+msgstr "Office"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Pegar un enlace…"
+msgstr "Paste a link…"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Pegue el enlace de la carpeta (en Odoo, en la carpeta: «Sincronizar con un equipo»):"
+msgstr "Paste the link of the folder (in Odoo, on the folder: “Sync with a Computer”):"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Pegue el enlace de una carpeta de Odoo con «Pegar un enlace…», o añada un servidor con su clave API en «Servidores…»."
+msgstr "Paste the link of an Odoo folder with “Paste a link…”, or add a server with its API key in “Servers…”."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Planos"
+msgstr "Drawings"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Preferencias › Seguridad de la cuenta › Nueva clave API"
+msgstr "Preferences › Account Security › New API Key"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Primero añada un servidor de Odoo"
+msgstr "First add an Odoo server"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Próxima sincronización: {0}"
+msgstr "Next sync: {0}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Próxima: {0}"
+msgstr "Next: {0}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Recargar"
+msgstr "Reload"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Se borrarían {0} documentos de golpe: si es a propósito, pulse Sincronizar en esta carpeta"
+msgstr "{0} documents would be deleted at once: if it is on purpose, press Sync on this folder"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Segunda Oportunidad › Comprobantes y Facturas"
+msgstr "Second Chance › Receipts and Invoices"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Sentido"
+msgstr "Direction"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Servidores de Odoo"
+msgstr "Odoo Servers"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Servidores de Odoo…"
+msgstr "Odoo Servers…"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Sin servidores: añada su Odoo para empezar"
+msgstr "No servers: add your Odoo to start"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Sincronizada {0}"
+msgstr "Synced {0}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Sincronizando {0} de {1}…"
+msgstr "Syncing {0} of {1}…"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Sincronizando… {0} de {1}"
+msgstr "Syncing… {0} of {1}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_util_pascal_odoo.dart
+msgid "Sincronizar"
+msgstr "Sync"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Sincronizar Documentos"
+msgstr "Documents Sync"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Sincronizar Documentos (C++)"
+msgstr "Documents Sync (C++)"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Sincronizar Documentos en C++ con FLTK: carpetas de este equipo unidas a carpetas de Documentos de Odoo, en los dos sentidos, desde la barra de menús o junto al reloj de Windows."
+msgstr "Documents Sync in C++ with FLTK: folders of this computer joined to folders in Odoo Documents, both ways, from the menu bar or next to the Windows clock."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Sincronizar Documentos ya está abierta: búsquela en la barra de menús (en Windows, junto al reloj)."
+msgstr "Documents Sync is already open: look for it in the menu bar (on Windows, next to the clock)."
+
+#: lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_util_pascal_odoo.dart
+msgid "Sincronizar ahora"
+msgstr "Sync now"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Sincronizar todo"
+msgstr "Sync all"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Solo a mano: pulse Sincronizar ahora cuando quiera"
+msgstr "Only by hand: press Sync now whenever you want"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Solo bajar de Odoo"
+msgstr "Download only from Odoo"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Solo subir a Odoo"
+msgstr "Upload only to Odoo"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Su usuario de Odoo no tiene permiso para estos documentos"
+msgstr "Your Odoo user has no permission for these documents"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Todas las carpetas están en pausa"
+msgstr "All folders are paused"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Todavía no se ha sincronizado"
+msgstr "Not synced yet"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Una carpeta de este equipo y una de Documentos: lo que ponga en una aparece en la otra, con sus subcarpetas. Lo borrado va a la papelera del otro lado; si un archivo cambia en los dos, se quedan los dos."
+msgstr "A folder of this computer and one in Documents: what you put in one appears in the other, with its subfolders. What is deleted goes to the trash of the other side; if a file changes on both, both stay."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Una carpeta nueva con el nombre de la local"
+msgstr "A new folder with the name of the local one"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Una demo de DMarlon Studio hecha en C++ con FLTK. La ventana, su menú, los botones y el reloj se diseñaron en el Diseñador del estudio; la lista se dibuja en código, Odoo se llama con curl por su API JSON-2 en otro hilo y el icono de la barra se hace con el runtime de Objective-C en macOS y con Shell_NotifyIcon en Windows."
+msgstr "A DMarlon Studio demo made in C++ with FLTK. The window, its menu, the buttons and the timer were designed in the studio Designer; the list is drawn in code, Odoo is called with curl through its JSON-2 API on another thread and the bar icon is made with the Objective-C runtime on macOS and with Shell_NotifyIcon on Windows."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Une carpetas de su equipo con carpetas de Documentos de uno o más servidores de Odoo: lo que pone en la carpeta se sube y lo que se sube en Odoo se baja, cada pocos minutos, desde la barra de menús de macOS o junto al reloj de Windows."
+msgstr "Joins folders of your computer with folders in Documents of one or more Odoo servers: what you put in the folder is uploaded and what is uploaded in Odoo is downloaded, every few minutes, from the macOS menu bar or next to the Windows clock."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Vacío si el servidor tiene una sola"
+msgstr "Empty if the server has only one"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Ya se está sincronizando"
+msgstr "Already syncing"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "a mano"
+msgstr "by hand"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "cada 15 minutos"
+msgstr "every 15 minutes"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "cada 30 minutos"
+msgstr "every 30 minutes"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "cada 5 minutos"
+msgstr "every 5 minutes"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "cada minuto"
+msgstr "every minute"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "dentro de {0} min"
+msgstr "in {0} min"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "enlace"
+msgstr "link"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "hace un momento"
+msgstr "a moment ago"
+
+#: lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_tower.dart lib/ui/screens/code_git.dart
+msgid "hace {0} min"
+msgstr "{0} min ago"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "sin sincronizar"
+msgstr "not synced"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "solo a mano"
+msgstr "only by hand"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "{0} carpetas en Documentos"
+msgstr "{0} folders in Documents"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "{0} carpetas · {1} activas"
+msgstr "{0} folders · {1} active"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "{0} con cambios en los dos lados"
+msgstr "{0} changed on both sides"
+
+#: lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_next_flights.dart
+msgid "{0} de {1}"
+msgstr "{0} of {1}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "{0} de {1} · {2}"
+msgstr "{0} of {1} · {2}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "{0} ya no está en Odoo"
+msgstr "{0} is no longer in Odoo"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "{0}: se sincroniza ahora"
+msgstr "{0}: syncing now"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "¿Dejar de sincronizar «{0}»? Los archivos se quedan en los dos lados."
+msgstr "Stop syncing “{0}”? The files stay on both sides."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "¿Quitar el servidor «{0}» y sus {1} carpetas sincronizadas? Los archivos se quedan en los dos lados."
+msgstr "Remove the server “{0}” and its {1} synced folders? The files stay on both sides."
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "Última: {0}"
+msgstr "Last: {0}"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "↑ {0} subidos · ↓ {1} bajados · {2} borrados"
+msgstr "↑ {0} uploaded · ↓ {1} downloaded · {2} deleted"
+
+#: lib/code/tk_showcase_cpp_docsync.dart
+msgid "✓ {0}: {1} subidos, {2} bajados, {3} borrados, {4} conflictos"
+msgstr "✓ {0}: {1} uploaded, {2} downloaded, {3} deleted, {4} conflicts"
 
 #: lib/code/tk_showcase_cpp_explorer.dart
 msgid " - copia"
@@ -7173,10 +7703,6 @@ msgstr "one point per check (every 30 minutes while the app is open)"
 #: lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_next_flights.dart
 msgid "vuelta: {0}"
 msgstr "return: {0}"
-
-#: lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_next_flights.dart
-msgid "{0} de {1}"
-msgstr "{0} of {1}"
 
 #: lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_next_flights.dart
 msgid "{0} escalas"
@@ -10976,10 +11502,6 @@ msgstr "Busy"
 msgid "Ocupado: {0}"
 msgstr "Busy: {0}"
 
-#: lib/code/tk_showcase_cpp_mywa.dart lib/code/tk_showcase_cpp_pass.dart
-msgid "Oficina"
-msgstr "Office"
-
 #: lib/code/tk_showcase_cpp_mywa.dart
 msgid "Original:"
 msgstr "Original:"
@@ -13702,10 +14224,6 @@ msgstr "{0} days ago"
 msgid "hace {0} h"
 msgstr "{0} h ago"
 
-#: lib/code/tk_showcase_cpp_tower.dart lib/ui/screens/code_git.dart
-msgid "hace {0} min"
-msgstr "{0} min ago"
-
 #: lib/code/tk_showcase_cpp_tower.dart
 msgid "hace {0} s"
 msgstr "{0} s ago"
@@ -13941,10 +14459,6 @@ msgstr "Documentation"
 #: lib/code/tk_showcase_cpp_webmon.dart
 msgid "En línea desde hace {0}"
 msgstr "Up for {0}"
-
-#: lib/code/tk_showcase_cpp_webmon.dart lib/ui/screens/tk_debug_panel.dart
-msgid "En pausa"
-msgstr "Paused"
 
 #: lib/code/tk_showcase_cpp_webmon.dart
 msgid "En ámbar, {0} que no conviene tener abiertos a internet: ciérrelos en el cortafuegos o limítelos a sus IP."
@@ -17201,10 +17715,6 @@ msgstr "CLOCKED IN"
 #: lib/code/tk_showcase_pascal_opend.dart
 msgid "Editando los puntos · doble clic en un punto: curva o esquina · Esc termina"
 msgstr "Editing points · double-click a point: curve or corner · Esc finishes"
-
-#: lib/code/tk_showcase_pascal_opend.dart lib/code/tk_showcase_sites.dart lib/ui/screens/dev_tools.dart
-msgid "Editar"
-msgstr "Edit"
 
 #: lib/code/tk_showcase_pascal_opend.dart
 msgid "El JSON no trae ninguna pantalla"
@@ -21684,14 +22194,6 @@ msgid "Sincronizando…"
 msgstr "Syncing…"
 
 #: lib/code/tk_showcase_util_pascal_odoo.dart
-msgid "Sincronizar"
-msgstr "Sync"
-
-#: lib/code/tk_showcase_util_pascal_odoo.dart
-msgid "Sincronizar ahora"
-msgstr "Sync now"
-
-#: lib/code/tk_showcase_util_pascal_odoo.dart
 msgid "Solicitud %s creada en Odoo para %s."
 msgstr "Request %s created in Odoo for %s."
 
@@ -24458,10 +24960,6 @@ msgstr "Add an FTP server with “+”."
 #: lib/ui/screens/dev_tools.dart
 msgid "Añada una conexión con «+»."
 msgstr "Add a connection with “+”."
-
-#: lib/ui/screens/dev_tools.dart lib/ui/screens/diagrams.dart
-msgid "Base de datos"
-msgstr "Database"
 
 #: lib/ui/screens/dev_tools.dart
 msgid "Borrar historial"

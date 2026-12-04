@@ -54,6 +54,7 @@ export const DEMO_SEEDS = [
   "cpp_tower",
   "cpp_cshbackup",
   "cpp_capture",
+  "cpp_docsync",
   "domino",
 ] as const;
 

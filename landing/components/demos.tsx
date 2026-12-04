@@ -376,6 +376,11 @@ const TEXT: Record<Lang, DemosText> = {
         text: "Una cámara en la barra de menús de macOS (en Windows, junto al reloj): captura un área, una ventana o la pantalla, también con ⌃⌥⌘4 desde cualquier app, y la abre para marcarla con lápiz, resaltador, flechas, rectángulos, óvalos, texto, números de paso, pixelado de datos y recorte. Cada captura lleva su comentario y va a un PDF con una portada para el prompt general, con los comentarios editables en el propio PDF, o se copia como prompt con la ruta de cada imagen, listo para pegar en un asistente.",
         shows: ["C++17 con FLTK, diseñado en el estudio", "Barra de menús de macOS y atajos globales", "Marcas con deshacer, pixelado y recorte", "Un PDF escrito a mano con campos editables"],
       },
+      cpp_docsync: {
+        name: "Sincronizar Documentos (C++)",
+        text: "Mantiene iguales carpetas de su equipo y carpetas de Documentos (falcon_document) en Odoo, en los dos sentidos: lo que pone en una carpeta local se sube y lo que se sube en Odoo se baja, con sus subcarpetas. Varias carpetas y varios servidores, cada carpeta con su sentido (los dos, solo subir o solo bajar), cada minuto, cada 5, 15 o 30 minutos, cada hora o a mano. Se conecta con una clave API o con el enlace de una carpeta («Sincronizar con un equipo» en Odoo), que solo llega a esa carpeta y se puede revocar. Lo borrado va a la papelera del otro lado y, si un archivo cambia en los dos, se quedan los dos. Vive en la barra de menús de macOS y junto al reloj de Windows como una caja verde.",
+        shows: ["C++17 con FLTK, diseñado en el estudio", "La API JSON-2 de Odoo con curl, o el enlace de una carpeta", "Dos sentidos, con papelera y conflictos", "Barra de menús de macOS y área de notificación de Windows"],
+      },
       cpp_cshbackup: {
         name: "Respaldos de community.sh (C++)",
         text: "Baja a su equipo los respaldos de las instancias de Odoo de su panel de community.sh, con la secuencia que elija: cada hora, cada 2, 3, 4, 6 o 12 horas, cada día o cada semana, a la hora que quiera. Se guardan en la carpeta que elija, cada instancia en la suya, y se borran pasados unos días (3 por defecto; el último de cada instancia siempre se queda). Puede pedir al panel un respaldo nuevo antes de bajarlo, con o sin los adjuntos. También respalda las bases de PostgreSQL de sus servidores Linux por SSH (con clave o contraseña) con pg_dump. Guarda un historial de lo bajado y de lo que falló. Vive en la barra de menús de macOS y junto al reloj de Windows, avisa al terminar y se abre al iniciar sesión.",
@@ -708,6 +713,11 @@ const TEXT: Record<Lang, DemosText> = {
         text: "A camera in the macOS menu bar (on Windows, next to the clock): it captures an area, a window or the screen, also with ⌃⌥⌘4 from any app, and opens it to mark it up with pen, highlighter, arrows, rectangles, ovals, text, step numbers, data pixelation and crop. Each capture carries its comment and goes into a PDF with a cover for the general prompt, with the comments editable in the PDF itself, or it is copied as a prompt with the path of each image, ready to paste into an assistant.",
         shows: ["C++17 with FLTK, designed in the studio", "macOS menu bar and global shortcuts", "Marks with undo, pixelation and crop", "A hand-written PDF with editable fields"],
       },
+      cpp_docsync: {
+        name: "Documents Sync (C++)",
+        text: "Keeps folders on your computer and folders in Odoo's Documents (falcon_document) the same, both ways: what you put in a local folder is uploaded and what is uploaded in Odoo is downloaded, with its subfolders. Several folders and several servers, each folder with its direction (both, upload only or download only), every minute, every 5, 15 or 30 minutes, every hour or by hand. It connects with an API key or with the link of a folder (“Sync with a Computer” in Odoo), which only reaches that folder and can be revoked. What is deleted goes to the trash of the other side and, if a file changes on both, both stay. It lives in the macOS menu bar and next to the Windows clock as a green box.",
+        shows: ["C++17 with FLTK, designed in the studio", "Odoo's JSON-2 API with curl, or the link of a folder", "Both ways, with trash and conflicts", "macOS menu bar and Windows notification area"],
+      },
       cpp_cshbackup: {
         name: "community.sh Backups (C++)",
         text: "Downloads the backups of the Odoo instances of your community.sh panel to your computer on the schedule you choose: every hour, every 2, 3, 4, 6 or 12 hours, every day or every week, at the time you want. They go into the folder you choose, each instance in its own, and are deleted after a few days (3 by default; the latest one of each instance always stays). It can ask the panel for a new backup before downloading it, with or without the attachments. It also backs up the PostgreSQL databases of your Linux servers over SSH (with a key or a password) with pg_dump. It keeps a history of what was downloaded and what failed. It lives in the macOS menu bar and next to the Windows clock, lets you know when it is done and opens at login.",
@@ -809,6 +819,7 @@ const DESKTOP_TECH: Partial<Record<string, { icon: TargetIcon; label: string }>>
   cpp_tower: { icon: "cpp", label: "C++ · FLTK" },
   cpp_cshbackup: { icon: "cpp", label: "C++ · FLTK" },
   cpp_capture: { icon: "cpp", label: "C++ · FLTK" },
+  cpp_docsync: { icon: "cpp", label: "C++ · FLTK" },
 };
 
 const WEB_TECH: Record<WebSeed, { icon: TargetIcon; label: string }> = {

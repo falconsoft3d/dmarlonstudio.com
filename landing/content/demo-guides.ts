@@ -346,6 +346,15 @@ const es: Record<string, DemoGuide> = {
       { title: "PDF o prompt", text: "Arriba escriba el prompt general. «Exportar el PDF…» hace una portada con él y una página por captura con su comentario; con «Comentarios editables», se pueden reescribir en Vista Previa o Acrobat. «Copiar el prompt» copia el texto con la ruta de cada imagen, listo para pegar en Claude Code u otro asistente. Cierre la ventana: la cámara sigue en la barra." },
     ],
   },
+  cpp_docsync: {
+    intro:
+      "Una app nativa en C++ con FLTK, diseñada en el estudio, que mantiene iguales carpetas de su equipo y carpetas de Documentos (falcon_document) en Odoo, en los dos sentidos. Se queda en la barra de menús (en Windows, junto al reloj) como una caja verde.",
+    steps: [
+      { title: "Conecte Odoo", text: "Con «Añadir carpeta…» y «Pegar un enlace…»: en Odoo, abra la carpeta, pulse «Sincronizar con un equipo», cree el enlace y péguelo; solo llega a esa carpeta y se puede revocar. O con «Servidores…»: la dirección, la base de datos y una clave API (en Odoo, su usuario › Preferencias › Seguridad de la cuenta › Nueva clave API), que va al Llavero; con ella elige cualquier carpeta de Documentos o crea una nueva." },
+      { title: "Elija las carpetas", text: "Para cada carpeta, la de este equipo, la de Documentos y el sentido: en los dos, solo subir o solo bajar. Puede tener varias carpetas y varios servidores. Arriba elija cada cuánto (de cada minuto a cada hora, o solo a mano). Lo borrado va a la papelera del otro lado; si un archivo cambia en los dos, se quedan los dos; y si fuera a borrar más de la mitad, no lo hace sola." },
+      { title: "Déjela en la barra", text: "Cierre la ventana: la caja verde sigue en la barra con la próxima sincronización, cada carpeta con su estado (sincronizar, abrir la carpeta o abrirla en Odoo) y un punto azul mientras sincroniza o rojo si algo falla. Le avisa al terminar si algo cambió y, con la casilla, se abre al iniciar sesión." },
+    ],
+  },
   cpp_cshbackup: {
     intro:
       "Una app nativa en C++ con FLTK, diseñada en el estudio, que baja a su equipo los respaldos de las instancias de Odoo de su panel de community.sh. Se queda en la barra de menús (en Windows, junto al reloj) y trabaja sola.",
@@ -802,6 +811,15 @@ const en: Record<string, DemoGuide> = {
       { title: "Capture", text: "Click the camera in the menu bar (on Windows, next to the clock) or use ⌃⌥⌘4 for an area, ⌃⌥⌘5 for a window and ⌃⌥⌘3 for the screen, from any app (on Windows, Ctrl+Alt+Shift+4, 5 and 3). On macOS it is the system capture: the space bar switches from area to window and Esc cancels. It is saved in Pictures › Capture & Prompt." },
       { title: "Mark it up and comment", text: "The capture opens to mark it up: pen, highlighter, arrow, line, rectangle, oval, text, step numbers, pixelate data (passwords, emails) and crop, in six colours and three widths, with undo and redo. With Shift, lines snap to 45°. “Preview” opens it with the macOS markup tools. Write what you want in the comment and press “Add to the PDF”." },
       { title: "PDF or prompt", text: "At the top, write the general prompt. “Export the PDF…” makes a cover with it and one page per capture with its comment; with “Editable comments”, they can be rewritten in Preview or Acrobat. “Copy the prompt” copies the text with the path of each image, ready to paste into Claude Code or another assistant. Close the window: the camera stays in the bar." },
+    ],
+  },
+  cpp_docsync: {
+    intro:
+      "A native app in C++ with FLTK, designed in the studio, that keeps folders on your computer and folders in Odoo's Documents (falcon_document) the same, both ways. It stays in the menu bar (on Windows, next to the clock) as a green box.",
+    steps: [
+      { title: "Connect Odoo", text: "With “Add folder…” and “Paste a link…”: in Odoo, open the folder, press “Sync with a Computer”, create the link and paste it; it only reaches that folder and can be revoked. Or with “Servers…”: the address, the database and an API key (in Odoo, your user › Preferences › Account Security › New API Key), kept in the Keychain; with it you choose any folder in Documents or create a new one." },
+      { title: "Choose the folders", text: "For each folder, the one on this computer, the one in Documents and the direction: both ways, upload only or download only. You can have several folders and several servers. Above, choose how often (from every minute to every hour, or only by hand). What is deleted goes to the trash of the other side; if a file changes on both, both stay; and if it were about to delete more than half, it does not do it on its own." },
+      { title: "Leave it in the bar", text: "Close the window: the green box stays in the bar with the next sync, each folder with its state (sync, open the folder or open it in Odoo) and a blue dot while syncing or a red one if something fails. It lets you know when it is done if something changed and, with the checkbox, it opens at login." },
     ],
   },
   cpp_cshbackup: {

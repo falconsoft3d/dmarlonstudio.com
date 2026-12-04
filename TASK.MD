@@ -133,6 +133,7 @@ Hechos
 151. Respaldos de community.sh: cada hora (y cada 2, 3, 4 h) y eliminar los respaldos tras N días (3 por defecto) | ✅ |
 152. Respaldos de community.sh: también servidores Ubuntu por SSH, con clave o contraseña (pg_dump), e historial de cada respaldo | ✅ |
 153. App en C++ (DMarlon Studio) que se minimiza en la barra como una cámara: captura la pantalla, la marca con herramientas como las de macOS, guarda la imagen y la mete en un PDF que se puede comentar como un prompt | ✅ |
+154. App en C++ (DMarlon Studio) en la barra como una caja verde que sincroniza carpetas del equipo con carpetas de falcon_document en los dos sentidos, con varias carpetas y servidores; una carpeta de Odoo genera un enlace para unirla | ✅ |
 
 Trabajando
 =========

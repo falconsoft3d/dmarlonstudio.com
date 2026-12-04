@@ -67,6 +67,7 @@ const demos = [
   'cpp_tower',
   'cpp_cshbackup',
   'cpp_capture',
+  'cpp_docsync',
   'domino',
 ];
 

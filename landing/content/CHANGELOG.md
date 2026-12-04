@@ -3,6 +3,10 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.157 — 2026-12-04
+
+- Nueva demo **Sincronizar Documentos (C++)**: mantiene iguales carpetas del equipo y carpetas de Documentos (falcon_document) de Odoo 19 o posterior, en los dos sentidos y con sus subcarpetas, con varias carpetas y varios servidores, cada una con su sentido (los dos, solo subir o solo bajar) y cada cuánto (de cada minuto a cada hora, o a mano). Se conecta con la API JSON-2 y una clave API (que va al Llavero) o con el enlace de una carpeta («Sincronizar con un equipo» en falcon_document 20.0.1.1.9), que solo llega a esa carpeta y se revoca. Lo borrado va a la papelera del otro lado, si un archivo cambia en los dos se quedan los dos y una sincronización automática no borra en masa. Vive en la barra de menús de macOS y junto al reloj de Windows como una caja verde dibujada en código (azul al sincronizar, roja si falla). Con su página de demo (cómo funciona y cómo se hizo), capturas en español e inglés, icono y manual.
+
 ## 1.0.156 — 2026-11-25
 
 - Nueva demo **Captura y prompt (C++)**: una cámara en la barra de menús de macOS (en Windows, junto al reloj) que captura un área, una ventana o la pantalla, también con ⌃⌥⌘4, ⌃⌥⌘5 y ⌃⌥⌘3 desde cualquier app (en Windows, Ctrl+Alt+Mayús), y la abre para marcarla con lápiz, resaltador, flecha, línea, rectángulo, óvalo, texto, números de paso, pixelado y recorte, con deshacer y rehacer. Cada captura lleva su comentario y va a un PDF con una portada para el prompt general y los comentarios como campos editables, o se copia como prompt con la ruta de cada imagen. El PDF se escribe a mano en C++ (las imágenes en PNG con su predictor y un AcroForm), sin bibliotecas. Con su página de demo (cómo funciona y cómo se hizo), capturas en español e inglés, icono y manual.

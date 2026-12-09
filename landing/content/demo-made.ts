@@ -2147,6 +2147,51 @@ me.lines.push_back(nl);
 B().measured(ch, it);
 `;
 
+const pbPdf = String.raw`// Dibujar una página: en macOS con el motor de PDF del sistema; si no, con el nuestro.
+inline bool pdf_render(Pdf& pdf, int page, double scale, Pic& out) {
+#ifdef __APPLE__
+  if (!pdf.encrypted && pdf_render_cg(pdf.raw, page, scale, out)) return true;
+#endif
+  return pdf_render_own(pdf, page, scale, out);   // Fl_Image_Surface + fl_* (Windows)
+}
+
+// El intérprete del contenido: cada operador cambia el estado o dibuja.
+if (op == "Tf" && m >= 2) {                 // la fuente y su tamaño
+  g.size = n(m - 1);
+  if (const PV* fr = pdf.get(res, "Font").get(st[m - 2].s)) g.font = *fr;
+} else if (op == "Td" && m >= 2) {          // a la línea siguiente
+  tlm = PdfM{1, 0, 0, 1, n(m - 2), n(m - 1)}.mul(tlm);
+  tm = tlm;
+} else if (op == "TJ" && m >= 1) {          // texto con ajustes de espacio
+  for (auto& x : st[m - 1].a) {
+    if (x.t == PV::STR) show(x.s);
+    else if (x.t == PV::NUM) tm = PdfM{1, 0, 0, 1, -x.n / 1000 * g.size * g.tz / 100, 0}.mul(tm);
+  }
+} else if (op == "re" && m >= 4) {          // un rectángulo (los fondos de las tablas)
+  double x = n(m - 4), y = n(m - 3), w = n(m - 2), h = n(m - 1);
+  sub.push_back({{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}, {x, y}});
+}
+
+// Cada carácter: su texto (por el ToUnicode de la fuente) y su ancho, y la pluma avanza.
+void show(const std::string& s) {
+  PdfFont& f = pdf.font(g.font);
+  std::vector<std::pair<std::string, double>> chars;
+  pdf.decode(f, s, chars);
+  for (auto& ch : chars) {
+    PdfM trm = PdfM{g.size * g.tz / 100, 0, 0, g.size, 0, g.ts}.mul(tm).mul(g.ctm);
+    out.text(trm, ch.first, f, ch.second / 1000, g.fill, g.size);   // dibujar o recoger el texto
+    double adv = ch.second / 1000 * g.size + g.tc + (ch.first == " " ? g.tw : 0);
+    tm = PdfM{1, 0, 0, 1, adv * g.tz / 100, 0}.mul(tm);
+  }
+}
+
+// Buscar: el texto de cada página con su sitio; lo encontrado se recuadra en el visor
+// (a y b: dónde empieza y acaba, en proporción a los caracteres).
+for (const PdfRun& r : pdf_runs(*pdf, p))
+  for (size_t at = fold(r.text).find(q); at != std::string::npos; at = fold(r.text).find(q, at + 1))
+    hits.push_back({p, r.x - x0 + r.w * a, h - (r.y - y0) - r.size * 0.95, r.w * (b - a), r.size * 1.25});
+`;
+
 const pbAi = String.raw`// La petición a Claude: Opus 5.5 en streaming, el respaldo del servidor si declina
 // («fallbacks») y la caché del prompt. La clave va en el archivo de órdenes de curl.
 return "{\"model\":" + jstr(model) + ",\"max_tokens\":64000,\"stream\":true,\"output_config\":{\"effort\":\"medium\"},"
@@ -3424,6 +3469,11 @@ const es: Record<string, DemoMade> = {
         title: "13. Las imágenes",
         text: "Abrir documento también abre fotos y planos en su pestaña, con un visor propio (zoom hacia el ratón, desplazarse y elegir un rectángulo) y la cinta de Documentos con los botones de la imagen. Se leen con las clases de imagen de FLTK, poniendo derechas las fotos según el EXIF; girar, voltear, recortar y cambiar el tamaño son unas pocas líneas sobre los píxeles, y el JPEG se escribe con un codificador propio de línea base (DCT, tablas del estándar y Huffman). Cada partida guarda sus fotos, en SQLite y en el registro ~G del BC3, y las enseña en miniatura en la pestaña Imágenes.",
         code: { file: "Form1.cpp", text: pbImage },
+      },
+      {
+        title: "14. Los PDF",
+        text: "Abrir documento también abre PDF en su pestaña, con las páginas una debajo de otra. El archivo se lee sin librerías: sus objetos (también los de los flujos de objetos), los filtros Flate, LZW y ASCII85 con sus predictores, el árbol de páginas y las fuentes con su ToUnicode. En macOS las páginas se dibujan con el motor de PDF del sistema (CoreGraphics); en Windows, con un intérprete propio del contenido que pinta caminos, textos e imágenes con FLTK. El mismo intérprete saca el texto con su sitio, para buscar sin tildes y recuadrar lo encontrado, y para copiar la página. Un PDF va a la partida como sus fotos, en el registro ~F del BC3.",
+        code: { file: "Form1.cpp", text: pbPdf },
       },
     ],
   },
@@ -4746,6 +4796,11 @@ const en: Record<string, DemoMade> = {
         title: "13. The images",
         text: "Open document also opens photos and drawings in their tab, with a viewer of its own (zoom towards the pointer, scrolling and selecting a rectangle) and the Documents ribbon showing the image buttons. They are read with FLTK's image classes, with photos turned upright from their EXIF; rotating, flipping, cropping and resizing are a few lines over the pixels, and JPEG is written by a baseline encoder of its own (DCT, the standard tables and Huffman). Each item keeps its pictures, in SQLite and in the BC3 ~G record, and shows them as thumbnails on the Pictures tab.",
         code: { file: "Form1.cpp", text: pbImage },
+      },
+      {
+        title: "14. PDFs",
+        text: "Open document also opens PDFs in their tab, with the pages one below the other. The file is read without libraries: its objects (also those inside object streams), the Flate, LZW and ASCII85 filters with their predictors, the page tree and the fonts with their ToUnicode. On macOS the pages are drawn by the system's PDF engine (CoreGraphics); on Windows, by our own content interpreter, which paints paths, text and images with FLTK. The same interpreter extracts the text with its position, to search ignoring accents and box the matches, and to copy the page. A PDF goes to the item like its photos, in the ~F record of the BC3.",
+        code: { file: "Form1.cpp", text: pbPdf },
       },
     ],
   },

@@ -56,6 +56,9 @@ const _budgetIncludes = r'''#include <algorithm>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
+#ifdef __APPLE__
+#include <CoreGraphics/CoreGraphics.h>
+#endif
 ''';
 
 const _budgetCode = r'''
@@ -2507,6 +2510,16 @@ inline bool parse_bc3(const std::string& raw, Budget& b, std::string& err) {
       if (!code.empty())
         for (auto& g : split(at(2), '\\'))
           if (!trim(g).empty()) b.add(code).pics.push_back(trim(g));
+    } else if (tp == "F") {   // ~F|concepto|tipo\archivo1;archivo2\descripción\…|: los documentos (los PDF)
+      std::string code = first_sub(trim(at(1)));
+      std::vector<std::string> f = split(at(2), '\\');
+      if (!code.empty())
+        for (size_t k = 1; k < f.size(); k += 3)
+          for (auto& g : split(f[k], ';'))
+            if (!trim(g).empty()) {
+              auto& pics = b.add(code).pics;
+              if (std::find(pics.begin(), pics.end(), trim(g)) == pics.end()) pics.push_back(trim(g));
+            }
     } else if (tp == "T") {
       std::string code = first_sub(trim(at(1)));
       if (!code.empty()) {
@@ -2746,11 +2759,15 @@ inline std::string to_bc3(const Budget& b) {
       o += "|\r\n";
     }
     if (!trim(x->text).empty()) o += "~T|" + field(code) + "|" + field(x->text, true) + "|\r\n";
-    if (!x->pics.empty()) {
-      o += "~G|" + field(code) + "|";
-      for (auto& g : x->pics) o += field(g) + "\\";
-      o += "|\r\n";
+    // las imágenes en ~G; los demás archivos (los PDF), en ~F con el tipo 0 («otros»)
+    std::string gs, fs;
+    for (auto& g : x->pics) {
+      std::string e = upper(ext_of(g));
+      bool img = e == "PNG" || e == "JPG" || e == "JPEG" || e == "BMP" || e == "GIF";
+      (img ? gs : fs) += field(g) + (img ? "\\" : ";");
     }
+    if (!gs.empty()) o += "~G|" + field(code) + "|" + gs + "|\r\n";
+    if (!fs.empty()) o += "~F|" + field(code) + "|0\\" + fs.substr(0, fs.size() - 1) + "\\\\|\r\n";
     std::string xs;
     double mg = code == b.root ? b.margin : x->margin;
     if (mg >= 0) xs += "MARGEN\\" + plain(mg, 4) + "\\";
@@ -6567,6 +6584,1227 @@ inline int img_convert(const std::string& spec) {
   std::printf("%s %d x %d d%d -> %s %s\n", in.c_str(), p.w, p.h, p.d, out.c_str(), ok ? "ok" : "error");
   return ok ? 0 : 1;
 }
+// ---- PDF: leer el archivo (objetos, también los de los flujos de objetos de PDF 1.5),
+// sus páginas, las fuentes (ToUnicode, anchos) y el contenido de cada página, para
+// sacar su texto y dibujarla. Sin librerías.
+
+// Un valor de PDF: número, nombre, cadena, lista, diccionario, referencia u operador.
+struct PV {
+  enum T { NUL, NUM, BOOL, NAME, STR, ARR, DICT, REF, OP } t = NUL;
+  double n = 0;
+  std::string s;   // nombre (sin «/»), cadena (sus bytes) u operador
+  std::vector<PV> a;
+  std::map<std::string, PV> d;
+  int ref = 0;
+  const PV* get(const std::string& k) const {
+    auto it = d.find(k);
+    return it == d.end() ? nullptr : &it->second;
+  }
+  bool is(T x) const { return t == x; }
+};
+struct PdfLex {
+  const std::string& s;
+  size_t i;
+  PdfLex(const std::string& src, size_t at = 0) : s(src), i(at) {}
+  static bool white(char c) { return c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == '\f' || c == 0; }
+  static bool delim(char c) { return c == '(' || c == ')' || c == '<' || c == '>' || c == '[' || c == ']' || c == '{' || c == '}' || c == '/' || c == '%'; }
+  void ws() {
+    while (i < s.size()) {
+      if (white(s[i])) i++;
+      else if (s[i] == '%') { while (i < s.size() && s[i] != '\n' && s[i] != '\r') i++; }
+      else break;
+    }
+  }
+  bool eof() { ws(); return i >= s.size(); }
+  std::string word() {
+    size_t a = i;
+    while (i < s.size() && !white(s[i]) && !delim(s[i])) i++;
+    return s.substr(a, i - a);
+  }
+  // Un valor; con refs, «12 0 R» es una referencia (en el contenido de las páginas no hay).
+  PV value(bool refs = true) {
+    ws();
+    PV v;
+    if (i >= s.size()) return v;
+    char c = s[i];
+    if (c == '/') {
+      i++;
+      std::string w = word(), o;
+      for (size_t k = 0; k < w.size(); k++) {
+        if (w[k] == '#' && k + 2 < w.size()) { o += (char)std::strtol(w.substr(k + 1, 2).c_str(), nullptr, 16); k += 2; }
+        else o += w[k];
+      }
+      v.t = PV::NAME;
+      v.s = o;
+      return v;
+    }
+    if (c == '(') {
+      i++;
+      int depth = 1;
+      std::string o;
+      while (i < s.size()) {
+        char ch = s[i++];
+        if (ch == '\\' && i < s.size()) {
+          char e = s[i++];
+          switch (e) {
+            case 'n': o += '\n'; break;
+            case 'r': o += '\r'; break;
+            case 't': o += '\t'; break;
+            case 'b': o += '\b'; break;
+            case 'f': o += '\f'; break;
+            case '\r': if (i < s.size() && s[i] == '\n') i++; break;
+            case '\n': break;
+            default:
+              if (e >= '0' && e <= '7') {
+                int val = e - '0';
+                for (int k = 0; k < 2 && i < s.size() && s[i] >= '0' && s[i] <= '7'; k++) val = val * 8 + (s[i++] - '0');
+                o += (char)val;
+              } else o += e;
+          }
+          continue;
+        }
+        if (ch == '(') depth++;
+        if (ch == ')' && --depth == 0) break;
+        o += ch;
+      }
+      v.t = PV::STR;
+      v.s = o;
+      return v;
+    }
+    if (c == '<' && i + 1 < s.size() && s[i + 1] == '<') {
+      i += 2;
+      v.t = PV::DICT;
+      while (true) {
+        ws();
+        if (i >= s.size()) break;
+        if (s[i] == '>' && i + 1 < s.size() && s[i + 1] == '>') { i += 2; break; }
+        PV k = value(refs);
+        if (k.t != PV::NAME) { if (k.t == PV::NUL) break; continue; }
+        v.d[k.s] = value(refs);
+      }
+      return v;
+    }
+    if (c == '<') {
+      i++;
+      std::string h;
+      while (i < s.size() && s[i] != '>') {
+        if (std::isxdigit((unsigned char)s[i])) h += s[i];
+        i++;
+      }
+      i++;
+      if (h.size() % 2) h += '0';
+      v.t = PV::STR;
+      for (size_t k = 0; k < h.size(); k += 2) v.s += (char)std::strtol(h.substr(k, 2).c_str(), nullptr, 16);
+      return v;
+    }
+    if (c == '[') {
+      i++;
+      v.t = PV::ARR;
+      while (true) {
+        ws();
+        if (i >= s.size()) break;
+        if (s[i] == ']') { i++; break; }
+        size_t before = i;
+        v.a.push_back(value(refs));
+        if (i == before) i++;
+      }
+      return v;
+    }
+    if (c == ']' || c == '>' || c == ')' || c == '{' || c == '}') {
+      i++;
+      v.t = PV::OP;
+      v.s = std::string(1, c);
+      return v;
+    }
+    std::string w = word();
+    if (w.empty()) { i++; return v; }
+    char* e = nullptr;
+    double num = std::strtod(w.c_str(), &e);
+    if (e && *e == 0 && (std::isdigit((unsigned char)w[0]) || w[0] == '-' || w[0] == '+' || w[0] == '.')) {
+      v.t = PV::NUM;
+      v.n = num;
+      if (refs) {   // «n g R»
+        size_t keep = i;
+        ws();
+        std::string g = word();
+        ws();
+        if (!g.empty() && std::isdigit((unsigned char)g[0]) && i < s.size() && s[i] == 'R' && (i + 1 >= s.size() || white(s[i + 1]) || delim(s[i + 1]))) {
+          i++;
+          v.t = PV::REF;
+          v.ref = (int)num;
+          return v;
+        }
+        i = keep;
+      }
+      return v;
+    }
+    if (w == "true" || w == "false") { v.t = PV::BOOL; v.n = w == "true"; return v; }
+    if (w == "null") return v;
+    v.t = PV::OP;
+    v.s = w;
+    return v;
+  }
+};
+// zlib (FlateDecode): 2 bytes de cabecera y deflate; si se corta, lo que haya salido.
+inline std::string pdf_inflate(const std::string& z) {
+  if (z.size() < 3) return "";
+  size_t at = ((unsigned char)z[0] & 0x0F) == 8 ? 2 : 0;
+  Inflate f((const unsigned char*)z.data() + at, z.size() - at);
+  f.run();
+  return f.out;
+}
+// ASCII85Decode: 5 caracteres por 4 bytes, «z» por cuatro ceros, hasta «~>».
+inline std::string a85_decode(const std::string& in) {
+  std::string out;
+  unsigned long long v = 0;
+  int n = 0;
+  for (size_t k = 0; k < in.size(); k++) {
+    char c = in[k];
+    if (c == '~') break;
+    if (c == 'z' && n == 0) { out.append(4, '\0'); continue; }
+    if (c < '!' || c > 'u') continue;
+    v = v * 85 + (unsigned)(c - '!');
+    if (++n == 5) {
+      for (int b = 3; b >= 0; b--) out += (char)((v >> (8 * b)) & 0xFF);
+      v = 0;
+      n = 0;
+    }
+  }
+  if (n > 1) {
+    for (int k = n; k < 5; k++) v = v * 85 + 84;
+    for (int b = 3; b >= 5 - n; b--) out += (char)((v >> (8 * b)) & 0xFF);
+  }
+  return out;
+}
+// LZWDecode (los PDF antiguos): códigos de 9 a 12 bits, con EarlyChange.
+inline std::string lzw_decode(const std::string& in, int early = 1) {
+  std::string out, prev;
+  std::vector<std::string> dict;
+  auto reset = [&]() {
+    dict.clear();
+    for (int k = 0; k < 256; k++) dict.push_back(std::string(1, (char)k));
+    dict.push_back("");
+    dict.push_back("");
+  };
+  reset();
+  int bits = 9;
+  unsigned long buf = 0;
+  int nb = 0;
+  for (size_t k = 0; k < in.size(); k++) {
+    buf = (buf << 8) | (unsigned char)in[k];
+    nb += 8;
+    while (nb >= bits) {
+      unsigned code = (unsigned)((buf >> (nb - bits)) & ((1u << bits) - 1));
+      nb -= bits;
+      if (code == 256) { reset(); bits = 9; prev.clear(); continue; }
+      if (code == 257) return out;
+      std::string e;
+      if (code < dict.size()) e = dict[code];
+      else if (code == dict.size() && !prev.empty()) e = prev + prev[0];
+      else return out;
+      out += e;
+      if (!prev.empty() && dict.size() < 4096) dict.push_back(prev + e[0]);
+      prev = e;
+      if (dict.size() + (size_t)early >= (1u << bits) && bits < 12) bits++;
+    }
+  }
+  return out;
+}
+// Los predictores PNG de FlateDecode (/DecodeParms << /Predictor 12 /Columns n >>).
+inline std::string png_unpredict(const std::string& d, int columns, int colors, int bpc) {
+  int bpp = std::max(1, colors * bpc / 8);
+  size_t row = (size_t)((columns * colors * bpc + 7) / 8);
+  std::string out, prev(row, '\0');
+  for (size_t at = 0; at + 1 + row <= d.size() + 0 && at < d.size(); at += row + 1) {
+    int ft = (unsigned char)d[at];
+    std::string cur = d.substr(at + 1, row);
+    cur.resize(row, '\0');
+    for (size_t x = 0; x < row; x++) {
+      int a = x >= (size_t)bpp ? (unsigned char)cur[x - (size_t)bpp] : 0, b = (unsigned char)prev[x], c = x >= (size_t)bpp ? (unsigned char)prev[x - (size_t)bpp] : 0;
+      int v = (unsigned char)cur[x];
+      if (ft == 1) v += a;
+      else if (ft == 2) v += b;
+      else if (ft == 3) v += (a + b) / 2;
+      else if (ft == 4) {
+        int p = a + b - c, pa = std::abs(p - a), pb = std::abs(p - b), pc = std::abs(p - c);
+        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      cur[x] = (char)v;
+    }
+    out += cur;
+    prev = cur;
+  }
+  return out;
+}
+
+// Un texto de la página con su sitio (en puntos, origen abajo a la izquierda).
+struct PdfRun {
+  double x = 0, y = 0, w = 0, size = 0;
+  std::string text;
+};
+struct PdfFont {
+  bool two = false;                          // códigos de 2 bytes (Type0)
+  std::map<unsigned, std::string> uni;       // ToUnicode o Differences
+  std::map<unsigned, double> widths;         // en milésimas
+  double dw = 1000, missing = 0;
+  bool has_widths = false, bold = false, italic = false, serif = false, mono = false;
+};
+
+class Pdf {
+public:
+  std::string raw;
+  std::map<int, size_t> at;                  // objeto → dónde empieza su valor
+  std::map<int, std::pair<int, int>> in_stm; // objeto → (flujo de objetos, índice)
+  std::map<int, PV> cache;
+  std::map<int, std::string> stm_text;       // los flujos de objetos ya descomprimidos
+  std::vector<int> pages;
+  bool encrypted = false;
+  std::map<int, PdfFont> fonts;
+
+  bool load(const std::string& data, std::string& err) {
+    raw = data;
+    if (raw.compare(0, 5, "%PDF-") != 0 && raw.find("%PDF-") > 1024) { err = tx::ERR_PDF; return false; }
+    // Todos los «n g obj» del archivo (los de después mandan: son las actualizaciones).
+    for (size_t p = 0; (p = raw.find("obj", p)) != std::string::npos; p += 3) {
+      if (p + 3 < raw.size() && !PdfLex::white(raw[p + 3]) && !PdfLex::delim(raw[p + 3])) continue;
+      size_t k = p;
+      while (k > 0 && PdfLex::white(raw[k - 1])) k--;
+      size_t g1 = k;
+      while (k > 0 && std::isdigit((unsigned char)raw[k - 1])) k--;
+      if (k == g1) continue;
+      while (k > 0 && PdfLex::white(raw[k - 1])) k--;
+      size_t n1 = k;
+      while (k > 0 && std::isdigit((unsigned char)raw[k - 1])) k--;
+      if (k == n1 || n1 - k > 9) continue;
+      if (k > 0 && !PdfLex::white(raw[k - 1]) && !PdfLex::delim(raw[k - 1])) continue;
+      at[std::atoi(raw.substr(k, n1 - k).c_str())] = p + 3;
+    }
+    // Los objetos dentro de los flujos de objetos (PDF 1.5).
+    std::vector<int> nums;
+    for (auto& kv : at) nums.push_back(kv.first);
+    for (int n : nums) {
+      PV o = obj(n);
+      const PV* ty = o.get("Type");
+      if (ty && ty->s == "ObjStm") {
+        std::string d = stream(n);
+        int cnt = (int)num(o.get("N")), first = (int)num(o.get("First"));
+        PdfLex lx(d);
+        for (int k = 0; k < cnt; k++) {
+          PV a = lx.value(false), b = lx.value(false);
+          int on = (int)a.n;
+          if (!at.count(on) && !in_stm.count(on)) in_stm[on] = {n, k};
+          (void)b;
+        }
+        stm_text[n] = d;
+        (void)first;
+      }
+      if (ty && ty->s == "XRef" && o.get("Encrypt")) encrypted = true;
+    }
+    if (raw.find("/Encrypt") != std::string::npos) {
+      size_t t = raw.rfind("trailer");
+      if (t != std::string::npos && raw.find("/Encrypt", t) != std::string::npos) encrypted = true;
+    }
+    // Las páginas, por el árbol desde el catálogo; si no, todas las /Page en orden.
+    int root = 0;
+    for (auto& kv : at) {
+      PV o = obj(kv.first);
+      const PV* ty = o.get("Type");
+      if (ty && ty->s == "Catalog") root = kv.first;
+    }
+    if (!root)
+      for (auto& kv : in_stm) {
+        PV o = obj(kv.first);
+        const PV* ty = o.get("Type");
+        if (ty && ty->s == "Catalog") root = kv.first;
+      }
+    std::set<int> seen;
+    if (root) {
+      PV c = obj(root);
+      if (const PV* p = c.get("Pages")) walk(*p, seen, 0);
+    }
+    if (pages.empty()) {
+      std::vector<std::pair<size_t, int>> found;
+      for (auto& kv : at) {
+        PV o = obj(kv.first);
+        const PV* ty = o.get("Type");
+        if (ty && ty->s == "Page") found.push_back({kv.second, kv.first});
+      }
+      std::sort(found.begin(), found.end());
+      for (auto& f : found) pages.push_back(f.second);
+    }
+    if (pages.empty()) { err = encrypted ? tx::ERR_PDF_LOCKED : tx::ERR_PDF; return false; }
+    return true;
+  }
+  void walk(const PV& node, std::set<int>& seen, int depth) {
+    if (depth > 40 || node.t != PV::REF || seen.count(node.ref)) return;
+    seen.insert(node.ref);
+    PV o = obj(node.ref);
+    const PV* ty = o.get("Type");
+    if (const PV* kids = o.get("Kids")) {
+      for (auto& k : kids->a) walk(k, seen, depth + 1);
+    } else if (!ty || ty->s == "Page") {
+      pages.push_back(node.ref);
+    }
+  }
+  static double num(const PV* v, double def = 0) { return v && (v->t == PV::NUM) ? v->n : def; }
+  // Un objeto por su número (sin su flujo).
+  PV obj(int n) {
+    auto c = cache.find(n);
+    if (c != cache.end()) return c->second;
+    PV v;
+    auto it = at.find(n);
+    if (it != at.end()) {
+      PdfLex lx(raw, it->second);
+      v = lx.value();
+    } else {
+      auto s = in_stm.find(n);
+      if (s != in_stm.end()) {
+        auto t = stm_text.find(s->second.first);
+        if (t != stm_text.end()) {
+          PV so = obj(s->second.first);
+          int cnt = (int)num(so.get("N")), first = (int)num(so.get("First"));
+          PdfLex lx(t->second);
+          for (int k = 0; k < cnt; k++) {
+            PV a = lx.value(false), b = lx.value(false);
+            if (k == s->second.second) {
+              PdfLex vx(t->second, (size_t)first + (size_t)b.n);
+              v = vx.value();
+              break;
+            }
+            (void)a;
+          }
+        }
+      }
+    }
+    if (cache.size() < 20000) cache[n] = v;
+    return v;
+  }
+  PV deref(const PV& v, int depth = 0) {
+    if (v.t != PV::REF || depth > 20) return v;
+    return deref(obj(v.ref), depth + 1);
+  }
+  PV get(const PV& d, const std::string& k) {
+    const PV* v = d.get(k);
+    return v ? deref(*v) : PV();
+  }
+  // Los bytes de un flujo, sin decodificar.
+  std::string stream_raw(int n) {
+    auto it = at.find(n);
+    if (it == at.end()) return "";
+    PdfLex lx(raw, it->second);
+    PV d = lx.value();
+    lx.ws();
+    if (raw.compare(lx.i, 6, "stream") != 0) return "";
+    size_t p = lx.i + 6;
+    if (p < raw.size() && raw[p] == '\r') p++;
+    if (p < raw.size() && raw[p] == '\n') p++;
+    PV len = get(d, "Length");
+    size_t L = len.t == PV::NUM ? (size_t)len.n : std::string::npos;
+    if (L == std::string::npos || p + L > raw.size() || raw.compare(p + L, 20, "") == 0) {
+      size_t e = raw.find("endstream", p);
+      L = e == std::string::npos ? raw.size() - p : e - p;
+    } else {
+      // si la longitud no cuadra con «endstream», mejor buscarlo
+      size_t e = p + L;
+      while (e < raw.size() && PdfLex::white(raw[e])) e++;
+      if (raw.compare(e, 9, "endstream") != 0) {
+        size_t f = raw.find("endstream", p);
+        if (f != std::string::npos) L = f - p;
+      }
+    }
+    return raw.substr(p, L);
+  }
+  // Decodificado (FlateDecode con su predictor y ASCIIHex); el JPEG (DCTDecode) se queda como está.
+  std::string stream(int n, PV* dict = nullptr) {
+    PV d = obj(n);
+    if (dict) *dict = d;
+    std::string s = stream_raw(n);
+    PV f = get(d, "Filter"), parms = get(d, "DecodeParms");
+    std::vector<PV> fl = f.t == PV::ARR ? f.a : std::vector<PV>{f};
+    for (size_t k = 0; k < fl.size(); k++) {
+      PV fk = deref(fl[k]);
+      if (fk.t != PV::NAME) continue;
+      PV pk = parms.t == PV::ARR ? (k < parms.a.size() ? deref(parms.a[k]) : PV()) : parms;
+      if (fk.s == "ASCII85Decode" || fk.s == "A85") { s = a85_decode(s); continue; }
+      if (fk.s == "FlateDecode" || fk.s == "Fl" || fk.s == "LZWDecode" || fk.s == "LZW") {
+        s = fk.s[0] == 'F' ? pdf_inflate(s) : lzw_decode(s, (int)num(pk.get("EarlyChange"), 1));
+        int pred = (int)num(pk.get("Predictor"), 1);
+        if (pred >= 10) s = png_unpredict(s, (int)num(pk.get("Columns"), 1), (int)num(pk.get("Colors"), 1), (int)num(pk.get("BitsPerComponent"), 8));
+      } else if (fk.s == "ASCIIHexDecode" || fk.s == "AHx") {
+        PdfLex lx(s);
+        std::string h = "<" + s + ">";
+        PdfLex hx(h);
+        s = hx.value().s;
+      } else break;   // DCTDecode y otros: tal cual
+    }
+    return s;
+  }
+  int page_count() const { return (int)pages.size(); }
+  // Un atributo de la página, también heredado de sus padres (MediaBox, Resources, Rotate).
+  PV inherited(int page, const std::string& k) {
+    PV o = obj(pages[(size_t)page]);
+    for (int depth = 0; depth < 30; depth++) {
+      if (const PV* v = o.get(k)) return deref(*v);
+      const PV* p = o.get("Parent");
+      if (!p || p->t != PV::REF) break;
+      o = obj(p->ref);
+    }
+    return PV();
+  }
+  // El tamaño de la página en puntos (CropBox o MediaBox) y su giro.
+  void page_box(int page, double& x0, double& y0, double& w, double& h, int& rot) {
+    PV b = inherited(page, "CropBox");
+    if (b.t != PV::ARR || b.a.size() < 4) b = inherited(page, "MediaBox");
+    x0 = 0; y0 = 0; w = 595; h = 842;
+    if (b.t == PV::ARR && b.a.size() >= 4) {
+      double a[4];
+      for (int k = 0; k < 4; k++) a[k] = deref(b.a[(size_t)k]).n;
+      x0 = std::min(a[0], a[2]); y0 = std::min(a[1], a[3]);
+      w = std::fabs(a[2] - a[0]); h = std::fabs(a[3] - a[1]);
+      if (w < 1) w = 595;
+      if (h < 1) h = 842;
+    }
+    PV r = inherited(page, "Rotate");
+    rot = ((int)r.n % 360 + 360) % 360;
+  }
+  // El contenido de la página (uno o varios flujos, seguidos).
+  std::string contents(int page) {
+    PV o = obj(pages[(size_t)page]);
+    const PV* c = o.get("Contents");
+    if (!c) return "";
+    std::string s;
+    if (c->t == PV::REF) {
+      PV cv = obj(c->ref);
+      if (cv.t == PV::ARR) {
+        for (auto& x : cv.a)
+          if (x.t == PV::REF) s += stream(x.ref) + "\n";
+      } else s = stream(c->ref);
+    } else if (c->t == PV::ARR) {
+      for (auto& x : c->a)
+        if (x.t == PV::REF) s += stream(x.ref) + "\n";
+    }
+    return s;
+  }
+  // Una fuente: cómo pasar sus códigos a texto y sus anchos.
+  PdfFont& font(const PV& ref) {
+    int key = ref.t == PV::REF ? ref.ref : -1 - (int)fonts.size();
+    auto it = fonts.find(key);
+    if (it != fonts.end()) return it->second;
+    PdfFont& f = fonts[key];
+    PV d = deref(ref);
+    std::string sub = get(d, "Subtype").s, base = get(d, "BaseFont").s;
+    std::string ub = upper(base);
+    f.bold = ub.find("BOLD") != std::string::npos || ub.find("BLACK") != std::string::npos || ub.find("HEAVY") != std::string::npos;
+    f.italic = ub.find("ITALIC") != std::string::npos || ub.find("OBLIQUE") != std::string::npos;
+    f.serif = ub.find("TIMES") != std::string::npos || ub.find("SERIF") != std::string::npos || ub.find("GEORGIA") != std::string::npos || ub.find("GARAMOND") != std::string::npos ||
+              ub.find("CAMBRIA") != std::string::npos;
+    if (ub.find("SANS") != std::string::npos) f.serif = false;
+    f.mono = ub.find("COURIER") != std::string::npos || ub.find("MONO") != std::string::npos || ub.find("CONSOL") != std::string::npos;
+    if (sub == "Type0") {
+      f.two = true;
+      PV desc = get(d, "DescendantFonts");
+      PV df = desc.t == PV::ARR && !desc.a.empty() ? deref(desc.a[0]) : PV();
+      f.dw = num(df.get("DW"), 1000);
+      PV w = get(df, "W");
+      for (size_t k = 0; k + 1 < w.a.size();) {
+        unsigned c0 = (unsigned)deref(w.a[k]).n;
+        PV nx = deref(w.a[k + 1]);
+        if (nx.t == PV::ARR) {
+          for (size_t j = 0; j < nx.a.size(); j++) f.widths[c0 + (unsigned)j] = deref(nx.a[j]).n;
+          k += 2;
+        } else if (k + 2 < w.a.size()) {
+          unsigned c1 = (unsigned)nx.n;
+          double wv = deref(w.a[k + 2]).n;
+          for (unsigned c = c0; c <= c1 && c - c0 < 70000; c++) f.widths[c] = wv;
+          k += 3;
+        } else break;
+      }
+      f.has_widths = true;
+      font_desc(get(df, "FontDescriptor"), f);
+    } else {
+      int fc = (int)num(get(d, "FirstChar").t == PV::NUM ? d.get("FirstChar") : nullptr, 0);
+      PV w = get(d, "Widths");
+      for (size_t k = 0; k < w.a.size(); k++) f.widths[(unsigned)(fc + (int)k)] = deref(w.a[k]).n;
+      f.has_widths = !w.a.empty();
+      PV fd = get(d, "FontDescriptor");
+      f.missing = num(fd.get("MissingWidth"), 0);
+      font_desc(fd, f);
+      // las Differences del /Encoding: nombres de glifos
+      PV enc = get(d, "Encoding");
+      if (enc.t == PV::DICT) {
+        PV diff = get(enc, "Differences");
+        unsigned code = 0;
+        for (auto& x0 : diff.a) {
+          PV x = deref(x0);
+          if (x.t == PV::NUM) code = (unsigned)x.n;
+          else if (x.t == PV::NAME) {
+            std::string u = glyph_unicode(x.s);
+            if (!u.empty()) f.uni[code] = u;
+            code++;
+          }
+        }
+      }
+    }
+    // ToUnicode: lo que manda para sacar el texto
+    if (const PV* tu = d.get("ToUnicode"))
+      if (tu->t == PV::REF) parse_cmap(stream(tu->ref), f);
+    return f;
+  }
+  // Lo que dice el descriptor de la fuente: su nombre, su peso y sus marcas.
+  void font_desc(const PV& fd, PdfFont& f) {
+    std::string un = upper(get(fd, "FontName").s);
+    if (un.find("BOLD") != std::string::npos || un.find("BLACK") != std::string::npos) f.bold = true;
+    if (un.find("ITALIC") != std::string::npos || un.find("OBLIQUE") != std::string::npos) f.italic = true;
+    if (num(fd.get("FontWeight")) >= 600) f.bold = true;
+    if (const PV* fl = fd.get("Flags")) {
+      int flags = (int)fl->n;
+      if (flags & 1) f.mono = true;
+      if ((flags & 2) && un.find("SANS") == std::string::npos) f.serif = true;
+      if (flags & 64) f.italic = true;
+      if (flags & (1 << 18)) f.bold = true;
+    }
+  }
+  static std::string utf8_of(unsigned cp) {
+    std::string o;
+    if (cp < 0x80) o += (char)cp;
+    else if (cp < 0x800) { o += (char)(0xC0 | (cp >> 6)); o += (char)(0x80 | (cp & 0x3F)); }
+    else if (cp < 0x10000) { o += (char)(0xE0 | (cp >> 12)); o += (char)(0x80 | ((cp >> 6) & 0x3F)); o += (char)(0x80 | (cp & 0x3F)); }
+    else { o += (char)(0xF0 | (cp >> 18)); o += (char)(0x80 | ((cp >> 12) & 0x3F)); o += (char)(0x80 | ((cp >> 6) & 0x3F)); o += (char)(0x80 | (cp & 0x3F)); }
+    return o;
+  }
+  // UTF-16BE (lo que trae un ToUnicode) a UTF-8.
+  static std::string utf16be(const std::string& b) {
+    std::string o;
+    for (size_t k = 0; k + 1 < b.size(); k += 2) {
+      unsigned u = ((unsigned char)b[k] << 8) | (unsigned char)b[k + 1];
+      if (u >= 0xD800 && u < 0xDC00 && k + 3 < b.size()) {
+        unsigned l = ((unsigned char)b[k + 2] << 8) | (unsigned char)b[k + 3];
+        u = 0x10000 + ((u - 0xD800) << 10) + (l - 0xDC00);
+        k += 2;
+      }
+      o += utf8_of(u);
+    }
+    return o;
+  }
+  static unsigned code_of(const std::string& b) {
+    unsigned v = 0;
+    for (unsigned char ch : b) v = (v << 8) | ch;
+    return v;
+  }
+  static void parse_cmap(const std::string& s, PdfFont& f) {
+    PdfLex lx(s);
+    std::vector<PV> st;
+    while (!lx.eof()) {
+      size_t before = lx.i;
+      PV v = lx.value(false);
+      if (lx.i == before) lx.i++;
+      if (v.t == PV::OP && v.s == "endbfchar") {
+        for (size_t k = 0; k + 1 < st.size(); k += 2)
+          if (st[k].t == PV::STR && st[k + 1].t == PV::STR) {
+            f.uni[code_of(st[k].s)] = utf16be(st[k + 1].s);
+            if (st[k].s.size() == 2) f.two = true;
+          }
+        st.clear();
+      } else if (v.t == PV::OP && v.s == "endbfrange") {
+        for (size_t k = 0; k + 2 < st.size(); k += 3) {
+          if (st[k].t != PV::STR || st[k + 1].t != PV::STR) continue;
+          unsigned a = code_of(st[k].s), b = code_of(st[k + 1].s);
+          if (st[k].s.size() == 2) f.two = true;
+          if (b < a || b - a > 65535) continue;
+          if (st[k + 2].t == PV::ARR) {
+            for (unsigned c = a; c <= b && c - a < st[k + 2].a.size(); c++) f.uni[c] = utf16be(st[k + 2].a[c - a].s);
+          } else if (st[k + 2].t == PV::STR) {
+            std::string dst = st[k + 2].s;
+            for (unsigned c = a; c <= b; c++) {
+              f.uni[c] = utf16be(dst);
+              if (!dst.empty()) dst.back() = (char)((unsigned char)dst.back() + 1);
+            }
+          }
+        }
+        st.clear();
+      } else if (v.t == PV::OP && (v.s == "beginbfchar" || v.s == "beginbfrange")) {
+        st.clear();
+      } else if (v.t == PV::STR || v.t == PV::ARR) {
+        st.push_back(v);
+      }
+    }
+  }
+  // Los nombres de glifos más comunes (Differences) a su carácter.
+  static std::string glyph_unicode(const std::string& n) {
+    if (n.size() == 1 && std::isalpha((unsigned char)n[0])) return n;
+    static const std::map<std::string, unsigned> m = {
+        {"space", 32}, {"exclam", 33}, {"quotedbl", 34}, {"numbersign", 35}, {"dollar", 36}, {"percent", 37}, {"ampersand", 38}, {"quotesingle", 39},
+        {"parenleft", 40}, {"parenright", 41}, {"asterisk", 42}, {"plus", 43}, {"comma", 44}, {"hyphen", 45}, {"period", 46}, {"slash", 47},
+        {"zero", 48}, {"one", 49}, {"two", 50}, {"three", 51}, {"four", 52}, {"five", 53}, {"six", 54}, {"seven", 55}, {"eight", 56}, {"nine", 57},
+        {"colon", 58}, {"semicolon", 59}, {"less", 60}, {"equal", 61}, {"greater", 62}, {"question", 63}, {"at", 64}, {"bracketleft", 91},
+        {"backslash", 92}, {"bracketright", 93}, {"underscore", 95}, {"quoteleft", 0x2018}, {"quoteright", 0x2019}, {"quotedblleft", 0x201C},
+        {"quotedblright", 0x201D}, {"endash", 0x2013}, {"emdash", 0x2014}, {"bullet", 0x2022}, {"ellipsis", 0x2026}, {"Euro", 0x20AC},
+        {"aacute", 0xE1}, {"eacute", 0xE9}, {"iacute", 0xED}, {"oacute", 0xF3}, {"uacute", 0xFA}, {"ntilde", 0xF1}, {"Aacute", 0xC1},
+        {"Eacute", 0xC9}, {"Iacute", 0xCD}, {"Oacute", 0xD3}, {"Uacute", 0xDA}, {"Ntilde", 0xD1}, {"udieresis", 0xFC}, {"Udieresis", 0xDC},
+        {"ordfeminine", 0xAA}, {"ordmasculine", 0xBA}, {"degree", 0xB0}, {"questiondown", 0xBF}, {"exclamdown", 0xA1}, {"ccedilla", 0xE7},
+        {"Ccedilla", 0xC7}, {"agrave", 0xE0}, {"egrave", 0xE8}, {"ograve", 0xF2}, {"multiply", 0xD7}, {"periodcentered", 0xB7},
+        {"guillemotleft", 0xAB}, {"guillemotright", 0xBB}, {"copyright", 0xA9}, {"registered", 0xAE}, {"twosuperior", 0xB2}, {"threesuperior", 0xB3},
+        {"fi", 0xFB01}, {"fl", 0xFB02}};
+    auto it = m.find(n);
+    if (it != m.end()) return utf8_of(it->second);
+    if (n.size() == 7 && n.compare(0, 3, "uni") == 0) return utf8_of((unsigned)std::strtoul(n.substr(3).c_str(), nullptr, 16));
+    return "";
+  }
+  // Los caracteres de una cadena: su texto y su ancho (en milésimas del tamaño).
+  void decode(PdfFont& f, const std::string& s, std::vector<std::pair<std::string, double>>& out, std::vector<unsigned>* codes = nullptr) {
+    for (size_t k = 0; k < s.size();) {
+      unsigned c;
+      if (f.two && k + 1 < s.size()) { c = ((unsigned char)s[k] << 8) | (unsigned char)s[k + 1]; k += 2; }
+      else { c = (unsigned char)s[k]; k++; }
+      std::string t;
+      auto u = f.uni.find(c);
+      if (u != f.uni.end()) t = u->second;
+      else if (!f.two) {
+        // WinAnsi (lo que usan casi todas las fuentes simples)
+        std::string one(1, (char)c);
+        t = c < 0x80 ? one : decode_1252(one);
+      }
+      double w = -1;
+      auto wi = f.widths.find(c);
+      if (wi != f.widths.end()) w = wi->second;
+      else if (f.two) w = f.dw;
+      else if (f.has_widths) w = f.missing > 0 ? f.missing : 500;
+      else w = f.mono ? 600 : pdf_width(std::string(1, (char)c), f.bold, 1000) * (f.serif ? 0.92 : 1);   // las 14 fuentes base, sin /Widths
+      out.push_back({t, w});
+      if (codes) codes->push_back(c);
+    }
+  }
+  static std::string decode_1252(const std::string& b) { return pb::decode(b, "1252"); }
+};
+
+// ---- el intérprete del contenido de una página: el estado gráfico y el texto
+struct PdfM {
+  double a = 1, b = 0, c = 0, d = 1, e = 0, f = 0;
+  PdfM mul(const PdfM& m) const {   // this × m
+    return {a * m.a + b * m.c, a * m.b + b * m.d, c * m.a + d * m.c, c * m.b + d * m.d, e * m.a + f * m.c + m.e, e * m.b + f * m.d + m.f};
+  }
+  void apply(double x, double y, double& X, double& Y) const {
+    X = a * x + c * y + e;
+    Y = b * x + d * y + f;
+  }
+};
+// Lo que se dibuja: un camino, un texto o una imagen (lo hace la pantalla o lo recoge el texto).
+struct PdfSink {
+  virtual ~PdfSink() {}
+  virtual void path(const std::vector<std::vector<std::pair<double, double>>>&, bool, bool, bool, double, Fl_Color, Fl_Color) {}
+  virtual void text(const PdfM&, const std::string&, const PdfFont&, double, Fl_Color, double) {}
+  virtual void image(const PdfM&, const Pic&) {}
+};
+inline Fl_Color pdf_color(const std::vector<double>& v) {
+  auto c8 = [](double x) { return (unsigned)std::lround(std::max(0.0, std::min(1.0, x)) * 255); };
+  if (v.size() == 1) return fl_rgb_color((uchar)c8(v[0]), (uchar)c8(v[0]), (uchar)c8(v[0]));
+  if (v.size() == 3) return fl_rgb_color((uchar)c8(v[0]), (uchar)c8(v[1]), (uchar)c8(v[2]));
+  if (v.size() == 4) return fl_rgb_color((uchar)c8((1 - v[0]) * (1 - v[3])), (uchar)c8((1 - v[1]) * (1 - v[3])), (uchar)c8((1 - v[2]) * (1 - v[3])));
+  return FL_BLACK;
+}
+// Una imagen de un XObject: JPEG o los píxeles (gris, RGB, CMYK o con paleta), 8 o 1 bits.
+inline bool pdf_image(Pdf& pdf, int ref, Pic& p) {
+  PV d;
+  std::string s = pdf.stream(ref, &d);
+  PV f = pdf.get(d, "Filter");
+  std::string last = f.t == PV::ARR && !f.a.empty() ? pdf.deref(f.a.back()).s : f.s;
+  std::string e;
+  if (last == "DCTDecode" || last == "DCT") return load_pic(s, p, e);
+  if (last == "JPXDecode" || last == "JBIG2Decode" || last == "CCITTFaxDecode") return false;
+  int w = (int)Pdf::num(d.get("Width")), h = (int)Pdf::num(d.get("Height")), bpc = (int)Pdf::num(d.get("BitsPerComponent"), 8);
+  if (w <= 0 || h <= 0 || w > 20000 || h > 20000) return false;
+  PV cs = pdf.get(d, "ColorSpace");
+  int comps = 1;
+  std::string pal;
+  int hival = 0, base = 3;
+  bool mask = d.get("ImageMask") && d.get("ImageMask")->n != 0;
+  if (cs.t == PV::NAME) comps = cs.s == "DeviceRGB" || cs.s == "RGB" ? 3 : cs.s == "DeviceCMYK" || cs.s == "CMYK" ? 4 : 1;
+  else if (cs.t == PV::ARR && !cs.a.empty()) {
+    std::string kind = pdf.deref(cs.a[0]).s;
+    if (kind == "ICCBased" && cs.a.size() > 1) comps = (int)Pdf::num(pdf.deref(cs.a[1]).get("N"), 3);
+    else if (kind == "Indexed" && cs.a.size() > 3) {
+      comps = 1;
+      PV b = pdf.deref(cs.a[1]);
+      base = b.t == PV::NAME && (b.s == "DeviceGray" || b.s == "G") ? 1 : b.t == PV::NAME && (b.s == "DeviceCMYK") ? 4 : 3;
+      if (b.t == PV::ARR && !b.a.empty() && pdf.deref(b.a[0]).s == "ICCBased" && b.a.size() > 1) base = (int)Pdf::num(pdf.deref(b.a[1]).get("N"), 3);
+      hival = (int)pdf.deref(cs.a[2]).n;
+      PV lk = cs.a[3];
+      pal = lk.t == PV::REF ? pdf.stream(lk.ref) : pdf.deref(lk).s;
+    } else if (kind == "DeviceRGB" || kind == "CalRGB") comps = 3;
+    else if (kind == "DeviceCMYK") comps = 4;
+  }
+  if (mask) comps = 1;
+  if (bpc != 8 && bpc != 1 && !(pal.size() && (bpc == 4 || bpc == 2))) return false;
+  size_t row = (size_t)((w * comps * bpc + 7) / 8);
+  if (s.size() < row * (size_t)h) return false;
+  p.w = w; p.h = h; p.d = 3;
+  p.px.assign((size_t)w * (size_t)h * 3, 255);
+  for (int y = 0; y < h; y++) {
+    const unsigned char* r = (const unsigned char*)s.data() + row * (size_t)y;
+    for (int x = 0; x < w; x++) {
+      unsigned char* o = p.at(x, y);
+      unsigned v[4] = {0, 0, 0, 0};
+      for (int k = 0; k < comps; k++) {
+        size_t bit = (size_t)(x * comps + k) * (size_t)bpc;
+        unsigned byte = r[bit / 8];
+        v[k] = bpc == 8 ? byte : (byte >> (8 - bpc - bit % 8)) & ((1u << bpc) - 1);
+      }
+      if (!pal.empty()) {
+        unsigned ix = std::min(v[0], (unsigned)hival);
+        const unsigned char* q = (const unsigned char*)pal.data() + (size_t)ix * (size_t)base;
+        if ((size_t)ix * (size_t)base + (size_t)base > pal.size()) continue;
+        if (base == 1) o[0] = o[1] = o[2] = q[0];
+        else if (base == 4) { for (int k = 0; k < 3; k++) o[k] = (unsigned char)((255 - q[k]) * (255 - q[3]) / 255); }
+        else { o[0] = q[0]; o[1] = q[1]; o[2] = q[2]; }
+      } else if (comps == 1) {
+        unsigned g = bpc == 1 ? (v[0] ? 255 : 0) : v[0];
+        if (mask) g = v[0] ? 255 : 0;
+        o[0] = o[1] = o[2] = (unsigned char)g;
+      } else if (comps == 3) { o[0] = (unsigned char)v[0]; o[1] = (unsigned char)v[1]; o[2] = (unsigned char)v[2]; }
+      else if (comps == 4) { for (int k = 0; k < 3; k++) o[k] = (unsigned char)((255 - v[k]) * (255 - v[3]) / 255); }
+    }
+  }
+  return true;
+}
+class PdfRunner {
+public:
+  Pdf& pdf;
+  PdfSink& out;
+  struct GS {
+    PdfM ctm;
+    Fl_Color fill = FL_BLACK, stroke = FL_BLACK;
+    double lw = 1, ca = 1, CA = 1;
+    bool fpat = false, spat = false;   // relleno con un patrón o un degradado: no se pinta
+    // texto
+    double tc = 0, tw = 0, tz = 100, tl = 0, ts = 0, size = 12;
+    int mode = 0;
+    PV font;
+  };
+  std::vector<GS> stack;
+  GS g;
+  PdfM tm, tlm;
+  int depth = 0, ops = 0;
+  std::vector<std::vector<std::pair<double, double>>> sub;
+  PdfRunner(Pdf& p, PdfSink& s) : pdf(p), out(s) {}
+  void run(const std::string& content, const PV& res, const PdfM& base) {
+    g.ctm = base;
+    exec(content, res);
+  }
+  void flush_path(bool fill, bool stroke, bool eo) {
+    if (!sub.empty() && (fill || stroke)) {
+      // al dispositivo
+      std::vector<std::vector<std::pair<double, double>>> dev;
+      for (auto& sp : sub) {
+        std::vector<std::pair<double, double>> d;
+        for (auto& pt : sp) {
+          double X, Y;
+          g.ctm.apply(pt.first, pt.second, X, Y);
+          d.push_back({X, Y});
+        }
+        dev.push_back(d);
+      }
+      double sc = std::sqrt(std::fabs(g.ctm.a * g.ctm.d - g.ctm.b * g.ctm.c));
+      if (g.fpat || g.ca < 0.02) fill = false;
+      if (g.spat || g.CA < 0.02) stroke = false;
+      if (fill || stroke)
+        out.path(dev, fill, stroke, eo, std::max(0.0, g.lw * sc), fl_color_average(g.fill, FL_WHITE, (float)g.ca), fl_color_average(g.stroke, FL_WHITE, (float)g.CA));
+    }
+    sub.clear();
+  }
+  void show(const std::string& s) {
+    if (g.font.t == PV::NUL) return;
+    PdfFont& f = pdf.font(g.font);
+    std::vector<std::pair<std::string, double>> chars;
+    pdf.decode(f, s, chars);
+    double hs = g.tz / 100;
+    for (auto& ch : chars) {
+      PdfM trm = PdfM{g.size * hs, 0, 0, g.size, 0, g.ts}.mul(tm).mul(g.ctm);
+      double w0 = ch.second >= 0 ? ch.second / 1000 : -1;
+      if (g.mode != 3 && g.mode != 7 && !ch.first.empty()) out.text(trm, ch.first, f, w0, g.fill, g.size);
+      double adv = (w0 >= 0 ? w0 : 0.5) * g.size + g.tc + (ch.first == " " ? g.tw : 0);
+      tm = PdfM{1, 0, 0, 1, adv * hs, 0}.mul(tm);
+    }
+  }
+  void exec(const std::string& content, const PV& res) {
+    if (depth > 8) return;
+    depth++;
+    PdfLex lx(content);
+    std::vector<PV> st;
+    auto n = [&](size_t k) { return k < st.size() && st[k].t == PV::NUM ? st[k].n : 0.0; };
+    while (!lx.eof() && ops < 400000) {
+      size_t before = lx.i;
+      PV v = lx.value(false);
+      if (lx.i == before) { lx.i++; continue; }
+      if (v.t != PV::OP) { st.push_back(v); continue; }
+      ops++;
+      const std::string& op = v.s;
+      size_t m = st.size();
+      if (op == "q") { stack.push_back(g); }
+      else if (op == "Q") { if (!stack.empty()) { g = stack.back(); stack.pop_back(); } }
+      else if (op == "cm" && m >= 6) g.ctm = PdfM{n(m - 6), n(m - 5), n(m - 4), n(m - 3), n(m - 2), n(m - 1)}.mul(g.ctm);
+      else if (op == "w" && m >= 1) g.lw = n(m - 1);
+      else if (op == "m" && m >= 2) sub.push_back({{n(m - 2), n(m - 1)}});
+      else if (op == "l" && m >= 2) { if (sub.empty()) sub.push_back({}); sub.back().push_back({n(m - 2), n(m - 1)}); }
+      else if ((op == "c" && m >= 6) || ((op == "v" || op == "y") && m >= 4)) {
+        if (sub.empty()) sub.push_back({{0, 0}});
+        auto p0 = sub.back().back();
+        double x1, y1, x2, y2, x3, y3;
+        if (op == "c") { x1 = n(m - 6); y1 = n(m - 5); x2 = n(m - 4); y2 = n(m - 3); x3 = n(m - 2); y3 = n(m - 1); }
+        else if (op == "v") { x1 = p0.first; y1 = p0.second; x2 = n(m - 4); y2 = n(m - 3); x3 = n(m - 2); y3 = n(m - 1); }
+        else { x1 = n(m - 4); y1 = n(m - 3); x2 = x3 = n(m - 2); y2 = y3 = n(m - 1); }
+        for (int k = 1; k <= 10; k++) {
+          double t = k / 10.0, u = 1 - t;
+          sub.back().push_back({u * u * u * p0.first + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3, u * u * u * p0.second + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3});
+        }
+      } else if (op == "h") { if (!sub.empty() && !sub.back().empty()) sub.back().push_back(sub.back().front()); }
+      else if (op == "re" && m >= 4) {
+        double x = n(m - 4), y = n(m - 3), w = n(m - 2), h = n(m - 1);
+        sub.push_back({{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}, {x, y}});
+      } else if (op == "S" || op == "s") flush_path(false, true, false);
+      else if (op == "f" || op == "F") flush_path(true, false, false);
+      else if (op == "f*") flush_path(true, false, true);
+      else if (op == "B" || op == "b") flush_path(true, true, false);
+      else if (op == "B*" || op == "b*") flush_path(true, true, true);
+      else if (op == "n") sub.clear();
+      else if (op == "g" && m >= 1) g.fpat = false, g.fill = pdf_color({n(m - 1)});
+      else if (op == "G" && m >= 1) g.spat = false, g.stroke = pdf_color({n(m - 1)});
+      else if (op == "rg" && m >= 3) g.fpat = false, g.fill = pdf_color({n(m - 3), n(m - 2), n(m - 1)});
+      else if (op == "RG" && m >= 3) g.spat = false, g.stroke = pdf_color({n(m - 3), n(m - 2), n(m - 1)});
+      else if (op == "k" && m >= 4) g.fpat = false, g.fill = pdf_color({n(m - 4), n(m - 3), n(m - 2), n(m - 1)});
+      else if (op == "K" && m >= 4) g.spat = false, g.stroke = pdf_color({n(m - 4), n(m - 3), n(m - 2), n(m - 1)});
+      else if (op == "sc" || op == "scn" || op == "SC" || op == "SCN") {
+        std::vector<double> c;
+        for (auto& x : st)
+          if (x.t == PV::NUM) c.push_back(x.n);
+        if ((c.size() == 1 || c.size() == 3 || c.size() == 4) && !(op[0] == 's' ? g.fpat : g.spat)) (op[0] == 's' ? g.fill : g.stroke) = pdf_color(c);
+      } else if (op == "cs" || op == "CS") {
+        bool pat = m >= 1 && st[m - 1].t == PV::NAME && st[m - 1].s == "Pattern";
+        if (op == "cs") { g.fill = FL_BLACK; g.fpat = pat; }
+        else { g.stroke = FL_BLACK; g.spat = pat; }
+      } else if (op == "gs" && m >= 1 && st[m - 1].t == PV::NAME) {
+        PV eg = pdf.get(pdf.get(res, "ExtGState"), st[m - 1].s);
+        if (const PV* a = eg.get("ca")) g.ca = a->n;
+        if (const PV* a = eg.get("CA")) g.CA = a->n;
+      } else if (op == "BT") { tm = PdfM(); tlm = PdfM(); }
+      else if (op == "Tf" && m >= 2) {
+        g.size = n(m - 1);
+        PV fonts = pdf.get(res, "Font");
+        if (st[m - 2].t == PV::NAME)
+          if (const PV* fr = fonts.get(st[m - 2].s)) g.font = *fr;
+      } else if (op == "Tc" && m >= 1) g.tc = n(m - 1);
+      else if (op == "Tw" && m >= 1) g.tw = n(m - 1);
+      else if (op == "Tz" && m >= 1) g.tz = n(m - 1);
+      else if (op == "TL" && m >= 1) g.tl = n(m - 1);
+      else if (op == "Ts" && m >= 1) g.ts = n(m - 1);
+      else if (op == "Tr" && m >= 1) g.mode = (int)n(m - 1);
+      else if ((op == "Td" || op == "TD") && m >= 2) {
+        if (op == "TD") g.tl = -n(m - 1);
+        tlm = PdfM{1, 0, 0, 1, n(m - 2), n(m - 1)}.mul(tlm);
+        tm = tlm;
+      } else if (op == "Tm" && m >= 6) { tlm = PdfM{n(m - 6), n(m - 5), n(m - 4), n(m - 3), n(m - 2), n(m - 1)}; tm = tlm; }
+      else if (op == "T*") { tlm = PdfM{1, 0, 0, 1, 0, -g.tl}.mul(tlm); tm = tlm; }
+      else if (op == "Tj" && m >= 1) show(st[m - 1].s);
+      else if ((op == "'" || op == "\"") && m >= 1) {
+        if (op == "\"" && m >= 3) { g.tw = n(m - 3); g.tc = n(m - 2); }
+        tlm = PdfM{1, 0, 0, 1, 0, -g.tl}.mul(tlm);
+        tm = tlm;
+        show(st[m - 1].s);
+      } else if (op == "TJ" && m >= 1) {
+        for (auto& x : st[m - 1].a) {
+          if (x.t == PV::STR) show(x.s);
+          else if (x.t == PV::NUM) tm = PdfM{1, 0, 0, 1, -x.n / 1000 * g.size * g.tz / 100, 0}.mul(tm);
+        }
+      } else if (op == "Do" && m >= 1 && st[m - 1].t == PV::NAME) {
+        PV xo = pdf.get(res, "XObject");
+        const PV* r = xo.get(st[m - 1].s);
+        if (r && r->t == PV::REF) {
+          PV d = pdf.obj(r->ref);
+          std::string sub_t = pdf.get(d, "Subtype").s;
+          if (sub_t == "Image") {
+            Pic p;
+            if (pdf_image(pdf, r->ref, p)) out.image(g.ctm, p);
+          } else if (sub_t == "Form") {
+            GS keep = g;
+            auto keep_stack = stack;
+            PV mx = pdf.get(d, "Matrix");
+            if (mx.t == PV::ARR && mx.a.size() >= 6) g.ctm = PdfM{mx.a[0].n, mx.a[1].n, mx.a[2].n, mx.a[3].n, mx.a[4].n, mx.a[5].n}.mul(g.ctm);
+            PV r2 = pdf.get(d, "Resources");
+            PdfM ktm = tm, ktlm = tlm;
+            exec(pdf.stream(r->ref), r2.t == PV::DICT ? r2 : res);
+            tm = ktm;
+            tlm = ktlm;
+            g = keep;
+            stack = keep_stack;
+          }
+        }
+      } else if (op == "BI") {   // una imagen dentro del contenido: se salta
+        size_t idp = content.find("ID", lx.i);
+        size_t e = idp == std::string::npos ? std::string::npos : content.find("EI", idp + 3);
+        while (e != std::string::npos && e + 2 < content.size() && !PdfLex::white(content[e + 2])) e = content.find("EI", e + 2);
+        lx.i = e == std::string::npos ? content.size() : e + 2;
+      }
+      st.clear();
+    }
+    depth--;
+  }
+};
+// El texto de una página: los trozos con su sitio, y en líneas (de arriba abajo).
+struct PdfTextSink : PdfSink {
+  std::vector<PdfRun> runs;
+  void text(const PdfM& m, const std::string& s, const PdfFont&, double w0, Fl_Color, double) override {
+    double sz = std::sqrt(m.b * m.b + m.d * m.d);
+    double adv = (w0 >= 0 ? w0 : 0.5) * std::sqrt(m.a * m.a + m.b * m.b);
+    // se juntan los caracteres seguidos de la misma línea
+    if (!runs.empty()) {
+      PdfRun& r = runs.back();
+      double gap = m.e - (r.x + r.w);
+      if (std::fabs(m.f - r.y) < sz * 0.3 && gap > -sz * 0.5 && gap < sz * 0.35) {
+        if (gap > sz * 0.15 && s != " " && !r.text.empty() && r.text.back() != ' ') r.text += ' ';
+        r.text += s;
+        r.w = m.e + adv - r.x;
+        return;
+      }
+    }
+    runs.push_back({m.e, m.f, adv, sz, s});
+  }
+};
+inline std::vector<PdfRun> pdf_runs(Pdf& pdf, int page) {
+  PdfTextSink sink;
+  PdfRunner r(pdf, sink);
+  PV res = pdf.inherited(page, "Resources");
+  r.run(pdf.contents(page), res, PdfM());
+  return sink.runs;
+}
+inline std::string pdf_text(Pdf& pdf, int page) {
+  std::vector<PdfRun> runs = pdf_runs(pdf, page);
+  std::stable_sort(runs.begin(), runs.end(), [](const PdfRun& a, const PdfRun& b) {
+    if (std::fabs(a.y - b.y) > std::max(1.0, std::min(a.size, b.size) * 0.4)) return a.y > b.y;
+    return a.x < b.x;
+  });
+  std::string o;
+  double ly = 1e9;
+  for (auto& r : runs) {
+    std::string t = trim(r.text);
+    if (t.empty()) continue;
+    if (!o.empty()) o += std::fabs(r.y - ly) > std::max(1.0, r.size * 0.4) ? "\n" : "  ";
+    o += t;
+    ly = r.y;
+  }
+  return o;
+}
+
+// ---- dibujar una página: en macOS con el motor de PDF del sistema; en los demás (o con
+// DMS_BUDGET_PDF_OWN=1) con el nuestro, que pinta caminos, textos e imágenes con FLTK.
+struct PdfDrawSink : PdfSink {
+  double s = 1, x0 = 0, y0 = 0, H = 0;   // de puntos a píxeles: X = (x - x0)·s, Y = (H - (y - y0))·s
+  void dev(double x, double y, double& X, double& Y) const {
+    X = (x - x0) * s;
+    Y = (H - (y - y0)) * s;
+  }
+  void path(const std::vector<std::vector<std::pair<double, double>>>& sp, bool fill, bool stroke, bool, double lw, Fl_Color fc, Fl_Color sc) override {
+    if (fill) {
+      fl_color(fc);
+      // un rectángulo (lo más corriente: fondos de celdas y filetes) va mejor con fl_rectf
+      if (sp.size() == 1 && sp[0].size() == 5) {
+        auto& q = sp[0];
+        bool rect = (q[0].second == q[1].second && q[1].first == q[2].first && q[2].second == q[3].second && q[3].first == q[0].first) ||
+                    (q[0].first == q[1].first && q[1].second == q[2].second && q[2].first == q[3].first && q[3].second == q[0].second);
+        if (rect) {
+          double ax, ay, bx, by;
+          dev(std::min(q[0].first, q[2].first), std::max(q[0].second, q[2].second), ax, ay);
+          dev(std::max(q[0].first, q[2].first), std::min(q[0].second, q[2].second), bx, by);
+          int X = (int)std::floor(ax), Y = (int)std::floor(ay);
+          fl_rectf(X, Y, std::max(1, (int)std::ceil(bx) - X), std::max(1, (int)std::ceil(by) - Y));
+          if (!stroke) return;
+        }
+      }
+      fl_begin_complex_polygon();
+      for (size_t k = 0; k < sp.size(); k++) {
+        if (k) fl_gap();
+        for (auto& p : sp[k]) {
+          double X, Y;
+          dev(p.first, p.second, X, Y);
+          fl_vertex(X, Y);
+        }
+      }
+      fl_end_complex_polygon();
+    }
+    if (stroke) {
+      fl_color(sc);
+      fl_line_style(FL_SOLID, std::max(1, (int)std::lround(lw * s)));
+      for (auto& q : sp) {
+        fl_begin_line();
+        for (auto& p : q) {
+          double X, Y;
+          dev(p.first, p.second, X, Y);
+          fl_vertex(X, Y);
+        }
+        fl_end_line();
+      }
+      fl_line_style(0);
+    }
+  }
+  void text(const PdfM& m, const std::string& t, const PdfFont& f, double w0, Fl_Color c, double) override {
+    double sz = std::sqrt(m.c * m.c + m.d * m.d) * s;
+    if (sz < 1 || t == " ") return;
+    Fl_Font face = f.mono ? FL_COURIER : f.serif ? FL_TIMES : FL_HELVETICA;
+    if (f.bold) face += FL_BOLD;
+    if (f.italic) face += FL_ITALIC;
+    int px = std::max(1, (int)std::lround(sz));
+    fl_font(face, px);
+    fl_color(c);
+    double X, Y;
+    dev(m.e, m.f, X, Y);
+    // el carácter ocupa su ancho del PDF: si la fuente de FLTK es más ancha, se estrecha
+    double want = (w0 >= 0 ? w0 : 0.5) * std::sqrt(m.a * m.a + m.b * m.b) * s, got = fl_width(t.c_str());
+    if (want > 0 && got > want * 1.6 && px > 2) {
+      fl_font(face, std::max(1, (int)std::lround(px * want / got)));
+    }
+    double ang = std::atan2(m.b, m.a) * 57.29577951308232;
+    if (std::fabs(ang) > 1) fl_draw((int)std::lround(ang), t.c_str(), (int)std::lround(X), (int)std::lround(Y));
+    else fl_draw(t.c_str(), (int)std::lround(X), (int)std::lround(Y));
+  }
+  void image(const PdfM& m, const Pic& p) override {
+    // la imagen ocupa el cuadrado unidad de su matriz
+    double xs[4], ys[4];
+    double px[4] = {0, 1, 1, 0}, py[4] = {0, 0, 1, 1};
+    for (int k = 0; k < 4; k++) {
+      double x, y;
+      m.apply(px[k], py[k], x, y);
+      dev(x, y, xs[k], ys[k]);
+    }
+    double l = *std::min_element(xs, xs + 4), r = *std::max_element(xs, xs + 4), t = *std::min_element(ys, ys + 4), b = *std::max_element(ys, ys + 4);
+    int W = (int)std::lround(r - l), Hh = (int)std::lround(b - t);
+    if (W < 1 || Hh < 1 || W > 20000 || Hh > 20000) return;
+    Pic q = p;
+    if (m.d < 0) q = flip_v(q);   // en PDF la imagen va de arriba abajo con d > 0
+    if (m.a < 0) q = flip_h(q);
+    q = resize(q, W, Hh);
+    Fl_RGB_Image im(q.px.data(), q.w, q.h, q.d);
+    im.draw((int)std::lround(l), (int)std::lround(t));
+  }
+};
+// La página como imagen, a «scale» píxeles por punto (1 = 72 ppp).
+inline bool pdf_render_own(Pdf& pdf, int page, double scale, Pic& out) {
+  double x0, y0, w, h;
+  int rot;
+  pdf.page_box(page, x0, y0, w, h, rot);
+  int W = std::max(1, (int)std::lround(w * scale)), Hh = std::max(1, (int)std::lround(h * scale));
+  Fl_Image_Surface surf(W, Hh, 0);
+  Fl_Surface_Device::push_current(&surf);
+  fl_color(FL_WHITE);
+  fl_rectf(0, 0, W, Hh);
+  PdfDrawSink sink;
+  sink.s = scale;
+  sink.x0 = x0;
+  sink.y0 = y0;
+  sink.H = h;
+  fl_push_clip(0, 0, W, Hh);
+  PdfRunner r(pdf, sink);
+  r.run(pdf.contents(page), pdf.inherited(page, "Resources"), PdfM());
+  fl_pop_clip();
+  Fl_RGB_Image* img = surf.image();
+  Fl_Surface_Device::pop_current();
+  bool ok = from_fl(img, out);
+  delete img;
+  if (ok && rot == 90) out = rot_cw(out);
+  else if (ok && rot == 180) out = rot_cw(rot_cw(out));
+  else if (ok && rot == 270) out = rot_ccw(out);
+  return ok;
+}
+#ifdef __APPLE__
+inline bool pdf_render_cg(const std::string& raw, int page, double scale, Pic& out) {
+  CGDataProviderRef prov = CGDataProviderCreateWithData(nullptr, raw.data(), raw.size(), nullptr);
+  if (!prov) return false;
+  CGPDFDocumentRef doc = CGPDFDocumentCreateWithProvider(prov);
+  CGDataProviderRelease(prov);
+  if (!doc) return false;
+  bool ok = false;
+  CGPDFPageRef pg = CGPDFDocumentGetPage(doc, (size_t)page + 1);
+  if (pg) {
+    CGRect r = CGPDFPageGetBoxRect(pg, kCGPDFCropBox);
+    int rot = ((CGPDFPageGetRotationAngle(pg) % 360) + 360) % 360;
+    double w = r.size.width, h = r.size.height;
+    if (rot == 90 || rot == 270) std::swap(w, h);
+    int W = std::max(1, (int)std::lround(w * scale)), Hh = std::max(1, (int)std::lround(h * scale));
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    std::vector<unsigned char> px((size_t)W * (size_t)Hh * 4, 255);
+    CGContextRef c = CGBitmapContextCreate(px.data(), (size_t)W, (size_t)Hh, 8, (size_t)W * 4, cs, kCGImageAlphaNoneSkipLast);
+    CGColorSpaceRelease(cs);
+    if (c) {
+      CGContextSetInterpolationQuality(c, kCGInterpolationHigh);
+      CGContextScaleCTM(c, scale, scale);
+      CGRect box = CGRectMake(0, 0, w, h);
+      CGContextConcatCTM(c, CGPDFPageGetDrawingTransform(pg, kCGPDFCropBox, box, 0, true));
+      CGContextDrawPDFPage(c, pg);
+      CGContextRelease(c);
+      out.w = W;
+      out.h = Hh;
+      out.d = 3;
+      out.px.resize((size_t)W * (size_t)Hh * 3);
+      for (size_t k = 0, n = (size_t)W * (size_t)Hh; k < n; k++) {
+        out.px[k * 3] = px[k * 4];
+        out.px[k * 3 + 1] = px[k * 4 + 1];
+        out.px[k * 3 + 2] = px[k * 4 + 2];
+      }
+      ok = true;
+    }
+  }
+  CGPDFDocumentRelease(doc);
+  return ok;
+}
+#endif
+inline bool pdf_own_only() {
+  const char* e = std::getenv("DMS_BUDGET_PDF_OWN");
+  return e && *e == '1';
+}
+inline bool pdf_render(Pdf& pdf, int page, double scale, Pic& out) {
+  if (page < 0 || page >= pdf.page_count()) return false;
+#ifdef __APPLE__
+  if (!pdf_own_only() && !pdf.encrypted && pdf_render_cg(pdf.raw, page, scale, out)) return true;
+#endif
+  return pdf_render_own(pdf, page, scale, out);
+}
+// El tamaño de cada página en puntos (ya girada).
+inline void pdf_page_size(Pdf& pdf, int page, double& w, double& h) {
+  double x0, y0;
+  int rot;
+  pdf.page_box(page, x0, y0, w, h, rot);
+  if (rot == 90 || rot == 270) std::swap(w, h);
+}
+inline bool is_pdf_data(const std::string& raw) { return raw.compare(0, 5, "%PDF-") == 0; }
+// DMS_BUDGET_PDFPROBE="archivo|carpeta": cuenta las páginas, saca el texto y dibuja la
+// primera página con los dos motores (pdf-own.png y, en macOS, pdf-sys.png) en la carpeta.
+inline int pdf_probe(const std::string& spec) {
+  size_t bar = spec.find('|');
+  std::string path = spec.substr(0, bar), dir = bar == std::string::npos ? "" : spec.substr(bar + 1);
+  int pg = 0;
+  size_t bar2 = dir.find('|');
+  if (bar2 != std::string::npos) { pg = std::atoi(dir.substr(bar2 + 1).c_str()) - 1; dir = dir.substr(0, bar2); }
+  std::ifstream f(path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  Pdf pdf;
+  std::string err;
+  if (!pdf.load(ss.str(), err)) { std::printf("error %s\n", err.c_str()); return 1; }
+  std::printf("pages %d encrypted %d\n", pdf.page_count(), pdf.encrypted ? 1 : 0);
+  size_t chars = 0;
+  for (int p = 0; p < pdf.page_count(); p++) {
+    std::string t = pdf_text(pdf, p);
+    chars += t.size();
+    if (p < 2) std::printf("--- page %d\n%s\n", p + 1, t.substr(0, 600).c_str());
+  }
+  std::printf("text chars %zu\n", chars);
+  if (!dir.empty()) {
+    Pic a;
+    std::printf("own %d\n", pdf_render_own(pdf, pg, 1.5, a) && save_pic(a, dir + "/pdf-own.png") ? 1 : 0);
+#ifdef __APPLE__
+    Pic b;
+    std::printf("sys %d\n", pdf_render_cg(pdf.raw, pg, 1.5, b) && save_pic(b, dir + "/pdf-sys.png") ? 1 : 0);
+#endif
+  }
+  return 0;
+}
 
 // ---- SQLite: la obra en un archivo .sqlite para compartirla. SQLite viene con
 // el sistema (libsqlite3 en macOS y Linux, winsqlite3.dll en Windows 10 y 11)
@@ -7806,6 +9044,62 @@ inline int selftest(const std::string& tmp) {
         "fotos: en BC3 (~G)");
     Budget fd;
     chk(save_db(pb2, tmp + "/fotos.sqlite", e) && load_db(tmp + "/fotos.sqlite", fd, e) && fd.get("01.001")->pics == pb2.get("01.001")->pics, "fotos: en SQLite");
+    // Un PDF en la partida: en BC3 va en ~F (las imágenes, en ~G).
+    pb2.ptr("01.001")->pics = {tmp + "/foto.jpg", "fichas/ficha-tecnica.pdf"};
+    bc3 = to_bc3(pb2);
+    Budget fp;
+    chk(bc3.find("~F|01.001|0\\fichas/ficha-tecnica.pdf\\\\|") != std::string::npos && bc3.find("~G|01.001|" + tmp + "/foto.jpg\\|") != std::string::npos,
+        "pdf: en BC3, ~G y ~F");
+
+    chk(parse_bc3(bc3, fp, e) && fp.get("01.001") && fp.get("01.001")->pics == pb2.get("01.001")->pics, "pdf: BC3 de vuelta");
+  }
+  {
+    // ---- PDF: los filtros, un PDF hecho a mano (dos páginas, una girada) y el informe de la app
+    std::string e;
+    chk(a85_decode("87cURD]i,\"Ebo7~>") == "Hello World" && a85_decode(":L\\?Qz+>E~>") == std::string("Obra\0\0\0\0 1", 10), "pdf: ASCII85");
+    const unsigned char lz[] = {0x80, 0x0B, 0x60, 0x50, 0x22, 0x0C, 0x0C, 0x85, 0x01};
+    chk(lzw_decode(std::string((const char*)lz, sizeof lz)) == "-----A---B", "pdf: LZW");
+    std::string cmap = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange\n"
+                       "2 beginbfchar <01> <00E1> <02> <20AC> endbfchar 1 beginbfrange <41> <43> <0058> endbfrange endcmap end end";
+    std::string c1 = "BT /F1 12 Tf 72 700 Td (Partida 03.01.002) Tj 0 -20 Td [(Cuadro) -250 (general)] TJ ET\n"
+                     "BT /F2 10 Tf 72 640 Td <0141420220> Tj ET\n"
+                     "0.9 0.1 0.1 rg 72 600 200 20 re f";
+    std::string c2 = "BT /F1 14 Tf 1 0 0 1 100 100 Tm (Segunda p\\341gina) Tj ET";
+    std::string doc = "%PDF-1.4\n";
+    auto obj = [&](int n, const std::string& body) { doc += std::to_string(n) + " 0 obj\n" + body + "\nendobj\n"; };
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    obj(2, "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>");
+    obj(3, "<< /Type /Page /Parent 2 0 R /Contents 7 0 R >>");
+    obj(4, "<< /Type /Page /Parent 2 0 R /Contents 8 0 R /Rotate 90 >>");
+    obj(5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+    obj(6, "<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+Arial-BoldMT /ToUnicode 9 0 R >>");
+    obj(7, "<< /Length " + std::to_string(c1.size()) + " >>\nstream\n" + c1 + "\nendstream");
+    obj(8, "<< /Length " + std::to_string(c2.size()) + " >>\nstream\n" + c2 + "\nendstream");
+    obj(9, "<< /Length " + std::to_string(cmap.size()) + " >>\nstream\n" + cmap + "\nendstream");
+    doc += "trailer\n<< /Root 1 0 R >>\n%%EOF\n";
+    Pdf pdf;
+    chk(pdf.load(doc, e) && pdf.page_count() == 2, "pdf: las páginas por el árbol");
+    std::string t1 = pdf.page_count() ? pdf_text(pdf, 0) : "";
+    chk(t1.find("Partida 03.01.002") != std::string::npos && t1.find("Cuadro general") != std::string::npos, "pdf: el texto con Tj y TJ");
+    chk(t1.find("\xC3\xA1XY\xE2\x82\xAC") != std::string::npos, "pdf: ToUnicode (bfchar y bfrange)");
+    chk(pdf.page_count() == 2 && pdf_text(pdf, 1) == "Segunda p\xC3\xA1gina", "pdf: WinAnsi");
+    double w = 0, h = 0;
+    if (pdf.page_count() == 2) pdf_page_size(pdf, 1, w, h);
+    chk(close_to(w, 842) && close_to(h, 595), "pdf: la página girada");
+    Pic pg;
+    chk(pdf_render_own(pdf, 0, 1, pg) && pg.w == 595 && pg.h == 842, "pdf: dibujar la página");
+    // el rectángulo rojo (y de 600 a 620 en PDF: de 222 a 242 en la imagen)
+    const unsigned char* red = pg.empty() ? nullptr : pg.at(150, 232);
+    chk(red && red[0] > 200 && red[1] < 60 && red[2] < 60, "pdf: los rellenos en su sitio");
+    int ink = 0;
+    for (int y = 130; y < 150 && !pg.empty(); y++)
+      for (int x = 72; x < 200; x++) ink += pg.at(x, y)[0] < 128;
+    chk(ink > 40, "pdf: el texto se dibuja");
+    chk(!pdf.load("no es un PDF", e) && e == tx::ERR_PDF, "pdf: un archivo que no lo es");
+    // el informe de certificación que hace la app
+    std::string raw;
+    Pdf rp;
+    chk(read_file(tmp + "/cert.pdf", raw) && rp.load(raw, e) && rp.page_count() == 1 && pdf_text(rp, 0).find("01.001") != std::string::npos, "pdf: el informe de la app");
   }
   if (!f) std::printf("selftest ok\n");
   return f ? 1 : 0;
@@ -7952,7 +9246,7 @@ enum Icon {
   I_BANK, I_ADJUST, I_MLINE, I_MSUB, I_MDEL, I_BUDGET, I_SUMMARY, I_EXPAND, I_COLLAPSE, I_PANEL, I_THEME, I_SETTINGS,
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
   I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE,
-  I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_COUNT
+  I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -8191,6 +9485,15 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       pen(c2); fl_begin_line(); fl_vertex(X(4), Y(17.5)); fl_vertex(X(9.5), Y(11.5)); fl_vertex(X(13), Y(15)); fl_vertex(X(15.5), Y(12.5)); fl_vertex(X(20), Y(17.5)); fl_end_line();
       fl_color(c2); DISC(15.5, 8.5, 1.8);
       break;
+    // Un PDF: la hoja con su esquina doblada y una banda con «PDF».
+    case I_PDF: {
+      pen(c); doc(5, 2.5, 14, 19);
+      fl_color(c2 == c ? (Fl_Color)0xdc262600 : c2); RF(2.5, 11, 15, 7.5, 1.2);
+      fl_color(FL_WHITE);
+      fl_font(FL_HELVETICA_BOLD, std::max(5, S(5.6)));
+      fl_draw("PDF", X(2.5), Y(11), S(15), S(7.5), FL_ALIGN_CENTER);
+      break;
+    }
     case I_ROT_L: case I_ROT_R: {
       bool l = id == I_ROT_L;
       pen(c); R(l ? 9 : 3, 9, 12, 12, 1.5);
@@ -12170,7 +13473,14 @@ public:
     t.img.reset();
     std::string raw, err;
     Pic p;
-    if (stamp < 0 || !read_file(path, raw) || !load_pic(raw, p, err)) return nullptr;
+    if (stamp < 0 || !read_file(path, raw)) return nullptr;
+    if (is_pdf_data(raw)) {   // un PDF: su primera página
+      Pdf pdf;
+      double pw = 595, ph = 842;
+      if (!pdf.load(raw, err)) return nullptr;
+      pdf_page_size(pdf, 0, pw, ph);
+      if (!pdf_render(pdf, 0, std::min((CW - 16.0) / pw, (CH - 40.0) / ph) * 2, p)) return nullptr;
+    } else if (!load_pic(raw, p, err)) return nullptr;
     double k = std::min(1.0, std::min((CW - 16.0) / p.w, (CH - 40.0) / p.h));
     Pic s = k < 1 ? pb::resize(p, std::max(1, (int)(p.w * k)), std::max(1, (int)(p.h * k))) : p;
     t.px = s.px;
@@ -12234,6 +13544,285 @@ public:
   }
 };
 }  // namespace pb
+// ---- PDF en pestañas: el visor (las páginas una debajo de otra, con zoom, buscar y copiar).
+namespace pb {
+
+class PdfView : public Fl_Widget {
+public:
+  struct State {
+    double zoom = 1;    // píxeles por punto
+    bool fit = true;    // al ancho de la ventana
+    double top = 0;     // lo que está arriba del todo, en puntos del documento
+  };
+  struct Hit {
+    int page = 0;
+    double x = 0, y = 0, w = 0, h = 0;   // en puntos de la página, origen arriba a la izquierda
+  };
+  Pdf* pdf = nullptr;
+  State st;
+  std::vector<Hit> hits;   // lo encontrado
+  int hit_cur = -1;
+  std::function<void()> on_change;   // zoom o página (la barra de estado)
+  static const int GAP = 14, BAR = 12;
+  std::vector<double> pw, ph, py;   // el tamaño de cada página y dónde empieza (en puntos)
+  double total = 0;
+  struct Cached {
+    double scale = 0;
+    std::vector<unsigned char> px;
+    std::unique_ptr<Fl_RGB_Image> img;
+    long tick = 0;
+  };
+  std::map<int, Cached> cache;
+  long tick = 0;
+  int drag = 0, my0 = 0;
+  double top0 = 0;
+  PdfView(int x, int y, int w, int h) : Fl_Widget(x, y, w, h) {}
+  // Otro documento (o el mismo, abierto de nuevo): se miden sus páginas.
+  void changed() {
+    cache.clear();
+    pw.clear(); ph.clear(); py.clear();
+    total = 0;
+    hits.clear();
+    hit_cur = -1;
+    if (pdf)
+      for (int p = 0; p < pdf->page_count(); p++) {
+        double w = 595, h = 842;
+        pdf_page_size(*pdf, p, w, h);
+        pw.push_back(w);
+        ph.push_back(h);
+        py.push_back(total);
+        total += h + GAP / 1.0;
+      }
+    redraw();
+  }
+  double widest() const {
+    double m = 1;
+    for (double v : pw) m = std::max(m, v);
+    return m;
+  }
+  double fit_zoom() const { return std::max(0.1, (w() - 2 * GAP - BAR) / widest()); }
+  double zoom() const { return st.fit ? fit_zoom() : st.zoom; }
+  // Los puntos del documento que caben a lo alto (el hueco entre páginas no crece con el zoom).
+  double view_h() const { return h() / zoom(); }
+  double max_top() const { return std::max(0.0, total - view_h() + GAP / zoom()); }
+  void clamp() { st.top = std::max(0.0, std::min(max_top(), st.top)); }
+  void set_zoom(double z) {
+    if (!pdf) return;
+    double mid = st.top + view_h() / 2;
+    st.zoom = std::max(0.2, std::min(8.0, z));
+    st.fit = false;
+    st.top = mid - view_h() / 2;
+    clamp();
+    redraw();
+    if (on_change) on_change();
+  }
+  void fit() {
+    double mid = st.top + view_h() / 2;
+    st.fit = true;
+    st.top = mid - view_h() / 2;
+    clamp();
+    redraw();
+    if (on_change) on_change();
+  }
+  // La página que se ve (la que ocupa la mitad de arriba).
+  int page() const {
+    double y = st.top + view_h() * 0.3;
+    for (size_t p = 0; p < py.size(); p++)
+      if (y < py[p] + ph[p] + GAP) return (int)p;
+    return py.empty() ? 0 : (int)py.size() - 1;
+  }
+  void go_page(int p) {
+    if (py.empty()) return;
+    p = std::max(0, std::min((int)py.size() - 1, p));
+    st.top = py[(size_t)p];
+    clamp();
+    redraw();
+    if (on_change) on_change();
+  }
+  void scroll(double dy) {
+    st.top += dy;
+    clamp();
+    redraw();
+    if (on_change) on_change();
+  }
+  // Buscar en todo el documento (sin distinguir mayúsculas ni tildes).
+  static size_t chars(const std::string& s) {
+    size_t n = 0;
+    for (unsigned char c : s) n += (c & 0xC0) != 0x80;
+    return n;
+  }
+  int find(const std::string& q) {
+    hits.clear();
+    hit_cur = -1;
+    std::string f = pb::fold(trim(q));
+    if (!pdf || f.empty()) { redraw(); return 0; }
+    for (int p = 0; p < pdf->page_count(); p++) {
+      double x0, y0, w, h;
+      int rot;
+      pdf->page_box(p, x0, y0, w, h, rot);
+      for (const PdfRun& r : pdf_runs(*pdf, p)) {
+        std::string t = pb::fold(r.text);
+        size_t n = chars(t);
+        for (size_t at = t.find(f); at != std::string::npos; at = t.find(f, at + 1)) {
+          // dónde cae, en proporción a los caracteres
+          double a = n ? (double)chars(t.substr(0, at)) / n : 0, b = n ? (double)chars(t.substr(0, at + f.size())) / n : 1;
+          hits.push_back({p, r.x - x0 + r.w * a - 1, h - (r.y - y0) - r.size * 0.95, r.w * (b - a) + 2, r.size * 1.25});
+        }
+      }
+    }
+    if (!hits.empty()) next_hit(true);
+    redraw();
+    return (int)hits.size();
+  }
+  void next_hit(bool fwd) {
+    if (hits.empty()) return;
+    hit_cur = hit_cur < 0 ? 0 : (hit_cur + (fwd ? 1 : (int)hits.size() - 1)) % (int)hits.size();
+    const Hit& h = hits[(size_t)hit_cur];
+    double y = py[(size_t)h.page] + h.y;
+    if (y < st.top || y + h.h > st.top + view_h()) st.top = y - view_h() / 3;
+    clamp();
+    redraw();
+    if (on_change) on_change();
+  }
+  // La imagen de una página a la escala de la pantalla (las de Retina, al doble).
+  Fl_RGB_Image* page_image(int p, double z) {
+    double dpr = 1;
+#ifdef __APPLE__
+    if (Fl_Window* win = window()) dpr = std::max(1.0, (double)Fl::screen_scale(win->screen_num()) * 2);
+    dpr = std::min(dpr, 2.0);
+#endif
+    double scale = std::min(z * dpr, 6.0);
+    // que no pase de unos 24 millones de píxeles
+    double area = pw[(size_t)p] * ph[(size_t)p] * scale * scale;
+    if (area > 24e6) scale *= std::sqrt(24e6 / area);
+    Cached& c = cache[p];
+    c.tick = ++tick;
+    if (c.img && std::fabs(c.scale - scale) < 1e-6) return c.img.get();
+    Pic pic;
+    if (!pdf_render(*pdf, p, scale, pic)) return nullptr;
+    c.scale = scale;
+    c.px = std::move(pic.px);
+    c.img.reset(new Fl_RGB_Image(c.px.data(), pic.w, pic.h, pic.d));
+    // se guardan como mucho 10 páginas: fuera las que hace más que no se ven
+    while (cache.size() > 10) {
+      auto old = cache.begin();
+      for (auto it = cache.begin(); it != cache.end(); ++it)
+        if (it->second.tick < old->second.tick) old = it;
+      cache.erase(old);
+    }
+    return c.img.get();
+  }
+  // La barra de desplazamiento (dibujada): dónde está su asa.
+  bool thumb(int& ty, int& th) const {
+    if (total <= view_h()) return false;
+    int track = h() - 8;
+    th = std::max(30, (int)(track * view_h() / total));
+    ty = y() + 4 + (int)((track - th) * (st.top / std::max(1.0, max_top())));
+    return true;
+  }
+  int handle(int e) override {
+    if (!pdf) return Fl_Widget::handle(e);
+    switch (e) {
+      case FL_ENTER: case FL_LEAVE: case FL_MOVE: return 1;
+      case FL_FOCUS: case FL_UNFOCUS: return 1;
+      case FL_PUSH: {
+        take_focus();
+        my0 = Fl::event_y();
+        top0 = st.top;
+        int ty, th;
+        if (Fl::event_x() >= x() + w() - BAR - 2 && thumb(ty, th)) {
+          drag = 2;
+          if (my0 < ty || my0 > ty + th) {   // en el carril: salta allí
+            st.top = (double)(my0 - y() - th / 2) / std::max(1, h() - 8 - th) * max_top();
+            clamp();
+            top0 = st.top;
+            redraw();
+            if (on_change) on_change();
+          }
+        } else drag = 1;
+        return 1;
+      }
+      case FL_DRAG: {
+        int dy = Fl::event_y() - my0;
+        if (drag == 2) {
+          int ty, th;
+          if (thumb(ty, th)) st.top = top0 + dy * max_top() / std::max(1, h() - 8 - th);
+        } else st.top = top0 - dy / zoom();   // arrastrar la página, como con la mano
+        clamp();
+        redraw();
+        if (on_change) on_change();
+        return 1;
+      }
+      case FL_RELEASE: drag = 0; return 1;
+      case FL_MOUSEWHEEL:
+        if (Fl::event_state(FL_COMMAND | FL_CTRL)) { set_zoom(zoom() * (Fl::event_dy() < 0 ? 1.15 : 1 / 1.15)); return 1; }
+        scroll(Fl::event_dy() * 48 / zoom());
+        return 1;
+      case FL_KEYBOARD: {
+        int k = Fl::event_key();
+        const char* t = Fl::event_text();
+        if (t && (*t == '+' || *t == '=')) { set_zoom(zoom() * 1.25); return 1; }
+        if (t && *t == '-') { set_zoom(zoom() * 0.8); return 1; }
+        if (t && *t == '0') { fit(); return 1; }
+        if (k == FL_Page_Down || k == ' ') { scroll(view_h() * 0.9); return 1; }
+        if (k == FL_Page_Up) { scroll(-view_h() * 0.9); return 1; }
+        if (k == FL_Down) { scroll(40 / zoom()); return 1; }
+        if (k == FL_Up) { scroll(-40 / zoom()); return 1; }
+        if (k == FL_Home) { go_page(0); return 1; }
+        if (k == FL_End) { go_page((int)py.size() - 1); return 1; }
+        if (k == FL_Enter || k == FL_F + 3) { next_hit(!Fl::event_shift()); return 1; }
+        return 0;
+      }
+    }
+    return Fl_Widget::handle(e);
+  }
+  void draw() override {
+    const Theme& t = T();
+    fl_push_clip(x(), y(), w(), h());
+    fl_color(t.dark ? 0x10131800 : 0xe5e7eb00);
+    fl_rectf(x(), y(), w(), h());
+    if (!pdf || py.empty()) { fl_pop_clip(); return; }
+    double z = zoom();
+    int cx = x() + (w() - BAR) / 2;
+    for (size_t p = 0; p < py.size(); p++) {
+      double top = (py[p] - st.top) * z + GAP;
+      if (top > h()) break;
+      int W = (int)std::lround(pw[p] * z), H = (int)std::lround(ph[p] * z);
+      if (top + H < 0) continue;
+      int X = cx - W / 2, Y = y() + (int)std::lround(top);
+      fl_color(t.dark ? 0x00000000 : 0xcbd5e100);
+      fl_rectf(X + 2, Y + 3, W, H);   // la sombra
+      fl_color(FL_WHITE);
+      fl_rectf(X, Y, W, H);
+      if (Fl_RGB_Image* im = page_image((int)p, z)) {
+        im->scale(W, H, 0, 1);
+        im->draw(X, Y);
+      }
+      fl_color(t.border);
+      fl_rect(X, Y, W, H);
+      // lo encontrado, en amarillo (el actual, en naranja)
+      for (size_t k = 0; k < hits.size(); k++) {
+        const Hit& hh = hits[k];
+        if (hh.page != (int)p) continue;
+        int hx = X + (int)std::lround(hh.x * z), hy = Y + (int)std::lround(hh.y * z), hw = std::max(2, (int)std::lround(hh.w * z)), hgt = std::max(2, (int)std::lround(hh.h * z));
+        fl_color((int)k == hit_cur ? 0xf9731600 : 0xfacc1500);
+        fl_line_style(FL_SOLID, 2);
+        fl_rect(hx, hy, hw, hgt);
+        fl_line_style(0);
+      }
+    }
+    int ty, th;
+    if (thumb(ty, th)) {
+      fl_color(t.dark ? 0x2a2f3800 : 0xd1d5db00);
+      fl_rectf(x() + w() - BAR + 2, y() + 4, BAR - 5, h() - 8);
+      fl_color(t.dark ? 0x6b728000 : 0x9ca3af00);
+      fl_rectf(x() + w() - BAR + 2, ty, BAR - 5, th);
+    }
+    fl_pop_clip();
+  }
+};
+
+}  // namespace pb
 
 // ============================================================ la ventana
 enum Action {
@@ -12247,7 +13836,7 @@ enum Action {
   A_CERT, A_CERT_NEW, A_CERT_PREV, A_CERT_NEXT, A_CERT_EDIT, A_CERT_PROGRESS, A_CERT_REST, A_CERT_DEL, A_REP_CERT, A_REP_CERT_X,
   A_AI, A_AI_NEW, A_AI_SUMMARY, A_AI_REVIEW, A_AI_EXPLAIN, A_AI_SAVE, A_AI_MEMO, A_AI_COPY, A_AI_STOP, A_AI_KEY, A_LICENSE,
   A_BOOK_OPEN, A_BOOK_NEW, A_BOOK_SAVE, A_BOOK_SAVEAS, A_BOOK_SUM, A_SHEET_ADD, A_SHEET_DEL, A_BOOK_LINK, A_LINK_REFRESH, A_MLINK,
-  A_IMG_ROTL, A_IMG_ROTR, A_IMG_FLIPH, A_IMG_FLIPV, A_IMG_CROP, A_IMG_RESIZE, A_IMG_ZOOMIN, A_IMG_ZOOMOUT, A_IMG_FIT, A_IMG_100, A_PIC_DEL
+  A_IMG_ROTL, A_IMG_ROTR, A_IMG_FLIPH, A_IMG_FLIPV, A_IMG_CROP, A_IMG_RESIZE, A_IMG_ZOOMIN, A_IMG_ZOOMOUT, A_IMG_FIT, A_IMG_100, A_PIC_DEL, A_PDF_FIND, A_PDF_NEXT, A_PDF_COPY
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI };
 // La pestaña de la cinta de los documentos y la de Vista.
@@ -12280,8 +13869,11 @@ public:
   std::vector<std::unique_ptr<Doc>> docs;
   // Los libros de Excel (y CSV) abiertos en pestañas, detrás de los presupuestos.
   struct BookDoc {
-    int type = 0;   // 0 un libro de Excel, 1 una imagen
+    int type = 0;   // 0 un libro de Excel, 1 una imagen, 2 un PDF
     pb::Book b;
+    std::unique_ptr<pb::Pdf> pdf;
+    pb::PdfView::State pview;
+    std::string pdf_query;
     pb::Pic pic;
     std::vector<pb::Pic> pundo, predo;
     pb::ImageView::State iview;
@@ -12296,7 +13888,9 @@ public:
   int cur_book = -1, untitled_book = 0;   // el libro que se ve (-1: el presupuesto «cur»)
   pb::SheetView* sheetv = nullptr;
   pb::ImageView* imgv = nullptr;
+  pb::PdfView* pdfv = nullptr;
   bool is_img() { return cur_book >= 0 && books[(size_t)cur_book]->type == 1; }
+  bool is_pdf() { return cur_book >= 0 && books[(size_t)cur_book]->type == 2; }
   // Lo último elegido en un libro: lo que «Asociar a la partida» suma.
   struct LinkSrc {
     bool ok = false;
@@ -12374,6 +13968,7 @@ public:
     if (const char* p = fl_getenv("DMS_BUDGET_PROBE")) std::exit(pb::probe(p, fl_getenv("DMS_BUDGET_TMP") ? fl_getenv("DMS_BUDGET_TMP") : "/tmp"));
     if (const char* p = fl_getenv("DMS_BUDGET_BOOKPROBE")) std::exit(pb::book_probe(p));
     if (const char* p = fl_getenv("DMS_BUDGET_IMGCONV")) std::exit(pb::img_convert(p));
+    if (const char* p = fl_getenv("DMS_BUDGET_PDFPROBE")) std::exit(pb::pdf_probe(p));
     if (fl_getenv("DMS_BUDGET_UITEST")) { set_fonts(); std::exit(ui_test()); }
     if (const char* d = fl_getenv("DMS_BUDGET_SHOT")) { set_fonts(); std::exit(shots(d)); }
   }
@@ -12728,6 +14323,9 @@ public:
     imgv = new pb::ImageView(0, 0, 10, 10);
     imgv->hide();
     imgv->on_change = [] { if (self()) { self()->status(); self()->ribbon->redraw(); } };
+    pdfv = new pb::PdfView(0, 0, 10, 10);
+    pdfv->hide();
+    pdfv->on_change = [] { if (self()) self()->status(); };
     pAi = panel(tx::P_AI);
     pAi->begin();
     chatv = new pb::ChatView(0, 0, 10, 10);
@@ -12914,8 +14512,9 @@ public:
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
     if (licscr && licscr->visible()) licscr->resize(0, 0, W, H);
     if (cur_book >= 0) {   // un libro o una imagen: ocupa todo
-      Fl_Widget* on = is_img() ? (Fl_Widget*)imgv : (Fl_Widget*)sheetv;
-      (is_img() ? (Fl_Widget*)sheetv : (Fl_Widget*)imgv)->hide();
+      Fl_Widget* on = is_img() ? (Fl_Widget*)imgv : is_pdf() ? (Fl_Widget*)pdfv : (Fl_Widget*)sheetv;
+      for (Fl_Widget* v : {(Fl_Widget*)sheetv, (Fl_Widget*)imgv, (Fl_Widget*)pdfv})
+        if (v != on) v->hide();
       on->show();
       place(on, x0, y0, W - 20, ch);
       redraw();
@@ -12923,6 +14522,7 @@ public:
     }
     sheetv->hide();
     imgv->hide();
+    pdfv->hide();
     if (mode != M_COMPARE && tree_folded) {
       edgeL->show();
       place(edgeL, x0, y0, tw, ch);
@@ -13116,6 +14716,16 @@ public:
       if (live) imgv->take_focus();
       return;
     }
+    if (K().type == 2) {
+      pdfv->pdf = K().pdf.get();
+      pdfv->changed();
+      pdfv->st = K().pview;
+      if (!K().pdf_query.empty()) pdfv->find(K().pdf_query);
+      docs_ribbon();
+      refresh(true);
+      if (live) pdfv->take_focus();
+      return;
+    }
     sheetv->bk = &K().b;
     sheetv->st = K().view;
     sheetv->editing = false;
@@ -13131,6 +14741,7 @@ public:
   void keep_view() {
     if (cur_book < 0) return;
     if (is_img()) K().iview = imgv->st;
+    else if (is_pdf()) K().pview = pdfv->st;
     else {
       sheetv->commit();
       K().view = sheetv->st;
@@ -13146,6 +14757,11 @@ public:
                    {pb::I_FLIP_V, A_IMG_FLIPV, tx::B_IMG_FLIPV, violet}, {pb::I_CROP, A_IMG_CROP, tx::B_IMG_CROP, green}, {pb::I_RESIZE, A_IMG_RESIZE, tx::B_IMG_RESIZE, teal}});
       g.push_back({{pb::I_ZOOM_IN, A_IMG_ZOOMIN, tx::B_IMG_ZOOMIN, gray}, {pb::I_ZOOM_OUT, A_IMG_ZOOMOUT, tx::B_IMG_ZOOMOUT, gray}, {pb::I_FIT, A_IMG_FIT, tx::B_IMG_FIT, gray},
                    {pb::I_IMAGE, A_IMG_100, tx::B_IMG_100, gray}});
+      g.push_back({{pb::I_LINK, A_BOOK_LINK, tx::B_PIC_LINK, violet}});
+    } else if (is_pdf()) {
+      g.push_back({{pb::I_ZOOM_IN, A_IMG_ZOOMIN, tx::B_IMG_ZOOMIN, gray}, {pb::I_ZOOM_OUT, A_IMG_ZOOMOUT, tx::B_IMG_ZOOMOUT, gray}, {pb::I_FIT, A_IMG_FIT, tx::B_PDF_WIDTH, gray},
+                   {pb::I_PDF, A_IMG_100, tx::B_IMG_100, gray}});
+      g.push_back({{pb::I_SEARCH, A_PDF_FIND, tx::B_PDF_FIND, blue}, {pb::I_DOWN, A_PDF_NEXT, tx::B_PDF_NEXT, blue}, {pb::I_COPY, A_PDF_COPY, tx::B_PDF_COPY, teal}});
       g.push_back({{pb::I_LINK, A_BOOK_LINK, tx::B_PIC_LINK, violet}});
     } else {
       g.push_back({{pb::I_SUMMARY, A_BOOK_SUM, tx::B_BOOK_SUM, green}, {pb::I_PLUS, A_SHEET_ADD, tx::B_SHEET_ADD, blue}, {pb::I_DELETE, A_SHEET_DEL, tx::B_SHEET_DEL, red}});
@@ -13178,18 +14794,21 @@ public:
   }
   void close_book(int k) {
     if (k < 0 || k >= (int)books.size() || !ask_save_book(k)) return;
-    if (cur_book == k && !is_img()) sheetv->commit();
+    if (cur_book == k && !is_img() && !is_pdf()) sheetv->commit();
     books.erase(books.begin() + k);
     if (cur_book == k) {
       cur_book = -1;
       sheetv->bk = nullptr;
       imgv->pic = nullptr;
       imgv->changed();
+      pdfv->pdf = nullptr;
+      pdfv->changed();
       docs_ribbon();
       if (ribbon->cur == RT_DOCS) ribbon->cur = 1;
     } else if (cur_book > k) {
       cur_book--;
       if (is_img()) imgv->pic = &K().pic;
+      else if (is_pdf()) pdfv->pdf = K().pdf.get();
       else sheetv->bk = &K().b;
     }
     refresh(true);
@@ -13206,6 +14825,11 @@ public:
       d.kind = pb::upper(ext) == "JPG" || pb::upper(ext) == "JPEG" ? 1 : pb::upper(ext) == "PNG" ? 0 : 2;   // bmp y gif se guardan en PNG
       return pb::load_pic(raw, d.pic, err);
     }
+    if (pb::is_pdf_data(raw) || pb::upper(ext) == "PDF") {
+      d.type = 2;
+      d.pdf = std::make_unique<pb::Pdf>();
+      return d.pdf->load(raw, err);
+    }
     if (pb::is_zip(raw)) { d.kind = ext == "xls" ? 1 : 0; return pb::read_book_xlsx(raw, d.b, err); }
     if (raw.compare(0, 4, "\xD0\xCF\x11\xE0") == 0) { d.kind = 1; return pb::read_book_xls(raw, d.b, err); }
     if (ext == "xlsx" || ext == "xlsm" || ext == "xls") { err = ext == "xls" ? tx::ERR_XLS : tx::ERR_XLSX; return false; }
@@ -13221,8 +14845,9 @@ public:
     books.push_back(std::move(d));
     show_book((int)books.size() - 1);
     const BookDoc& nb = *books.back();
-    message = nb.type == 1 ? pb::fmt(tx::MSG_IMG_OPENED, {nb.name, std::to_string(nb.pic.w), std::to_string(nb.pic.h)})
-                           : pb::fmt(tx::MSG_BOOK_OPENED, {nb.name, std::to_string(nb.b.sheets.size())});
+    message = nb.type == 1   ? pb::fmt(tx::MSG_IMG_OPENED, {nb.name, std::to_string(nb.pic.w), std::to_string(nb.pic.h)})
+              : nb.type == 2 ? pb::fmt(tx::MSG_PDF_OPENED, {nb.name, std::to_string(nb.pdf->page_count())})
+                             : pb::fmt(tx::MSG_BOOK_OPENED, {nb.name, std::to_string(nb.b.sheets.size())});
     status();
     return true;
   }
@@ -13239,6 +14864,7 @@ public:
   bool save_book(bool as) {
     if (cur_book < 0) return false;
     if (is_img()) return save_image(as);
+    if (is_pdf()) return save_pdf_copy();
     sheetv->commit();
     BookDoc& d = K();
     std::string path = d.path;
@@ -13342,6 +14968,51 @@ public:
     if (v) image_resize_to(v);
   }
   // La imagen de delante, a la partida elegida en la obra: una foto más de la partida.
+  // Un PDF no se cambia: «Guardar como» deja una copia donde se elija.
+  bool save_pdf_copy() {
+    BookDoc& d = K();
+    DlgSave.title(tx::DLG_PDF_SAVE);
+    DlgSave.filter(tx::FILTER_PDF);
+    DlgSave.filename(d.name.c_str());
+    std::string p = DlgSave.execute();
+    if (p.empty()) return false;
+    if (pb::upper(pb::ext_of(p)) != "PDF") p += ".pdf";
+    if (!pb::write_file(p, d.pdf->raw)) { fail(pb::fmt(tx::ERR_WRITE, {p})); return false; }
+    message = pb::fmt(tx::MSG_PDF_SAVED, {pb::base_name(p)});
+    status();
+    return true;
+  }
+  void pdf_find() {
+    if (!is_pdf()) return;
+    std::string q = K().pdf_query;
+    if (live) {
+      const char* r = fl_input("%s", q.c_str(), tx::ASK_PDF_FIND);
+      if (!r) return;
+      q = r;
+    }
+    pdf_find_text(q);
+  }
+  int pdf_find_text(const std::string& q) {
+    K().pdf_query = pb::trim(q);
+    int n = pdfv->find(K().pdf_query);
+    message = K().pdf_query.empty() ? "" : n ? pb::fmt(tx::MSG_PDF_FOUND, {K().pdf_query, std::to_string(n)}) : pb::fmt(tx::MSG_PDF_NOTFOUND, {K().pdf_query});
+    status();
+    ribbon->redraw();
+    return n;
+  }
+  // El texto de la página que se ve, al portapapeles.
+  std::string pdf_copy() {
+    if (!is_pdf()) return "";
+    int p = pdfv->page();
+    std::string t = pb::pdf_text(*K().pdf, p);
+    if (t.empty()) message = pb::fmt(tx::MSG_PDF_NOTEXT, {std::to_string(p + 1)});
+    else {
+      Fl::copy(t.c_str(), (int)t.size(), 1);
+      message = pb::fmt(tx::MSG_PDF_COPIED, {std::to_string(p + 1)});
+    }
+    status();
+    return t;
+  }
   bool add_pic_to_item(const std::string& path) {
     std::string it = sel_item();
     if (mode != M_BUDGET || it.empty()) { fail(pb::fmt(tx::ERR_LINK_ITEM, {D().name})); return false; }
@@ -13685,12 +15356,12 @@ public:
     for (auto& x : books) {
       doctabs->names.push_back(x->name);
       doctabs->dirty.push_back(x->dirty);
-      doctabs->icons.push_back(x->type == 1 ? pb::I_IMAGE : pb::I_XLSX);
+      doctabs->icons.push_back(x->type == 1 ? pb::I_IMAGE : x->type == 2 ? pb::I_PDF : pb::I_XLSX);
     }
     doctabs->cur = cur_book >= 0 ? (int)docs.size() + cur_book : cur;
     doctabs->redraw();
     const pb::Concept* r = B().get(B().root);
-    header->title = cur_book >= 0 ? pb::fmt(is_img() ? tx::HEAD_IMG : tx::HEAD_BOOK, {app_name(), books[(size_t)cur_book]->name}) : pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
+    header->title = cur_book >= 0 ? pb::fmt(is_img() ? tx::HEAD_IMG : is_pdf() ? tx::HEAD_PDF : tx::HEAD_BOOK, {app_name(), books[(size_t)cur_book]->name}) : pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
     copy_label(win_title().c_str());
     filling = false;
     lay();
@@ -13706,6 +15377,10 @@ public:
       int sx, sy, sw, sh;
       st = " " + pb::fmt(tx::ST_IMG, {std::to_string(p.w), std::to_string(p.h), std::to_string((int)std::lround(imgv->zoom() * 100))});
       if (imgv->selection(sx, sy, sw, sh)) st += "     " + pb::fmt(tx::ST_IMG_SEL, {std::to_string(sw), std::to_string(sh), std::to_string(sx), std::to_string(sy)});
+    } else if (is_pdf()) {
+      st = " " + pb::fmt(tx::ST_PDF, {std::to_string(pdfv->page() + 1), std::to_string(K().pdf->page_count()), std::to_string((int)std::lround(pdfv->zoom() * 100))});
+      if (!pdfv->hits.empty())
+        st += "     " + pb::fmt(tx::ST_PDF_HITS, {K().pdf_query, std::to_string(pdfv->hit_cur + 1), std::to_string(pdfv->hits.size())});
     } else if (cur_book >= 0) {
       const pb::XRange x = sheetv->sel();
       int n = 0;
@@ -15565,11 +17240,15 @@ public:
     if (!has_doc()) return a == A_NEW || a == A_OPEN || a == A_SAMPLE || a == A_LICENSE || a == A_BOOK_OPEN || a == A_BOOK_NEW;
     switch (a) {
       case A_BOOK_OPEN: case A_BOOK_NEW: return true;
-      case A_BOOK_SAVE: case A_BOOK_SAVEAS: return cur_book >= 0;
-      case A_BOOK_SUM: case A_SHEET_ADD: return cur_book >= 0 && !is_img();
-      case A_SHEET_DEL: return cur_book >= 0 && !is_img() && books[(size_t)cur_book]->b.sheets.size() > 1;
-      case A_BOOK_LINK: return is_img() ? !K().path.empty() : cur_book >= 0 && link_src.ok;
-      case A_IMG_ROTL: case A_IMG_ROTR: case A_IMG_FLIPH: case A_IMG_FLIPV: case A_IMG_RESIZE: case A_IMG_ZOOMIN: case A_IMG_ZOOMOUT: case A_IMG_FIT: case A_IMG_100: return is_img();
+      case A_BOOK_SAVE: return cur_book >= 0 && !is_pdf();
+      case A_BOOK_SAVEAS: return cur_book >= 0;
+      case A_BOOK_SUM: case A_SHEET_ADD: return cur_book >= 0 && !is_img() && !is_pdf();
+      case A_SHEET_DEL: return cur_book >= 0 && !is_img() && !is_pdf() && books[(size_t)cur_book]->b.sheets.size() > 1;
+      case A_BOOK_LINK: return is_img() || is_pdf() ? !K().path.empty() : cur_book >= 0 && link_src.ok;
+      case A_IMG_ROTL: case A_IMG_ROTR: case A_IMG_FLIPH: case A_IMG_FLIPV: case A_IMG_RESIZE: return is_img();
+      case A_IMG_ZOOMIN: case A_IMG_ZOOMOUT: case A_IMG_FIT: case A_IMG_100: return is_img() || is_pdf();
+      case A_PDF_FIND: case A_PDF_COPY: return is_pdf();
+      case A_PDF_NEXT: return is_pdf() && pdfv->hits.size() > 1;
       case A_IMG_CROP: { int a, b2, c, d; return is_img() && imgv->selection(a, b2, c, d); }
       case A_LINK_REFRESH: return has_links();
       default: break;
@@ -15577,8 +17256,8 @@ public:
     if (cur_book >= 0) {   // con un libro delante, solo lo que vale para él
       switch (a) {
         case A_NEW: case A_OPEN: case A_SAMPLE: case A_LOCK: case A_PIN: case A_PREFS: case A_THEME: case A_LICENSE: case A_SAVE: case A_SAVEAS: return true;
-        case A_UNDO: return is_img() ? !K().pundo.empty() : !books[(size_t)cur_book]->undo.empty();
-        case A_REDO: return is_img() ? !K().predo.empty() : !books[(size_t)cur_book]->redo.empty();
+        case A_UNDO: return is_pdf() ? false : is_img() ? !K().pundo.empty() : !books[(size_t)cur_book]->undo.empty();
+        case A_REDO: return is_pdf() ? false : is_img() ? !K().predo.empty() : !books[(size_t)cur_book]->redo.empty();
         default: return false;
       }
     }
@@ -15692,7 +17371,7 @@ public:
       case A_SHEET_ADD: add_sheet(); break;
       case A_SHEET_DEL: del_sheet(); break;
       case A_BOOK_LINK:
-        if (is_img()) {
+        if (is_img() || is_pdf()) {
           std::string p = K().path;
           leave_to_budget();
           add_pic_to_item(p);
@@ -15707,10 +17386,13 @@ public:
       case A_IMG_FLIPV: image_edit(pb::flip_v); break;
       case A_IMG_CROP: image_crop(); break;
       case A_IMG_RESIZE: image_resize(); break;
-      case A_IMG_ZOOMIN: imgv->set_zoom(imgv->zoom() * 1.25); break;
-      case A_IMG_ZOOMOUT: imgv->set_zoom(imgv->zoom() * 0.8); break;
-      case A_IMG_FIT: imgv->fit(); break;
-      case A_IMG_100: imgv->set_zoom(1); break;
+      case A_IMG_ZOOMIN: if (is_pdf()) pdfv->set_zoom(pdfv->zoom() * 1.25); else imgv->set_zoom(imgv->zoom() * 1.25); break;
+      case A_IMG_ZOOMOUT: if (is_pdf()) pdfv->set_zoom(pdfv->zoom() * 0.8); else imgv->set_zoom(imgv->zoom() * 0.8); break;
+      case A_IMG_FIT: if (is_pdf()) pdfv->fit(); else imgv->fit(); break;
+      case A_IMG_100: if (is_pdf()) pdfv->set_zoom(1); else imgv->set_zoom(1); break;
+      case A_PDF_FIND: pdf_find(); break;
+      case A_PDF_NEXT: pdfv->next_hit(true); break;
+      case A_PDF_COPY: pdf_copy(); break;
       case A_MLINK: add_link_line(); break;
       case A_LINK_REFRESH: if (cur_book >= 0) leave_to_budget(); refresh_links(true, false); break;
       case A_CHAPTER: new_chapter(false); break;
@@ -16820,6 +18502,23 @@ public:
       message.clear();
       refresh(true);
     }
+    // El presupuesto en PDF en su pestaña, con lo buscado resaltado; queda en la partida (se ve con la foto).
+    std::string pdf_sample = dir + "/" + tx::PDF_SAMPLE;
+    {
+      pb::write_file(pdf_sample, pb::report_pdf(pb::report_budget(B())));
+      go({"03#", "03.01#"}, "03.01.004");
+      open_book(pdf_sample);
+      pdfv->set_zoom(1.2);
+      pdf_find_text(tx::PDF_SAMPLE_FIND);
+      pdfv->st.top = 0;
+      pdfv->redraw();
+      message.clear();
+      status();
+      render_to(dir + "/pdf.png");
+      act(A_BOOK_LINK);
+      close_book(0);
+      message.clear();
+    }
     // Una foto de la obra en su pestaña, con un rectángulo para recortar, y las fotos de la partida.
     {
       std::string ph = dir + "/" + tx::IMG_SAMPLE;
@@ -16837,8 +18536,10 @@ public:
       refresh(true);
       render_to(dir + "/item-pics.png");
       undo(false);
+      undo(false);
       close_book(0);
       std::remove(ph.c_str());
+      std::remove(pdf_sample.c_str());
       bottom_tab = 0;
       message.clear();
       refresh(true);
@@ -17606,6 +19307,60 @@ public:
       pb::write_file(tmp + "/rota.png", "\x89PNG\r\n\x1a\nnada");
       message.clear();
       chk(!open_book(tmp + "/rota.png") && books.empty(), "imagen: una rota no se abre");
+      undo(false);
+      bottom_tab = 0;
+      message.clear();
+      render_to("");
+    }
+    // PDF: el presupuesto en PDF en su pestaña, buscar, copiar el texto y añadirlo a una partida.
+    {
+      int nd = (int)docs.size();
+      int sample = 0;
+      for (int k = 0; k < nd; k++)
+        if (docs[(size_t)k]->b.get("03.01.002")) { sample = k; break; }
+      pick_tab(sample);
+      std::string pp = tmp + "/presupuesto.pdf";
+      pb::write_file(pp, pb::report_pdf(pb::report_budget(B())));
+      chk(open_book(pp) && is_pdf() && K().pdf->page_count() >= 1, "pdf: se abre en su pestaña");
+      render_to("");
+      chk(doctabs->icons.back() == pb::I_PDF && pdfv->visible() && !sheetv->visible() && !imgv->visible() && !pMain->visible(), "pdf: su pestaña y el visor");
+      chk(std::string(Status->text()).find(pb::fmt(tx::ST_PDF, {"1", std::to_string(K().pdf->page_count()), std::to_string((int)std::lround(pdfv->zoom() * 100))})) != std::string::npos,
+          "pdf: la página en la barra de estado");
+      bool find_btn = false, crop_btn = false;
+      for (auto& g : ribbon->tabs[RT_DOCS].groups)
+        for (auto& bt : g) { find_btn = find_btn || bt.action == A_PDF_FIND; crop_btn = crop_btn || bt.action == A_IMG_CROP; }
+      chk(find_btn && !crop_btn && can(A_PDF_COPY) && !can(A_BOOK_SAVE) && can(A_BOOK_SAVEAS) && !can(A_UNDO), "pdf: la cinta con sus botones");
+      chk(pdf_find_text("cuadros de distribucion") >= 1 && pdfv->hit_cur == 0 && message == pb::fmt(tx::MSG_PDF_FOUND, {"cuadros de distribucion", std::to_string(pdfv->hits.size())}), "pdf: buscar sin mayúsculas ni tildes");
+      chk(pdf_find_text("no-esta-en-el-pdf") == 0 && pdfv->hits.empty(), "pdf: lo que no está");
+      double z = pdfv->zoom();
+      act(A_IMG_ZOOMIN);
+      chk(pdfv->zoom() > z * 1.2 && !pdfv->st.fit, "pdf: acercar");
+      act(A_IMG_FIT);
+      chk(pdfv->st.fit, "pdf: ajustar al ancho");
+      std::string txt = pdf_copy();
+      chk(txt.find("03.01.002") != std::string::npos && message == pb::fmt(tx::MSG_PDF_COPIED, {"1"}), "pdf: copiar el texto de la página");
+      if (K().pdf->page_count() > 1) {
+        pdfv->go_page(1);
+        chk(pdfv->page() == 1, "pdf: ir a la página 2");
+        pdfv->go_page(0);
+      }
+      pick_tab(sample);
+      go({"03#", "03.01#"}, "03.01.004");
+      pick_tab(nd);
+      chk(is_pdf() && can(A_BOOK_LINK), "pdf: se puede añadir a la partida");
+      act(A_BOOK_LINK);
+      const pb::Concept* cx = B().get("03.01.004");
+      chk(cur_book < 0 && cx && std::find(cx->pics.begin(), cx->pics.end(), pp) != cx->pics.end() && bottom_tab == 4, "pdf: añadido a la partida");
+      render_to("");
+      chk(pics->visible() && !pics->files.empty() && pics->files.back() == pp && pb::PicStrip::thumb(pp) != nullptr, "pdf: su miniatura en la pestaña");
+      close_book(0);
+      chk(books.empty(), "pdf: cerrar su pestaña");
+      pics->on_open((int)pics->files.size() - 1);
+      chk(books.size() == 1 && is_pdf() && K().path == pp, "pdf: doble clic lo abre");
+      close_book(0);
+      pb::write_file(tmp + "/roto.pdf", "%PDF-1.4\nnada");
+      message.clear();
+      chk(!open_book(tmp + "/roto.pdf") && books.empty(), "pdf: uno roto no se abre");
       undo(false);
       bottom_tab = 0;
       message.clear();

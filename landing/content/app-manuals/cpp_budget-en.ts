@@ -10,7 +10,7 @@ export const budgetEn: Manual = {
   ui: {
     title: "Construction Budgets",
     subtitle:
-      "Full manual: budget, measurements, resources, construction scheduling, tracking, certification, AI assistant, Excel documents and images and license, with BC3, BIM30 Excel, Template 2000 and SQLite",
+      "Full manual: budget, measurements, resources, construction scheduling, tracking, certification, AI assistant, documents (Excel, images and PDF) and license, with BC3, BIM30 Excel, Template 2000 and SQLite",
     intro:
       "How to use the construction budget app made with DMarlon Studio in C++: every ribbon tab, every panel and every file format, with examples on the sample project.",
     contents: "Contents",
@@ -1127,8 +1127,8 @@ export const budgetEn: Manual = {
     // ------------------------------------------------------------------ 12
     {
       slug: "documents-excel",
-      title: "Documents: Excel and images",
-      summary: "Open, edit and create Excel (xlsx, xls) and CSV workbooks, and view and touch up images, in tabs next to the project; take the sum of some cells to an item's measurement and photos to the item.",
+      title: "Documents: Excel, images and PDF",
+      summary: "Open, edit and create Excel (xlsx, xls) and CSV workbooks, view and touch up images and read PDFs, in tabs next to the project; take the sum of some cells to an item's measurement, and photos and PDFs to the item.",
       sections: [
         {
           id: "open-workbook",
@@ -1142,7 +1142,7 @@ export const budgetEn: Manual = {
               type: "table",
               head: ["Button", "What it does"],
               rows: [
-                ["**Open document**", "Opens an **.xlsx** or **.xlsm** (with its sheets, formulas, column widths and number formats), an Excel 97-2003 **.xls** (with its values) or a **.csv** (with «;», «,» or tab, in UTF-8 or Windows-1252). Also in **File → Open document (Excel, CSV)…**."],
+                ["**Open document**", "Opens an **.xlsx** or **.xlsm** (with its sheets, formulas, column widths and number formats), an Excel 97-2003 **.xls** (with its values) or a **.csv** (with «;», «,» or tab, in UTF-8 or Windows-1252). Also in **File → Open document (Excel, image, PDF)…**."],
                 ["**New workbook**", "An empty workbook with one sheet."],
                 ["**Save workbook**", "Saves the xlsx or CSV in place. An .xls or a new workbook is saved as **.xlsx** wherever you choose."],
                 ["**Save as**", "Saves it as .xlsx under another name."],
@@ -1269,32 +1269,70 @@ export const budgetEn: Manual = {
           ],
         },
         {
-          id: "item-pictures",
-          title: "An item's pictures",
+          id: "pdf",
+          title: "PDF: view, find and copy",
           blocks: [
             {
               type: "p",
-              text: "Each item (and each chapter or resource) can carry its photos and drawings: progress on site, a construction detail, a material's data sheet.",
+              text: "**Open document** also opens **PDF** files in their own tab: data sheets, drawings, specifications, supplier quotes or the app's own reports. Pages run one below the other, as in a PDF reader, and the **Documents** ribbon tab shows its buttons:",
+            },
+            {
+              type: "table",
+              head: ["Button", "What it does"],
+              rows: [
+                ["**Zoom in, Zoom out**", "The zoom. Also ⌘/Ctrl + wheel, `+` and `-`."],
+                ["**Fit width**", "The page fills the width of the window (also `0`); this is how it opens."],
+                ["**Actual size**", "The page at its paper size (100 %)."],
+                ["**Find**", "Looks for a word or a phrase in the whole PDF, ignoring case and accents («distribucion» finds «Distribución»). Matches get a yellow box and the current one an orange box; the status bar says how many there are."],
+                ["**Next**", "Goes to the next match (also Enter or F3; Shift + Enter goes back)."],
+                ["**Copy text**", "Copies the text of the page in view, line by line, to paste it into the report, an email or an item's text."],
+                ["**Save as**", "Leaves a copy of the PDF wherever you choose (the PDF is not changed)."],
+                ["**Add to item**", "Adds the PDF to the documents of the item selected in the project (see below)."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("pdf"),
+              alt: "The budget as a PDF in its tab with the search matches boxed",
+              caption: "A PDF in its tab: the search («cuadros») boxed and, at the bottom, the page, the zoom and the match.",
+            },
+            {
+              type: "ul",
+              items: [
+                "The wheel scrolls; dragging the page moves it like a hand; the bar on the right jumps anywhere; Page Up / Page Down, Home and End turn the pages.",
+                "On macOS pages are drawn by the system's PDF engine; on Windows, by the app's own engine, which reads the text (with its fonts and accents), fills, lines and images (JPEG and uncompressed).",
+                "A password-protected or broken PDF does not open and the app says so. A scanned PDF (images only) is shown, but it has no text to find or copy.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "item-pictures",
+          title: "An item's pictures and PDFs",
+          blocks: [
+            {
+              type: "p",
+              text: "Each item (and each chapter or resource) can carry its photos, drawings and PDFs: progress on site, a construction detail, a material's data sheet or a supplier's quote.",
             },
             {
               type: "ol",
               items: [
                 "Select the item in the project.",
-                "Open the image with **Documents → Open document** (save it first if it is new).",
+                "Open the image or the PDF with **Documents → Open document** (save a new image first).",
                 "Press **Add to item**.",
               ],
             },
             {
               type: "img",
               src: shot("item-pics"),
-              alt: "An item's Pictures tab with a thumbnail photo",
-              caption: "At the bottom, the item's **Pictures** tab, with its photos as thumbnails.",
+              alt: "An item's Pictures and PDFs tab with a PDF and a photo as thumbnails",
+              caption: "At the bottom, the item's **Pictures and PDFs** tab: the budget as a PDF (its first page) and a photo, as thumbnails.",
             },
             {
               type: "ul",
               items: [
                 "Double-click (or Enter) a thumbnail to open it in its tab; **Delete** removes it from the item (the file stays where it is). It can be undone.",
-                "The project stores the path of each picture in the **.sqlite** file (table `concept_picture`) and in **BC3** (record `~G`). If the project moves to another folder, the pictures are looked for next to it.",
+                "The project stores the path of each file in the **.sqlite** file (table `concept_picture`) and in **BC3**: images in the `~G` record and PDFs in the `~F` (documents) record, both read back too. If the project moves to another folder, the files are looked for next to it.",
               ],
             },
           ],
@@ -1421,6 +1459,7 @@ export const budgetEn: Manual = {
                 ["Double-click", "Go into an item or chapter"],
                 ["⌘ / Ctrl + wheel", "Gantt zoom"],
                 ["Enter, Tab, F2, Delete, arrows", "In a workbook sheet: edit and move as in Excel"],
+                ["Enter / F3, Page Up / Page Down, Home / End", "In a PDF: the next Find match and turning pages"],
               ],
             },
           ],

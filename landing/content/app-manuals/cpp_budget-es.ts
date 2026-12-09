@@ -10,7 +10,7 @@ export const budgetEs: Manual = {
   ui: {
     title: "Presupuestos de obra",
     subtitle:
-      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento, certificación, asistente IA, documentos de Excel e imágenes y licencia, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
+      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento, certificación, asistente IA, documentos (Excel, imágenes y PDF) y licencia, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
     intro:
       "Cómo se usa la app de presupuestos de obra hecha con DMarlon Studio en C++: cada pestaña de la cinta, cada panel y cada formato de archivo, con ejemplos sobre la obra de muestra.",
     contents: "Contenido",
@@ -1127,8 +1127,8 @@ export const budgetEs: Manual = {
     // ------------------------------------------------------------------ 12
     {
       slug: "documentos-excel",
-      title: "Documentos: Excel e imágenes",
-      summary: "Abrir, editar y crear libros de Excel (xlsx, xls) y CSV, y ver y retocar imágenes, en pestañas junto a la obra; llevar la suma de unas celdas a la medición de una partida y las fotos a la partida.",
+      title: "Documentos: Excel, imágenes y PDF",
+      summary: "Abrir, editar y crear libros de Excel (xlsx, xls) y CSV, ver y retocar imágenes y leer PDF, en pestañas junto a la obra; llevar la suma de unas celdas a la medición de una partida, y las fotos y los PDF a la partida.",
       sections: [
         {
           id: "abrir-libro",
@@ -1142,7 +1142,7 @@ export const budgetEs: Manual = {
               type: "table",
               head: ["Botón", "Qué hace"],
               rows: [
-                ["**Abrir documento**", "Abre un **.xlsx** o **.xlsm** (con sus hojas, fórmulas, anchos de columna y formatos de número), un **.xls** de Excel 97-2003 (con sus valores) o un **.csv** (con «;», «,» o tabulador, en UTF-8 o Windows-1252). También en **Archivo → Abrir documento (Excel, CSV)…**."],
+                ["**Abrir documento**", "Abre un **.xlsx** o **.xlsm** (con sus hojas, fórmulas, anchos de columna y formatos de número), un **.xls** de Excel 97-2003 (con sus valores) o un **.csv** (con «;», «,» o tabulador, en UTF-8 o Windows-1252). También en **Archivo → Abrir documento (Excel, imagen, PDF)…**."],
                 ["**Nuevo libro**", "Un libro vacío con una hoja."],
                 ["**Guardar libro**", "Guarda el xlsx o el CSV en su sitio. Un .xls o un libro nuevo se guarda como **.xlsx** donde elija."],
                 ["**Guardar como**", "Lo guarda como .xlsx con otro nombre."],
@@ -1269,32 +1269,70 @@ export const budgetEs: Manual = {
           ],
         },
         {
-          id: "fotos-partida",
-          title: "Las fotos de una partida",
+          id: "pdf",
+          title: "PDF: ver, buscar y copiar",
           blocks: [
             {
               type: "p",
-              text: "Cada partida (y cada capítulo o recurso) puede llevar sus fotos y planos: el estado de la obra, un detalle constructivo, la ficha de un material.",
+              text: "**Abrir documento** abre también **PDF** en su propia pestaña: fichas técnicas, planos, pliegos, ofertas de proveedores o los propios informes de la app. Las páginas van una debajo de otra, como en un lector de PDF, y la pestaña **Documentos** de la cinta enseña sus botones:",
+            },
+            {
+              type: "table",
+              head: ["Botón", "Qué hace"],
+              rows: [
+                ["**Acercar, Alejar**", "El zoom. También ⌘/Ctrl + rueda, `+` y `-`."],
+                ["**Ajustar al ancho**", "La página ocupa el ancho de la ventana (también `0`); es como se abre."],
+                ["**Tamaño real**", "La página a su tamaño de papel (100 %)."],
+                ["**Buscar**", "Busca una palabra o una frase en todo el PDF, sin distinguir mayúsculas ni tildes («distribucion» encuentra «Distribución»). Lo encontrado se recuadra en amarillo y el actual en naranja; la barra de estado dice cuántos hay."],
+                ["**Siguiente**", "Va al próximo resultado (también Intro o F3; Mayús + Intro vuelve al anterior)."],
+                ["**Copiar texto**", "Copia el texto de la página que se ve, línea a línea, para pegarlo en la memoria, en un correo o en el texto de una partida."],
+                ["**Guardar como**", "Deja una copia del PDF donde elija (el PDF no se cambia)."],
+                ["**Añadir a la partida**", "Añade el PDF a los documentos de la partida elegida en la obra (ver abajo)."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("pdf"),
+              alt: "El presupuesto en PDF en su pestaña con lo buscado recuadrado",
+              caption: "Un PDF en su pestaña: lo buscado («cuadros») recuadrado y, abajo, la página, el zoom y el resultado.",
+            },
+            {
+              type: "ul",
+              items: [
+                "La rueda desplaza; arrastrar la página la mueve como con la mano; la barra de la derecha lleva a cualquier sitio; Re Pág / Av Pág, Inicio y Fin pasan de página.",
+                "En macOS las páginas se dibujan con el motor de PDF del sistema; en Windows, con uno propio de la app que lee los textos (con sus fuentes y acentos), los rellenos, las líneas y las imágenes (JPEG y sin comprimir).",
+                "Un PDF protegido con contraseña, o uno roto, no se abre y la app lo avisa. Un PDF escaneado (solo imágenes) se ve, pero no tiene texto que buscar ni copiar.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "fotos-partida",
+          title: "Las fotos y los PDF de una partida",
+          blocks: [
+            {
+              type: "p",
+              text: "Cada partida (y cada capítulo o recurso) puede llevar sus fotos, planos y PDF: el estado de la obra, un detalle constructivo, la ficha técnica de un material o la oferta de un proveedor.",
             },
             {
               type: "ol",
               items: [
                 "Elija la partida en la obra.",
-                "Abra la imagen en **Documentos → Abrir documento** (guárdela antes si es nueva).",
+                "Abra la imagen o el PDF en **Documentos → Abrir documento** (una imagen nueva, guárdela antes).",
                 "Pulse **Añadir a la partida**.",
               ],
             },
             {
               type: "img",
               src: shot("item-pics"),
-              alt: "La pestaña Imágenes de una partida con una foto en miniatura",
-              caption: "Abajo, la pestaña **Imágenes** de la partida, con sus fotos en miniatura.",
+              alt: "La pestaña Imágenes y PDF de una partida con un PDF y una foto en miniatura",
+              caption: "Abajo, la pestaña **Imágenes y PDF** de la partida: el presupuesto en PDF (su primera página) y una foto, en miniatura.",
             },
             {
               type: "ul",
               items: [
                 "Doble clic (o Intro) en una miniatura la abre en su pestaña; **Supr** la quita de la partida (el archivo sigue en su sitio). Se puede deshacer.",
-                "La obra guarda la ruta de cada foto en el **.sqlite** (tabla `concept_picture`) y en **BC3** (registro `~G`). Si la obra cambia de carpeta, las fotos se buscan junto a ella.",
+                "La obra guarda la ruta de cada archivo en el **.sqlite** (tabla `concept_picture`) y en **BC3**: las imágenes en el registro `~G` y los PDF en el `~F` (documentos), que también se leen. Si la obra cambia de carpeta, los archivos se buscan junto a ella.",
               ],
             },
           ],
@@ -1421,6 +1459,7 @@ export const budgetEs: Manual = {
                 ["Doble clic", "Entrar en una partida o capítulo"],
                 ["⌘ / Ctrl + rueda", "Zoom del Gantt"],
                 ["Intro, Tab, F2, Supr, flechas", "En la hoja de un libro: editar y moverse como en Excel"],
+                ["Intro / F3, Re Pág / Av Pág, Inicio / Fin", "En un PDF: el próximo resultado de Buscar y pasar de página"],
               ],
             },
           ],

@@ -3,6 +3,13 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.169 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **PDF en pestañas**. **Documentos → Abrir documento** abre también **PDF** (fichas técnicas, planos, pliegos, ofertas o los propios informes de la app) en su pestaña, con las páginas una debajo de otra, zoom (⌘/Ctrl + rueda, acercar, alejar, ajustar al ancho y tamaño real), una barra para ir a cualquier sitio y las teclas de pasar página. **Buscar** encuentra una palabra o una frase en todo el PDF sin distinguir mayúsculas ni tildes y la recuadra (Intro o **Siguiente** va a la próxima); **Copiar texto** lleva el de la página al portapapeles; **Guardar como** deja una copia.
+- El PDF se lee sin librerías (objetos y flujos de objetos, filtros Flate, LZW y ASCII85 con sus predictores, árbol de páginas, fuentes con ToUnicode); en macOS las páginas se dibujan con el motor de PDF del sistema y en Windows con un intérprete propio que pinta textos, rellenos, líneas e imágenes.
+- **Añadir a la partida** también con un PDF: la pestaña de abajo pasa a llamarse **Imágenes y PDF** y enseña su primera página en miniatura; se guarda en el .sqlite y en BC3 (registro `~F`, que también se lee).
+- Su manual en PDF amplía el capítulo «Documentos: Excel, imágenes y PDF», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.168 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **imágenes en pestañas**. **Documentos → Abrir documento** abre también fotos y planos en **PNG, JPEG, BMP y GIF** en su propia pestaña (las fotos del móvil, derechas según su EXIF), con un visor con zoom (⌘/Ctrl + rueda hacia el ratón, acercar, alejar, ajustar y tamaño real) y la cinta de Documentos con los botones de la imagen: **girar** a la izquierda y a la derecha, **voltear** horizontal y vertical, **recortar** un rectángulo elegido con el ratón y **cambiar el tamaño** en píxeles o en %, con deshacer. Se guarda en **PNG** o en **JPEG** (con un codificador propio, sin librerías).

@@ -3992,6 +3992,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Abierto «{0}» ({1} páginas)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Abrir"
 msgstr ""
 
@@ -4002,7 +4007,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Abrir documento (Excel, imagen)…"
+msgid "Abrir documento (Excel, imagen, PDF)…"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4089,6 +4094,11 @@ msgctxt "obra"
 msgid ""
 "Ajustar\n"
 "precios"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ajustar al ancho"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4290,6 +4300,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Buscar"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Buscar en el PDF:"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4636,6 +4651,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Copiado el texto de la página {0}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Copiar"
 msgstr ""
 
@@ -4644,6 +4664,11 @@ msgctxt "obra"
 msgid ""
 "Copiar la\n"
 "respuesta"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Copiar texto"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4886,7 +4911,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Documentos (Excel, CSV, imágenes)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif"
+msgid "Documentos (Excel, CSV, imágenes, PDF)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4952,6 +4977,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "El Excel no tiene la forma de un presupuesto: hace falta una fila de títulos con Código, Nat, CanPres y Pres (Excel BIM30) o PARTIDA, NAT, MEDICION y PRECIO (Plantilla 2000)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El PDF está protegido con contraseña."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5392,6 +5422,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Guardada una copia en «{0}»."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Guardado en {0}"
 msgstr ""
 
@@ -5442,6 +5477,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Guardar libro"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guardar una copia del PDF"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5654,7 +5694,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Imágenes"
+msgid "Imágenes y PDF"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5746,6 +5786,11 @@ msgid ""
 "- Compruebe que las mediciones de las {7} partidas están cerradas antes de enviar el presupuesto.\n"
 "\n"
 "¿Quiere que proponga ideas de ahorro en el capítulo más caro?"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La página {0} no tiene texto (puede ser una imagen escaneada)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6139,6 +6184,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "No se pudo leer el Excel: no es un .xlsx válido."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se pudo leer el PDF."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6693,6 +6743,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Página {0} de {1}     Zoom: {2} %"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Quitar\n"
 "redistribución"
@@ -6820,6 +6875,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Resultado {0} de {1} (Intro: el siguiente)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Resultados de «{0}»: {1}. Intro o Siguiente va al próximo."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6952,7 +7012,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Sin imágenes. Abra una foto o un plano en Documentos → Abrir documento y pulse «Añadir a la partida» con esta partida elegida."
+msgid "Sin imágenes ni PDF. Abra una foto, un plano o una ficha técnica en PDF en Documentos → Abrir documento y pulse «Añadir a la partida» con esta partida elegida."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7260,6 +7320,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "cuadros"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "cuadros-electricos.xlsx"
 msgstr ""
 
@@ -7330,6 +7395,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "presupuesto-las-acacias.pdf"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "rendimiento {0}"
 msgstr ""
 
@@ -7356,6 +7426,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "{0} - [Obra: {1} · Presupuesto y BIM]"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} - [PDF: {1}]"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7460,7 +7535,12 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "«{0}» añadida a las imágenes de {1}."
+msgid "«{0}» añadido a {1} (pestaña Imágenes y PDF)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "«{0}» no está en el PDF."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7471,6 +7551,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "«{0}» ya está en las imágenes de {1}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "«{0}»: {1} de {2}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

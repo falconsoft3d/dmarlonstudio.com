@@ -143,6 +143,7 @@ Hechos
 165. Presupuestos de obra (C++): licencia (PolyForm Noncommercial; licencia profesional con clave firmada Ed25519; firmar claves desde un JSON en bim30.com) | ✅ |
 166. Presupuestos de obra (C++): documentos en pestañas: libros de Excel (xlsx, xls y CSV) para abrir, editar y crear, y sumar celdas y vincularlas a la medición de una partida | ✅ |
 167. Presupuestos de obra (C++): imágenes en pestañas (PNG, JPEG, BMP, GIF: zoom, girar, voltear, recortar, cambiar tamaño, guardar en PNG y JPEG) y fotos de las partidas (~G en BC3) | ✅ |
+168. Presupuestos de obra (C++): PDF en pestañas (ver con zoom, buscar sin tildes, copiar el texto de la página, guardar una copia y añadirlo a la partida; ~F en BC3; motor de PDF del sistema en macOS y propio en Windows) | ✅ |
 
 
 Trabajando
@@ -153,11 +154,11 @@ Trabajando
 
 Pendiente
 =========
-168. Presupuestos de obra (C++): PDF en pestañas (ver y anotar) | ⏳ |
 169. Presupuestos de obra (C++): Word .docx (abrir, editar y crear) | ⏳ |
 170. Presupuestos de obra (C++): PowerPoint .pptx/.ppsx (ver y editar el texto) y .ppt/.pps (solo lectura) | ⏳ |
 171. Presupuestos de obra (C++): el asistente IA con servidores MCP (conectar herramientas externas al chat) | ⏳ |
 172. Presupuestos de obra (C++): enlazar partidas con carpetas locales o archivos (y sacar su información: documentos, fotos, Excel) | ⏳ |
+173. Presupuestos de obra (C++): anotar PDF (resaltar, notas y guardar las anotaciones en el PDF) | ⏳ |
 126. MyWhatsapp IA: auto-contexto (la IA resume qué pide el cliente y rellena «Qué quiere decir») | ⏳ |
 127. MyWhatsapp IA: base de conocimiento local (precios, stock, FAQ, PDF) que la IA consulta antes de responder | ⏳ |
 128. MyWhatsapp IA: las tres respuestas con estilos distintos (directa, comercial, técnica) y traducción de lo que propone la IA al idioma del cliente | ⏳ |

@@ -784,7 +784,7 @@ export const budgetEs: Manual = {
     {
       slug: "informes-vista",
       title: "Informes y vista",
-      summary: "El resumen de la obra, el modo oscuro, el idioma y el bloqueo con PIN.",
+      summary: "El resumen de la obra, el modo oscuro, el idioma, el bloqueo con PIN y las preferencias.",
       sections: [
         {
           id: "resumen",
@@ -844,6 +844,30 @@ export const budgetEs: Manual = {
             },
           ],
         },
+        {
+          id: "preferencias",
+          title: "Preferencias y configuración local",
+          blocks: [
+            {
+              type: "p",
+              text: "**Vista › Preferencias** (o **Ver › Preferencias…**) guarda en un archivo de configuración local el **idioma**, el **tipo de cálculo de las obras nuevas** (Estándar o APU) y el **modo oscuro**. Con APU por defecto, una obra nueva, el ejemplo y lo que se abre de BC3 o Excel empiezan en APU; una obra guardada en SQLite mantiene el suyo. El idioma nuevo se aplica al volver a abrir la app.",
+            },
+            {
+              type: "table",
+              head: ["Clave", "Qué guarda"],
+              rows: [
+                ["`lang`", "El idioma: `es` o `en`"],
+                ["`calc`", "El cálculo de las obras nuevas: `standard` o `apu`"],
+                ["`dark`, `panel`, `tree`", "El modo oscuro y los paneles plegados"],
+                ["`pin`", "El PIN cifrado: `pbkdf2$100000$sal$resumen` (PBKDF2-HMAC-SHA256 con una sal al azar de 16 bytes y 100.000 vueltas; nunca el PIN)"],
+              ],
+            },
+            {
+              type: "note",
+              text: "El archivo es `presupuestos.cfg`, en `~/Library/Application Support/DMarlon Studio Demos/` en macOS y en `%APPDATA%\\DMarlon Studio Demos\\` en Windows. Un PIN guardado con una versión anterior sigue valiendo y pasa al formato nuevo la primera vez que se desbloquea.",
+            },
+          ],
+        },
       ],
     },
     // ------------------------------------------------------------------ 10
@@ -891,7 +915,7 @@ export const budgetEs: Manual = {
                 ["¿El total importado es el mismo del archivo?", "Sí: la app recalcula desde los recursos con el mismo redondeo que el programa de origen, también los medios auxiliares en porcentaje, y el total sale al céntimo."],
                 ["¿Por qué no puedo pegar recursos en un capítulo?", "En un capítulo solo van capítulos y partidas: entre en una partida (doble clic) y pegue allí."],
                 ["¿Por qué una tarea tiene holgura negativa?", "Tiene una fecha límite o una restricción que no se cumple: revise su ficha."],
-                ["¿Dónde se guardan las preferencias?", "El modo claro u oscuro, los paneles plegados y una huella del PIN (nunca el PIN) se guardan en la carpeta de configuración del usuario; la obra, siempre en su archivo."],
+                ["¿Dónde se guardan las preferencias?", "El modo claro u oscuro, los paneles plegados, el idioma, el cálculo por defecto y el PIN cifrado con PBKDF2-SHA256 (nunca el PIN) se guardan en `presupuestos.cfg`, en la carpeta de configuración del usuario; la obra, siempre en su archivo."],
               ],
             },
           ],

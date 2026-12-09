@@ -3,6 +3,11 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.163 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: configuración local en `presupuestos.cfg` con el **idioma**, el **tipo de cálculo de las obras nuevas** (Estándar o APU) y el **PIN de bloqueo cifrado** con PBKDF2-HMAC-SHA256 (sal al azar de 16 bytes y 100.000 vueltas; nunca el PIN), además del modo oscuro y los paneles. Nueva ventana **Preferencias** (Vista y menú Ver). Un PIN guardado con la versión anterior sigue valiendo y pasa al formato nuevo al desbloquear.
+- Con APU por defecto, una obra nueva, el ejemplo y lo que se abre de BC3 o Excel empiezan en APU; una obra guardada en SQLite mantiene el suyo.
+
 ## 1.0.162 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: presupuesto tipo **APU** (análisis de precios unitarios) además del estándar. Cada presupuesto elige su tipo de cálculo (botón «Cálculo APU» o «Datos de la obra»); en el APU la partida lleva su **rendimiento** y cada mano de obra o equipo su **cuadrilla** (la cantidad sale de cuadrilla × jornada ÷ rendimiento), la descomposición va por grupos (materiales, mano de obra, equipo y herramienta, subcontratos y transporte, otros) con sus subtotales, la **herramienta menor** es un % sobre la mano de obra, y el cierre es costo directo + **AIU** (administración, imprevistos y utilidad) con el IVA sobre la utilidad o sobre todo. Todo se guarda en SQLite y se deshace.

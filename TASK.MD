@@ -137,6 +137,7 @@ Hechos
 155. Presupuestos de obra (C++): app al estilo Office inspirada en BIM30, con BC3, Excel BIM30, Plantilla 2000, SQLite, programación de obra, copiar entre presupuestos y manual en PDF en su página | ✅ |
 156. Presupuestos de obra: presupuesto tipo APU (análisis de precios unitarios) con rendimiento, cuadrilla, herramienta menor y AIU, e informes APU y Presupuesto en formato estándar (PDF y Excel) | ✅ |
 160. Web bim30.com (Next.js, en ~/Documents/Projects/bim30.com): presentar la app, descargar las versiones de Windows y macOS y el manual | ✅ |
+159. Presupuestos de obra: configuración local (idioma, cálculo por defecto Estándar o APU, PIN de bloqueo cifrado con PBKDF2-SHA256) y ventana Preferencias | ✅ |
 
 
 Trabajando
@@ -149,7 +150,6 @@ Pendiente
 =========
 157. Presupuestos de obra: certificación de obra | ⏳ |
 158. Presupuestos de obra: pestaña IA en la cinta con un chat integrado | ⏳ |
-159. Presupuestos de obra: configuración local (idioma, cálculo por defecto Estándar o APU, PIN de bloqueo cifrado) | ⏳ |
 126. MyWhatsapp IA: auto-contexto (la IA resume qué pide el cliente y rellena «Qué quiere decir») | ⏳ |
 127. MyWhatsapp IA: base de conocimiento local (precios, stock, FAQ, PDF) que la IA consulta antes de responder | ⏳ |
 128. MyWhatsapp IA: las tres respuestas con estilos distintos (directa, comercial, técnica) y traducción de lo que propone la IA al idioma del cliente | ⏳ |

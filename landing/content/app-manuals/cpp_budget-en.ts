@@ -784,7 +784,7 @@ export const budgetEn: Manual = {
     {
       slug: "reports-view",
       title: "Reports and view",
-      summary: "The project summary, dark mode, language and the PIN lock.",
+      summary: "The project summary, dark mode, language, the PIN lock and preferences.",
       sections: [
         {
           id: "summary",
@@ -844,6 +844,30 @@ export const budgetEn: Manual = {
             },
           ],
         },
+        {
+          id: "preferences",
+          title: "Preferences and local settings",
+          blocks: [
+            {
+              type: "p",
+              text: "**View › Preferences** (or **View › Preferences…** in the menu) keeps the **language**, the **calculation type for new projects** (Standard or APU) and **dark mode** in a local settings file. With APU as the default, a new project, the sample and anything opened from BC3 or Excel start in APU; a project saved in SQLite keeps its own. A new language applies when the app is opened again.",
+            },
+            {
+              type: "table",
+              head: ["Key", "What it keeps"],
+              rows: [
+                ["`lang`", "The language: `es` or `en`"],
+                ["`calc`", "The calculation for new projects: `standard` or `apu`"],
+                ["`dark`, `panel`, `tree`", "Dark mode and the folded panels"],
+                ["`pin`", "The encrypted PIN: `pbkdf2$100000$salt$hash` (PBKDF2-HMAC-SHA256 with a random 16-byte salt and 100,000 rounds; never the PIN)"],
+              ],
+            },
+            {
+              type: "note",
+              text: "The file is `presupuestos.cfg`, in `~/Library/Application Support/DMarlon Studio Demos/` on macOS and in `%APPDATA%\\DMarlon Studio Demos\\` on Windows. A PIN saved by an earlier version still works and moves to the new format the first time you unlock.",
+            },
+          ],
+        },
       ],
     },
     // ------------------------------------------------------------------ 10
@@ -891,7 +915,7 @@ export const budgetEn: Manual = {
                 ["Is the imported total the same as the file's?", "Yes: the app recalculates from the resources with the same rounding as the source program, auxiliary means in percent included, and the total comes out to the cent."],
                 ["Why can't I paste resources into a chapter?", "Only chapters and items go in a chapter: go into an item (double-click) and paste there."],
                 ["Why does a task have negative float?", "It has a deadline or a constraint that is not met: check its activity tab."],
-                ["Where are the preferences kept?", "Light or dark mode, the folded panels and a fingerprint of the PIN (never the PIN itself) are kept in the user's configuration folder; the project, always in its own file."],
+                ["Where are the preferences kept?", "Light or dark mode, the folded panels, the language, the default calculation and the PIN encrypted with PBKDF2-SHA256 (never the PIN itself) are kept in `presupuestos.cfg`, in the user's configuration folder; the project, always in its own file."],
               ],
             },
           ],

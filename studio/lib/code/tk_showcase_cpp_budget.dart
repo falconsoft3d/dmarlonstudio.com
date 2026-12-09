@@ -71,6 +71,7 @@ TkExample tkCppBudget(String Function(String) t) {
   item('MP_REP_APU_X', o(markTrc('obra', 'APU formato estándar (Excel)…')), o(markTrc('obra', 'Informes')));
   item('MP_REP_BUD', o(markTrc('obra', 'Presupuesto formato estándar (PDF)…')), o(markTrc('obra', 'Informes')));
   item('MP_REP_BUD_X', o(markTrc('obra', 'Presupuesto formato estándar (Excel)…')), o(markTrc('obra', 'Informes')));
+  item('MP_PREFS', o(markTrc('obra', 'Preferencias…')), o(markTrc('obra', 'Ver')));
   lines.add(o(markTrc('obra', 'Ayuda')));
   item('MP_ABOUT', o(markTrc('obra', 'Acerca de Presupuestos de obra')), o(markTrc('obra', 'Ayuda')));
   final texts = <String, String>{
@@ -594,6 +595,14 @@ TkExample tkCppBudget(String Function(String) t) {
     'MSG_NEED_YIELD': o(markTrc('obra', 'Cuadrilla guardada: escriba el rendimiento de la partida (Propiedades) para calcular la cantidad')),
     'PR_YIELD': o(markTrc('obra', 'Rendimiento (por jornada)')),
     'PER_DAY': o(markTrc('obra', '/jornada')),
+    'LANG_CODE': o(markTrc('obra', 'es')),
+    'PF_TITLE': o(markTrc('obra', 'Preferencias')),
+    'PF_LANG': o(markTrc('obra', 'Idioma')),
+    'PF_CALC': o(markTrc('obra', 'Tipo de cálculo de las obras nuevas')),
+    'PF_DARK': o(markTrc('obra', 'Modo oscuro')),
+    'MSG_PREFS': o(markTrc('obra', 'Preferencias guardadas')),
+    'MSG_LANG_NEXT': o(markTrc('obra', 'Preferencias guardadas: el idioma cambia al volver a abrir la app')),
+    'B_PREFS': o(markTrc('obra', 'Prefe-\nrencias')),
   };
   final consts = [
     for (final MapEntry(:key, :value) in texts.entries)

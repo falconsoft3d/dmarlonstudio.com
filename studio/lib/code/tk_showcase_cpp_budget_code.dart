@@ -293,6 +293,105 @@ inline bool eval(const std::string& e, const double v[4], double& out) {
   return x.ok && *x.p == 0 && std::isfinite(out);
 }
 
+
+// ---- SHA-256 y PBKDF2-HMAC-SHA256 (para guardar el PIN: un resumen con sal, nunca el PIN)
+struct Sha256 {
+  uint32_t h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+  unsigned char buf[64];
+  size_t n = 0;
+  uint64_t len = 0;
+  static uint32_t rotr(uint32_t x, int r) { return (x >> r) | (x << (32 - r)); }
+  void block(const unsigned char* p) {
+    static const uint32_t k[64] = {
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+        0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+        0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+        0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
+    uint32_t w[64];
+    for (int i = 0; i < 16; i++) w[i] = (uint32_t)p[4 * i] << 24 | (uint32_t)p[4 * i + 1] << 16 | (uint32_t)p[4 * i + 2] << 8 | p[4 * i + 3];
+    for (int i = 16; i < 64; i++) {
+      uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3), s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+      w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+    }
+    uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+    for (int i = 0; i < 64; i++) {
+      uint32_t t1 = hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + k[i] + w[i];
+      uint32_t t2 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+      hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
+    }
+    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+  }
+  void add(const std::string& s) {
+    for (unsigned char ch : s) {
+      buf[n++] = ch;
+      if (n == 64) { block(buf); n = 0; }
+    }
+    len += s.size();
+  }
+  std::string digest() {
+    uint64_t bits = len * 8;
+    add(std::string(1, '\x80'));
+    while (n != 56) add(std::string(1, '\0'));
+    std::string l(8, '\0');
+    for (int i = 0; i < 8; i++) l[(size_t)i] = (char)(bits >> (56 - 8 * i));
+    add(l);
+    std::string out(32, '\0');
+    for (int i = 0; i < 8; i++)
+      for (int j = 0; j < 4; j++) out[(size_t)(4 * i + j)] = (char)(h[i] >> (24 - 8 * j));
+    return out;
+  }
+};
+inline std::string sha256(const std::string& s) {
+  Sha256 x;
+  x.add(s);
+  return x.digest();
+}
+inline std::string hex(const std::string& raw) {
+  static const char* d = "0123456789abcdef";
+  std::string o;
+  for (unsigned char c : raw) { o += d[c >> 4]; o += d[c & 15]; }
+  return o;
+}
+inline std::string unhex(const std::string& h) {
+  std::string o;
+  for (size_t i = 0; i + 1 < h.size(); i += 2) o += (char)std::strtol(h.substr(i, 2).c_str(), nullptr, 16);
+  return o;
+}
+inline std::string hmac_sha256(std::string key, const std::string& msg) {
+  if (key.size() > 64) key = sha256(key);
+  key.resize(64, '\0');
+  std::string ip(64, '\0'), op(64, '\0');
+  for (int i = 0; i < 64; i++) { ip[(size_t)i] = (char)(key[(size_t)i] ^ 0x36); op[(size_t)i] = (char)(key[(size_t)i] ^ 0x5c); }
+  return sha256(op + sha256(ip + msg));
+}
+// PBKDF2-HMAC-SHA256 con una salida de 32 bytes.
+inline std::string pbkdf2_sha256(const std::string& pass, const std::string& salt, int iterations) {
+  std::string u = hmac_sha256(pass, salt + std::string("\0\0\0\1", 4)), t = u;
+  for (int i = 1; i < iterations; i++) {
+    u = hmac_sha256(pass, u);
+    for (size_t k = 0; k < t.size(); k++) t[k] = (char)(t[k] ^ u[k]);
+  }
+  return t;
+}
+// 16 bytes para la sal: del sistema si puede, si no del reloj y la memoria (la sal no es secreta, solo distinta).
+inline std::string random_salt() {
+  std::string r;
+#ifndef _WIN32
+  if (FILE* f = std::fopen("/dev/urandom", "rb")) {
+    char b[16];
+    if (std::fread(b, 1, 16, f) == 16) r.assign(b, 16);
+    std::fclose(f);
+  }
+#endif
+  if (r.empty()) {
+    static unsigned counter = 0;
+    auto t = std::chrono::high_resolution_clock::now().time_since_epoch().count();
+    r = sha256(std::to_string(t) + ":" + std::to_string((uintptr_t)&r) + ":" + std::to_string(++counter) + ":" + std::to_string(std::clock())).substr(0, 16);
+  }
+  return r;
+}
 // ---- juegos de caracteres: FIEBDC-3 usa 850 (por defecto), 437 o ANSI (Windows-1252)
 const char* const CP850[128] = {
     "\xc3\x87", "\xc3\xbc", "\xc3\xa9", "\xc3\xa2", "\xc3\xa4", "\xc3\xa0", "\xc3\xa5", "\xc3\xa7",
@@ -4378,6 +4477,13 @@ inline int selftest(const std::string& tmp) {
   double vars[4] = {2, 20, 0, 12.5};
   chk(eval("a*b*d", vars, v) && close_to(v, 500), "fórmula");
   chk(!eval("a*(b", vars, v), "fórmula mal escrita");
+  // SHA-256 y PBKDF2-HMAC-SHA256 con sus vectores de prueba (RFC 6234 y RFC 7914).
+  chk(hex(sha256("abc")) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256");
+  chk(hex(sha256(std::string(1000, 'a'))) == "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3", "SHA-256 de varios bloques");
+  chk(hex(pbkdf2_sha256("password", "salt", 1)) == "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b", "PBKDF2 (1 vuelta)");
+  chk(hex(pbkdf2_sha256("password", "salt", 2)) == "ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43", "PBKDF2 (2 vueltas)");
+  chk(hex(pbkdf2_sha256("password", "salt", 4096)) == "c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a", "PBKDF2 (4096 vueltas)");
+  chk(random_salt().size() == 16 && random_salt() != random_salt(), "sal al azar");
 
   Budget b;
   std::string err;
@@ -4831,7 +4937,7 @@ enum Icon {
   I_DUP, I_COPY, I_PASTE, I_DELETE, I_UP, I_DOWN, I_MARGIN, I_RECALC, I_MATERIAL, I_LABOR, I_EQUIP, I_SUB, I_PCT,
   I_BANK, I_ADJUST, I_MLINE, I_MSUB, I_MDEL, I_BUDGET, I_SUMMARY, I_EXPAND, I_COLLAPSE, I_PANEL, I_THEME, I_SETTINGS,
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
-  I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_COUNT
+  I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -5033,6 +5139,11 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       fl_color(c2); RF(7, 5.8, 10, 2.6, 0.5);
       pen(c); L(7, 11, 17, 11); L(7, 13.5, 17, 13.5);
       pen(c2, 2); L(11, 17.5, 17, 17.5);
+      break;
+    // Las preferencias: tres reguladores.
+    case I_PREFS:
+      pen(c, 1.8); L(4, 7, 20, 7); L(4, 12, 20, 12); L(4, 17, 20, 17);
+      fl_color(c2); DISC(9, 7, 2.3); DISC(15.5, 12, 2.3); DISC(7, 17, 2.3);
       break;
     // La herramienta menor: un martillo.
     case I_TOOL:
@@ -7084,7 +7195,7 @@ enum Action {
   A_CHAPTER, A_SUBCHAPTER, A_ITEM, A_DUP, A_COPY, A_PASTE, A_DELETE, A_UP, A_DOWN, A_MARGIN, A_RECALC,
   A_MATERIAL, A_LABOR, A_EQUIP, A_SUB, A_PCT, A_FROM_BANK, A_BANK, A_ADJUST, A_MLINE, A_MSUB, A_MDEL,
   A_VIEW_BUDGET, A_SUMMARY, A_COMPARE, A_COPYTO, A_EXPAND, A_COLLAPSE, A_PANEL, A_THEME, A_SETTINGS, A_SWAP,
-  A_LOCK, A_PIN, A_EXPORT_P2000, A_CALC, A_TOOLS, A_REP_APU, A_REP_APU_X, A_REP_BUD, A_REP_BUD_X,
+  A_LOCK, A_PIN, A_PREFS, A_EXPORT_P2000, A_CALC, A_TOOLS, A_REP_APU, A_REP_APU_X, A_REP_BUD, A_REP_BUD_X,
   A_GANTT, A_SCHEDULE, A_CHAIN, A_CALENDAR, A_CRIT, A_ONLYCRIT, A_ZOOM_IN, A_ZOOM_OUT, A_BASELINE, A_CLEARBASE,
   A_STATUS, A_UPDATE, A_LEVEL, A_UNLEVEL, A_XML_EXPORT, A_XML_IMPORT
 };
@@ -7113,7 +7224,9 @@ public:
   int cur = -1, cmp_src = -1, bottom_tab = 0, right_tab = 0, bank_filter = 0, hit = -1, untitled = 0;
   pb::Clip clip;
   bool tree_folded = false, locked = false, asking_clip = false;
-  std::string pin_hash;   // «sal:resumen» del PIN (nunca el PIN)
+  std::string pin_hash;   // «pbkdf2$vueltas$sal$resumen» del PIN (nunca el PIN); antes «sal:resumen»
+  std::string lang_pref = tx::LANG_CODE;   // el idioma elegido (el de la app al abrirse)
+  int default_calc = 0;                    // el tipo de cálculo de las obras nuevas: 0 estándar, 1 APU
   int pin_fails = 0;
   pb::LockScreen* lockscr = nullptr;
   pb::Edge* edgeL = nullptr;
@@ -7214,24 +7327,63 @@ public:
     return std::string(h ? h : ".") + "/.config/DMarlon Studio Demos/presupuestos.cfg";
 #endif
   }
+  // El archivo de configuración: una clave por línea (clave=valor).
+  //   lang=es|en, calc=standard|apu, dark=0|1, panel=0|1, tree=0|1 y pin=pbkdf2$vueltas$sal$resumen
+  std::string config_text() const {
+    return std::string("lang=") + lang_pref + "\ncalc=" + (default_calc == 1 ? "apu" : "standard") + "\ndark=" + (dark ? "1" : "0") +
+           "\npanel=" + (show_panel ? "1" : "0") + "\ntree=" + (tree_folded ? "0" : "1") + "\n" + (pin_hash.empty() ? "" : "pin=" + pin_hash + "\n");
+  }
+  void parse_config(const std::string& s) {
+    std::map<std::string, std::string> kv;
+    for (auto& line : pb::split(s, '\n')) {
+      size_t eq = line.find('=');
+      if (eq != std::string::npos) kv[pb::trim(line.substr(0, eq))] = pb::trim(line.substr(eq + 1));
+    }
+    dark = kv["dark"] == "1";
+    show_panel = kv["panel"] != "0";
+    tree_folded = kv["tree"] == "0";
+    default_calc = kv["calc"] == "apu" ? 1 : 0;
+    pin_hash = kv["pin"];
+    // El idioma lo decide al abrir el menú Idioma / Language (el archivo «lang» de las demos):
+    // aquí queda el de la app abierta.
+    lang_pref = tx::LANG_CODE;
+  }
   void load_config() {
     // En las pruebas (sin ventana) no se lee la configuración del usuario.
     if (!live && !fl_getenv("DMS_BUDGET_CONFIG")) return;
     std::string s;
-    if (!pb::read_file(config_path(), s)) return;
-    dark = s.find("dark=1") != std::string::npos;
-    show_panel = s.find("panel=0") == std::string::npos;
-    tree_folded = s.find("tree=0") != std::string::npos;
-    size_t p = s.find("pin=");
-    if (p != std::string::npos) pin_hash = pb::trim(s.substr(p + 4, s.find('\n', p) - p - 4));
+    if (pb::read_file(config_path(), s)) parse_config(s);
+  }
+  std::string config_dir() {
+    std::string p = config_path();
+    return p.substr(0, p.find_last_of("/\\"));
   }
   void save_config() {
     if (!live && !fl_getenv("DMS_BUDGET_CONFIG")) return;
-    std::string p = config_path();
-    std::string dir = p.substr(0, p.find_last_of("/\\"));
-    fl_make_path(dir.c_str());
-    pb::write_file(p, std::string("dark=") + (dark ? "1" : "0") + "\npanel=" + (show_panel ? "1" : "0") + "\ntree=" + (tree_folded ? "0" : "1") + "\n" +
-                         (pin_hash.empty() ? "" : "pin=" + pin_hash + "\n"));
+    fl_make_path(config_dir().c_str());
+    pb::write_file(config_path(), config_text());
+  }
+  // Las preferencias: idioma, tipo de cálculo de las obras nuevas y modo oscuro.
+  void apply_prefs(int lang, int calc, bool dk) {
+    std::string want = lang == 1 ? "en" : "es";
+    bool relang = want != lang_pref;
+    lang_pref = want;
+    default_calc = calc == 1 ? 1 : 0;
+    if (dk != dark) { dark = dk; apply_theme(); refresh(true); }
+    save_config();
+    // El idioma se cambia como con el menú Idioma / Language: en el archivo «lang» de las demos.
+    if (relang && (live || fl_getenv("DMS_BUDGET_CONFIG"))) {
+      fl_make_path(config_dir().c_str());
+      pb::write_file(config_dir() + "/lang", want);
+    }
+    message = relang ? tx::MSG_LANG_NEXT : tx::MSG_PREFS;
+    status();
+  }
+  void prefs() {
+    std::vector<Field> f = {{tx::PF_LANG, "Español|English", 2, lang_pref == "en" ? 1 : 0},
+                            {tx::PF_CALC, std::string(tx::CALC_STD) + "|" + tx::CALC_APU, 2, default_calc},
+                            {tx::PF_DARK, dark ? "1" : "0", 1}};
+    if (form(tx::PF_TITLE, f)) apply_prefs(f[0].sel, f[1].sel, f[2].value == "1");
   }
 
   // ---- montar la ventana
@@ -7498,7 +7650,7 @@ public:
            {pb::I_COMPARE, A_COMPARE, tx::B_COMPARE, violet}},
           {{pb::I_EXPAND, A_EXPAND, tx::B_EXPAND, gray}, {pb::I_COLLAPSE, A_COLLAPSE, tx::B_COLLAPSE, gray}},
           {{pb::I_PANEL, A_PANEL, tx::B_PANEL, blue}, {pb::I_THEME, A_THEME, tx::B_THEME, violet}, {pb::I_SETTINGS, A_SETTINGS, tx::B_SETTINGS, gray}},
-          {{pb::I_LOCK, A_LOCK, tx::B_LOCK, gray}, {pb::I_KEY, A_PIN, tx::B_PIN, gray}}}},
+          {{pb::I_LOCK, A_LOCK, tx::B_LOCK, gray}, {pb::I_KEY, A_PIN, tx::B_PIN, gray}, {pb::I_PREFS, A_PREFS, tx::B_PREFS, teal}}}},
     };
   }
 
@@ -7667,6 +7819,8 @@ public:
   // ---- los presupuestos abiertos
   void add_doc(pb::Budget b, const std::string& path, const std::string& name) {
     auto d = std::make_unique<Doc>();
+    // Lo que no viene de una obra guardada (BC3, Excel, el ejemplo) toma el cálculo por defecto.
+    if (path.empty()) b.calc = default_calc;
     d->b = std::move(b);
     d->path = path;
     d->name = name;
@@ -7686,6 +7840,7 @@ public:
   void new_doc() {
     std::string name = pb::fmt(tx::NEW_NAME, {std::to_string(++untitled)});
     pb::Budget b = pb::Budget::blank(name);
+    b.calc = default_calc;
     auto d = std::make_unique<Doc>();
     d->b = std::move(b);
     d->name = name;
@@ -9417,6 +9572,7 @@ public:
         break;
       }
       case A_PIN: ask_pin(); break;
+      case A_PREFS: prefs(); break;
       case A_RECALC:
         before();
         for (auto& [k, me] : B().m) {
@@ -9986,7 +10142,20 @@ public:
     std::snprintf(buf, sizeof buf, "%016llx", (unsigned long long)h);
     return buf;
   }
+  // El PIN se guarda como PBKDF2-HMAC-SHA256 con una sal al azar: «pbkdf2$vueltas$sal$resumen».
+  static const int PIN_ROUNDS = 100000;
+  static std::string pin_hash_of(const std::string& pin) {
+    std::string salt = pb::random_salt();
+    return "pbkdf2$" + std::to_string(PIN_ROUNDS) + "$" + pb::hex(salt) + "$" + pb::hex(pb::pbkdf2_sha256(pin, salt, PIN_ROUNDS));
+  }
   bool pin_ok(const std::string& pin) const {
+    if (pb::starts_with(pin_hash, "pbkdf2$")) {
+      auto p = pb::split(pin_hash, '$');
+      int rounds = p.size() == 4 ? std::atoi(p[1].c_str()) : 0;
+      if (rounds < 1 || rounds > 10000000) return false;
+      return pb::hex(pb::pbkdf2_sha256(pin, pb::unhex(p[2]), rounds)) == p[3];
+    }
+    // El formato de antes (1.0.161): «sal:resumen».
     size_t c = pin_hash.find(':');
     return c != std::string::npos && pin_digest(pin_hash.substr(0, c), pin) == pin_hash.substr(c + 1);
   }
@@ -10000,9 +10169,7 @@ public:
     if (!pin_hash.empty() && !pin_ok(old)) { fail(tx::PIN_WRONG); return false; }
     if (!valid_pin(a)) { fail(tx::PIN_RULE); return false; }
     if (a != b) { fail(tx::PIN_MISMATCH); return false; }
-    char salt[20];
-    std::snprintf(salt, sizeof salt, "%08x%08x", (unsigned)std::time(nullptr), (unsigned)(std::rand() ^ (uintptr_t)this));
-    pin_hash = std::string(salt) + ":" + pin_digest(salt, a);
+    pin_hash = pin_hash_of(a);
     save_config();
     message = tx::PIN_SAVED;
     status();
@@ -10036,6 +10203,11 @@ public:
       lockscr->error = pb::fmt(tx::PIN_FAILS, {std::to_string(pin_fails)});
       lockscr->redraw();
       return false;
+    }
+    // Un PIN guardado con el formato de antes pasa al de ahora.
+    if (!pb::starts_with(pin_hash, "pbkdf2$")) {
+      pin_hash = pin_hash_of(v);
+      save_config();
     }
     locked = false;
     lockscr->hide();
@@ -10093,7 +10265,7 @@ public:
         {tx::MP_EXPORT, A_EXPORT_BC3}, {tx::MP_XLSX, A_EXPORT_XLSX}, {tx::MP_P2000, A_EXPORT_P2000}, {tx::MP_XML_EXPORT, A_XML_EXPORT}, {tx::MP_XML_IMPORT, A_XML_IMPORT}, {tx::MP_SAMPLE, A_SAMPLE}, {tx::MP_UNDO, A_UNDO}, {tx::MP_REDO, A_REDO},
         {tx::MP_COPY, A_COPY}, {tx::MP_PASTE, A_PASTE}, {tx::MP_DUP, A_DUP}, {tx::MP_DELETE, A_DELETE}, {tx::MP_BUDGET, A_VIEW_BUDGET},
         {tx::MP_BANK, A_BANK}, {tx::MP_SUMMARY, A_SUMMARY}, {tx::MP_COMPARE, A_COMPARE}, {tx::MP_GANTT, A_GANTT}, {tx::MP_THEME, A_THEME}, {tx::MP_PANEL, A_PANEL}, {tx::MP_LOCK, A_LOCK}, {tx::MP_PIN, A_PIN},
-        {tx::MP_SETTINGS, A_SETTINGS}, {tx::MP_CALC, A_CALC}, {tx::MP_REP_APU, A_REP_APU}, {tx::MP_REP_APU_X, A_REP_APU_X}, {tx::MP_REP_BUD, A_REP_BUD},
+        {tx::MP_SETTINGS, A_SETTINGS}, {tx::MP_PREFS, A_PREFS}, {tx::MP_CALC, A_CALC}, {tx::MP_REP_APU, A_REP_APU}, {tx::MP_REP_APU_X, A_REP_APU_X}, {tx::MP_REP_BUD, A_REP_BUD},
         {tx::MP_REP_BUD_X, A_REP_BUD_X}};
     for (auto& [p, a] : map)
       if (item == p) {
@@ -10542,6 +10714,43 @@ public:
     chk(!unlock("9999") && locked && lockscr->error.find('1') != std::string::npos, "PIN incorrecto");
     chk(unlock("1234") && !locked && !lockscr->visible() && Menu1->active(), "desbloqueada");
     chk(!set_pin("0000", "5678", "5678") && set_pin("1234", "5678", "5678") && pin_ok("5678") && !pin_ok("1234"), "cambiar el PIN pide el actual");
+    // El PIN cifrado (PBKDF2-SHA256 con sal) y el formato de antes, que se pone al día al desbloquear.
+    chk(pb::starts_with(pin_hash, "pbkdf2$100000$") && pb::split(pin_hash, '$').size() == 4 && pb::split(pin_hash, '$')[2].size() == 32,
+        "PIN: PBKDF2-SHA256 con sal");
+    {
+      std::string h1 = pin_hash_of("5678"), h2 = pin_hash_of("5678");
+      chk(h1 != h2, "PIN: cada vez otra sal");
+    }
+    pin_hash = "0011aabb:" + pin_digest("0011aabb", "2468");
+    chk(pin_ok("2468") && !pin_ok("1357"), "PIN: el formato de antes sigue valiendo");
+    lock();
+    chk(unlock("2468") && pb::starts_with(pin_hash, "pbkdf2$") && pin_ok("2468"), "PIN: al desbloquear pasa al formato nuevo");
+    // La configuración local: idioma, cálculo por defecto, tema, paneles y PIN, de ida y vuelta.
+    {
+      bool kd = dark, kp = show_panel, kt = tree_folded;
+      int kc = default_calc;
+      default_calc = 1;
+      dark = true;
+      std::string txt = config_text();
+      chk(txt.find("lang=" + std::string(tx::LANG_CODE)) != std::string::npos && txt.find("calc=apu") != std::string::npos && txt.find("pin=pbkdf2$") != std::string::npos &&
+              txt.find("2468") == std::string::npos,
+          "configuración: idioma, cálculo y PIN cifrado");
+      std::string ph = pin_hash;
+      default_calc = 0;
+      dark = false;
+      pin_hash.clear();
+      parse_config(txt);
+      chk(default_calc == 1 && dark && pin_hash == ph && lang_pref == tx::LANG_CODE, "configuración: se vuelve a leer igual");
+      new_doc();
+      chk(B().calc == 1, "configuración: una obra nueva con el cálculo por defecto (APU)");
+      close_doc(cur);
+      std::string other = std::string(tx::LANG_CODE) == "es" ? "en" : "es";
+      apply_prefs(other == "en" ? 1 : 0, 0, false);
+      chk(lang_pref == other && default_calc == 0 && !dark && config_text().find("lang=" + other) != std::string::npos, "preferencias: idioma y cálculo");
+      lang_pref = tx::LANG_CODE;
+      dark = kd; show_panel = kp; tree_folded = kt; default_calc = kc;
+      apply_theme();
+    }
     pin_hash = keep_pin;
     save_config();
     // Exportar a Excel y volver a abrirlo: lo mismo, al céntimo.

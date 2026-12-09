@@ -4622,11 +4622,6 @@ msgstr "Quantity"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Cantidad de la partida"
-msgstr "Item quantity"
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
 msgid "Cantidad en obra"
 msgstr "Quantity in project"
 

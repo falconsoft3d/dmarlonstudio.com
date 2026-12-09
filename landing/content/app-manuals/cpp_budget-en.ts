@@ -174,15 +174,15 @@ export const budgetEn: Manual = {
               type: "img",
               src: shot("inside"),
               alt: "Inside an item: its breakdown in the table",
-              caption: "Inside the item: its quantity at the top and, below, the materials, labor and auxiliary means, with their yield and amount.",
+              caption: "Inside the item: the same columns as in a chapter, and its quantity below in the panel header.",
             },
             {
               type: "p",
-              text: "Above the breakdown, the **Item quantity** bar shows how many units the project has, with the price and the amount (quantity × price). Change it right there: type it and press **Enter** (or move on); **Esc** brings back the previous one and ⌘/Ctrl + Z undoes it. It is the same quantity as the **Quantity** column of the chapter. If the item has measurements, the quantity comes from them and is not typed by hand: the **See the measurements** link opens their tab in the bottom panel.",
+              text: "The item **quantity** is shown and changed below, in the header of the **Measurement / Quantity breakdown** panel, to the right of the title: the code, the name and the quantity with its price and amount (quantity × price). It applies to the line selected in a chapter and, inside an item, to the item itself. Type it and press **Enter** (or move on); **Esc** brings back the previous one and ⌘/Ctrl + Z undoes it. If the item has measurements, the quantity comes from them and is not typed by hand: the **See the measurements** link opens their tab.",
             },
             {
               type: "p",
-              text: "The price of the item is the sum of its resources: **yield × price** for each one, plus the percentages of the previous lines. If an item has no breakdown, its price is typed by hand. The table has the same columns as in a chapter: **Yield** instead of Quantity, and the item **Margin** with the **Price** and **Sale amount** of each resource; the sale total is the sale price of the item in its chapter.",
+              text: "The price of the item is the sum of its resources: **yield × price** for each one, plus the percentages of the previous lines. If an item has no breakdown, its price is typed by hand. The table always has the same columns as in a chapter, with the same titles: **Quantity** holds how much of each resource goes into one unit of the item (its yield, also shown below in **Breakdown**), and the item **Margin** with the **Price** and **Sale amount** of each resource; the sale total is the sale price of the item in its chapter.",
             },
           ],
         },

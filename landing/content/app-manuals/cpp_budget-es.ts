@@ -174,15 +174,15 @@ export const budgetEs: Manual = {
               type: "img",
               src: shot("inside"),
               alt: "Dentro de una partida: su descompuesto en la tabla",
-              caption: "Dentro de la partida: su cantidad arriba y, debajo, los materiales, la mano de obra y los medios auxiliares, con su rendimiento y su importe.",
+              caption: "Dentro de la partida: las mismas columnas que en un capítulo, y abajo su cantidad en la cabecera del panel.",
             },
             {
               type: "p",
-              text: "Encima del descompuesto, la barra **Cantidad de la partida** enseña cuántas unidades lleva la obra, con su precio y su importe (cantidad × precio). Se cambia ahí mismo: se escribe y se pulsa **Intro** (o se pasa a otra cosa); **Esc** deja la de antes y ⌘/Ctrl + Z la deshace. Es la misma cantidad que la columna **Cantidad** del capítulo. Si la partida tiene mediciones, la cantidad sale de ellas y no se escribe a mano: el enlace **Ver las mediciones** abre su pestaña en el panel de abajo.",
+              text: "La **cantidad** de la partida se ve y se cambia abajo, en la cabecera del panel **Medición / Desglose de cantidades**, a la derecha del título: el código, el nombre y la cantidad con su precio y su importe (cantidad × precio). Sirve para la línea elegida en un capítulo y, dentro de una partida, para la propia partida. Se escribe y se pulsa **Intro** (o se pasa a otra cosa); **Esc** deja la de antes y ⌘/Ctrl + Z la deshace. Si la partida tiene mediciones, la cantidad sale de ellas y no se escribe a mano: el enlace **Ver las mediciones** abre su pestaña.",
             },
             {
               type: "p",
-              text: "El precio de la partida es la suma de sus recursos: **rendimiento × precio** de cada uno, y los porcentajes sobre las líneas anteriores. Si una partida no tiene descompuesto, su precio se escribe a mano. La tabla lleva las mismas columnas que en un capítulo: **Rendimiento** en lugar de Cantidad, y el **Margen** de la partida con el **Precio** y el **Importe venta** de cada recurso; el total de la venta es el precio de venta de la partida en su capítulo.",
+              text: "El precio de la partida es la suma de sus recursos: **rendimiento × precio** de cada uno, y los porcentajes sobre las líneas anteriores. Si una partida no tiene descompuesto, su precio se escribe a mano. La tabla lleva siempre las mismas columnas que en un capítulo, con los mismos títulos: en **Cantidad** va lo que entra de cada recurso en una unidad de la partida (su rendimiento, que también se ve abajo en **Descomposición**), y el **Margen** de la partida con el **Precio** y el **Importe venta** de cada recurso; el total de la venta es el precio de venta de la partida en su capítulo.",
             },
           ],
         },

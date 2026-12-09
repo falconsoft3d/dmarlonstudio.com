@@ -2277,15 +2277,16 @@ void lay() {
 r.cells[7] = pb::pct(im);
 r.cells[8] = pb::number(pb::round2(l.price * (1 + im / 100)));
 r.cells[9] = pb::number(pb::round2(l.amount * (1 + im / 100)));
-// Dentro de una partida: su cantidad es la de su línea en el capítulo de arriba.
+// La cantidad escrita en la cabecera de abajo: la de la línea que enseña ese panel.
 void edit_item_qty(const std::string& v) {
   pb::Line l;
-  int idx = -1;
-  if (!item_line(l, idx) || l.measured) return;   // con mediciones, sale de ellas
+  if (qty_code.empty() || !B().line_in(qty_parent, qty_code, l) || l.measured) return;
   double n = 0;
-  if (!pb::user_num(v, n)) { fail(tx::ERR_NUMBER); fill_qty_bar(); return; }
-  pb::Concept* p = B().ptr(item_parent());        // el capítulo de arriba
-  if (!p || idx >= (int)p->kids.size()) return;
+  if (!pb::user_num(v, n)) { fail(tx::ERR_NUMBER); fill_qty_bar(qty_parent, qty_code); return; }
+  pb::Concept* p = B().ptr(qty_parent);           // el capítulo de la línea
+  int idx = -1;
+  for (size_t i = 0; i < p->kids.size(); i++)
+    if (p->kids[i].code == qty_code) { idx = (int)i; break; }
   before();                                        // para deshacer
   p->kids[(size_t)idx].qty = n;
   after(tx::MSG_CHANGED);
@@ -3668,7 +3669,7 @@ const es: Record<string, DemoMade> = {
       },
       {
         title: "20. Editar una celda y la cantidad de la partida",
-        text: "Fl_Table pinta primero los widgets que lleva dentro y después todas las celdas, así que el cuadro de edición quedaba debajo de la celda que se estaba cambiando: se veía un recuadro en blanco. Ahora la tabla lo vuelve a pintar al final y, en esa celda, solo dibuja el borde. El teclado saltaba al buscador porque, al recolocar los paneles, se escondía el que tenía el foco y FLTK se lo daba al primer campo de la ventana; ahora se guarda quién lo tenía y se le devuelve. Dentro de una partida, una barra encima de los descompuestos lleva su cantidad, que es la de su línea en el capítulo de arriba: se cambia ahí con deshacer, y si sale de las mediciones solo se lee. La tabla guarda las mismas columnas que en un capítulo: el margen de la partida da el precio y el importe de venta de cada recurso.",
+        text: "Fl_Table pinta primero los widgets que lleva dentro y después todas las celdas, así que el cuadro de edición quedaba debajo de la celda que se estaba cambiando: se veía un recuadro en blanco. Ahora la tabla lo vuelve a pintar al final y, en esa celda, solo dibuja el borde. El teclado saltaba al buscador porque, al recolocar los paneles, se escondía el que tenía el foco y FLTK se lo daba al primer campo de la ventana; ahora se guarda quién lo tenía y se le devuelve. La cantidad de la línea que enseña el panel de abajo (la elegida o, dentro de una partida, la propia partida) va en la cabecera de ese panel: se cambia ahí con deshacer, y si sale de las mediciones solo se lee. La tabla de arriba guarda siempre las mismas columnas y títulos que en un capítulo: el margen de la partida da el precio y el importe de venta de cada recurso.",
         code: { file: "Form1.cpp", text: pbGridEdit },
       },
     ],
@@ -5025,7 +5026,7 @@ const en: Record<string, DemoMade> = {
       },
       {
         title: "20. Editing a cell and the item quantity",
-        text: "Fl_Table draws the widgets it holds first and then every cell, so the edit box ended up under the cell being changed: you saw a blank white box. Now the table draws it again at the end and, in that cell, only draws the border. Keystrokes jumped to the search box because laying out the panels hid the one with the focus, and FLTK gave it to the first field in the window; now it remembers who had it and gives it back. Inside an item, a bar above the breakdown holds its quantity, which is that of its line in the chapter above: it is changed there with undo, and when it comes from the measurements it is read-only. The table keeps the same columns as in a chapter: the item margin gives the sale price and sale amount of each resource.",
+        text: "Fl_Table draws the widgets it holds first and then every cell, so the edit box ended up under the cell being changed: you saw a blank white box. Now the table draws it again at the end and, in that cell, only draws the border. Keystrokes jumped to the search box because laying out the panels hid the one with the focus, and FLTK gave it to the first field in the window; now it remembers who had it and gives it back. The quantity of the line shown in the bottom panel (the selected one or, inside an item, the item itself) sits in that panel's header: it is changed there with undo, and when it comes from the measurements it is read-only. The top table always keeps the same columns and titles as in a chapter: the item margin gives the sale price and sale amount of each resource.",
         code: { file: "Form1.cpp", text: pbGridEdit },
       },
     ],

@@ -3,6 +3,12 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.177 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **la tabla de arriba no cambia nunca**. En un capítulo, dentro de una partida o dentro de un recurso, las columnas son las mismas y con los mismos títulos: Concepto, Código, Nombre, Ud, **Cantidad**, Costo, Importe, Margen, Precio, Importe venta y Enlace BIM. Dentro de una partida, la columna ya no pasa a llamarse Rendimiento: en Cantidad va lo que entra de cada recurso en una unidad de la partida, y el rendimiento sigue abajo, en la pestaña **Descomposición**.
+- **La cantidad, abajo**: la barra de la cantidad deja de ocupar sitio encima de la tabla y pasa a la cabecera del panel **Medición / Desglose de cantidades**, a la derecha del título, con el código, el nombre, la cantidad para escribirla y su precio e importe. Vale para la línea elegida en un capítulo y, dentro de una partida, para la propia partida; si sale de las mediciones solo se lee, con el enlace **Ver las mediciones** cuando esa pestaña no está abierta.
+- Su manual en PDF lo explica en «Entrar en una partida», con las capturas al día en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.176 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **las mismas columnas siempre**. Al entrar en una partida, la tabla ya no quita columnas: lleva las mismas que un capítulo (Concepto, Código, Nombre, Ud, Rendimiento, Costo, Importe, Margen, Precio e Importe venta, y Enlace BIM con el visor cerrado), así las columnas no bailan al pasar de un capítulo a una partida. El **Margen** es el de la partida y, con él, el **Precio** y el **Importe venta** de cada recurso; el total de la venta es el precio de venta de la partida, el mismo que en su capítulo. Esas tres columnas solo se leen dentro de la partida.

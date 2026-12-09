@@ -15121,9 +15121,9 @@ inline int CellInput::handle(int e) {
   return Fl_Input::handle(e);
 }
 
-// ---- dentro de una partida: su cantidad, a la vista y para cambiarla
-// «Cantidad de la partida [1.082,80] m2  × 41,91 = 45.380,15 €». Si la cantidad sale
-// de las mediciones, no se escribe aquí: un enlace lleva a la pestaña Mediciones.
+// ---- la cantidad de la partida, en la cabecera del panel de abajo
+// «01.001 · Excavación… · Cantidad [1.928,448] m3 × 3,34 = 6.441,02 €». Si la cantidad
+// sale de las mediciones, no se escribe aquí: un enlace lleva a la pestaña Mediciones.
 class QtyBar : public Fl_Group {
 public:
   Fl_Input* in;
@@ -15143,23 +15143,38 @@ public:
     end();
     box(FL_NO_BOX);
   }
-  void set(const std::string& cap, const std::string& value, const std::string& u, const std::string& t, bool measured, const std::string& lnk) {
+  void set(const std::string& cap, const std::string& value, const std::string& u, const std::string& t, bool ro, const std::string& lnk) {
     caption = cap;
     unit = u;
     tail = t;
-    link = measured ? lnk : "";
+    link = lnk;
     shown = value;
     if (Fl::focus() != in) in->value(value.c_str());
-    in->readonly(measured ? 1 : 0);
-    in->visible_focus(measured ? 0 : 1);
+    in->readonly(ro ? 1 : 0);
+    in->visible_focus(ro ? 0 : 1);
     place();
     redraw();
   }
-  int caption_w() {
-    fl_font(FL_HELVETICA_BOLD, 13);
-    return (int)fl_width(caption.c_str());
+  // Lo que va detrás del cuadro (unidad, precio e importe, y el enlace) se ve entero;
+  // el texto de delante (código y nombre) se recorta para que quepa.
+  int after_w() {
+    fl_font(FL_HELVETICA, 12);
+    int w2 = (int)fl_width((unit + "   " + tail).c_str()) + 8;
+    if (!link.empty()) w2 += (int)fl_width(link.c_str()) + 16;
+    return w2;
   }
-  void place() { in->resize(x() + 14 + caption_w() + 10, y() + (h() - 26) / 2, 110, 26); }
+  std::string cap_fit() {
+    fl_font(FL_HELVETICA, 12);
+    return fit(caption, std::max(40, w() - 100 - 16 - after_w()));
+  }
+  void place() {
+    fl_font(FL_HELVETICA, 12);
+    int cw = (int)fl_width(cap_fit().c_str());
+    int x0 = std::max(x(), x() + w() - after_w() - 100 - 8 - cw);   // pegado a la derecha, como el texto de la cabecera
+    cap_x = x0;
+    in->resize(x0 + cw + 8, y() + (h() - 24) / 2, 100, 24);
+  }
+  int cap_x = 0;
   void resize(int X, int Y, int W, int H) override {
     Fl_Widget::resize(X, Y, W, H);
     place();
@@ -15172,17 +15187,15 @@ public:
     in->selection_color(mix(t.input, t.accent, 0.35f));
     fl_color(t.card);
     fl_rectf(x(), y(), w(), h());
-    fl_color(t.border);
-    fl_xyline(x(), y() + h() - 1, x() + w() - 1);
-    fl_font(FL_HELVETICA_BOLD, 13);
-    fl_color(t.ink);
-    fl_draw(caption.c_str(), x() + 14, y(), w(), h(), FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    fl_font(FL_HELVETICA, 12);
+    fl_color(t.muted);
+    fl_draw(cap_fit().c_str(), cap_x, y(), in->x() - cap_x, h(), FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
     draw_child(*in);
     fl_color(Fl::focus() == in ? t.accent : t.border);
     fl_rect(in->x() - 1, in->y() - 1, in->w() + 2, in->h() + 2);
-    int X = in->x() + in->w() + 8, R = x() + w() - 14;
-    fl_font(FL_HELVETICA, 13);
-    fl_color(t.ink2);
+    int X = in->x() + in->w() + 8, R = x() + w();
+    fl_font(FL_HELVETICA, 12);
+    fl_color(t.muted);
     std::string s = unit.empty() ? tail : unit + "   " + tail;
     s = fit(s, std::max(0, R - X));
     fl_draw(s.c_str(), X, y(), R - X, h(), FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
@@ -22118,14 +22131,6 @@ public:
     grid->on_delete = [] { if (self()) self()->act(A_DELETE); };
     grid->on_activate = [](int r) { if (self()) self()->open_line(r); };
     grid->on_enter = [](int r) { return self() && self()->enter_line(r); };
-    qbar = new pb::QtyBar(0, 0, 10, 10);
-    qbar->on_commit = [](const std::string& v) { if (self()) self()->edit_item_qty(v); };
-    qbar->on_link = [] {
-      if (!self()) return;
-      self()->bottom_tab = 0;
-      self()->fill_bottom();
-      self()->lay();
-    };
     pMain->on_icon = [](int ic) { if (self() && ic == pb::I_BACK) self()->go_up(); };
     WorkHost->begin();
     edgeL = new pb::Edge(0, 0, 10, 10);
@@ -22155,7 +22160,13 @@ public:
     pBottom->begin();
     btabs = new pb::FlatTabs(0, 0, 10, 10);
     btabs->labels = {tx::T_MEAS, tx::T_DECOMP, tx::T_PROPS, tx::T_TEXT, tx::T_PICS};
-    btabs->on_pick = [](int i) { if (self()) { self()->bottom_tab = i; self()->lay(); self()->ribbon->redraw(); } };
+    btabs->on_pick = [](int i) {
+      if (!self()) return;
+      self()->bottom_tab = i;
+      self()->fill_qty_bar(self()->qty_parent, self()->qty_code);   // el enlace a las mediciones, si no se ven
+      self()->lay();
+      self()->ribbon->redraw();
+    };
     meas = new pb::Grid(0, 0, 10, 10);
     meas->on_edit = [](int r, int c, const std::string& v) { if (self()) self()->edit_meas(r, c, v); };
     meas->on_delete = [] { if (self()) self()->act(A_MDEL); };
@@ -22176,6 +22187,15 @@ public:
     pics->on_open = [](int i) { if (self() && i < (int)self()->pics->files.size()) self()->open_book(self()->pics->files[(size_t)i]); };
     pics->on_delete = [](int i) { if (self()) self()->del_pic(i); };
     pics->on_menu = [](int i) { if (self()) self()->pics_menu(i); };
+    // La cantidad de la línea de abajo, en la cabecera del panel (no añade columnas arriba).
+    qbar = new pb::QtyBar(0, 0, 10, 10);
+    qbar->on_commit = [](const std::string& v) { if (self()) self()->edit_item_qty(v); };
+    qbar->on_link = [] {
+      if (!self()) return;
+      self()->bottom_tab = 0;
+      self()->fill_bottom();
+      self()->lay();
+    };
     pBottom->end();
 
     pBank = panel(tx::P_BANK);
@@ -22500,14 +22520,7 @@ public:
       int mw = rest - rw - 8;
       pMain->show();
       place(pMain, x1, y0, mw, th);
-      if (has_doc() && inside_item()) {   // dentro de una partida: su cantidad encima de los descompuestos
-        qbar->show();
-        place(qbar, x1 + 1, y0 + 40, mw - 2, 42);
-        place(grid, x1 + 1, y0 + 82, mw - 2, th - 88);
-      } else {
-        qbar->hide();
-        place(grid, x1 + 1, y0 + 40, mw - 2, th - 46);
-      }
+      place(grid, x1 + 1, y0 + 40, mw - 2, th - 46);
       if (!show_panel) {
         edgeR->show();
         place(edgeR, x1 + mw + 8, y0, rw, th);
@@ -22525,6 +22538,12 @@ public:
       int by = y0 + th + 8;
       place(pBottom, x1, by, rest, bh);
       place(btabs, x1 + 1, by + 40, rest - 2, 34);
+      {   // la cantidad, a la derecha del título del panel
+        fl_font(FL_HELVETICA_BOLD, 14);
+        int tw = (int)fl_width(pBottom->title.c_str()) + 40;
+        place(qbar, x1 + tw, by + 4, rest - tw - 14, 32);
+        qbar->place();
+      }
       for (Fl_Widget* g : {(Fl_Widget*)meas, (Fl_Widget*)decomp, (Fl_Widget*)props, (Fl_Widget*)text, (Fl_Widget*)pics}) {
         place(g, x1 + 1, by + 76, rest - 2, bh - 82);
         g->hide();
@@ -24486,7 +24505,7 @@ public:
     bool in_item = inside_item();
     std::vector<pb::Col> cols = {
         {tx::COL_CONCEPT, 9, false, pb::E_NONE}, {tx::COL_CODE, 10, false, pb::E_TEXT}, {tx::COL_NAME, 28, false, pb::E_TEXT},
-        {tx::COL_UNIT, 5, false, pb::E_TEXT},    {in_item ? tx::COL_YIELD : tx::COL_QTY, 9, true, pb::E_NUM},     {tx::COL_COST, 9, true, pb::E_NUM},
+        {tx::COL_UNIT, 5, false, pb::E_TEXT},    {tx::COL_QTY, 9, true, pb::E_NUM},     {tx::COL_COST, 9, true, pb::E_NUM},
         {tx::COL_AMOUNT, 10, true, pb::E_NONE},  {tx::COL_MARGIN, 7, true, pb::E_NUM},  {tx::COL_PRICE, 9, true, pb::E_NUM},
         {tx::COL_SALE, 10, true, pb::E_NONE},    {tx::COL_BIM, 11, false, pb::E_TEXT, true}};
     std::vector<pb::Row> rows;
@@ -24550,7 +24569,6 @@ public:
     if (!D().chap.empty()) pMain->icons = {pb::I_BACK};
     pMain->right = pb::fmt(tx::N_LINES, {std::to_string(clines.size())});
     pMain->redraw();
-    fill_qty_bar();
   }
   // La partida en la que se ha entrado, como línea de su capítulo (cantidad, precio, importe).
   std::string item_parent() { return D().chap.size() >= 2 ? D().chap[D().chap.size() - 2] : B().root; }
@@ -24561,26 +24579,37 @@ public:
       if (ls[i].code == chap()) { out = ls[i]; idx = (int)i; return true; }
     return false;
   }
-  void fill_qty_bar() {
+  // La línea que enseña el panel de abajo (la elegida, o la partida en la que se ha
+  // entrado): su cantidad se ve y se cambia en la cabecera del panel.
+  std::string qty_parent, qty_code;
+  void fill_qty_bar(const std::string& parent, const std::string& code) {
+    qty_parent = parent;
+    qty_code = code;
+    const pb::Concept* x = code.empty() ? nullptr : B().get(code);
     pb::Line l;
-    int idx = -1;
-    if (!item_line(l, idx)) return;
-    const pb::Concept* x = B().get(l.code);
+    if (!x || !B().line_in(parent, code, l)) { qbar->hide(); return; }
+    bool pct = l.kind == pb::K_PCT;
     std::string tail = "× " + pb::number(l.price) + " = " + pb::money(l.amount, B().currency);
     if (l.measured) tail += "   ·   " + std::string(tx::QTY_FROM_MEAS);
-    qbar->set(tx::QTY_OF_ITEM, pb::qty(l.qty), x ? x->unit : "", tail, l.measured, tx::QTY_SEE_MEAS);
+    std::string cap = code + "  ·  " + x->name + "  ·  " + tx::COL_QTY;
+    qbar->set(cap, pct ? pb::number(l.qty * 100, 2) : pb::qty(l.qty), pct ? "%" : x->unit, tail, l.measured || pct,
+              l.measured && bottom_tab != 0 ? tx::QTY_SEE_MEAS : "");
+    qbar->show();
   }
-  // La cantidad de la partida escrita en su barra (la misma que la columna Cantidad del capítulo).
+  // La cantidad escrita en la cabecera de abajo (la misma que la columna Cantidad de su capítulo).
   void edit_item_qty(const std::string& v) {
     pb::Line l;
-    int idx = -1;
-    if (!item_line(l, idx) || l.measured) return;
+    if (!has_doc() || qty_code.empty() || !B().line_in(qty_parent, qty_code, l) || l.measured || l.kind == pb::K_PCT) return;
     double n = 0;
-    if (!pb::user_num(v, n)) { fail(tx::ERR_NUMBER); fill_qty_bar(); return; }
-    if (pb::qty(n) == pb::qty(l.qty)) { fill_qty_bar(); return; }
-    pb::Concept* p = B().ptr(item_parent());
-    if (!p || idx >= (int)p->kids.size()) return;
-    before();
+    if (!pb::user_num(v, n)) { fail(tx::ERR_NUMBER); fill_qty_bar(qty_parent, qty_code); return; }
+    if (pb::qty(n) == pb::qty(l.qty)) { fill_qty_bar(qty_parent, qty_code); return; }
+    pb::Concept* p = B().ptr(qty_parent);
+    if (!p) return;
+    int idx = -1;
+    for (size_t i = 0; i < p->kids.size(); i++)
+      if (p->kids[i].code == qty_code) { idx = (int)i; break; }
+    if (idx < 0) return;
+    before();                                        // para deshacer
     p->kids[(size_t)idx].qty = n;
     after(tx::MSG_CHANGED);
   }
@@ -24707,7 +24736,8 @@ public:
     const pb::Concept* x = it.empty() ? nullptr : b.get(it);
     pb::Line l;
     if (x) b.line_in(ch, it, l);
-    pBottom->right = x ? it + "  ·  " + pb::fit(x->name, 380) + "  ·  " + pb::qty(l.qty) + " " + x->unit + " × " + pb::number(l.price) + " = " + pb::money(l.amount, b.currency) : "";
+    pBottom->right.clear();
+    fill_qty_bar(ch, it);
     pBottom->redraw();
     // Mediciones.
     {
@@ -28201,7 +28231,8 @@ public:
     chk(Fl::focus() == grid, "editar: la tabla conserva el foco al elegir otra fila");
     pick_line(2);
     // Dentro de una partida: su cantidad en una barra encima de los descompuestos.
-    chk(!qbar->visible(), "cantidad: fuera de una partida no hay barra");
+    chk(qbar->visible() && qty_code == clines[2].code && qbar->in->value() == (clines[2].kind == pb::K_PCT ? pb::number(clines[2].qty * 100, 2) : pb::qty(clines[2].qty)),
+        "cantidad: la de la línea elegida, en la cabecera de abajo");
     {
       int plain = -1;
       for (size_t i = 0; i < clines.size(); i++)
@@ -28219,7 +28250,9 @@ public:
         chk(shown_cols() == chap_cols && grid->data.back().total && grid->data.back().cells[9] == pb::number(l0.sprice) &&
                 grid->data.back().cells[7] == pb::pct(l0.margin) && !grid->editable(0, 7) && !grid->editable(0, 9),
             "columnas: dentro de la partida las mismas que en el capítulo, con su margen y su venta");
-        chk(qbar->visible() && qbar->in->value() == pb::qty(l0.qty) && !qbar->in->readonly() && qbar->caption == tx::QTY_OF_ITEM, "cantidad: la barra con la de la partida");
+        chk(qbar->visible() && qbar->in->value() == pb::qty(l0.qty) && !qbar->in->readonly() && qty_code == l0.code &&
+                qbar->caption.find(l0.code) == 0 && qbar->parent() == pBottom && grid->cols[4].title == std::string(tx::COL_QTY),
+            "cantidad: dentro de la partida, abajo con la suya; arriba la columna sigue siendo Cantidad");
         qbar->on_commit(pb::qty(12.5));
         pb::Line l1;
         int ix = -1;
@@ -28258,16 +28291,17 @@ public:
         chk(bg_ok && dark_px > 4, "editar: el cuadro de edición se ve con su texto");
         grid->cancel();
         go_up();
-        chk(!qbar->visible(), "cantidad: al salir de la partida se va la barra");
+        chk(qbar->visible() && qty_code == l0.code, "cantidad: al salir, la de la partida elegida");
       }
       int measured = -1;
       for (size_t i = 0; i < clines.size(); i++)
         if (clines[i].measured && can_enter(clines[i].code) && measured < 0) measured = (int)i;
       if (measured >= 0) {
         enter_line(measured);
+        btabs->on_pick(1);
         chk(qbar->in->readonly() && qbar->link == tx::QTY_SEE_MEAS, "cantidad: con mediciones, solo se lee y lleva a ellas");
-        bottom_tab = 1;
         qbar->on_link();
+        chk(qbar->link.empty(), "cantidad: en la pestaña Mediciones no hace falta el enlace");
         chk(bottom_tab == 0, "cantidad: el enlace abre las mediciones");
         go_up();
       }
@@ -28424,7 +28458,7 @@ public:
     go({"02#"}, "02.002");
     size_t nk = B().get("02.002")->kids.size();
     chk(enter_line(D().line) && inside_item() && chap() == "02.002" && clines.size() == nk, "doble clic: los descompuestos de la partida");
-    chk(grid->cols[4].title == std::string(tx::COL_YIELD) && pMain->icons.size() == 1 && pMain->title.find("02  ›  02.002") != std::string::npos,
+    chk(grid->cols[4].title == std::string(tx::COL_QTY) && pMain->icons.size() == 1 && pMain->title.find("02  ›  02.002") != std::string::npos,
         "rendimiento, el camino y la flecha para subir");
     chk(!enter_line(0), "un material sin descomposición no se abre: se edita");
     {

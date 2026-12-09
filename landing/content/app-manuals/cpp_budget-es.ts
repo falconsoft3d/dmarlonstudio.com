@@ -133,6 +133,16 @@ export const budgetEs: Manual = {
               type: "p",
               text: "La app no crea presupuestos por su cuenta: al abrirla no hay ninguno y, al cerrar la pestaña del último, vuelve la pantalla de inicio. Mientras tanto, la cinta solo deja crear o abrir; los libros y documentos se pueden abrir y editar igual, aunque no se pueden enlazar a una partida hasta que haya un presupuesto.",
             },
+            {
+              type: "p",
+              text: "**Nuevo** (en la cinta, en **Archivo**, con el **+** de las pestañas o con ⌘N / Ctrl+N) pregunta qué crear: un **Presupuesto**, un **Documento** de Word, una **Hoja de cálculo**, un **PDF** de una página A4 en blanco, una **Imagen** (un lienzo blanco de 1280 × 720) o una **Presentación** con su portada. Cada uno se abre en su pestaña, con su cinta, y al guardarlo pregunta dónde. Esc o **Cancelar** no crean nada. La tarjeta **Nuevo presupuesto** de la pantalla de inicio crea la obra sin preguntar.",
+            },
+            {
+              type: "img",
+              src: shot("new"),
+              alt: "El diálogo de Nuevo con las seis cosas que se pueden crear",
+              caption: "Nuevo: presupuesto, documento, hoja de cálculo, PDF, imagen o presentación.",
+            },
           ],
         },
       ],
@@ -1744,7 +1754,7 @@ export const budgetEs: Manual = {
               type: "table",
               head: ["Atajo (macOS / Windows)", "Acción"],
               rows: [
-                ["⌘N / Ctrl+N", "Nuevo presupuesto"],
+                ["⌘N / Ctrl+N", "Nuevo: elegir qué crear (presupuesto, documento, hoja, PDF, imagen o presentación)"],
                 ["⌘O / Ctrl+O", "Abrir"],
                 ["⌘S / Ctrl+S", "Guardar"],
                 ["⇧⌘S / Ctrl+Mayús+S", "Guardar como"],

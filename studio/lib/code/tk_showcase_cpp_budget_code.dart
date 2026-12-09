@@ -7788,6 +7788,29 @@ inline void pdf_page_size(Pdf& pdf, int page, double& w, double& h) {
   if (rot == 90 || rot == 270) std::swap(w, h);
 }
 inline bool is_pdf_data(const std::string& raw) { return raw.compare(0, 5, "%PDF-") == 0; }
+// Un PDF nuevo (Nuevo › PDF): una página A4 en blanco, con su tabla de objetos clásica
+// para que las notas se guarden luego como en cualquier otro PDF.
+inline std::string blank_pdf() {
+  std::vector<std::string> objs = {"<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                                   "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> /Contents 4 0 R >>",
+                                   "<< /Length 0 >>\nstream\n\nendstream"};
+  std::string out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+  std::vector<size_t> at;
+  for (size_t i = 0; i < objs.size(); i++) {
+    at.push_back(out.size());
+    out += std::to_string(i + 1) + " 0 obj\n" + objs[i] + "\nendobj\n";
+  }
+  size_t xref = out.size();
+  out += "xref\n0 " + std::to_string(objs.size() + 1) + "\n0000000000 65535 f \n";
+  for (size_t o : at) {
+    char b[24];
+    std::snprintf(b, sizeof b, "%010zu 00000 n \n", o);
+    out += b;
+  }
+  out += "trailer\n<< /Size " + std::to_string(objs.size() + 1) + " /Root 1 0 R >>\nstartxref\n" + std::to_string(xref) + "\n%%EOF\n";
+  return out;
+}
+
 // DMS_BUDGET_PDFPROBE="archivo|carpeta": cuenta las páginas, saca el texto y dibuja la
 // primera página con los dos motores (pdf-own.png y, en macOS, pdf-sys.png) en la carpeta.
 inline int pdf_probe(const std::string& spec) {
@@ -10918,7 +10941,9 @@ inline std::string pptx_table(int id, double x, double y, const std::vector<doub
   }
   return o + "</a:tbl></a:graphicData></a:graphic></p:graphicFrame>";
 }
-inline void pptx_from_budget(Pptx& d, const Budget& b) {
+// Una presentación con el tema y el patrón de la app: con un presupuesto, la portada,
+// los capítulos y el cierre; sin él (Nuevo › Presentación), solo una portada para escribir.
+inline void pptx_make(Pptx& d, const Budget* bp) {
   d = Pptx();
   const double W = 960, H = 540;
   std::map<std::string, std::string>& P = d.parts;
@@ -10962,6 +10987,12 @@ inline void pptx_from_budget(Pptx& d, const Budget& b) {
   P["ppt/tableStyles.xml"] = decl + "<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}\"/>";
   // las diapositivas: portada, capítulos (de 9 en 9) y el cierre
   std::vector<std::string> slides;
+  if (!bp) {
+    slides.push_back("<p:sld" + std::string(PPTX_NS) + "><p:cSld><p:spTree>" + tree0 + pptx_sp(2, "Title 1", "<p:ph type=\"ctrTitle\"/>", 0, 0, 0, 0, pptx_p(tx::PPTX_NEW_TITLE)) +
+                     pptx_sp(3, "Subtitle 2", "<p:ph type=\"subTitle\" idx=\"1\"/>", 0, 0, 0, 0, pptx_p(tx::PPTX_NEW_SUB)) +
+                     "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>");
+  } else {
+  const Budget& b = *bp;
   const Concept* root = b.get(b.root);
   std::string name = root ? root->name : "";
   double total = b.total(b.root);
@@ -10997,6 +11028,7 @@ inline void pptx_from_budget(Pptx& d, const Budget& b) {
   }
   slides.push_back("<p:sld" + std::string(PPTX_NS) + "><p:cSld><p:spTree>" + tree0 + pptx_sp(2, "Title 1", "<p:ph type=\"title\"/>", 0, 0, 0, 0, pptx_p(tx::DOCX_BUDGET_H2)) +
                    pptx_table(3, 48, 110, {cw * 0.6, cw * 0.4}, sum, {1}, strong) + "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>");
+  }
   // la presentación, sus relaciones y los tipos de contenido
   std::string ids, ct = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
                         "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>"
@@ -11029,6 +11061,8 @@ inline void pptx_from_budget(Pptx& d, const Budget& b) {
   read_pptx(write_pptx(d), d, e);
   d.version++;
 }
+inline void pptx_from_budget(Pptx& d, const Budget& b) { pptx_make(d, &b); }
+inline void new_pptx(Pptx& d) { pptx_make(d, nullptr); }
 inline bool is_ppt_ext(const std::string& e) {
   std::string u = upper(e);
   return u == "PPTX" || u == "PPSX" || u == "PPTM" || u == "PPSM" || u == "PPT" || u == "PPS";
@@ -14630,6 +14664,7 @@ public:
   std::vector<Card> cards;
   std::function<void(int)> on_pick;
   int hover = -1;
+  bool compact = false;   // en el diálogo de «Nuevo»: el título arriba y las tarjetas debajo, sin el cubo
   StartScreen(int x, int y, int w, int h) : Fl_Widget(x, y, w, h) {}
   // Dónde va cada tarjeta (en una fila; si no cabe, en dos).
   void card_box(int i, int& X, int& Y, int& W, int& H) const {
@@ -14638,7 +14673,7 @@ public:
     int rows = (n + per - 1) / std::max(1, per);
     int row = i / per, col = i % per, in_row = std::min(per, n - row * per);
     int total = in_row * cw + (in_row - 1) * gap;
-    int top = y() + std::max(150, (h() - (rows * 150 + 120)) / 2) + 90;
+    int top = compact ? y() + 92 : y() + std::max(150, (h() - (rows * 150 + 120)) / 2) + 90;
     X = x() + (w() - total) / 2 + col * (cw + gap);
     Y = top + row * (138 + gap);
     W = cw;
@@ -14658,7 +14693,8 @@ public:
     fl_rectf(x(), y(), w(), h());
     int X0, Y0, W0, H0;
     card_box(0, X0, Y0, W0, H0);
-    icon(I_CUBE, x() + w() / 2 - 22, Y0 - 150, 44, t.accent, t.win);
+    if (!compact) icon(I_CUBE, x() + w() / 2 - 22, Y0 - 150, 44, t.accent, t.win);
+    if (compact) Y0 += 20;
     fl_font(FL_HELVETICA_BOLD, 22);
     fl_color(t.ink);
     fl_draw(title.c_str(), x(), Y0 - 98, w(), 30, FL_ALIGN_CENTER);
@@ -22456,7 +22492,9 @@ public:
                     {pb::I_SAMPLE, tx::START_SAMPLE, tx::START_SAMPLE_D}, {pb::I_XLSX, tx::START_DOC, tx::START_DOC_D}};
     start->on_pick = [](int i) {
       static const int acts[] = {A_NEW, A_OPEN, A_SAMPLE, A_BOOK_OPEN};
-      if (self() && i >= 0 && i < 4 && self()->can(acts[i])) self()->act(acts[i]);
+      if (!self() || i < 0 || i >= 4 || !self()->can(acts[i])) return;
+      if (i == 0) self()->new_doc();   // la tarjeta ya dice «presupuesto»: sin preguntar
+      else self()->act(acts[i]);
     };
     start->hide();
     WorkHost->end();
@@ -22788,6 +22826,7 @@ public:
     docs.push_back(std::move(d));
     cur = (int)docs.size() - 1;
     if (mode == M_COMPARE) mode = M_BUDGET;
+    if (cur_book >= 0) { leave_to_budget(); return; }   // con un documento delante, la obra nueva pasa delante
     refresh(true);
   }
   void switch_doc(int i) {
@@ -23235,6 +23274,120 @@ public:
   }
   // La imagen de delante, a la partida elegida en la obra: una foto más de la partida.
   // ---- Word: nuevo, desde la obra, guardar, deshacer y el formato
+  // ---- Nuevo: preguntar qué crear (presupuesto, documento, hoja, PDF, imagen o presentación)
+  enum NewKind { NK_BUDGET, NK_DOC, NK_SHEET, NK_PDF, NK_IMG, NK_PPT };
+  int new_pick = NK_BUDGET;   // sin ventana (pruebas): lo que se elegiría
+  // Las seis tarjetas del diálogo, en el orden en que se piden.
+  void new_cards(pb::StartScreen& s) {
+    s.compact = true;
+    s.title = tx::NEW_ASK;
+    s.sub = tx::NEW_ASK_SUB;
+    s.cards = {{pb::I_NEW, tx::NEW_K_BUDGET, tx::NEW_K_BUDGET_D}, {pb::I_WORD, tx::NEW_K_DOC, tx::NEW_K_DOC_D},
+               {pb::I_XLSX, tx::NEW_K_SHEET, tx::NEW_K_SHEET_D}, {pb::I_PDF, tx::NEW_K_PDF, tx::NEW_K_PDF_D},
+               {pb::I_IMAGE, tx::NEW_K_IMG, tx::NEW_K_IMG_D}, {pb::I_PPT, tx::NEW_K_PPT, tx::NEW_K_PPT_D}};
+  }
+  void new_cancel(Fl_Button& b) {
+    b.box(FL_FLAT_BOX);
+    b.color(pb::T().card);
+    b.labelcolor(pb::T().ink);
+    b.labelsize(13);
+  }
+  // Para el manual: la ventana con el diálogo de «Nuevo» encima, sin enseñar nada en pantalla.
+  void render_new_to(const std::string& file) {
+    Fl_Image_Surface surf(w(), h(), 0);
+    Fl_Surface_Device::push_current(&surf);
+    fl_color(color());
+    fl_rectf(0, 0, w(), h());
+    for (int i = 0; i < children(); i++) {
+      Fl_Widget* c = child(i);
+      if (c->visible()) surf.draw(c, c->x(), c->y());
+    }
+    int dw = 720, dh = 470, dx = (w() - dw) / 2, dy = (h() - dh) / 2;
+    fl_color(pb::mix(pb::T().win, pb::T().ink, 0.25f));
+    fl_rectf(dx - 3, dy - 3 + 6, dw + 6, dh + 6);   // una sombra corta
+    fl_color(pb::T().border);
+    fl_rect(dx - 1, dy - 1, dw + 2, dh + 2);
+    Fl_Group* keep = Fl_Group::current();
+    Fl_Group::current(nullptr);
+    {
+      Fl_Group g(dx, dy, dw, dh);
+      g.box(FL_FLAT_BOX);
+      g.color(pb::T().win);
+      pb::StartScreen s(dx, dy, dw, 410);
+      new_cards(s);
+      s.hover = 0;
+      Fl_Button cancel(dx + 566, dy + 420, 134, 32, tx::BTN_CANCEL);
+      new_cancel(cancel);
+      g.end();
+      surf.draw(&g, dx, dy);
+    }
+    Fl_Group::current(keep);
+    Fl_RGB_Image* img = surf.image();
+    Fl_Surface_Device::pop_current();
+    if (!file.empty()) fl_write_png(file.c_str(), img);
+    delete img;
+  }
+  int ask_new_kind() {
+    if (!live) return new_pick;
+    Fl_Double_Window win(720, 470, tx::NEW_ASK_TITLE);
+    win.set_modal();
+    win.color(pb::T().win);
+    pb::StartScreen s(0, 0, 720, 410);
+    new_cards(s);
+    int chosen = -1;
+    s.on_pick = [&](int i) { chosen = i; win.hide(); };
+    Fl_Button cancel(566, 420, 134, 32, tx::BTN_CANCEL);
+    new_cancel(cancel);
+    cancel.callback([](Fl_Widget*, void* w) { ((Fl_Window*)w)->hide(); }, &win);
+    win.end();
+    win.show();
+    while (win.shown()) Fl::wait();
+    return chosen;
+  }
+  void new_any(int k) {
+    switch (k) {
+      case NK_BUDGET: new_doc(); break;
+      case NK_DOC: new_word(); break;
+      case NK_SHEET: new_book(); break;
+      case NK_PDF: new_pdf(); break;
+      case NK_IMG: new_image(); break;
+      case NK_PPT: new_ppt(); break;
+      default: break;
+    }
+  }
+  void new_pdf() {
+    auto d = std::make_unique<BookDoc>();
+    d->type = 2;
+    d->pdf = std::make_unique<pb::Pdf>();
+    std::string err;
+    if (!d->pdf->load(pb::blank_pdf(), err)) { fail(err); return; }
+    pdf_load_notes(*d);
+    d->name = pb::fmt(tx::PDF_NEW_NAME, {std::to_string(++untitled_book)});
+    d->dirty = true;   // aún no está en ningún sitio: «Guardar» pregunta dónde
+    books.push_back(std::move(d));
+    show_book((int)books.size() - 1);
+  }
+  void new_image() {
+    auto d = std::make_unique<BookDoc>();
+    d->type = 1;
+    d->kind = 0;   // PNG
+    d->pic.w = 1280;
+    d->pic.h = 720;
+    d->pic.d = 3;
+    d->pic.px.assign((size_t)1280 * 720 * 3, 255);
+    d->name = pb::fmt(tx::IMG_NEW_NAME, {std::to_string(++untitled_book)});
+    books.push_back(std::move(d));
+    show_book((int)books.size() - 1);
+  }
+  void new_ppt() {
+    auto d = std::make_unique<BookDoc>();
+    d->type = 4;
+    d->ppt = std::make_unique<pb::Pptx>();
+    pb::new_pptx(*d->ppt);
+    d->name = pb::fmt(tx::PPT_NEW_NAME, {std::to_string(++untitled_book)});
+    books.push_back(std::move(d));
+    show_book((int)books.size() - 1);
+  }
   void new_word() {
     auto d = std::make_unique<BookDoc>();
     d->type = 3;
@@ -27051,7 +27204,7 @@ public:
     if (!has_doc() && !can(a)) return;
     message.clear();
     switch (a) {
-      case A_NEW: new_doc(); break;
+      case A_NEW: new_any(ask_new_kind()); break;
       case A_OPEN: {
         DlgOpen.title(tx::DLG_OPEN);
         DlgOpen.filter(tx::FILTER_OPEN);
@@ -28532,6 +28685,7 @@ public:
     message.clear();
     refresh(true);
     render_to(dir + "/start.png");
+    render_new_to(dir + "/new.png");   // Nuevo: qué crear
     std::printf("shots ok %s\n", dir.c_str());
     return 0;
   }
@@ -29901,6 +30055,45 @@ public:
       tree_menu(i1, TC_OPEN);
       chk(chap() == c1 && clines.size() == 3, "árbol: abrir un capítulo");
       close_doc(cur);
+    }
+    // Nuevo: elegir qué crear; cada tipo se abre en su pestaña.
+    {
+      size_t nd = docs.size(), nb = books.size();
+      new_pick = NK_DOC;
+      act(A_NEW);
+      chk(books.size() == nb + 1 && is_word() && docs.size() == nd, "nuevo: documento");
+      new_pick = NK_SHEET;
+      act(A_NEW);
+      chk(books.size() == nb + 2 && K().type == 0 && K().b.sheets.size() == 1, "nuevo: hoja de cálculo");
+      new_pick = NK_PDF;
+      act(A_NEW);
+      chk(books.size() == nb + 3 && is_pdf() && K().pdf->page_count() == 1 && can(A_BOOK_SAVE), "nuevo: PDF de una página");
+      {
+        std::string out, e;
+        std::map<int, std::vector<pb::PdfNote>> none;
+        chk(pb::pdf_save_notes(*K().pdf, none, out, e), "nuevo: el PDF se puede guardar con notas");
+      }
+      new_pick = NK_IMG;
+      act(A_NEW);
+      chk(books.size() == nb + 4 && is_img() && K().pic.w == 1280 && K().pic.h == 720 && K().pic.px.size() == (size_t)1280 * 720 * 3 && K().pic.px[0] == 255, "nuevo: imagen en blanco");
+      new_pick = NK_PPT;
+      act(A_NEW);
+      chk(books.size() == nb + 5 && is_ppt() && K().ppt->slides.size() == 1, "nuevo: presentación con su portada");
+      {
+        std::string raw = pb::write_pptx(*K().ppt), e;
+        pb::Pptx back;
+        chk(pb::read_pptx(raw, back, e) && back.slides.size() == 1, "nuevo: la presentación se lee de vuelta");
+      }
+      new_pick = NK_BUDGET;
+      act(A_NEW);
+      chk(docs.size() == nd + 1 && has_doc() && cur_book < 0, "nuevo: presupuesto");
+      new_pick = -1;   // Esc o Cancelar: nada
+      act(A_NEW);
+      chk(docs.size() == nd + 1 && books.size() == nb + 5, "nuevo: cancelar no crea nada");
+      new_pick = NK_BUDGET;
+      while (books.size() > nb) close_book((int)books.size() - 1);
+      close_doc(cur);
+      render_to("");
     }
     // Sin presupuestos: al cerrar el último no se crea otro; queda la pantalla de inicio.
     {

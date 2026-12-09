@@ -133,6 +133,16 @@ export const budgetEn: Manual = {
               type: "p",
               text: "The app does not create budgets on its own: when it opens there is none and, when you close the tab of the last one, the start screen comes back. Meanwhile the ribbon only lets you create or open; workbooks and documents can still be opened and edited, although they cannot be linked to an item until there is a budget.",
             },
+            {
+              type: "p",
+              text: "**New** (on the ribbon, in **File**, with the tabs' **+** or with ⌘N / Ctrl+N) asks what to create: a **Budget**, a Word **Document**, a **Spreadsheet**, a **PDF** with one blank A4 page, an **Image** (a white 1280 × 720 canvas) or a **Presentation** with its title slide. Each one opens in its own tab, with its ribbon, and asks where to go when you save it. Esc or **Cancel** create nothing. The start screen's **New budget** card creates the project without asking.",
+            },
+            {
+              type: "img",
+              src: shot("new"),
+              alt: "The New dialog with the six things you can create",
+              caption: "New: budget, document, spreadsheet, PDF, image or presentation.",
+            },
           ],
         },
       ],
@@ -1744,7 +1754,7 @@ export const budgetEn: Manual = {
               type: "table",
               head: ["Shortcut (macOS / Windows)", "Action"],
               rows: [
-                ["⌘N / Ctrl+N", "New budget"],
+                ["⌘N / Ctrl+N", "New: choose what to create (budget, document, sheet, PDF, image or presentation)"],
                 ["⌘O / Ctrl+O", "Open"],
                 ["⌘S / Ctrl+S", "Save"],
                 ["⇧⌘S / Ctrl+Shift+S", "Save as"],

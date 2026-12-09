@@ -2338,6 +2338,32 @@ bool tree_pick_line(pb::Item* it) {
 case TC_UP: case TC_DOWN: if (tree_pick_line(it)) move(cmd == TC_UP ? -1 : 1); break;
 case TC_DELETE: if (tree_pick_line(it)) delete_lines(); break;
 `;
+const pbNewAsk = String.raw`// Nuevo (cinta, menú, ⌘N o el + de las pestañas) pasa siempre por act(A_NEW): pregunta qué crear.
+case A_NEW: new_any(ask_new_kind()); break;
+
+int ask_new_kind() {
+  if (!live) return new_pick;                     // en las pruebas, sin ventana
+  Fl_Double_Window win(720, 470, tx::NEW_ASK_TITLE);
+  win.set_modal();
+  pb::StartScreen s(0, 0, 720, 410);              // las mismas tarjetas que la pantalla de inicio
+  new_cards(s);                                   // presupuesto, documento, hoja, PDF, imagen, presentación
+  int chosen = -1;
+  s.on_pick = [&](int i) { chosen = i; win.hide(); };
+  ...
+  while (win.shown()) Fl::wait();
+  return chosen;                                  // -1: Esc o Cancelar
+}
+// Un PDF nuevo: una página A4 escrita a mano, con su tabla de objetos clásica
+// para que las notas se guarden luego como en cualquier otro PDF.
+std::string blank_pdf() {
+  objs = {"<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+          "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] ... >>", ...};
+  ...
+  out += "trailer\n<< /Size " + std::to_string(objs.size() + 1) + " /Root 1 0 R >>\nstartxref\n" + ...;
+}
+// Una presentación nueva: el mismo tema y patrón que «desde la obra», con solo la portada.
+inline void new_pptx(Pptx& d) { pptx_make(d, nullptr); }
+`;
 const pbPdfNote = String.raw`// Guardar las notas: una actualización incremental al final del mismo archivo. Lo que
 // había no se toca; la página se reescribe con su /Annots y la nueva tabla apunta a /Prev.
 out = raw;                                        // el PDF tal cual
@@ -3728,6 +3754,11 @@ const es: Record<string, DemoMade> = {
         text: "El árbol (un Fl_Tree) avisa del clic derecho con el nodo que hay debajo. El menú se arma según lo que es: la raíz, un capítulo, una partida o un recurso, con lo que no vale apagado (la primera línea no se sube). Cada orden deja antes el nodo como línea elegida de su capítulo y llama a la misma acción que la cinta, así que copiar, pegar, subir o eliminar se comportan igual y se deshacen igual. En las pruebas el menú no se enseña: se pasa la orden elegida y se comprueba el presupuesto que queda.",
         code: { file: "Form1.cpp", text: pbTreeMenu },
       },
+      {
+        title: "23. Nuevo: elegir qué crear",
+        text: "Todas las entradas de Nuevo (la cinta, Archivo, ⌘N y el + de las pestañas) llegan a la misma acción, que ahora pregunta qué crear en un diálogo que reutiliza las tarjetas de la pantalla de inicio. Cada tipo tiene su creador: el presupuesto vacío, el docx, el libro con una hoja, un PDF de una página escrito a mano con su tabla de objetos clásica (para poder guardarle notas), un lienzo blanco de 1280 × 720 y una presentación con el mismo tema y patrón que la que sale de la obra, solo con la portada. En las pruebas no hay ventana: se elige el tipo y se comprueba cada pestaña nueva, y que el PDF y la presentación se leen de vuelta.",
+        code: { file: "Form1.cpp", text: pbNewAsk },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -5094,6 +5125,11 @@ const en: Record<string, DemoMade> = {
         title: "22. The tree menu on right-click",
         text: "The tree (an Fl_Tree) reports the right-click with the node under the mouse. The menu is built according to what it is: the root, a chapter, an item or a resource, with what does not apply turned off (the first line cannot move up). Each command first makes the node the selected line of its chapter and calls the same action as the ribbon, so copying, pasting, moving or deleting behave the same and are undone the same way. In the tests the menu is not shown: the chosen command is passed in and the resulting budget is checked.",
         code: { file: "Form1.cpp", text: pbTreeMenu },
+      },
+      {
+        title: "23. New: choose what to create",
+        text: "Every way into New (the ribbon, File, ⌘N and the tabs' +) reaches the same action, which now asks what to create in a dialog that reuses the start screen's cards. Each kind has its own creator: the empty budget, the docx, the workbook with one sheet, a one-page PDF written by hand with a classic object table (so notes can be saved on it), a white 1280 × 720 canvas and a presentation with the same theme and master as the one made from the project, with just the title slide. In the tests there is no window: the kind is picked and each new tab is checked, along with reading the PDF and the presentation back.",
+        code: { file: "Form1.cpp", text: pbNewAsk },
       },
     ],
   },

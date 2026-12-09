@@ -3,6 +3,12 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.180 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **Nuevo pregunta qué crear**. Desde la cinta, el menú **Archivo**, el **+** de las pestañas o ⌘/Ctrl + N sale un diálogo con seis tarjetas: **Presupuesto**, **Documento** (Word, .docx), **Hoja de cálculo** (un libro de Excel con una hoja), **PDF** (una página A4 en blanco para marcar y anotar), **Imagen** (un lienzo blanco de 1280 × 720 en PNG) y **Presentación** (un .pptx con su portada, con el mismo tema que la que sale de la obra). Cada uno se abre en su pestaña con su cinta, y al guardarlo pregunta dónde; Esc o **Cancelar** no crean nada. La tarjeta **Nuevo presupuesto** de la pantalla de inicio sigue creando la obra sin preguntar.
+- Arreglado: con un documento delante, el presupuesto nuevo se quedaba detrás de él; ahora pasa delante.
+- Su manual en PDF lo explica en «Primeros pasos», con una captura nueva del diálogo en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.179 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **clic derecho en el árbol**. Sobre un capítulo, una partida o un recurso abre su menú: **Abrir**, **Nuevo subcapítulo dentro** y **Nueva partida dentro** (en la raíz, **Nuevo capítulo** y **Nueva partida**), **Nuevo capítulo / Nueva partida al mismo nivel** (justo detrás), **Copiar**, **Cortar**, **Pegar** (dentro de un capítulo o detrás de una partida), **Duplicar**, **Subir**, **Bajar**, **Eliminar**, y **Expandir todo lo de dentro** o **Contraer**. Trabaja sobre el nodo pulsado sin tener que buscarlo en la tabla, y todo se deshace con ⌘/Ctrl + Z.

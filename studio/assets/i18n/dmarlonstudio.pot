@@ -4489,6 +4489,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cada uno se abre en su pestaña; Esc para no crear nada."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Calendario"
 msgstr ""
 
@@ -5157,6 +5162,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Doble clic para elegirla"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Documento"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5967,6 +5977,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Hoja de cálculo"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Hojas: {0} · celdas con números: {1}"
 msgstr ""
 
@@ -6068,6 +6083,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Imagen guardada: {0}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Imagen{0}.png"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7078,6 +7098,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "PDF"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PDF{0}.pdf"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "PIN actual"
 msgstr ""
 
@@ -7334,6 +7364,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Presentación"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Presentación a la propiedad.pptx"
 msgstr ""
 
@@ -7345,6 +7380,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Presentación guardada: {0}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presentación{0}.pptx"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -8064,6 +8104,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Subtítulo"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "TOTALES"
 msgstr ""
 
@@ -8196,6 +8241,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Título de la presentación"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "URL, o el programa"
 msgstr ""
 
@@ -8221,7 +8271,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Un documento de Word (.docx) para escribir."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Un edificio de 12 viviendas con mediciones, BIM, programación y certificación."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Un libro de Excel con una hoja y fórmulas."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Un lienzo blanco de 1280 × 720 en PNG."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -8231,7 +8296,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Una obra vacía para empezar con sus capítulos y partidas (⌘/Ctrl + N)."
+msgid "Una obra vacía con sus capítulos, partidas y recursos."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Una obra vacía para empezar con sus capítulos y partidas."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Una presentación (.pptx) con su portada."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Una página A4 en blanco para marcar y anotar."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -8799,6 +8879,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "¿Quitar el servidor «{0}»?"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "¿Qué quiere crear?"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

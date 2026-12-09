@@ -2204,6 +2204,31 @@ inline bool ppt_set_text(Pptx& d, int si, int shi, int r, int c, const std::stri
   return true;
 }
 `;
+const pbMcp = String.raw`// Un servidor MCP de este equipo: una petición JSON-RPC por su entrada y la
+// respuesta (con el mismo id) por su salida; lo demás que escriba se ignora y
+// sus propias peticiones (ping, roots/list) se contestan.
+bool request(const std::string& method, const std::string& params, Json& result, std::string& err, int timeout_s) {
+  std::lock_guard<std::mutex> rl(req_mu);
+  int id = next_id++;
+  write_line("{\"jsonrpc\":\"2.0\",\"id\":" + std::to_string(id) + ",\"method\":" + jstr(method) + ",\"params\":" + params + "}");
+  while (true) {
+    std::string line = wait_line(timeout_s);        // la lee otro hilo
+    Json j = parse_json(line, &ok);
+    if (!ok) continue;                               // no es MCP
+    if (!j["method"].str().empty()) { answer_server(j); continue; }
+    if (j["id"].n != id) continue;
+    if (j["error"].t == Json::OBJ) { err = j["error"]["message"].str(); return false; }
+    result = j["result"];
+    return true;
+  }
+}
+
+// En el chat: si la respuesta pide herramientas («tool_use»), se guardan sus
+// bloques tal cual (con el razonamiento), se llaman (con permiso) y sus
+// resultados vuelven a la API en otra vuelta, hasta que contesta.
+case pb::EV_TOOLS: ai_tools(*d, e.text); break;          // pedir permiso y llamarlas
+case pb::EV_TOOLRES: ai_tool_results(*d, e.text); break; // otra vuelta con los resultados
+`;
 const pbPdf = String.raw`// Dibujar una página: en macOS con el motor de PDF del sistema; si no, con el nuestro.
 inline bool pdf_render(Pdf& pdf, int page, double scale, Pic& out) {
 #ifdef __APPLE__
@@ -3542,6 +3567,11 @@ const es: Record<string, DemoMade> = {
         text: "Abrir documento también abre PowerPoint en su pestaña, con las miniaturas a la izquierda. Un .pptx es otro zip de XML: cada forma de la diapositiva busca su marcador en el diseño y en el patrón, y su texto hereda el formato por esa cadena (la del cuadro, la del diseño, la del patrón y la de la presentación), con los colores del tema. El widget dibuja con FLTK los rellenos, las líneas, unas treinta geometrías, las tablas con sus bandas, las imágenes recortadas y el texto con viñetas, numeración y giro, y presenta a pantalla completa. Cambiar un texto reescribe solo sus párrafos y, al guardar, solo las diapositivas cambiadas. Un .ppt de 97-2003 se lee de su archivo compuesto: la cadena de ediciones, el directorio de objetos y el dibujo de Office de cada diapositiva, con sus grupos, sus estilos de texto y su fondo. «Presupuesto en PowerPoint» hace la presentación de la obra con su tema y su patrón.",
         code: { file: "Form1.cpp", text: pbSlides },
       },
+      {
+        title: "17. Servidores MCP para la IA",
+        text: "El asistente IA puede usar herramientas de servidores MCP. Los de internet los conecta la API de Anthropic (el conector MCP): basta con nombrarlos en la petición. Los de este equipo son programas, como en Claude Desktop: la app los arranca con el PATH de la terminal, les habla JSON-RPC por su entrada y su salida (un hilo lee las líneas y otro espera la respuesta), y ofrece sus herramientas a Claude. El lector del streaming rehace cada bloque de la respuesta (texto, razonamiento y llamadas, con su entrada que llega a trozos); si la respuesta pide herramientas, la app pregunta al usuario, las llama en otro hilo y manda los resultados en otra vuelta. Las pruebas arrancan la propia app como servidor MCP de prueba.",
+        code: { file: "Form1.cpp", text: pbMcp },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -4878,6 +4908,11 @@ const en: Record<string, DemoMade> = {
         title: "16. PowerPoint presentations",
         text: "Open document also opens PowerPoint files in their tab, with the thumbnails on the left. A .pptx is another zip of XML: each shape on the slide looks up its placeholder in the layout and the master, and its text inherits the formatting through that chain (the box's, the layout's, the master's and the presentation's), with the theme colours. The widget draws with FLTK the fills, the lines, some thirty geometries, tables with their bands, cropped images and text with bullets, numbering and rotation, and presents full screen. Changing a text rewrites only its paragraphs and, when saving, only the slides that changed. A 97-2003 .ppt is read from its compound file: the chain of edits, the object directory and each slide's Office drawing, with its groups, text styles and background. «Budget in PowerPoint» makes the project's presentation with its theme and master.",
         code: { file: "Form1.cpp", text: pbSlides },
+      },
+      {
+        title: "17. MCP servers for the AI",
+        text: "The AI assistant can use tools from MCP servers. Internet ones are connected by the Anthropic API (the MCP connector): naming them in the request is enough. Local ones are programs, as in Claude Desktop: the app starts them with the terminal's PATH, talks JSON-RPC over their input and output (one thread reads the lines and another waits for the answer), and offers their tools to Claude. The streaming reader rebuilds each block of the answer (text, reasoning and calls, with their input arriving in pieces); if the answer asks for tools, the app asks the user, calls them on another thread and sends the results in another round. The tests start the app itself as a test MCP server.",
+        code: { file: "Form1.cpp", text: pbMcp },
       },
     ],
   },

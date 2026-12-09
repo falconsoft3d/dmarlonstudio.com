@@ -3919,6 +3919,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "  ·  MCP: {0}"
+msgstr "  ·  MCP: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "%"
 msgstr "%"
 
@@ -3941,6 +3946,11 @@ msgstr "% of cost"
 msgctxt "obra"
 msgid "% origen"
 msgstr "% done"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "(desactivado)"
+msgstr "(off)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4121,8 +4131,18 @@ msgstr "Zoom in"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Activado"
+msgstr "On"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Activar"
 msgstr "Activate"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Activar / desactivar"
+msgstr "Turn on / off"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4229,6 +4249,11 @@ msgstr "File"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Arrancando los servidores MCP…"
+msgstr "Starting the MCP servers…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Arrastrando {0} (con mediciones y enlaces BIM)"
 msgstr "Dragging {0} (with measurements and BIM links)"
 
@@ -4310,6 +4335,16 @@ msgstr "Add to item"
 msgctxt "obra"
 msgid "Añadir desde el banco de precios"
 msgstr "Add from the price bank"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Añadir un servidor MCP"
+msgstr "Add an MCP server"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Añadir…"
+msgstr "Add…"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4484,6 +4519,11 @@ msgstr "Change the PIN"
 msgctxt "obra"
 msgid "Cambiar el PIN…"
 msgstr "Change the PIN…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cambiar el servidor MCP"
+msgstr "Edit the MCP server"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4725,6 +4765,11 @@ msgstr "Actual start"
 msgctxt "obra"
 msgid "Comienzo y fin"
 msgstr "Start and finish"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Compara el precio de la partida {0} con la tarifa del proveedor y dime si hay existencias."
+msgstr "Compare the price of item {0} with the supplier's price list and tell me if there is stock."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5097,6 +5142,11 @@ msgstr "Working days"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Dónde está"
+msgstr "Where it is"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "EQUIPO"
 msgstr "EQUIP"
 
@@ -5114,6 +5164,11 @@ msgstr "Las Acacias building"
 msgctxt "obra"
 msgid "Editar texto"
 msgstr "Edit text"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Editar…"
+msgstr "Edit…"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5189,6 +5244,11 @@ msgstr "The Word document is password-protected."
 msgctxt "obra"
 msgid "El presupuesto se divide en los capítulos siguientes, con su importe de ejecución material y su peso en el total."
 msgstr "The budget is divided into the following chapters, with their material execution amount and their share of the total."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El servidor MCP «{0}» se cerró."
+msgstr "The MCP server «{0}» closed."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5290,6 +5350,11 @@ msgstr "Company"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "En internet (URL https)|En este equipo (un programa)"
+msgstr "On the internet (https URL)|On this computer (a program)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "En un capítulo solo van capítulos y partidas: pegue los recursos en una partida."
 msgstr "Only chapters and items go in a chapter: paste resources into an item."
 
@@ -5334,11 +5399,15 @@ msgid ""
 "\n"
 "Los mensajes del usuario pueden traer, entre <obra> y </obra>, los datos actuales de la obra abierta; valen los más recientes. Básate en ellos y cita códigos e importes de ahí. No inventes precios ni partidas que no estén: si das una cifra estimada o de mercado, dilo y explica de dónde sale. Si falta un dato, pídelo.\n"
 "\n"
+"Si tienes herramientas (de servidores MCP que conectó el usuario), úsalas cuando la pregunta pida datos de fuera de la obra (la tarifa de un proveedor, un ERP, documentos) y di de qué herramienta sale cada dato.\n"
+"\n"
 "Contesta en el idioma del usuario y en texto llano: párrafos cortos y listas con «- ». Sin tablas, sin encabezados con # y sin bloques de código. Sé concreto y breve."
 msgstr ""
 "You are the assistant of the «Construction Budgets» app (DMarlon Studio, inspired by BIM30). You help the person budgeting a construction project: you explain items, breakdowns and prices; review the budget and point out likely mistakes; suggest savings; write texts (reports, descriptions, letters) and answer questions about measurements, APU, construction scheduling and certification.\n"
 "\n"
 "The user's messages may carry, between <obra> and </obra>, the current data of the open project; the most recent ones count. Base your answers on them and quote codes and amounts from there. Do not make up prices or items that are not there: if you give an estimated or market figure, say so and explain where it comes from. If something is missing, ask for it.\n"
+"\n"
+"If you have tools (from MCP servers the user connected), use them when the question needs data from outside the project (a supplier's price list, an ERP, documents) and say which tool each figure comes from.\n"
 "\n"
 "Answer in the user's language and in plain text: short paragraphs and lists with «- ». No tables, no # headings and no code blocks. Be concrete and brief."
 
@@ -5359,6 +5428,11 @@ msgstr "Type the width in pixels (for example 1200) or a percentage (50%)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Escriba el programa y sus argumentos (por ejemplo: npx -y @modelcontextprotocol/server-filesystem /Users/yo/Obras)."
+msgstr "Type the program and its arguments (for example: npx -y @modelcontextprotocol/server-filesystem /Users/me/Projects)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Escriba su identificador IFC en «Enlace BIM»"
 msgstr "Type its IFC identifier in “BIM link”"
 
@@ -5366,6 +5440,11 @@ msgstr "Type its IFC identifier in “BIM link”"
 msgctxt "obra"
 msgid "Escriba su pregunta… (Intro envía; Mayús+Intro, nueva línea)"
 msgstr "Type your question… (Enter sends; Shift+Enter, new line)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba un nombre para el servidor."
+msgstr "Type a name for the server."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5865,6 +5944,11 @@ msgstr "SaleAmount"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Importados {0} servidores de Claude Desktop."
+msgstr "Imported {0} servers from Claude Desktop."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Importar\n"
 "BC3/Excel"
@@ -5885,6 +5969,11 @@ msgstr ""
 msgctxt "obra"
 msgid "Importar BC3 o Excel…"
 msgstr "Import BC3 or Excel…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importar de Claude Desktop"
+msgstr "Import from Claude Desktop"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5993,8 +6082,33 @@ msgstr "The AI answered"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "La IA ha usado demasiadas herramientas seguidas; pregunte de nuevo, más concreto."
+msgstr "The AI used too many tools in a row; ask again, more specifically."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "La IA no quiso contestar a esto. Reformule la pregunta."
 msgstr "The AI declined to answer this. Rephrase the question."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"La IA quiere usar la herramienta «{0}» del servidor MCP «{1}» con:\n"
+"\n"
+"{2}\n"
+"\n"
+"¿Lo permite?"
+msgstr ""
+"The AI wants to use the tool «{0}» of the MCP server «{1}» with:\n"
+"\n"
+"{2}\n"
+"\n"
+"Do you allow it?"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La URL de un servidor en internet tiene que empezar por https://"
+msgstr "The URL of a server on the internet must start with https://"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgid "La cinta, el árbol, las tablas, el visor BIM y el resumen los crea el código de Form1.cpp"
@@ -6183,6 +6297,11 @@ msgstr "Length"
 msgctxt "obra"
 msgid "Los dos PIN no coinciden."
 msgstr "The two PINs do not match."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Los servidores MCP dan a la IA herramientas de fuera: su ERP, una base de precios, sus carpetas… Uno en internet (una URL https) lo conecta Anthropic; uno en este equipo es un programa que la app arranca, como en Claude Desktop, y la app pregunta antes de usar cada herramienta."
+msgstr "MCP servers give the AI outside tools: your ERP, a price database, your folders… One on the internet (an https URL) is connected by Anthropic; one on this computer is a program the app starts, as in Claude Desktop, and the app asks before using each tool."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6400,6 +6519,11 @@ msgstr "Bold"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No"
+msgstr "No"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No comenzar antes del"
 msgstr "Start no earlier than"
 
@@ -6452,6 +6576,11 @@ msgstr "SQLite was not found on this computer."
 msgctxt "obra"
 msgid "No se encontró curl para hablar con la IA."
 msgstr "curl was not found to talk to the AI."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se encontró la configuración de Claude Desktop (claude_desktop_config.json)."
+msgstr "The Claude Desktop configuration (claude_desktop_config.json) was not found."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6517,6 +6646,11 @@ msgstr "Could not read the Word 97-2003 document (.doc)."
 msgctxt "obra"
 msgid "No se pudo leer la imagen (PNG, JPEG, BMP o GIF)."
 msgstr "Could not read the image (PNG, JPEG, BMP or GIF)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se pudo usar «{0}»: {1}"
+msgstr "«{0}» could not be used: {1}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6825,6 +6959,16 @@ msgstr "Thinking"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Permitir"
+msgstr "Allow"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Permitir siempre"
+msgstr "Always allow"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Personas o equipos a la vez. 0: la de la obra ({0})"
 msgstr "People or machines at once. 0: the project's ({0})"
 
@@ -7091,6 +7235,16 @@ msgstr "Construction Budgets · BIM30 · public source code"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Probando…"
+msgstr "Testing…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Probar"
+msgstr "Test"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Programa cambiado: fin el {0}"
 msgstr "Schedule changed: finishes on {0}"
 
@@ -7178,6 +7332,11 @@ msgstr "Page {0} of {1}     Zoom: {2} %"
 msgctxt "obra"
 msgid "Página {0} de {1}     {2} palabras     Zoom: {3} %"
 msgstr "Page {0} of {1}     {2} words     Zoom: {3} %"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Quitar"
+msgstr "Remove"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7434,8 +7593,42 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Según la tarifa del proveedor, «{0}» sale a {1}/{2}, un 6 % menos que en la obra ({3}).\n"
+"\n"
+"En la partida {4} ({5} {2}) son {6} de ahorro, y el proveedor tiene existencias para servirla entera.\n"
+"\n"
+"Si le parece, actualizo el precio en la obra y lo apunto en el texto de la partida."
+msgstr ""
+"According to the supplier's price list, «{0}» costs {1}/{2}, 6 % less than in the project ({3}).\n"
+"\n"
+"For item {4} ({5} {2}) that is {6} of savings, and the supplier has stock to deliver all of it.\n"
+"\n"
+"If you like, I can update the price in the project and note it in the item's text."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Selección: {0} × {1} en ({2}, {3})"
 msgstr "Selection: {0} × {1} at ({2}, {3})"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Servidores\n"
+"MCP"
+msgstr ""
+"MCP\n"
+"servers"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Servidores MCP"
+msgstr "MCP servers"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Servidores MCP de la IA…"
+msgstr "AI MCP servers…"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7599,6 +7792,11 @@ msgstr "Item text:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "The user did not allow this tool call."
+msgstr "The user did not allow this tool call."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Tipo"
 msgstr "Type"
 
@@ -7619,6 +7817,11 @@ msgstr "Licensee"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Todavía no hay servidores: pulse Añadir… o Importar de Claude Desktop."
+msgstr "No servers yet: press Add… or Import from Claude Desktop."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Todo lo\n"
 "pendiente"
@@ -7630,6 +7833,11 @@ msgstr ""
 msgctxt "obra"
 msgid "Todos"
 msgstr "All"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Token (si lo pide)"
+msgstr "Token (if required)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7673,6 +7881,11 @@ msgstr "Heading 2"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "URL, o el programa"
+msgstr "URL, or the program"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Ud"
 msgstr "Unit"
 
@@ -7708,6 +7921,11 @@ msgstr "You"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Usó {0}"
+msgstr "Used {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Utilidad ({0} %)"
 msgstr "Profit ({0} %)"
 
@@ -7735,6 +7953,11 @@ msgstr "Value"
 msgctxt "obra"
 msgid "Valor ganado"
 msgstr "Earned value"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Variables (CLAVE=valor; …)"
+msgstr "Variables (KEY=value; …)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7802,6 +8025,11 @@ msgstr "There is already a concept with the code {0}."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ya hay un servidor que se llama «{0}»."
+msgstr "There is already a server called «{0}»."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Ya hay una hoja con ese nombre."
 msgstr "There is already a sheet with that name."
 
@@ -7844,6 +8072,11 @@ msgstr "Dec"
 msgctxt "obra"
 msgid "ejemplo-acacias.bc3"
 msgstr "sample-acacias.bc3"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "el servidor se cerró."
+msgstr "the server closed."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7892,6 +8125,26 @@ msgstr "May"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "no contesta a tiempo."
+msgstr "it does not answer in time."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "no contesta como un servidor MCP."
+msgstr "it does not answer as an MCP server."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "no se pudo arrancar el programa (¿está instalado?)."
+msgstr "the program could not be started (is it installed?)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "no se pudo conectar: revise la URL y la conexión a internet."
+msgstr "could not connect: check the URL and the internet connection."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "nov"
 msgstr "Nov"
 
@@ -7899,6 +8152,11 @@ msgstr "Nov"
 msgctxt "obra"
 msgid "oct"
 msgstr "Oct"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "pide autorización: compruebe el token."
+msgstr "it asks for authorization: check the token."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7919,6 +8177,16 @@ msgstr "Sep"
 msgctxt "obra"
 msgid "{0}     Suma: {1}     Promedio: {2}     Recuento: {3}"
 msgstr "{0}     Sum: {1}     Average: {2}     Count: {3}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0}   ·   en este equipo   ·   {1}"
+msgstr "{0}   ·   on this computer   ·   {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0}   ·   en internet   ·   {1}"
+msgstr "{0}   ·   on the internet   ·   {1}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8057,6 +8325,11 @@ msgstr "«{0}» added to {1} (Pictures and documents tab)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "«{0}» funciona: {1} herramientas ({2})."
+msgstr "«{0}» works: {1} tools ({2})."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "«{0}» no está en el PDF."
 msgstr "«{0}» is not in the PDF."
 
@@ -8064,6 +8337,11 @@ msgstr "«{0}» is not in the PDF."
 msgctxt "obra"
 msgid "«{0}» no está en la presentación."
 msgstr "«{0}» is not in the presentation."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "«{0}» no funciona: {1}"
+msgstr "«{0}» does not work: {1}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8094,6 +8372,11 @@ msgstr "Delete the sheet «{0}»?"
 msgctxt "obra"
 msgid "¿Eliminar {0} líneas del capítulo?"
 msgstr "Delete {0} lines from the chapter?"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "¿Quitar el servidor «{0}»?"
+msgstr "Remove the server «{0}»?"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

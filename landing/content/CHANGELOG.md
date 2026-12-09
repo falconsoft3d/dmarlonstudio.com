@@ -3,6 +3,13 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.172 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **servidores MCP en el asistente IA**. La IA puede usar herramientas de fuera de la app (la tarifa de un proveedor, un ERP, una base de precios, las carpetas de las obras) con servidores **MCP** (Model Context Protocol). Los de **internet** (una URL https, con su token si lo pide) los conecta la API de Anthropic con el conector MCP; los de **este equipo** son programas, como en Claude Desktop (por ejemplo `npx -y @modelcontextprotocol/server-filesystem …`): la app los arranca con el PATH de la terminal, lee sus herramientas, se las ofrece a Claude y **pregunta antes de cada llamada** (Permitir, Permitir siempre en esta sesión o No).
+- Nueva ventana **Servidores MCP** (pestaña IA o menú Ver): añadir, editar, quitar, activar o desactivar, **Probar** (arranca el programa o llama a la URL y dice cuántas herramientas tiene) e **Importar de Claude Desktop**. La lista va en `mcp.json`, con el formato de Claude Desktop y solo legible por el usuario.
+- En el chat, cada respuesta enseña en gris las herramientas que usó («Usó proveedor · buscar_precio»), y arriba a la derecha cuántos servidores hay activados. Las respuestas con herramientas van en varias vueltas (con el razonamiento y las llamadas tal cual), y si la entrada de una herramienta llega mal, la IA recibe el error en vez de llamarla.
+- Su manual en PDF amplía el capítulo «Asistente IA» con la sección de los servidores MCP y una captura nueva en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.171 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **PowerPoint en pestañas**. **Documentos → Abrir documento** abre también presentaciones de **PowerPoint** en su pestaña (con el icono naranja), con las miniaturas a la izquierda, la diapositiva en el centro y sus notas debajo: textos con viñetas, numeración, giro y los colores del tema, formas (rectángulos, elipses, flechas, cheurones, conectores…), tablas con sus bandas, imágenes recortadas y fondos. **.pptx**, **.pptm** y **.ppsx** se ven, se presentan y se les cambia el texto de los cuadros y de las celdas (doble clic, Intro o **Editar texto**), con deshacer; al guardar solo se reescriben las diapositivas cambiadas y lo demás (animaciones, transiciones, gráficos…) queda tal cual, y un .ppsx sigue siendo un pase de diapositivas. Un **.ppt** o **.pps** de PowerPoint 97-2003 se lee (textos con su estilo, formas, grupos, tablas y fondos) para verlo, buscar en él, copiar su texto y presentarlo.

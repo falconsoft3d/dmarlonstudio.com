@@ -146,6 +146,7 @@ Hechos
 168. Presupuestos de obra (C++): PDF en pestañas (ver con zoom, buscar sin tildes, copiar el texto de la página, guardar una copia y añadirlo a la partida; ~F en BC3; motor de PDF del sistema en macOS y propio en Windows) | ✅ |
 169. Presupuestos de obra (C++): Word en pestañas (.docx y .docm abrir, editar y crear; .doc de 97-2003 leer y guardar como .docx; negrita, cursiva, subrayado, títulos, alineación, listas, tablas, salto de página, buscar y deshacer; presupuesto de la obra en Word; añadir a la partida) | ✅ |
 170. Presupuestos de obra (C++): PowerPoint en pestañas (.pptx, .pptm y .ppsx ver, presentar y cambiar el texto de cuadros y tablas con deshacer; .ppt y .pps de 97-2003 ver, buscar, copiar y presentar; presupuesto de la obra en PowerPoint; añadir a la partida) | ✅ |
+171. Presupuestos de obra (C++): servidores MCP en el asistente IA (en internet con el conector MCP de la API; en el equipo con un cliente MCP propio por stdio y permiso para cada llamada; ventana Servidores MCP con probar e importar de Claude Desktop) | ✅ |
 
 
 Trabajando
@@ -156,7 +157,6 @@ Trabajando
 
 Pendiente
 =========
-171. Presupuestos de obra (C++): el asistente IA con servidores MCP (conectar herramientas externas al chat) | ⏳ |
 172. Presupuestos de obra (C++): enlazar partidas con carpetas locales o archivos (y sacar su información: documentos, fotos, Excel) | ⏳ |
 173. Presupuestos de obra (C++): anotar PDF (resaltar, notas y guardar las anotaciones en el PDF) | ⏳ |
 126. MyWhatsapp IA: auto-contexto (la IA resume qué pide el cliente y rellena «Qué quiere decir») | ⏳ |

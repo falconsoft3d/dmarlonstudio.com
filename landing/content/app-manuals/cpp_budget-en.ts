@@ -910,7 +910,7 @@ export const budgetEn: Manual = {
     {
       slug: "ai-assistant",
       title: "AI assistant",
-      summary: "A chat with Claude about the open project: summarize, review, explain items, ways to save and write the report.",
+      summary: "A chat with Claude about the open project: summarize, review, explain items, ways to save and write the report. And MCP servers with outside tools.",
       sections: [
         {
           id: "what-ai-does",
@@ -990,12 +990,54 @@ export const budgetEn: Manual = {
           ],
         },
         {
+          id: "ai-mcp",
+          title: "MCP servers: outside tools for the AI",
+          blocks: [
+            {
+              type: "p",
+              text: "**MCP** servers (Model Context Protocol, Anthropic's open standard) give the AI tools that are not in the app: a supplier's price list, your ERP, a company price database, the project folders… With them you can ask «compare this item's price with the supplier's price list» and the AI checks the tool before answering. They are set up in **MCP servers** (AI tab or View menu).",
+            },
+            {
+              type: "table",
+              head: ["Where the server is", "How it works"],
+              rows: [
+                ["**On the internet** (an `https://` URL)", "The Anthropic API connects it (the MCP connector): the app only sends its address and its token, if required. Its tools are used without asking."],
+                ["**On this computer** (a program)", "As in Claude Desktop: the app starts the program (for example `npx -y @modelcontextprotocol/server-filesystem /Users/me/Projects`), reads its tools and offers them to the AI. **It asks before each call**: **Allow**, **Always allow** (for this session) or **No**."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("ai-mcp"),
+              alt: "The AI assistant with an answer that used two tools of an MCP server",
+              caption: "The AI used two tools of the «supplier» server (shown in grey above the answer) to compare the item's price with its price list. At the top right, how many MCP servers are on.",
+            },
+            {
+              type: "table",
+              head: ["Window button", "What it does"],
+              rows: [
+                ["**Add…, Edit…**", "The name, where it is (on the internet or on this computer), the URL or the program with its arguments, the token (if required) and the environment variables (`KEY=value; OTHER=value`)."],
+                ["**Turn on / off**", "Keeps it in the list without using it."],
+                ["**Test**", "Starts the program (or calls the URL) and tells how many tools it has, or why it does not work."],
+                ["**Import from Claude Desktop**", "Copies the servers from `claude_desktop_config.json` (the ones you already use in Claude Desktop)."],
+              ],
+            },
+            {
+              type: "ul",
+              items: [
+                "The list is saved in `mcp.json`, in the configuration folder, in the same format as Claude Desktop's and readable only by the user (it may hold tokens).",
+                "Programs start with your terminal's PATH (Homebrew, nvm…), the first time you ask in the chat, and stay open while the app is.",
+                "The answer shows in grey which tools it used («Used supplier · buscar_precio»). What the tools return goes to the Anthropic API with the conversation: connect only servers you trust.",
+              ],
+            },
+          ],
+        },
+        {
           id: "ai-privacy",
           title: "What is sent",
           blocks: [
             {
               type: "p",
-              text: "The Anthropic API receives your questions, the earlier answers of the same chat and a text summary of the project: the data and closing, the chapters and items with quantities, prices and amounts, the selected item with its breakdown and what has been certified. The summary is only sent again when the project changes. No files are sent.",
+              text: "The Anthropic API receives your questions, the earlier answers of the same chat and a text summary of the project: the data and closing, the chapters and items with quantities, prices and amounts, the selected item with its breakdown and what has been certified. The summary is only sent again when the project changes. No files are sent; with MCP servers, what their tools return is sent too.",
             },
           ],
         },
@@ -1013,6 +1055,7 @@ export const budgetEn: Manual = {
                 ["The API is overloaded", "Try again in a few seconds."],
                 ["Could not reach the API", "Check the internet connection."],
                 ["The AI declined to answer", "Rephrase the question."],
+                ["«server» could not be used", "In **MCP servers**, press **Test**: it tells whether the program is missing, does not answer or the token is wrong."],
               ],
             },
           ],

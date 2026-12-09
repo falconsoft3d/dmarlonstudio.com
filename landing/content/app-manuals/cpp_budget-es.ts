@@ -910,7 +910,7 @@ export const budgetEs: Manual = {
     {
       slug: "asistente-ia",
       title: "Asistente IA",
-      summary: "Un chat con Claude sobre la obra abierta: resumir, revisar, explicar partidas, ideas de ahorro y redactar la memoria.",
+      summary: "Un chat con Claude sobre la obra abierta: resumir, revisar, explicar partidas, ideas de ahorro y redactar la memoria, y servidores MCP con herramientas de fuera.",
       sections: [
         {
           id: "que-hace-ia",
@@ -990,12 +990,54 @@ export const budgetEs: Manual = {
           ],
         },
         {
+          id: "mcp-ia",
+          title: "Servidores MCP: herramientas de fuera para la IA",
+          blocks: [
+            {
+              type: "p",
+              text: "Los servidores **MCP** (Model Context Protocol, el estándar abierto de Anthropic) dan a la IA herramientas que no están en la app: la tarifa de un proveedor, su ERP, una base de precios de la empresa, las carpetas de las obras… Con ellos puede preguntar «compara el precio de esta partida con la tarifa del proveedor» y la IA consulta la herramienta antes de contestar. Se ponen en **Servidores MCP** (pestaña IA o menú Ver).",
+            },
+            {
+              type: "table",
+              head: ["Dónde está el servidor", "Cómo funciona"],
+              rows: [
+                ["**En internet** (una URL `https://`)", "Lo conecta la propia API de Anthropic (el conector MCP): la app solo manda su dirección y su token, si lo pide. Sus herramientas se usan sin preguntar."],
+                ["**En este equipo** (un programa)", "Como en Claude Desktop: la app arranca el programa (por ejemplo `npx -y @modelcontextprotocol/server-filesystem /Users/yo/Obras`), lee sus herramientas y las ofrece a la IA. **Antes de cada llamada pregunta**: **Permitir**, **Permitir siempre** (en esta sesión) o **No**."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("ai-mcp"),
+              alt: "El asistente IA con una respuesta que usó dos herramientas de un servidor MCP",
+              caption: "La IA usó dos herramientas del servidor «proveedor» (se ven en gris arriba de la respuesta) para comparar el precio de la partida con su tarifa. Arriba a la derecha, cuántos servidores MCP están activados.",
+            },
+            {
+              type: "table",
+              head: ["Botón de la ventana", "Qué hace"],
+              rows: [
+                ["**Añadir…, Editar…**", "El nombre, dónde está (en internet o en este equipo), la URL o el programa con sus argumentos, el token (si lo pide) y las variables de entorno (`CLAVE=valor; OTRA=valor`)."],
+                ["**Activar / desactivar**", "Lo deja en la lista sin usarlo."],
+                ["**Probar**", "Arranca el programa (o llama a la URL) y dice cuántas herramientas tiene, o por qué no funciona."],
+                ["**Importar de Claude Desktop**", "Copia los servidores de `claude_desktop_config.json` (los que ya use en Claude Desktop)."],
+              ],
+            },
+            {
+              type: "ul",
+              items: [
+                "La lista se guarda en `mcp.json`, en la carpeta de configuración, con el mismo formato que la de Claude Desktop y solo legible por el usuario (puede llevar tokens).",
+                "Los programas se arrancan con el PATH de su terminal (Homebrew, nvm…), la primera vez que pregunte en el chat, y siguen abiertos mientras la app lo esté.",
+                "La respuesta enseña en gris qué herramientas usó («Usó proveedor · buscar_precio»). Lo que devuelven las herramientas va a la API de Anthropic con la conversación: conecte solo servidores de confianza.",
+              ],
+            },
+          ],
+        },
+        {
           id: "privacidad-ia",
           title: "Qué se envía",
           blocks: [
             {
               type: "p",
-              text: "A la API de Anthropic van sus preguntas, las respuestas anteriores del mismo chat y un resumen de la obra en texto: los datos y el cierre, los capítulos y partidas con cantidades, precios e importes, la partida elegida con su descompuesto y lo certificado. El resumen solo se vuelve a mandar cuando la obra cambia. No se envían archivos.",
+              text: "A la API de Anthropic van sus preguntas, las respuestas anteriores del mismo chat y un resumen de la obra en texto: los datos y el cierre, los capítulos y partidas con cantidades, precios e importes, la partida elegida con su descompuesto y lo certificado. El resumen solo se vuelve a mandar cuando la obra cambia. No se envían archivos; con servidores MCP, también va lo que devuelven sus herramientas.",
             },
           ],
         },
@@ -1013,6 +1055,7 @@ export const budgetEs: Manual = {
                 ["La API está saturada", "Pruebe de nuevo en unos segundos."],
                 ["No se pudo hablar con la API", "Revise la conexión a internet."],
                 ["La IA no quiso contestar", "Reformule la pregunta."],
+                ["No se pudo usar «servidor»", "En **Servidores MCP**, pulse **Probar**: dice si falta el programa, si no contesta o si el token no vale."],
               ],
             },
           ],

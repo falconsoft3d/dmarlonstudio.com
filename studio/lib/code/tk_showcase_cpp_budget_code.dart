@@ -6609,7 +6609,7 @@ struct PV {
   std::string s;   // nombre (sin «/»), cadena (sus bytes) u operador
   std::vector<PV> a;
   std::map<std::string, PV> d;
-  int ref = 0;
+  int ref = 0, gen = 0;   // una referencia: «ref gen R»
   const PV* get(const std::string& k) const {
     auto it = d.find(k);
     return it == d.end() ? nullptr : &it->second;
@@ -6746,6 +6746,7 @@ struct PdfLex {
           i++;
           v.t = PV::REF;
           v.ref = (int)num;
+          v.gen = std::atoi(g.c_str());
           return v;
         }
         i = keep;
@@ -11485,6 +11486,529 @@ inline int dir_probe(const char* dir) {
   std::printf("cached ms %.1f\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
   return 0;
 }
+// ---- Anotar un PDF: resaltar texto, notas y recuadros. Se leen las del archivo (para
+// verlas) y se guardan como una actualización incremental al final del archivo: lo que
+// había no se toca (ni las firmas, ni los formularios), y cualquier lector las ve.
+
+enum NoteKind { NK_HIGHLIGHT, NK_NOTE, NK_BOX, NK_UNDERLINE, NK_STRIKE, NK_FREETEXT };
+struct PdfNote {
+  int kind = NK_HIGHLIGHT;
+  double x0 = 0, y0 = 0, x1 = 0, y1 = 0;   // /Rect: en puntos de la página (origen abajo a la izquierda)
+  std::vector<double> quads;                // /QuadPoints: 8 números por trozo (arriba izq., arriba der., abajo izq., abajo der.)
+  unsigned color = 0xFFD400;
+  std::string text;                         // el comentario (/Contents)
+  std::string author, date;                 // /T y /M
+  int obj = 0, gen = 0;                     // su objeto en el archivo (0: nueva o cambiada)
+};
+// Un texto de PDF (UTF-16BE con su marca, UTF-8 o PDFDocEncoding) a UTF-8.
+inline std::string pdf_textstr(const std::string& b) {
+  if (b.size() >= 2 && (unsigned char)b[0] == 0xFE && (unsigned char)b[1] == 0xFF) return Pdf::utf16be(b.substr(2));
+  if (b.size() >= 3 && b.compare(0, 3, "\xEF\xBB\xBF") == 0) return b.substr(3);
+  bool any = false;
+  if (valid_utf8(b, any) && !any) return b;
+  return decode(b, "1252");
+}
+// Y al revés: entre paréntesis si es ASCII; si no, en UTF-16BE con su marca.
+inline std::string pdf_textlit(const std::string& u) {
+  bool ascii = true;
+  for (unsigned char c : u) ascii = ascii && c >= 0x20 && c < 0x7F;
+  if (ascii) {
+    std::string o = "(";
+    for (char c : u) {
+      if (c == '(' || c == ')' || c == '\\') o += '\\';
+      o += c;
+    }
+    return o + ")";
+  }
+  static const char* hx = "0123456789ABCDEF";
+  std::string o = "<FEFF";
+  auto put = [&](unsigned v) {
+    for (int k = 12; k >= 0; k -= 4) o += hx[(v >> k) & 15];
+  };
+  for (size_t i = 0; i < u.size();) {
+    unsigned char c = (unsigned char)u[i];
+    unsigned cp = c;
+    size_t n = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : 4;
+    if (n > 1) {
+      cp = c & (n == 2 ? 0x1F : n == 3 ? 0x0F : 0x07);
+      for (size_t k = 1; k < n && i + k < u.size(); k++) cp = (cp << 6) | ((unsigned char)u[i + k] & 0x3F);
+    }
+    i += n;
+    if (cp >= 0x10000) {
+      cp -= 0x10000;
+      put(0xD800 + (cp >> 10));
+      put(0xDC00 + (cp & 0x3FF));
+    } else put(cp);
+  }
+  return o + ">";
+}
+inline std::string pdf_num(double v) {
+  char b[32];
+  std::snprintf(b, sizeof b, "%.3f", v);
+  std::string s = b;
+  while (s.find('.') != std::string::npos && (s.back() == '0' || s.back() == '.')) {
+    bool dot = s.back() == '.';
+    s.pop_back();
+    if (dot) break;
+  }
+  return s == "-0" ? "0" : s;
+}
+// Un valor de PDF otra vez en texto (para reescribir una página con sus notas).
+inline std::string pdf_ser(const PV& v) {
+  switch (v.t) {
+    case PV::NUL: return "null";
+    case PV::NUM: return pdf_num(v.n);
+    case PV::BOOL: return v.n != 0 || v.s == "true" ? "true" : "false";
+    case PV::NAME: {
+      std::string o = "/";
+      static const char* hx = "0123456789ABCDEF";
+      for (unsigned char c : v.s) {
+        if (c <= 32 || c >= 127 || std::strchr("#()<>[]{}/%", c)) {
+          o += '#';
+          o += hx[c >> 4];
+          o += hx[c & 15];
+        } else o += (char)c;
+      }
+      return o;
+    }
+    case PV::STR: {
+      static const char* hx = "0123456789ABCDEF";
+      std::string o = "<";
+      for (unsigned char c : v.s) {
+        o += hx[c >> 4];
+        o += hx[c & 15];
+      }
+      return o + ">";
+    }
+    case PV::ARR: {
+      std::string o = "[";
+      for (size_t k = 0; k < v.a.size(); k++) o += (k ? " " : "") + pdf_ser(v.a[k]);
+      return o + "]";
+    }
+    case PV::DICT: {
+      std::string o = "<<";
+      for (auto& kx : v.d) { PV n; n.t = PV::NAME; n.s = kx.first; o += pdf_ser(n) + " " + pdf_ser(kx.second) + " "; }
+      return o + ">>";
+    }
+    case PV::REF: return std::to_string(v.ref) + " " + std::to_string(v.gen) + " R";
+    case PV::OP: return v.s;
+  }
+  return "null";
+}
+inline PV pv_ref(int n, int gen = 0) {
+  PV r;
+  r.t = PV::REF;
+  r.ref = n;
+  r.gen = gen;
+  return r;
+}
+// Las notas que se ven de una página (resaltados, notas, recuadros, subrayados, tachados y textos).
+inline int pdf_note_kind(const std::string& st) {
+  return st == "Highlight" ? NK_HIGHLIGHT : st == "Text" ? NK_NOTE : st == "Square" ? NK_BOX : st == "Underline" ? NK_UNDERLINE : st == "StrikeOut" ? NK_STRIKE : st == "FreeText" ? NK_FREETEXT : -1;
+}
+inline std::vector<PdfNote> pdf_notes(Pdf& pdf, int page) {
+  std::vector<PdfNote> out;
+  if (page < 0 || page >= pdf.page_count()) return out;
+  PV pg = pdf.obj(pdf.pages[(size_t)page]);
+  PV an = pdf.get(pg, "Annots");
+  if (an.t != PV::ARR) return out;
+  for (auto& r : an.a) {
+    if (r.t != PV::REF) continue;   // las que van dentro de la página: se quedan como están
+    PV a = pdf.deref(r);
+    if (a.t != PV::DICT) continue;
+    int k = pdf_note_kind(pdf.get(a, "Subtype").s);
+    if (k < 0) continue;
+    PdfNote n;
+    n.kind = k;
+    n.obj = r.ref;
+    n.gen = r.gen;
+    PV rc = pdf.get(a, "Rect");
+    if (rc.t == PV::ARR && rc.a.size() >= 4) {
+      double v[4];
+      for (int i = 0; i < 4; i++) v[i] = pdf.deref(rc.a[(size_t)i]).n;
+      n.x0 = std::min(v[0], v[2]);
+      n.x1 = std::max(v[0], v[2]);
+      n.y0 = std::min(v[1], v[3]);
+      n.y1 = std::max(v[1], v[3]);
+    }
+    PV q = pdf.get(a, "QuadPoints");
+    if (q.t == PV::ARR) {
+      for (size_t i = 0; i < q.a.size() / 8 * 8; i++) n.quads.push_back(pdf.deref(q.a[i]).n);
+    }
+    PV c = pdf.get(a, "C");
+    if (c.t == PV::ARR && !c.a.empty()) {
+      auto ch = [&](size_t i) { return (unsigned)std::lround(std::max(0.0, std::min(1.0, pdf.deref(c.a[i]).n)) * 255); };
+      if (c.a.size() >= 4) {   // CMYK
+        double cc = pdf.deref(c.a[0]).n, m = pdf.deref(c.a[1]).n, yy = pdf.deref(c.a[2]).n, kk = pdf.deref(c.a[3]).n;
+        auto f = [&](double x) { return (unsigned)std::lround(std::max(0.0, std::min(1.0, (1 - x) * (1 - kk))) * 255); };
+        n.color = f(cc) << 16 | f(m) << 8 | f(yy);
+      } else if (c.a.size() >= 3) n.color = ch(0) << 16 | ch(1) << 8 | ch(2);
+      else n.color = ch(0) * 0x010101;
+    } else if (k == NK_BOX || k == NK_FREETEXT) n.color = 0xDC2626;
+    n.text = pdf_textstr(pdf.get(a, "Contents").s);
+    n.author = pdf_textstr(pdf.get(a, "T").s);
+    n.date = pdf.get(a, "M").s;
+    out.push_back(n);
+  }
+  return out;
+}
+// Lo que se resalta al arrastrar de (ax, ay) a (bx, by) sobre el texto (en puntos del PDF):
+// las letras en el orden de lectura, un trozo por renglón. Vacío si no se empezó en un texto.
+inline std::vector<double> pdf_select_quads(const std::vector<PdfRun>& runs0, double ax, double ay, double bx, double by, std::string* text = nullptr) {
+  struct Line {
+    double y = 0, size = 0;
+    std::vector<const PdfRun*> runs;
+  };
+  std::vector<Line> lines;
+  for (auto& r : runs0) {
+    if (r.text.empty() || r.w <= 0) continue;
+    Line* at = nullptr;
+    for (auto& l : lines)
+      if (std::fabs(l.y - r.y) < std::max(l.size, r.size) * 0.5) { at = &l; break; }
+    if (!at) {
+      lines.push_back(Line());
+      at = &lines.back();
+      at->y = r.y;
+    }
+    at->size = std::max(at->size, r.size);
+    at->runs.push_back(&r);
+  }
+  if (lines.empty()) return {};
+  std::sort(lines.begin(), lines.end(), [](const Line& a, const Line& b) { return a.y > b.y; });
+  for (auto& l : lines) std::sort(l.runs.begin(), l.runs.end(), [](const PdfRun* a, const PdfRun* b) { return a->x < b->x; });
+  // las letras de cada renglón, con su principio y su fin (a partes iguales dentro de cada trozo)
+  struct Ch {
+    double x0, x1;
+    std::string s;
+    bool gap;   // antes había un hueco (otro trozo)
+  };
+  std::vector<std::vector<Ch>> chars(lines.size());
+  for (size_t li = 0; li < lines.size(); li++)
+    for (size_t ri = 0; ri < lines[li].runs.size(); ri++) {
+      const PdfRun& r = *lines[li].runs[ri];
+      std::vector<std::string> cs;
+      for (size_t i = 0; i < r.text.size();) {
+        size_t n = 1;
+        while (i + n < r.text.size() && ((unsigned char)r.text[i + n] & 0xC0) == 0x80) n++;
+        cs.push_back(r.text.substr(i, n));
+        i += n;
+      }
+      for (size_t k = 0; k < cs.size(); k++)
+        chars[li].push_back({r.x + r.w * k / cs.size(), r.x + r.w * (k + 1) / cs.size(), cs[k], k == 0 && ri > 0});
+    }
+  // dónde cae un punto: el renglón (por su altura) y la letra
+  auto locate = [&](double px, double py, size_t& li, size_t& ci, bool strict) {
+    double best = 1e18;
+    bool found = false;
+    for (size_t i = 0; i < lines.size(); i++) {
+      double top = lines[i].y + lines[i].size * 0.9, bot = lines[i].y - lines[i].size * 0.25;
+      double d = py > top ? py - top : py < bot ? bot - py : 0;
+      if (d < best) { best = d; li = i; found = true; }
+    }
+    if (!found || (strict && best > lines[li].size * 0.6)) return false;
+    const auto& cs = chars[li];
+    if (cs.empty()) return false;
+    if (strict && (px < cs.front().x0 - lines[li].size || px > cs.back().x1 + lines[li].size)) return false;
+    ci = 0;
+    for (size_t k = 0; k < cs.size(); k++)
+      if (px >= (cs[k].x0 + cs[k].x1) / 2) ci = k;
+    return true;
+  };
+  size_t la = 0, ca = 0, lb = 0, cb = 0;
+  if (!locate(ax, ay, la, ca, true)) return {};
+  locate(bx, by, lb, cb, false);
+  if (lb < la || (lb == la && cb < ca)) {
+    std::swap(la, lb);
+    std::swap(ca, cb);
+  }
+  std::vector<double> q;
+  std::string t;
+  for (size_t li = la; li <= lb; li++) {
+    const auto& cs = chars[li];
+    if (cs.empty()) continue;
+    size_t from = li == la ? ca : 0, to = li == lb ? cb : cs.size() - 1;
+    if (from > to || to >= cs.size()) continue;
+    double x0 = cs[from].x0, x1 = cs[to].x1, top = lines[li].y + lines[li].size * 0.88, bot = lines[li].y - lines[li].size * 0.22;
+    for (double v : {x0, top, x1, top, x0, bot, x1, bot}) q.push_back(v);
+    if (li != la) t += "\n";
+    for (size_t k = from; k <= to; k++) t += (k > from && cs[k].gap ? " " : "") + cs[k].s;
+  }
+  if (text) *text = t;
+  return q;
+}
+// El texto que queda debajo de unos trozos (para copiar lo resaltado).
+inline std::string pdf_text_under(const std::vector<PdfRun>& runs, const std::vector<double>& q) {
+  std::string out;
+  for (size_t i = 0; i + 8 <= q.size(); i += 8) {
+    double x0 = std::min({q[i], q[i + 2], q[i + 4], q[i + 6]}), x1 = std::max({q[i], q[i + 2], q[i + 4], q[i + 6]});
+    double y0 = std::min({q[i + 1], q[i + 3], q[i + 5], q[i + 7]}), y1 = std::max({q[i + 1], q[i + 3], q[i + 5], q[i + 7]});
+    std::string line;
+    std::vector<const PdfRun*> in;
+    for (auto& r : runs)
+      if (r.y >= y0 - 0.5 && r.y <= y1 && r.x + r.w > x0 && r.x < x1) in.push_back(&r);
+    std::sort(in.begin(), in.end(), [](const PdfRun* a, const PdfRun* b) { return a->x < b->x; });
+    for (const PdfRun* r : in) {
+      std::vector<std::string> cs;
+      for (size_t k = 0; k < r->text.size();) {
+        size_t n = 1;
+        while (k + n < r->text.size() && ((unsigned char)r->text[k + n] & 0xC0) == 0x80) n++;
+        cs.push_back(r->text.substr(k, n));
+        k += n;
+      }
+      std::string part;
+      for (size_t k = 0; k < cs.size(); k++) {
+        double m = r->x + r->w * (k + 0.5) / cs.size();
+        if (m >= x0 && m <= x1) part += cs[k];
+      }
+      if (!part.empty()) line += (line.empty() ? "" : " ") + part;
+    }
+    if (!line.empty()) out += (out.empty() ? "" : " ") + trim(line);
+  }
+  return out;
+}
+// El número de generación de un objeto («n g obj»).
+inline int pdf_obj_gen(Pdf& pdf, int n) {
+  auto it = pdf.at.find(n);
+  if (it == pdf.at.end() || it->second < 4) return 0;
+  size_t k = it->second - 3;
+  while (k > 0 && PdfLex::white(pdf.raw[k - 1])) k--;
+  size_t e = k;
+  while (k > 0 && std::isdigit((unsigned char)pdf.raw[k - 1])) k--;
+  return k < e ? std::atoi(pdf.raw.substr(k, e - k).c_str()) : 0;
+}
+inline std::string pdf_rgb(unsigned c) { return pdf_num(((c >> 16) & 255) / 255.0) + " " + pdf_num(((c >> 8) & 255) / 255.0) + " " + pdf_num((c & 255) / 255.0); }
+// El aspecto de una nota (/AP): lo que dibuja cualquier lector.
+inline std::string pdf_note_ap(const PdfNote& n) {
+  std::string c, res;
+  double bx0 = n.x0, by0 = n.y0, bx1 = n.x1, by1 = n.y1;
+  if (n.kind == NK_HIGHLIGHT) {
+    res = "/Resources <</ExtGState <</G0 <</Type /ExtGState /BM /Multiply /ca 1>>>>>> ";
+    c = "/G0 gs " + pdf_rgb(n.color) + " rg\n";
+    for (size_t i = 0; i + 8 <= n.quads.size(); i += 8) {
+      const double* q = &n.quads[i];
+      c += pdf_num(q[0]) + " " + pdf_num(q[1]) + " m " + pdf_num(q[2]) + " " + pdf_num(q[3]) + " l " + pdf_num(q[6]) + " " + pdf_num(q[7]) + " l " + pdf_num(q[4]) + " " +
+           pdf_num(q[5]) + " l h f\n";
+    }
+  } else if (n.kind == NK_NOTE) {
+    double w = n.x1 - n.x0, h = n.y1 - n.y0;
+    c = pdf_rgb(n.color) + " rg 0.35 0.3 0.1 RG 0.8 w " + pdf_num(n.x0 + 0.5) + " " + pdf_num(n.y0 + 0.5) + " " + pdf_num(w - 1) + " " + pdf_num(h - 1) + " re B\n0.35 0.3 0.1 RG 1 w ";
+    for (double f : {0.68, 0.5, 0.32}) c += pdf_num(n.x0 + w * 0.2) + " " + pdf_num(n.y0 + h * f) + " m " + pdf_num(n.x0 + w * (f < 0.4 ? 0.6 : 0.8)) + " " + pdf_num(n.y0 + h * f) + " l ";
+    c += "S\n";
+  } else if (n.kind == NK_UNDERLINE || n.kind == NK_STRIKE) {   // una raya bajo el texto o por en medio
+    c = pdf_rgb(n.color) + " RG\n";
+    for (size_t i = 0; i + 8 <= n.quads.size(); i += 8) {
+      const double* q = &n.quads[i];
+      double f = n.kind == NK_UNDERLINE ? 0.08 : 0.45, lw = std::max(0.5, (q[1] - q[5]) * 0.07);
+      c += pdf_num(lw) + " w " + pdf_num(q[4] + (q[0] - q[4]) * f) + " " + pdf_num(q[5] + (q[1] - q[5]) * f) + " m " + pdf_num(q[6] + (q[2] - q[6]) * f) + " " +
+           pdf_num(q[7] + (q[3] - q[7]) * f) + " l S\n";
+    }
+  } else {   // un recuadro
+    c = "1.5 w " + pdf_rgb(n.color) + " RG " + pdf_num(n.x0 + 0.75) + " " + pdf_num(n.y0 + 0.75) + " " + pdf_num(n.x1 - n.x0 - 1.5) + " " + pdf_num(n.y1 - n.y0 - 1.5) + " re S\n";
+  }
+  return "<</Type /XObject /Subtype /Form /FormType 1 /BBox [" + pdf_num(bx0) + " " + pdf_num(by0) + " " + pdf_num(bx1) + " " + pdf_num(by1) + "] " + res +
+         "/Length " + std::to_string(c.size()) + ">>\nstream\n" + c + "endstream";
+}
+inline std::string pdf_date_now() {
+  std::time_t t = std::time(nullptr);
+  std::tm* lt = std::localtime(&t);
+  char b[32] = "D:20260101000000";
+  if (lt) std::strftime(b, sizeof b, "D:%Y%m%d%H%M%S", lt);
+  return b;
+}
+inline std::string pdf_note_dict(const PdfNote& n, const PV& page, int ap, int serial) {
+  static const char* sub[] = {"Highlight", "Text", "Square", "Underline", "StrikeOut", "FreeText"};
+  std::string o = "<</Type /Annot /Subtype /" + std::string(sub[n.kind]) + " /Rect [" + pdf_num(n.x0) + " " + pdf_num(n.y0) + " " + pdf_num(n.x1) + " " + pdf_num(n.y1) + "] /P " +
+                  pdf_ser(page) + " /F 4 /C [" + pdf_rgb(n.color) + "] /M " + pdf_textlit(n.date.empty() ? pdf_date_now() : n.date) + " /NM (bim30-" + std::to_string(std::time(nullptr)) + "-" +
+                  std::to_string(serial) + ")";
+  if (!n.text.empty()) o += " /Contents " + pdf_textlit(n.text);
+  if (!n.author.empty()) o += " /T " + pdf_textlit(n.author);
+  if (n.kind == NK_HIGHLIGHT || n.kind == NK_UNDERLINE || n.kind == NK_STRIKE) {
+    o += " /QuadPoints [";
+    for (size_t i = 0; i < n.quads.size(); i++) o += (i ? " " : "") + pdf_num(n.quads[i]);
+    o += "]";
+  }
+  if (n.kind == NK_NOTE) o += " /Name /Comment /Open false";
+  if (n.kind == NK_BOX) o += " /BS <</W 1.5>>";
+  if (ap) o += " /AP <</N " + std::to_string(ap) + " 0 R>>";
+  return o + ">>";
+}
+// Guardar las notas de las páginas que cambiaron («want»: las que deben quedar en cada una).
+// Lo que no es una nota que la app sepa ver (enlaces, campos…) se queda en la página.
+inline bool pdf_save_notes(Pdf& pdf, const std::map<int, std::vector<PdfNote>>& want, std::string& out, std::string& err) {
+  if (pdf.encrypted) { err = tx::ERR_PDF_NOTE_LOCKED; return false; }
+  const std::string& raw = pdf.raw;
+  size_t sx = raw.rfind("startxref");
+  if (sx == std::string::npos) { err = tx::ERR_PDF_NOTE_SAVE; return false; }
+  size_t i = sx + 9;
+  while (i < raw.size() && PdfLex::white(raw[i])) i++;
+  size_t prev = (size_t)std::strtoull(raw.c_str() + i, nullptr, 10);
+  if (prev == 0 || prev >= sx) { err = tx::ERR_PDF_NOTE_SAVE; return false; }
+  bool xstream = raw.compare(prev, 4, "xref") != 0;
+  PV tr;
+  if (!xstream) {
+    size_t t = raw.find("trailer", prev);
+    if (t == std::string::npos) { err = tx::ERR_PDF_NOTE_SAVE; return false; }
+    PdfLex lx(raw, t + 7);
+    tr = lx.value();
+  } else {
+    PdfLex lx(raw, prev);
+    lx.value(false);
+    lx.value(false);
+    lx.ws();
+    if (raw.compare(lx.i, 3, "obj") != 0) { err = tx::ERR_PDF_NOTE_SAVE; return false; }
+    lx.i += 3;
+    tr = lx.value();
+  }
+  if (tr.t != PV::DICT || !tr.get("Root") || tr.get("Encrypt")) { err = tr.get("Encrypt") ? tx::ERR_PDF_NOTE_LOCKED : tx::ERR_PDF_NOTE_SAVE; return false; }
+  int next = (int)Pdf::num(tr.get("Size"));
+  for (auto& kv : pdf.at) next = std::max(next, kv.first + 1);
+  for (auto& kv : pdf.in_stm) next = std::max(next, kv.first + 1);
+  out = raw;
+  if (out.empty() || (out.back() != '\n' && out.back() != '\r')) out += "\n";
+  std::vector<std::pair<int, std::pair<size_t, int>>> xref;   // objeto → (dónde, generación)
+  auto put = [&](int n, int gen, const std::string& body) {
+    xref.push_back({n, {out.size(), gen}});
+    out += std::to_string(n) + " " + std::to_string(gen) + " obj\n" + body + "\nendobj\n";
+  };
+  int serial = 0;
+  for (auto& [p, list] : want) {
+    if (p < 0 || p >= pdf.page_count()) continue;
+    int pref = pdf.pages[(size_t)p], pgen = pdf_obj_gen(pdf, pref);
+    PV pg = pdf.obj(pref);
+    if (pg.t != PV::DICT) continue;
+    PV an = pdf.get(pg, "Annots");
+    std::set<int> keep, drop;
+    for (auto& n : list)
+      if (n.obj) keep.insert(n.obj);
+    PV arr;
+    arr.t = PV::ARR;
+    if (an.t == PV::ARR) {
+      for (auto& r : an.a) {
+        if (r.t != PV::REF) continue;
+        PV a = pdf.deref(r);
+        if (a.t == PV::DICT && pdf_note_kind(pdf.get(a, "Subtype").s) >= 0 && !keep.count(r.ref)) drop.insert(r.ref);
+      }
+      for (auto& r : an.a) {
+        if (r.t == PV::REF && drop.count(r.ref)) continue;
+        PV a = pdf.deref(r);
+        const PV* par = a.t == PV::DICT ? a.get("Parent") : nullptr;
+        if (pdf.get(a, "Subtype").s == "Popup" && par && par->t == PV::REF && drop.count(par->ref)) continue;   // la ventanita de una que se quitó
+        arr.a.push_back(r);
+      }
+    }
+    PV pageref = pv_ref(pref, pgen);
+    for (auto& n : list) {
+      if (n.obj) continue;
+      int ap = next++, an_n = next++;
+      put(ap, 0, pdf_note_ap(n));
+      put(an_n, 0, pdf_note_dict(n, pageref, ap, ++serial));
+      arr.a.push_back(pv_ref(an_n));
+    }
+    pg.d["Annots"] = arr;
+    put(pref, pgen, pdf_ser(pg));
+  }
+  if (xref.empty()) { out = raw; return true; }
+  std::string extra;
+  for (const char* k : {"Root", "Info", "ID"})
+    if (const PV* v = tr.get(k)) extra += " /" + std::string(k) + " " + pdf_ser(*v);
+  auto runs = [&](std::vector<std::pair<int, std::pair<size_t, int>>> xs, std::vector<std::pair<int, int>>& idx) {
+    std::sort(xs.begin(), xs.end());
+    for (size_t k = 0; k < xs.size(); k++) {
+      if (!idx.empty() && idx.back().first + idx.back().second == xs[k].first) idx.back().second++;
+      else idx.push_back({xs[k].first, 1});
+    }
+    return xs;
+  };
+  if (!xstream) {
+    std::vector<std::pair<int, int>> idx;
+    auto xs = runs(xref, idx);
+    size_t xpos = out.size();
+    out += "xref\n";
+    size_t at = 0;
+    for (auto& [first, cnt] : idx) {
+      out += std::to_string(first) + " " + std::to_string(cnt) + "\n";
+      for (int k = 0; k < cnt; k++, at++) {
+        char b[32];
+        std::snprintf(b, sizeof b, "%010zu %05d n \n", xs[at].second.first, xs[at].second.second);
+        out += b;
+      }
+    }
+    out += "trailer\n<</Size " + std::to_string(next) + extra + " /Prev " + std::to_string(prev) + ">>\nstartxref\n" + std::to_string(xpos) + "\n%%EOF\n";
+  } else {
+    int xn = next++;
+    size_t xpos = out.size();
+    xref.push_back({xn, {xpos, 0}});
+    std::vector<std::pair<int, int>> idx;
+    auto xs = runs(xref, idx);
+    std::string data;
+    for (auto& x : xs) {
+      size_t o = x.second.first;
+      data += (char)1;
+      for (int s = 24; s >= 0; s -= 8) data += (char)((o >> s) & 255);
+      data += (char)((x.second.second >> 8) & 255);
+      data += (char)(x.second.second & 255);
+    }
+    std::string ix;
+    for (auto& [first, cnt] : idx) ix += (ix.empty() ? "" : " ") + std::to_string(first) + " " + std::to_string(cnt);
+    out += std::to_string(xn) + " 0 obj\n<</Type /XRef /Size " + std::to_string(next) + " /W [1 4 2] /Index [" + ix + "]" + extra + " /Prev " + std::to_string(prev) +
+           " /Length " + std::to_string(data.size()) + ">>\nstream\n" + data + "\nendstream\nendobj\nstartxref\n" + std::to_string(xpos) + "\n%%EOF\n";
+  }
+  return true;
+}
+// DMS_BUDGET_NOTEPROBE=carpeta: a cada PDF le pone un resaltado y una nota, lo guarda en
+// memoria y lo vuelve a leer. Solo cuenta (sin nombres ni textos). Con DMS_BUDGET_NOTEOUT
+// deja los resultados numerados en esa carpeta para mirarlos con otro lector.
+inline int note_probe(const char* dir) {
+  std::vector<std::string> names;
+  list_dir(dir, "", names);
+  const char* outdir = fl_getenv("DMS_BUDGET_NOTEOUT");
+  int pdfs = 0, loaded = 0, locked = 0, saved = 0, nosave = 0, same = 0, diff = 0, withtext = 0, had = 0;
+  for (auto& nm : names) {
+    std::string path = std::string(dir) + "/" + nm;
+    if (file_kind(path) != FK_PDF) continue;
+    pdfs++;
+    std::string raw, e;
+    Pdf pdf;
+    if (!read_file(path, raw) || raw.size() > FILE_READ_MAX || !pdf.load(raw, e) || !pdf.page_count()) continue;
+    loaded++;
+    std::vector<size_t> before;
+    for (int p = 0; p < pdf.page_count(); p++) before.push_back(pdf_notes(pdf, p).size());
+    if (before[0]) had++;
+    std::vector<PdfNote> list = pdf_notes(pdf, 0);
+    std::vector<PdfRun> rr = pdf_runs(pdf, 0);
+    PdfNote h;
+    for (auto& r : rr)
+      if (r.w > 2 && r.size > 2) {
+        h.quads = pdf_select_quads(rr, r.x + 0.2, r.y + r.size * 0.4, r.x + r.w - 0.2, r.y + r.size * 0.4);
+        if (h.quads.size() >= 8) break;
+      }
+    if (h.quads.size() >= 8) {
+      withtext++;
+      h.x0 = h.quads[4], h.y0 = h.quads[5], h.x1 = h.quads[2], h.y1 = h.quads[3];
+      list.push_back(h);
+    }
+    PdfNote n;
+    n.kind = NK_NOTE;
+    n.x0 = 30, n.y0 = 30, n.x1 = 50, n.y1 = 50;
+    n.text = "Prueba: ¿medición?";
+    list.push_back(n);
+    std::string out;
+    if (!pdf_save_notes(pdf, {{0, list}}, out, e)) {
+      if (e == tx::ERR_PDF_NOTE_LOCKED) locked++;
+      else nosave++;
+      continue;
+    }
+    saved++;
+    Pdf q;
+    bool ok = q.load(out, e) && q.page_count() == pdf.page_count() && out.compare(0, raw.size(), raw) == 0;
+    for (int p = 0; ok && p < q.page_count(); p++) ok = pdf_notes(q, p).size() == before[(size_t)p] + (p ? 0 : list.size() - pdf_notes(pdf, 0).size());
+    ok = ok && pdf_text(q, 0) == pdf_text(pdf, 0);
+    (ok ? same : diff)++;
+    if (outdir) write_file(std::string(outdir) + "/" + std::to_string(saved) + (ok ? "" : "-diff") + ".pdf", out);
+  }
+  std::printf("pdfs %d loaded %d had_notes %d with_text %d saved %d locked %d nosave %d roundtrip_ok %d mismatch %d\n", pdfs, loaded, had, withtext, saved, locked, nosave, same, diff);
+  return 0;
+}
 
 // ---- SQLite: la obra en un archivo .sqlite para compartirla. SQLite viene con
 // el sistema (libsqlite3 en macOS y Linux, winsqlite3.dll en Windows 10 y 11)
@@ -12780,6 +13304,91 @@ inline int selftest(const std::string& tmp) {
     std::string raw;
     Pdf rp;
     chk(read_file(tmp + "/cert.pdf", raw) && rp.load(raw, e) && rp.page_count() == 1 && pdf_text(rp, 0).find("01.001") != std::string::npos, "pdf: el informe de la app");
+    // ---- anotar: resaltar, una nota y un recuadro; se guardan al final del archivo
+    std::vector<PdfRun> rr = pdf_runs(rp, 0);
+    const PdfRun* hit = nullptr;
+    for (auto& r : rr)
+      if (r.text.find("01.001") != std::string::npos && !hit) hit = &r;
+    std::string sel;
+    std::vector<double> qd = hit ? pdf_select_quads(rr, hit->x + 0.5, hit->y + hit->size * 0.4, hit->x + hit->w - 0.5, hit->y + hit->size * 0.4, &sel) : std::vector<double>();
+    chk(hit && qd.size() == 8 && sel.find("01.001") != std::string::npos && pdf_text_under(rr, qd).find("01.001") != std::string::npos, "anotar: elegir el texto al arrastrar");
+    std::vector<PdfNote> want(3);
+    want[0].kind = NK_HIGHLIGHT;
+    want[0].quads = qd;
+    if (qd.size() == 8) want[0].x0 = qd[4], want[0].y0 = qd[5], want[0].x1 = qd[2], want[0].y1 = qd[3];
+    want[0].author = "Ana Pérez";
+    want[1].kind = NK_NOTE;
+    want[1].x0 = 400, want[1].y0 = 700, want[1].x1 = 420, want[1].y1 = 720;
+    want[1].color = 0xFFD966;
+    want[1].text = "Revisar la medición: ¿acero B500S? (12 €/kg)";
+    want[2].kind = NK_BOX;
+    want[2].x0 = 60, want[2].y0 = 500, want[2].x1 = 300, want[2].y1 = 560;
+    want[2].color = 0xDC2626;
+    want[2].text = "Plain (ASCII) \\ text";
+    std::string n1, n2;
+    chk(pdf_save_notes(rp, {{0, want}}, n1, e) && n1.size() > raw.size() && n1.compare(0, raw.size(), raw) == 0, "anotar: se guarda al final y lo de antes no cambia");
+    write_file(tmp + "/notes1.pdf", n1);
+    Pdf q1;
+    std::vector<PdfNote> got;
+    if (q1.load(n1, e) && q1.page_count() == 1) got = pdf_notes(q1, 0);
+    chk(got.size() == 3 && got[0].kind == NK_HIGHLIGHT && got[1].kind == NK_NOTE && got[2].kind == NK_BOX && got[0].obj && got[1].obj != got[0].obj, "anotar: volver a leerlas");
+    chk(got.size() == 3 && got[1].text == want[1].text && got[2].text == want[2].text && got[0].author == "Ana Pérez", "anotar: comentarios con tildes, € y paréntesis");
+    bool same = got.size() == 3 && got[0].quads.size() == 8;
+    for (size_t k = 0; same && k < 8; k++) same = std::fabs(got[0].quads[k] - qd[k]) < 0.01;
+    chk(same && got[0].color == 0xFFD400 && got[2].color == 0xDC2626 && std::fabs(got[1].x1 - 420) < 0.01 && pdf_text(q1, 0) == pdf_text(rp, 0), "anotar: el sitio, el color y el texto de la página");
+    // otra vez: se quita el recuadro y se cambia la nota
+    if (got.size() == 3) {
+      got.pop_back();
+      got[1].text = "Medición revisada";
+      got[1].obj = 0;
+    }
+    chk(pdf_save_notes(q1, {{0, got}}, n2, e) && n2.compare(0, n1.size(), n1) == 0, "anotar: una segunda vez, también al final");
+    write_file(tmp + "/notes2.pdf", n2);
+    Pdf q2;
+    std::vector<PdfNote> got2;
+    if (q2.load(n2, e)) got2 = pdf_notes(q2, 0);
+    chk(got2.size() == 2 && got2[0].kind == NK_HIGHLIGHT && got2[1].kind == NK_NOTE && got2[1].text == "Medición revisada" && got.size() == 2 && got2[0].obj == got[0].obj,
+        "anotar: quitar y cambiar");
+    std::string n3;
+    chk(pdf_save_notes(q2, {}, n3, e) && n3 == n2, "anotar: sin cambios no se toca el archivo");
+    Pdf bad;
+    chk(bad.load(doc, e) && !pdf_save_notes(bad, {{0, want}}, n3, e) && e == tx::ERR_PDF_NOTE_SAVE, "anotar: un PDF sin tabla de objetos");
+    // un PDF con la tabla en un flujo (/Type /XRef), con un enlace y una nota de otro programa
+    {
+      std::string x = "%PDF-1.5\n", ct = "BT /F1 12 Tf 72 700 Td (Memoria de calidades) Tj ET";
+      std::vector<size_t> off(9, 0);
+      auto o = [&](int n, const std::string& body) { off[(size_t)n] = x.size(); x += std::to_string(n) + " 0 obj\n" + body + "\nendobj\n"; };
+      o(1, "<< /Type /Catalog /Pages 2 0 R >>");
+      o(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>");
+      o(3, "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Annots [5 0 R 6 0 R 7 0 R] >>");
+      o(4, "<< /Length " + std::to_string(ct.size()) + " >>\nstream\n" + ct + "\nendstream");
+      o(5, "<< /Type /Annot /Subtype /Link /Rect [72 690 200 712] /A << /S /URI /URI (https://example.com) >> >>");
+      o(6, "<< /Type /Annot /Subtype /Underline /Rect [72 696 230 712] /QuadPoints [72 712 230 712 72 696 230 696] /C [0 0 1] /T (Otro) /Popup 7 0 R >>");
+      o(7, "<< /Type /Annot /Subtype /Popup /Rect [300 600 500 700] /Parent 6 0 R >>");
+      off[8] = x.size();
+      std::string d;
+      for (int n = 0; n < 9; n++) {
+        d += (char)(n ? 1 : 0);
+        for (int sh = 24; sh >= 0; sh -= 8) d += (char)((off[(size_t)n] >> sh) & 255);
+        d += n ? std::string(2, '\0') : std::string("\xFF\xFF", 2);
+      }
+      x += "8 0 obj\n<< /Type /XRef /Size 9 /W [1 4 2] /Root 1 0 R /Length " + std::to_string(d.size()) + " >>\nstream\n" + d + "\nendstream\nendobj\nstartxref\n" +
+           std::to_string(off[8]) + "\n%%EOF\n";
+      Pdf xs;
+      std::vector<PdfNote> xn;
+      if (xs.load(x, e) && xs.page_count() == 1) xn = pdf_notes(xs, 0);
+      chk(xn.size() == 1 && xn[0].kind == NK_UNDERLINE && xn[0].color == 0x0000FF && xn[0].author == "Otro" && xn[0].quads.size() == 8, "anotar: leer las de otro programa");
+      std::vector<PdfNote> keep = {want[1]};
+      std::string xo;
+      Pdf xs2;
+      std::vector<PdfNote> xn2;
+      bool ok = pdf_save_notes(xs, {{0, keep}}, xo, e) && xo.compare(0, x.size(), x) == 0 && xs2.load(xo, e);
+      if (ok) xn2 = pdf_notes(xs2, 0);
+      PV an = ok ? xs2.get(xs2.obj(xs2.pages[0]), "Annots") : PV();
+      chk(ok && xn2.size() == 1 && xn2[0].kind == NK_NOTE && an.t == PV::ARR && an.a.size() == 2 && an.a[0].ref == 5 && xo.find("/Type /XRef /Size 12") != std::string::npos,
+          "anotar: con la tabla en un flujo (el enlace se queda; la nota y su ventanita se van)");
+      write_file(tmp + "/notes-xref.pdf", xo);
+    }
   }
   {
     // ---- Word: escribir, partir y unir párrafos, borrar, dar formato, guardar y volver a abrir
@@ -13077,7 +13686,7 @@ enum Icon {
   I_BANK, I_ADJUST, I_MLINE, I_MSUB, I_MDEL, I_BUDGET, I_SUMMARY, I_EXPAND, I_COLLAPSE, I_PANEL, I_THEME, I_SETTINGS,
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
   I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE,
-  I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_PPT, I_PRESENT, I_FOLDER, I_FILE, I_COUNT
+  I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_PPT, I_PRESENT, I_FOLDER, I_FILE, I_MARKER, I_STICKY, I_FRAME, I_COLORS, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -13356,6 +13965,36 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       pen(c); doc(5, 2.5, 14, 19);
       pen(c2, 1.4); L(8, 11, 16, 11); L(8, 14.5, 16, 14.5); L(8, 18, 13, 18);
       break;
+    // Anotar un PDF: el rotulador sobre una banda amarilla, la nota adhesiva, el recuadro y los colores.
+    case I_MARKER:
+      fl_color((Fl_Color)0xffd40000); fl_rectf(X(2.5), Y(17.5), X(21.5) - X(2.5), Y(21) - Y(17.5));
+      pen(c, 1.5); L(4, 19.25, 20, 19.25);
+      pen(c2 == c ? c : c2, 1.6);
+      fl_begin_loop(); fl_vertex(X(9), Y(15.5)); fl_vertex(X(17.5), Y(3)); fl_vertex(X(21), Y(5.5)); fl_vertex(X(12.5), Y(18)); fl_end_loop();
+      L(9, 15.5, 8, 18.5); L(8, 18.5, 12.5, 18);
+      break;
+    case I_STICKY: {
+      fl_color((Fl_Color)0xffd96600);
+      fl_begin_polygon(); fl_vertex(X(3.5), Y(3.5)); fl_vertex(X(20.5), Y(3.5)); fl_vertex(X(20.5), Y(15)); fl_vertex(X(15), Y(20.5)); fl_vertex(X(3.5), Y(20.5)); fl_end_polygon();
+      pen(c, 1.4);
+      fl_begin_loop(); fl_vertex(X(3.5), Y(3.5)); fl_vertex(X(20.5), Y(3.5)); fl_vertex(X(20.5), Y(15)); fl_vertex(X(15), Y(20.5)); fl_vertex(X(3.5), Y(20.5)); fl_end_loop();
+      L(15, 20.5, 15, 15); L(15, 15, 20.5, 15);
+      pen(c2 == c ? c : c2, 1.3); L(7, 8, 17, 8); L(7, 11.5, 17, 11.5); L(7, 15, 12, 15);
+      break;
+    }
+    case I_FRAME:
+      pen(c, 1.2); L(5, 8, 15, 8); L(5, 11.5, 19, 11.5); L(5, 15, 13, 15);
+      pen(c2 == c ? (Fl_Color)0xdc262600 : c2, 2); R(2.5, 4.5, 19, 14, 1);
+      break;
+    case I_COLORS: {
+      const unsigned cs[4] = {0xFFD400, 0x8BE38B, 0x7DC4FF, 0xFF8FC8};
+      const double at[4][2] = {{8, 8}, {16, 8}, {8, 16}, {16, 16}};
+      for (int k = 0; k < 4; k++) {
+        fl_color(fl_rgb_color((uchar)(cs[k] >> 16), (uchar)(cs[k] >> 8), (uchar)cs[k])); DISC(at[k][0], at[k][1], 3.6);
+      }
+      pen(c, 1); for (int k = 0; k < 4; k++) fl_arc(X(at[k][0] - 3.6), Y(at[k][1] - 3.6), S(7.2), S(7.2), 0, 360);
+      break;
+    }
     // Presentar: una pantalla con el triángulo de reproducir.
     case I_PRESENT: {
       pen(c, 1.6); R(2.5, 4, 19, 13, 1.5); L(12, 17, 12, 20.5); L(8, 20.5, 16, 20.5);
@@ -18347,12 +18986,34 @@ public:
   std::vector<Hit> hits;   // lo encontrado
   int hit_cur = -1;
   std::function<void()> on_change;   // zoom o página (la barra de estado)
+  // Las notas: las de cada página (de quien abrió el PDF), la herramienta y la elegida.
+  enum Tool { T_HAND, T_HIGHLIGHT, T_NOTE, T_BOX };
+  std::vector<std::vector<PdfNote>>* notes = nullptr;
+  int tool = T_HAND;
+  unsigned ink = 0xFFD400;           // el color de lo nuevo
+  int sel_page = -1, sel_note = -1;
+  long notes_ver = 0;                // cambia con cada nota (para volver a pintar los resaltados)
+  std::function<void(int, const PdfNote&)> on_add;    // una nota nueva en una página
+  std::function<void(int, int)> on_edit, on_delete;   // cambiar el texto o quitar la elegida
+  std::function<void()> on_select;
+  std::vector<double> bx0, by0;      // el origen de cada página (su CropBox)
+  std::map<int, std::vector<PdfRun>> runs_cache;
+  int a_page = -1;                   // arrastrando para resaltar o recuadrar
+  double ax = 0, ay = 0, bx = 0, by = 0;
+  std::vector<double> preview;
+  const std::vector<PdfRun>& runs(int p) {
+    auto it = runs_cache.find(p);
+    if (it != runs_cache.end()) return it->second;
+    return runs_cache[p] = pdf_runs(*pdf, p);
+  }
   static const int GAP = 14, BAR = 12;
   std::vector<double> pw, ph, py;   // el tamaño de cada página y dónde empieza (en puntos)
   double total = 0;
   struct Cached {
     double scale = 0;
-    std::vector<unsigned char> px;
+    std::vector<unsigned char> base, px;   // la página tal cual y con sus resaltados
+    int w = 0, h = 0, d = 3;
+    long ver = -1;
     std::unique_ptr<Fl_RGB_Image> img;
     long tick = 0;
   };
@@ -18364,14 +19025,22 @@ public:
   // Otro documento (o el mismo, abierto de nuevo): se miden sus páginas.
   void changed() {
     cache.clear();
-    pw.clear(); ph.clear(); py.clear();
+    runs_cache.clear();
+    pw.clear(); ph.clear(); py.clear(); bx0.clear(); by0.clear();
     total = 0;
     hits.clear();
     hit_cur = -1;
+    sel_page = sel_note = -1;
+    a_page = -1;
+    preview.clear();
     if (pdf)
       for (int p = 0; p < pdf->page_count(); p++) {
-        double w = 595, h = 842;
+        double w = 595, h = 842, x0 = 0, y0 = 0, bw = 0, bh = 0;
+        int rot = 0;
         pdf_page_size(*pdf, p, w, h);
+        pdf->page_box(p, x0, y0, bw, bh, rot);
+        bx0.push_back(x0);
+        by0.push_back(y0);
         pw.push_back(w);
         ph.push_back(h);
         py.push_back(total);
@@ -18481,12 +19150,50 @@ public:
     if (area > 24e6) scale *= std::sqrt(24e6 / area);
     Cached& c = cache[p];
     c.tick = ++tick;
-    if (c.img && std::fabs(c.scale - scale) < 1e-6) return c.img.get();
-    Pic pic;
-    if (!pdf_render(*pdf, p, scale, pic)) return nullptr;
-    c.scale = scale;
-    c.px = std::move(pic.px);
-    c.img.reset(new Fl_RGB_Image(c.px.data(), pic.w, pic.h, pic.d));
+    if (c.img && std::fabs(c.scale - scale) < 1e-6 && c.ver == notes_ver) return c.img.get();
+    if (!c.img || std::fabs(c.scale - scale) >= 1e-6) {
+      Pic pic;
+      if (!pdf_render(*pdf, p, scale, pic)) return nullptr;
+      c.scale = scale;
+      c.base = std::move(pic.px);
+      c.w = pic.w;
+      c.h = pic.h;
+      c.d = pic.d;
+    }
+    // los resaltados, multiplicados con la página (como un rotulador); subrayados y tachados, encima
+    c.px = c.base;
+    c.ver = notes_ver;
+    if (notes && p < (int)notes->size())
+      for (const PdfNote& n : (*notes)[(size_t)p]) {
+        if (n.kind != NK_HIGHLIGHT && n.kind != NK_UNDERLINE && n.kind != NK_STRIKE) continue;
+        std::vector<double> q = n.quads;
+        if (q.size() < 8) q = {n.x0, n.y1, n.x1, n.y1, n.x0, n.y0, n.x1, n.y0};
+        unsigned cr = (n.color >> 16) & 255, cg = (n.color >> 8) & 255, cb = n.color & 255;
+        for (size_t i = 0; i + 8 <= q.size(); i += 8) {
+          double qx0 = std::min({q[i], q[i + 2], q[i + 4], q[i + 6]}), qx1 = std::max({q[i], q[i + 2], q[i + 4], q[i + 6]});
+          double qy0 = std::min({q[i + 1], q[i + 3], q[i + 5], q[i + 7]}), qy1 = std::max({q[i + 1], q[i + 3], q[i + 5], q[i + 7]});
+          if (n.kind == NK_UNDERLINE) { double t = (qy1 - qy0) * 0.07; qy1 = qy0 + t * 2; qy0 += t * 0.5; }
+          if (n.kind == NK_STRIKE) { double m = (qy0 + qy1) / 2, t = (qy1 - qy0) * 0.06; qy0 = m - t; qy1 = m + t; }
+          int px0 = (int)std::floor((qx0 - bx0[(size_t)p]) * c.scale), px1 = (int)std::ceil((qx1 - bx0[(size_t)p]) * c.scale);
+          int py0 = (int)std::floor((ph[(size_t)p] - (qy1 - by0[(size_t)p])) * c.scale), py1 = (int)std::ceil((ph[(size_t)p] - (qy0 - by0[(size_t)p])) * c.scale);
+          px0 = std::max(0, px0); py0 = std::max(0, py0); px1 = std::min(c.w, px1); py1 = std::min(c.h, py1);
+          for (int yy = py0; yy < py1; yy++)
+            for (int xx = px0; xx < px1; xx++) {
+              unsigned char* o = &c.px[((size_t)yy * (size_t)c.w + (size_t)xx) * (size_t)c.d];
+              if (c.d < 3) continue;
+              if (n.kind == NK_HIGHLIGHT) {
+                o[0] = (unsigned char)(o[0] * cr / 255);
+                o[1] = (unsigned char)(o[1] * cg / 255);
+                o[2] = (unsigned char)(o[2] * cb / 255);
+              } else {
+                o[0] = (unsigned char)cr;
+                o[1] = (unsigned char)cg;
+                o[2] = (unsigned char)cb;
+              }
+            }
+        }
+      }
+    c.img.reset(new Fl_RGB_Image(c.px.data(), c.w, c.h, c.d));
     // se guardan como mucho 10 páginas: fuera las que hace más que no se ven
     while (cache.size() > 10) {
       auto old = cache.begin();
@@ -18495,6 +19202,105 @@ public:
       cache.erase(old);
     }
     return c.img.get();
+  }
+  // De la pantalla a la página (en puntos del PDF, origen abajo) y al revés.
+  int page_left(size_t p) const { return x() + (w() - BAR) / 2 - (int)std::lround(pw[p] * zoom()) / 2; }
+  int page_top(size_t p) const { return y() + (int)std::lround((py[p] - st.top) * zoom() + GAP); }
+  bool at_point(int mx, int my, int& p, double& px, double& pyy) const {
+    double z = zoom();
+    for (size_t k = 0; k < py.size(); k++) {
+      int X = page_left(k), Y = page_top(k), W = (int)std::lround(pw[k] * z), H = (int)std::lround(ph[k] * z);
+      if (mx >= X && mx < X + W && my >= Y && my < Y + H) {
+        p = (int)k;
+        px = bx0[k] + (mx - X) / z;
+        pyy = by0[k] + ph[k] - (my - Y) / z;
+        return true;
+      }
+    }
+    return false;
+  }
+  void on_page(int p, int mx, int my, double& px, double& pyy) const {   // en una página dada, aunque se salga
+    double z = zoom();
+    px = bx0[(size_t)p] + (mx - page_left((size_t)p)) / z;
+    pyy = by0[(size_t)p] + ph[(size_t)p] - (my - page_top((size_t)p)) / z;
+  }
+  void to_screen(size_t p, double px, double pyy, int& sx, int& sy) const {
+    double z = zoom();
+    sx = page_left(p) + (int)std::lround((px - bx0[p]) * z);
+    sy = page_top(p) + (int)std::lround((ph[p] - (pyy - by0[p])) * z);
+  }
+  // Lo que ocupa una nota (en puntos del PDF).
+  static void bounds(const PdfNote& n, double& x0, double& y0, double& x1, double& y1) {
+    x0 = n.x0; y0 = n.y0; x1 = n.x1; y1 = n.y1;
+    if (n.quads.size() >= 8 && (n.kind == NK_HIGHLIGHT || n.kind == NK_UNDERLINE || n.kind == NK_STRIKE)) {
+      x0 = y0 = 1e18;
+      x1 = y1 = -1e18;
+      for (size_t i = 0; i + 1 < n.quads.size(); i += 2) {
+        x0 = std::min(x0, n.quads[i]); x1 = std::max(x1, n.quads[i]);
+        y0 = std::min(y0, n.quads[i + 1]); y1 = std::max(y1, n.quads[i + 1]);
+      }
+    }
+  }
+  int note_at(int p, double px, double pyy) const {
+    if (!notes || p < 0 || p >= (int)notes->size()) return -1;
+    const auto& v = (*notes)[(size_t)p];
+    for (int i = (int)v.size() - 1; i >= 0; i--) {
+      const PdfNote& n = v[(size_t)i];
+      if (n.quads.size() >= 8 && (n.kind == NK_HIGHLIGHT || n.kind == NK_UNDERLINE || n.kind == NK_STRIKE)) {
+        for (size_t k = 0; k + 8 <= n.quads.size(); k += 8) {
+          const double* q = &n.quads[k];
+          if (px >= std::min({q[0], q[2], q[4], q[6]}) && px <= std::max({q[0], q[2], q[4], q[6]}) && pyy >= std::min({q[1], q[3], q[5], q[7]}) &&
+              pyy <= std::max({q[1], q[3], q[5], q[7]}))
+            return i;
+        }
+        continue;
+      }
+      double m = 3 / zoom();
+      if (px >= n.x0 - m && px <= n.x1 + m && pyy >= n.y0 - m && pyy <= n.y1 + m) return i;
+    }
+    return -1;
+  }
+  static unsigned box_color(unsigned ink) { return ink == 0xFFD400 ? 0xDC2626 : ink == 0x8BE38B ? 0x15803D : ink == 0x7DC4FF ? 0x1D4ED8 : 0xBE185D; }
+  // Lo que se va a resaltar o recuadrar mientras se arrastra.
+  void update_preview() {
+    preview.clear();
+    if (a_page < 0) return;
+    if (tool == T_HIGHLIGHT) preview = pdf_select_quads(runs(a_page), ax, ay, bx, by);
+    if (preview.empty()) preview = {std::min(ax, bx), std::max(ay, by), std::max(ax, bx), std::max(ay, by), std::min(ax, bx), std::min(ay, by), std::max(ax, bx), std::min(ay, by)};
+  }
+  void finish_drag() {
+    int p = a_page;
+    a_page = -1;
+    std::vector<double> q = tool == T_HIGHLIGHT ? pdf_select_quads(runs(p), ax, ay, bx, by) : std::vector<double>();
+    bool big = std::fabs(bx - ax) > 4 && std::fabs(by - ay) > 4;
+    preview.clear();
+    redraw();
+    if (q.empty() && !big) return;
+    PdfNote n;
+    n.kind = tool == T_BOX ? NK_BOX : NK_HIGHLIGHT;
+    n.color = tool == T_BOX ? box_color(ink) : ink;
+    if (tool == T_HIGHLIGHT) {
+      n.quads = !q.empty() ? q : std::vector<double>{std::min(ax, bx), std::max(ay, by), std::max(ax, bx), std::max(ay, by), std::min(ax, bx), std::min(ay, by), std::max(ax, bx), std::min(ay, by)};
+      n.x0 = n.y0 = 1e18;
+      n.x1 = n.y1 = -1e18;
+      for (size_t i = 0; i + 1 < n.quads.size(); i += 2) {
+        n.x0 = std::min(n.x0, n.quads[i]); n.x1 = std::max(n.x1, n.quads[i]);
+        n.y0 = std::min(n.y0, n.quads[i + 1]); n.y1 = std::max(n.y1, n.quads[i + 1]);
+      }
+    } else {
+      n.x0 = std::min(ax, bx); n.x1 = std::max(ax, bx);
+      n.y0 = std::min(ay, by); n.y1 = std::max(ay, by);
+    }
+    if (on_add) on_add(p, n);
+  }
+  // Lo mismo que arrastrar con la herramienta elegida, en puntos de la página (las pruebas).
+  void drag_note(int p, double x0, double y0, double x1, double y1) {
+    a_page = p;
+    ax = x0, ay = y0, bx = x1, by = y1;
+    finish_drag();
+  }
+  void set_cursor() {
+    if (Fl_Window* win = window()) win->cursor(tool == T_HIGHLIGHT ? FL_CURSOR_INSERT : tool != T_HAND ? FL_CURSOR_CROSS : FL_CURSOR_DEFAULT);
   }
   // La barra de desplazamiento (dibujada): dónde está su asa.
   bool thumb(int& ty, int& th) const {
@@ -18507,7 +19313,8 @@ public:
   int handle(int e) override {
     if (!pdf) return Fl_Widget::handle(e);
     switch (e) {
-      case FL_ENTER: case FL_LEAVE: case FL_MOVE: return 1;
+      case FL_ENTER: case FL_MOVE: set_cursor(); return 1;
+      case FL_LEAVE: if (Fl_Window* win = window()) win->cursor(FL_CURSOR_DEFAULT); return 1;
       case FL_FOCUS: case FL_UNFOCUS: return 1;
       case FL_PUSH: {
         take_focus();
@@ -18523,10 +19330,57 @@ public:
             redraw();
             if (on_change) on_change();
           }
-        } else drag = 1;
+        } else {
+          int p = -1;
+          double px = 0, pyy = 0;
+          bool on = at_point(Fl::event_x(), Fl::event_y(), p, px, pyy);
+          if (on && notes && (tool == T_HIGHLIGHT || tool == T_BOX)) {
+            drag = 3;
+            a_page = p;
+            ax = bx = px;
+            ay = by = pyy;
+            preview.clear();
+            return 1;
+          }
+          if (on && notes && tool == T_NOTE) {
+            PdfNote n;
+            n.kind = NK_NOTE;
+            n.color = 0xFFD966;
+            n.x0 = px;
+            n.x1 = px + 20;
+            n.y1 = pyy;
+            n.y0 = pyy - 20;
+            drag = 0;
+            if (on_add) on_add(p, n);
+            return 1;
+          }
+          int hit = on ? note_at(p, px, pyy) : -1;
+          if (hit >= 0) {
+            sel_page = p;
+            sel_note = hit;
+            drag = 0;
+            redraw();
+            if (on_select) on_select();
+            if (Fl::event_clicks() && on_edit) on_edit(p, hit);
+            return 1;
+          }
+          if (sel_note >= 0) {
+            sel_page = sel_note = -1;
+            redraw();
+            if (on_select) on_select();
+          }
+          drag = 1;
+        }
         return 1;
       }
       case FL_DRAG: {
+        if (drag == 3) {
+          on_page(a_page, Fl::event_x(), Fl::event_y(), bx, by);
+          update_preview();
+          redraw();
+          return 1;
+        }
+        if (drag == 0) return 1;
         int dy = Fl::event_y() - my0;
         if (drag == 2) {
           int ty, th;
@@ -18537,7 +19391,10 @@ public:
         if (on_change) on_change();
         return 1;
       }
-      case FL_RELEASE: drag = 0; return 1;
+      case FL_RELEASE:
+        if (drag == 3) finish_drag();
+        drag = 0;
+        return 1;
       case FL_MOUSEWHEEL:
         if (Fl::event_state(FL_COMMAND | FL_CTRL)) { set_zoom(zoom() * (Fl::event_dy() < 0 ? 1.15 : 1 / 1.15)); return 1; }
         scroll(Fl::event_dy() * 48 / zoom());
@@ -18554,11 +19411,103 @@ public:
         if (k == FL_Up) { scroll(-40 / zoom()); return 1; }
         if (k == FL_Home) { go_page(0); return 1; }
         if (k == FL_End) { go_page((int)py.size() - 1); return 1; }
+        if (k == FL_Enter && sel_note >= 0 && on_edit) { on_edit(sel_page, sel_note); return 1; }
         if (k == FL_Enter || k == FL_F + 3) { next_hit(!Fl::event_shift()); return 1; }
+        if ((k == FL_Delete || k == FL_BackSpace) && sel_note >= 0 && on_delete) { on_delete(sel_page, sel_note); return 1; }
+        if (k == FL_Escape && (tool != T_HAND || sel_note >= 0)) {
+          tool = T_HAND;
+          sel_page = sel_note = -1;
+          set_cursor();
+          redraw();
+          if (on_select) on_select();
+          return 1;
+        }
         return 0;
       }
     }
     return Fl_Widget::handle(e);
+  }
+  // Las notas de una página encima de ella (los resaltados ya van en su imagen).
+  void draw_notes(size_t p, double z) {
+    const Theme& t = T();
+    if (notes && p < notes->size())
+      for (size_t k = 0; k < (*notes)[p].size(); k++) {
+        const PdfNote& n = (*notes)[p][k];
+        Fl_Color col = fl_rgb_color((uchar)(n.color >> 16), (uchar)(n.color >> 8), (uchar)n.color);
+        int sx0, sy0, sx1, sy1;
+        to_screen(p, n.x0, n.y1, sx0, sy0);
+        to_screen(p, n.x1, n.y0, sx1, sy1);
+        if (n.kind == NK_BOX) {
+          fl_color(col);
+          fl_line_style(FL_SOLID, std::max(1, (int)std::lround(1.5 * z)));
+          fl_rect(sx0, sy0, std::max(2, sx1 - sx0), std::max(2, sy1 - sy0));
+          fl_line_style(0);
+        } else if (n.kind == NK_NOTE) {   // la nota: un papelito con renglones
+          int sz = std::max(16, std::min(40, (int)std::lround(20 * z)));
+          fl_color(col);
+          fl_rectf(sx0, sy0, sz, sz);
+          fl_color(0x5a4a1000);
+          fl_rect(sx0, sy0, sz, sz);
+          for (int r = 1; r <= 3; r++) fl_xyline(sx0 + sz / 5, sy0 + r * sz / 4, sx0 + sz - sz / 5 - (r == 3 ? sz / 5 : 0));
+          sx1 = sx0 + sz;
+          sy1 = sy0 + sz;
+        } else if (n.kind == NK_FREETEXT) {
+          fl_color(col);
+          fl_rect(sx0, sy0, std::max(2, sx1 - sx0), std::max(2, sy1 - sy0));
+          fl_font(FL_HELVETICA, std::max(8, (int)std::lround(10 * z)));
+          fl_color(FL_BLACK);
+          fl_draw(n.text.c_str(), sx0 + 3, sy0 + 2, sx1 - sx0 - 6, sy1 - sy0 - 4, FL_ALIGN_TOP_LEFT | FL_ALIGN_WRAP | FL_ALIGN_CLIP);
+        }
+        bool on = (int)p == sel_page && (int)k == sel_note;
+        if (!on) continue;
+        double bx0_, by0_, bx1_, by1_;
+        bounds(n, bx0_, by0_, bx1_, by1_);
+        int ux0, uy0, ux1, uy1;
+        to_screen(p, bx0_, by1_, ux0, uy0);
+        to_screen(p, bx1_, by0_, ux1, uy1);
+        if (n.kind == NK_NOTE) { ux1 = sx1; uy1 = sy1; }
+        fl_color(t.accent);
+        fl_line_style(FL_DASH, 1);
+        fl_rect(ux0 - 3, uy0 - 3, ux1 - ux0 + 6, uy1 - uy0 + 6);
+        fl_line_style(0);
+        if (n.text.empty() || n.kind == NK_FREETEXT) continue;
+        // su comentario, en una ventanita al lado
+        fl_font(FL_HELVETICA, 12);
+        int bw = 240, bh = 0;
+        int mw = bw - 16;
+        fl_measure(n.text.c_str(), mw, bh, 0);
+        bh = std::min(bh + 14 + (n.author.empty() ? 0 : 16), 260);
+        int px_ = std::min(ux1 + 10, x() + w() - BAR - bw - 6), py_ = uy0;
+        fl_color(0xfff8c500);
+        fl_rectf(px_, py_, bw, bh);
+        fl_color(0xd4b10600);
+        fl_rect(px_, py_, bw, bh);
+        int ty = py_ + 6;
+        if (!n.author.empty()) {
+          fl_font(FL_HELVETICA_BOLD, 11);
+          fl_color(0x5a4a1000);
+          fl_draw(n.author.c_str(), px_ + 8, ty + 11);
+          ty += 16;
+          fl_font(FL_HELVETICA, 12);
+        }
+        fl_color(0x1f293700);
+        fl_draw(n.text.c_str(), px_ + 8, ty, mw, bh - (ty - py_) - 4, FL_ALIGN_TOP_LEFT | FL_ALIGN_WRAP | FL_ALIGN_CLIP);
+      }
+    // lo que se está resaltando o recuadrando
+    if (a_page == (int)p && !preview.empty()) {
+      Fl_Color col = fl_rgb_color((uchar)((tool == T_BOX ? box_color(ink) : ink) >> 16), (uchar)((tool == T_BOX ? box_color(ink) : ink) >> 8), (uchar)(tool == T_BOX ? box_color(ink) : ink));
+      fl_color(col);
+      fl_line_style(FL_SOLID, 2);
+      for (size_t i = 0; i + 8 <= preview.size(); i += 8) {
+        int qx0, qy0, qx1, qy1;
+        to_screen(p, std::min(preview[i], preview[i + 4]), std::max(preview[i + 1], preview[i + 3]), qx0, qy0);
+        to_screen(p, std::max(preview[i + 2], preview[i + 6]), std::min(preview[i + 5], preview[i + 7]), qx1, qy1);
+        if (tool == T_BOX) fl_rect(qx0, qy0, std::max(2, qx1 - qx0), std::max(2, qy1 - qy0));
+        else fl_xyline(qx0, qy1, qx1);   // subrayado mientras se elige
+        if (tool != T_BOX) fl_rect(qx0, qy0, std::max(2, qx1 - qx0), std::max(2, qy1 - qy0));
+      }
+      fl_line_style(0);
+    }
   }
   void draw() override {
     const Theme& t = T();
@@ -18594,6 +19543,7 @@ public:
         fl_rect(hx, hy, hw, hgt);
         fl_line_style(0);
       }
+      draw_notes(p, z);
     }
     int ty, th;
     if (thumb(ty, th)) {
@@ -20627,7 +21577,8 @@ enum Action {
   A_IMG_ROTL, A_IMG_ROTR, A_IMG_FLIPH, A_IMG_FLIPV, A_IMG_CROP, A_IMG_RESIZE, A_IMG_ZOOMIN, A_IMG_ZOOMOUT, A_IMG_FIT, A_IMG_100, A_PIC_DEL, A_PDF_FIND, A_PDF_NEXT, A_PDF_COPY, A_DOC_NEW, A_DOC_BUDGET, A_DOC_B, A_DOC_I, A_DOC_U, A_DOC_NORMAL, A_DOC_H1, A_DOC_H2,
   A_DOC_AL_L, A_DOC_AL_C, A_DOC_AL_R, A_DOC_AL_J, A_DOC_BULLETS, A_DOC_NUMBERS, A_DOC_TABLE, A_DOC_FIND,
   A_PPT_BUDGET, A_PPT_PREV, A_PPT_NEXT, A_PPT_EDIT, A_PPT_SHOW, A_PPT_FIND, A_PPT_COPY,
-  A_DIR_OPENDIR, A_DIR_REFRESH, A_DIR_OPEN, A_DIR_SHOW, A_DIR_FIND, A_DIR_COPY, A_DIR_AI, A_DIR_LINKFILE, A_LINK_DIR, A_LINK_FILE
+  A_DIR_OPENDIR, A_DIR_REFRESH, A_DIR_OPEN, A_DIR_SHOW, A_DIR_FIND, A_DIR_COPY, A_DIR_AI, A_DIR_LINKFILE, A_LINK_DIR, A_LINK_FILE,
+  A_PDF_HL, A_PDF_NOTE, A_PDF_BOX, A_PDF_COLOR, A_PDF_NOTE_DEL, A_PDF_NOTES_COPY
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI };
 // La pestaña de la cinta de los documentos y la de Vista.
@@ -20680,6 +21631,9 @@ public:
     std::unique_ptr<pb::Pdf> pdf;
     pb::PdfView::State pview;
     std::string pdf_query;
+    std::vector<std::vector<pb::PdfNote>> notes;              // las notas de cada página
+    std::set<int> npages;                                      // las páginas con notas cambiadas
+    std::vector<std::vector<std::vector<pb::PdfNote>>> nundo, nredo;
     std::unique_ptr<pb::Docx> docx;
     std::vector<std::pair<std::vector<pb::DBlock>, pb::DPos>> dundo, dredo;
     int last_edit = 0;
@@ -20794,6 +21748,7 @@ public:
     if (const char* p = fl_getenv("DMS_BUDGET_DOCPROBE")) std::exit(pb::doc_probe(p));
     if (const char* p = fl_getenv("DMS_BUDGET_PPTPROBE")) std::exit(pb::ppt_probe(p));
     if (const char* p = fl_getenv("DMS_BUDGET_DIRPROBE")) std::exit(pb::dir_probe(p));
+    if (const char* p = fl_getenv("DMS_BUDGET_NOTEPROBE")) std::exit(pb::note_probe(p));
   if (fl_getenv("DMS_BUDGET_MCP_FAKE")) std::exit(pb::mcp_fake_main());
   if (const char* u = fl_getenv("DMS_BUDGET_MCPPROBE")) {   // probar un servidor MCP de internet (desarrollo)
     pb::McpServer x;
@@ -21165,6 +22120,10 @@ public:
     pdfv = new pb::PdfView(0, 0, 10, 10);
     pdfv->hide();
     pdfv->on_change = [] { if (self()) self()->status(); };
+    pdfv->on_add = [](int p, const pb::PdfNote& n) { if (self()) self()->pdf_note_add(p, n); };
+    pdfv->on_edit = [](int p, int k) { if (self()) self()->pdf_note_edit(p, k); };
+    pdfv->on_delete = [](int p, int k) { if (self()) self()->pdf_note_delete(p, k); };
+    pdfv->on_select = [] { if (self()) self()->pdf_note_selected(); };
     docv = new pb::DocView(0, 0, 10, 10);
     docv->hide();
     docv->before_edit = [](int kind) { if (self()) self()->word_before(kind); };
@@ -21603,6 +22562,8 @@ public:
     }
     if (K().type == 2) {
       pdfv->pdf = K().pdf.get();
+      pdfv->notes = &K().notes;
+      pdfv->tool = pb::PdfView::T_HAND;
       pdfv->changed();
       pdfv->st = K().pview;
       if (!K().pdf_query.empty()) pdfv->find(K().pdf_query);
@@ -21675,10 +22636,12 @@ public:
       g.push_back({{pb::I_ZOOM_IN, A_IMG_ZOOMIN, tx::B_IMG_ZOOMIN, gray}, {pb::I_ZOOM_OUT, A_IMG_ZOOMOUT, tx::B_IMG_ZOOMOUT, gray}, {pb::I_FIT, A_IMG_FIT, tx::B_IMG_FIT, gray},
                    {pb::I_IMAGE, A_IMG_100, tx::B_IMG_100, gray}});
       g.push_back({{pb::I_LINK, A_BOOK_LINK, tx::B_PIC_LINK, violet}});
-    } else if (is_pdf()) {
-      g.push_back({{pb::I_ZOOM_IN, A_IMG_ZOOMIN, tx::B_IMG_ZOOMIN, gray}, {pb::I_ZOOM_OUT, A_IMG_ZOOMOUT, tx::B_IMG_ZOOMOUT, gray}, {pb::I_FIT, A_IMG_FIT, tx::B_PDF_WIDTH, gray},
-                   {pb::I_PDF, A_IMG_100, tx::B_IMG_100, gray}});
-      g.push_back({{pb::I_SEARCH, A_PDF_FIND, tx::B_PDF_FIND, blue}, {pb::I_DOWN, A_PDF_NEXT, tx::B_PDF_NEXT, blue}, {pb::I_COPY, A_PDF_COPY, tx::B_PDF_COPY, teal}});
+    } else if (is_pdf()) {   // con las notas no cabe todo: lo de abrir y guardar, el zoom y buscar, en corto
+      g[0] = {{pb::I_OPEN, A_BOOK_OPEN, tx::B_BOOK_OPEN, gold}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_BOOK_SAVE, blue}, {pb::I_SAVEAS, A_BOOK_SAVEAS, tx::B_BOOK_SAVEAS, blue}};
+      g.push_back({{pb::I_ZOOM_IN, A_IMG_ZOOMIN, tx::B_IMG_ZOOMIN, gray}, {pb::I_ZOOM_OUT, A_IMG_ZOOMOUT, tx::B_IMG_ZOOMOUT, gray}, {pb::I_FIT, A_IMG_FIT, tx::B_PDF_WIDTH, gray}});
+      g.push_back({{pb::I_SEARCH, A_PDF_FIND, tx::B_PDF_FIND, blue}, {pb::I_COPY, A_PDF_COPY, tx::B_PDF_COPY, teal}});
+      g.push_back({{pb::I_MARKER, A_PDF_HL, tx::B_PDF_HIGHLIGHT, gray}, {pb::I_STICKY, A_PDF_NOTE, tx::B_PDF_NOTE, gray}, {pb::I_FRAME, A_PDF_BOX, tx::B_PDF_BOX, red},
+                   {pb::I_COLORS, A_PDF_COLOR, tx::B_PDF_COLOR, gray}, {pb::I_DELETE, A_PDF_NOTE_DEL, tx::B_PDF_NOTE_DEL, red}, {pb::I_COPY, A_PDF_NOTES_COPY, tx::B_PDF_NOTES_COPY, teal}});
       g.push_back({{pb::I_LINK, A_BOOK_LINK, tx::B_PIC_LINK, violet}});
     } else {
       g.push_back({{pb::I_SUMMARY, A_BOOK_SUM, tx::B_BOOK_SUM, green}, {pb::I_PLUS, A_SHEET_ADD, tx::B_SHEET_ADD, blue}, {pb::I_DELETE, A_SHEET_DEL, tx::B_SHEET_DEL, red}});
@@ -21724,6 +22687,7 @@ public:
       imgv->pic = nullptr;
       imgv->changed();
       pdfv->pdf = nullptr;
+      pdfv->notes = nullptr;
       pdfv->changed();
       docv->doc = nullptr;
       docv->changed();
@@ -21734,7 +22698,7 @@ public:
     } else if (cur_book > k) {
       cur_book--;
       if (is_img()) imgv->pic = &K().pic;
-      else if (is_pdf()) pdfv->pdf = K().pdf.get();
+      else if (is_pdf()) pdfv->pdf = K().pdf.get(), pdfv->notes = &K().notes;
       else if (is_word()) docv->doc = K().docx.get();
       else if (is_ppt()) slv->doc = K().ppt.get();
       else if (is_sheet()) sheetv->bk = &K().b;
@@ -21794,7 +22758,9 @@ public:
     if (pb::is_pdf_data(raw) || pb::upper(ext) == "PDF") {
       d.type = 2;
       d.pdf = std::make_unique<pb::Pdf>();
-      return d.pdf->load(raw, err);
+      if (!d.pdf->load(raw, err)) return false;
+      pdf_load_notes(d);
+      return true;
     }
     if (pb::is_zip(raw)) { d.kind = ext == "xls" ? 1 : 0; return pb::read_book_xlsx(raw, d.b, err); }
     if (raw.compare(0, 4, "\xD0\xCF\x11\xE0") == 0) { d.kind = 1; return pb::read_book_xls(raw, d.b, err); }
@@ -21837,7 +22803,7 @@ public:
   bool save_book(bool as) {
     if (cur_book < 0) return false;
     if (is_img()) return save_image(as);
-    if (is_pdf()) return save_pdf_copy();
+    if (is_pdf()) return as || K().path.empty() || !K().dirty ? save_pdf_copy() : pdf_write(K(), K().path);
     if (is_word()) return save_word(as);
     if (is_ppt()) return save_ppt(as);
     sheetv->commit();
@@ -22216,6 +23182,7 @@ public:
     std::string p = DlgSave.execute();
     if (p.empty()) return false;
     if (pb::upper(pb::ext_of(p)) != "PDF") p += ".pdf";
+    if (d.dirty) return pdf_write(d, p);
     if (!pb::write_file(p, d.pdf->raw)) { fail(pb::fmt(tx::ERR_WRITE, {p})); return false; }
     message = pb::fmt(tx::MSG_PDF_SAVED, {pb::base_name(p)});
     status();
@@ -22251,6 +23218,196 @@ public:
     }
     status();
     return t;
+  }
+  // ---- anotar el PDF: resaltar, notas y recuadros; al guardar se añaden al final del
+  // mismo archivo (lo que había no cambia) y las ve cualquier lector de PDF
+  std::string note_answer;   // las pruebas: el comentario que se «escribe»
+  void pdf_load_notes(BookDoc& d) {
+    d.notes.clear();
+    for (int p = 0; p < d.pdf->page_count(); p++) d.notes.push_back(pb::pdf_notes(*d.pdf, p));
+    d.npages.clear();
+    d.nundo.clear();
+    d.nredo.clear();
+  }
+  static const char* note_kind_name(int k) {
+    const char* n[] = {tx::NK_N_HL, tx::NK_N_NOTE, tx::NK_N_BOX, tx::NK_N_UL, tx::NK_N_ST, tx::NK_N_FT};
+    return k >= 0 && k < 6 ? n[k] : tx::NK_N_NOTE;
+  }
+  static int notes_count(const BookDoc& d) {
+    size_t n = 0;
+    for (auto& v : d.notes) n += v.size();
+    return (int)n;
+  }
+  bool note_ok(int p, int k) { return is_pdf() && p >= 0 && p < (int)K().notes.size() && k >= 0 && k < (int)K().notes[(size_t)p].size(); }
+  void notes_before() {
+    BookDoc& d = K();
+    d.nundo.push_back(d.notes);
+    if (d.nundo.size() > 100) d.nundo.erase(d.nundo.begin());
+    d.nredo.clear();
+  }
+  void notes_changed(int p, const std::string& msg) {
+    BookDoc& d = K();
+    if (p >= 0) d.npages.insert(p);
+    d.dirty = true;
+    pdfv->notes_ver++;
+    pdfv->redraw();
+    message = msg;
+    refresh(false);
+  }
+  // El comentario: se pregunta (o, en las pruebas, el que se dejó en note_answer).
+  bool ask_note(std::string& t) {
+    if (!live) { t = note_answer; return true; }
+    const char* r = fl_input("%s", t.c_str(), tx::ASK_PDF_NOTE);
+    if (!r) return false;
+    t = r;
+    return true;
+  }
+  void pdf_note_add(int p, pb::PdfNote n) {
+    if (!is_pdf() || p < 0 || p >= (int)K().notes.size()) return;
+    if (n.kind == pb::NK_NOTE && !ask_note(n.text)) return;
+    if (license.state == pb::lic::L_PRO) n.author = license.holder;
+    notes_before();
+    auto& v = K().notes[(size_t)p];
+    v.push_back(n);
+    pdfv->sel_page = p;
+    pdfv->sel_note = (int)v.size() - 1;
+    if (n.kind == pb::NK_NOTE) {
+      pdfv->tool = pb::PdfView::T_HAND;
+      pdfv->set_cursor();
+    }
+    notes_changed(p, pb::fmt(tx::MSG_PDF_NOTE_ADDED, {note_kind_name(n.kind), std::to_string(p + 1)}));
+  }
+  void pdf_note_edit(int p, int k) {
+    if (!note_ok(p, k)) return;
+    pb::PdfNote n = K().notes[(size_t)p][(size_t)k];
+    if (n.kind == pb::NK_FREETEXT) { fail(tx::ERR_PDF_FREETEXT); return; }
+    if (!ask_note(n.text) || n.text == K().notes[(size_t)p][(size_t)k].text) return;
+    notes_before();
+    n.obj = n.gen = 0;   // se escribe de nuevo
+    n.date.clear();
+    K().notes[(size_t)p][(size_t)k] = n;
+    notes_changed(p, pb::fmt(tx::MSG_PDF_NOTE_EDITED, {std::to_string(p + 1)}));
+  }
+  void pdf_note_delete(int p, int k) {
+    if (!note_ok(p, k)) return;
+    notes_before();
+    auto& v = K().notes[(size_t)p];
+    int kind = v[(size_t)k].kind;
+    v.erase(v.begin() + k);
+    pdfv->sel_page = pdfv->sel_note = -1;
+    notes_changed(p, pb::fmt(tx::MSG_PDF_NOTE_DELETED, {note_kind_name(kind), std::to_string(p + 1)}));
+  }
+  void pdf_note_selected() {
+    if (!is_pdf()) return;
+    message.clear();
+    if (note_ok(pdfv->sel_page, pdfv->sel_note)) {
+      const pb::PdfNote& n = K().notes[(size_t)pdfv->sel_page][(size_t)pdfv->sel_note];
+      std::string t = n.text.empty() ? "" : ": «" + pb::cut_utf8(n.text, 90) + "»";
+      if (!n.author.empty()) t += " (" + n.author + ")";
+      message = pb::fmt(tx::MSG_PDF_NOTE_SEL, {note_kind_name(n.kind), std::to_string(pdfv->sel_page + 1), t});
+    }
+    status();
+    ribbon->redraw();
+  }
+  void pdf_undo(bool redo_it) {
+    BookDoc& d = K();
+    auto& from = redo_it ? d.nredo : d.nundo;
+    auto& to = redo_it ? d.nundo : d.nredo;
+    if (from.empty()) return;
+    to.push_back(d.notes);
+    d.notes = from.back();
+    from.pop_back();
+    for (size_t p = 0; p < d.notes.size(); p++) d.npages.insert((int)p);
+    pdfv->sel_page = pdfv->sel_note = -1;
+    notes_changed(-1, "");
+  }
+  void pdf_tool(int t) {
+    if (!is_pdf()) return;
+    pdfv->tool = pdfv->tool == t ? pb::PdfView::T_HAND : t;
+    pdfv->set_cursor();
+    message.clear();
+    status();
+    ribbon->redraw();
+    if (live) pdfv->take_focus();
+  }
+  // Cambiar de color (amarillo, verde, azul y rosa): para lo nuevo y para la nota elegida.
+  void pdf_color() {
+    if (!is_pdf()) return;
+    static const unsigned cs[4] = {0xFFD400, 0x8BE38B, 0x7DC4FF, 0xFF8FC8};
+    static const char* const nm[4] = {tx::COL_N_YELLOW, tx::COL_N_GREEN, tx::COL_N_BLUE, tx::COL_N_PINK};
+    int i = 0;
+    while (i < 4 && cs[i] != pdfv->ink) i++;
+    i = (i + 1) % 4;
+    pdfv->ink = cs[i];
+    if (note_ok(pdfv->sel_page, pdfv->sel_note)) {
+      pb::PdfNote n = K().notes[(size_t)pdfv->sel_page][(size_t)pdfv->sel_note];
+      if (n.kind != pb::NK_FREETEXT) {
+        notes_before();
+        n.color = n.kind == pb::NK_BOX ? pb::PdfView::box_color(cs[i]) : n.kind == pb::NK_NOTE && i == 0 ? 0xFFD966u : cs[i];
+        n.obj = n.gen = 0;
+        n.date.clear();
+        K().notes[(size_t)pdfv->sel_page][(size_t)pdfv->sel_note] = n;
+        notes_changed(pdfv->sel_page, pb::fmt(tx::MSG_PDF_COLOR, {nm[i]}));
+        return;
+      }
+    }
+    message = pb::fmt(tx::MSG_PDF_COLOR, {nm[i]});
+    status();
+    pdfv->redraw();
+  }
+  // Las notas de todo el PDF, en texto (con lo que quedó resaltado), al portapapeles.
+  std::string pdf_notes_copy() {
+    if (!is_pdf()) return "";
+    BookDoc& d = K();
+    std::string o = pb::fmt(tx::NOTES_HEAD, {d.name}) + "\n";
+    int n = 0;
+    for (size_t p = 0; p < d.notes.size(); p++) {
+      if (d.notes[p].empty()) continue;
+      std::vector<pb::PdfRun> rr = pb::pdf_runs(*d.pdf, (int)p);
+      for (auto& x : d.notes[p]) {
+        std::string under = x.quads.empty() ? "" : pb::pdf_text_under(rr, x.quads);
+        o += "\n" + pb::fmt(tx::NOTES_LINE, {std::to_string(p + 1), note_kind_name(x.kind)});
+        if (!under.empty()) o += ": «" + under + "»";
+        if (!x.text.empty()) o += (under.empty() ? ": " : " — ") + x.text;
+        if (!x.author.empty()) o += " (" + x.author + ")";
+        n++;
+      }
+    }
+    if (!n) { message = tx::MSG_PDF_NO_NOTES; status(); return ""; }
+    o += "\n";
+    Fl::copy(o.c_str(), (int)o.size(), 1);
+    message = pb::fmt(tx::MSG_PDF_NOTES_COPIED, {std::to_string(n)});
+    status();
+    return o;
+  }
+  // Guardar: las notas de las páginas cambiadas, al final del archivo; luego se vuelve a leer.
+  bool pdf_write(BookDoc& d, const std::string& path) {
+    std::map<int, std::vector<pb::PdfNote>> want;
+    for (int p : d.npages)
+      if (p >= 0 && p < (int)d.notes.size()) want[p] = d.notes[(size_t)p];
+    std::string out, e;
+    if (!pb::pdf_save_notes(*d.pdf, want, out, e)) { fail(e); return false; }
+    if (!pb::write_file(path, out)) { fail(pb::fmt(tx::ERR_WRITE, {path})); return false; }
+    auto np = std::make_unique<pb::Pdf>();
+    if (!np->load(out, e)) { fail(e); return false; }
+    bool shown = pdfv->pdf == d.pdf.get();
+    d.pdf = std::move(np);
+    d.path = path;
+    d.name = pb::base_name(path);
+    pdf_load_notes(d);
+    d.dirty = false;
+    if (shown) {
+      pb::PdfView::State st = pdfv->st;
+      pdfv->pdf = d.pdf.get();
+      pdfv->notes = &d.notes;
+      pdfv->changed();
+      pdfv->st = st;
+      pdfv->notes_ver++;
+      pdfv->redraw();
+    }
+    message = pb::fmt(tx::MSG_PDF_NOTES_SAVED, {d.name, std::to_string(notes_count(d))});
+    refresh(false);
+    return true;
   }
   bool add_pic_to_item(const std::string& path) {
     std::string it = sel_item();
@@ -22978,6 +24135,9 @@ public:
       st = " " + pb::fmt(tx::ST_PDF, {std::to_string(pdfv->page() + 1), std::to_string(K().pdf->page_count()), std::to_string((int)std::lround(pdfv->zoom() * 100))});
       if (!pdfv->hits.empty())
         st += "     " + pb::fmt(tx::ST_PDF_HITS, {K().pdf_query, std::to_string(pdfv->hit_cur + 1), std::to_string(pdfv->hits.size())});
+      if (int nn = notes_count(K())) st += "     " + pb::fmt(tx::ST_PDF_NOTES, {std::to_string(nn)});
+      if (pdfv->tool != pb::PdfView::T_HAND)
+        st += "     " + std::string(pdfv->tool == pb::PdfView::T_HIGHLIGHT ? tx::ST_PDF_TOOL_HL : pdfv->tool == pb::PdfView::T_NOTE ? tx::ST_PDF_TOOL_NOTE : tx::ST_PDF_TOOL_BOX);
     } else if (is_word()) {
       std::string all = pb::docx_text(*K().docx);
       size_t words = 0;
@@ -25245,7 +26405,7 @@ public:
     if (!has_doc()) return a == A_NEW || a == A_OPEN || a == A_SAMPLE || a == A_LICENSE || a == A_BOOK_OPEN || a == A_BOOK_NEW;
     switch (a) {
       case A_BOOK_OPEN: case A_BOOK_NEW: return true;
-      case A_BOOK_SAVE: return cur_book >= 0 && !is_pdf() && !is_folder() && !(is_ppt() && K().kind == 2);
+      case A_BOOK_SAVE: return cur_book >= 0 && !is_folder() && !(is_ppt() && K().kind == 2) && (!is_pdf() || K().dirty);
       case A_DIR_OPENDIR: return true;
       case A_DIR_REFRESH: case A_DIR_FIND: case A_DIR_COPY: return is_folder();
       case A_DIR_OPEN: case A_DIR_SHOW: return is_folder() && K().fsel >= 0 && K().fsel < (int)K().files.size();
@@ -25267,7 +26427,8 @@ public:
       case A_BOOK_LINK: return is_img() || is_pdf() || is_word() || is_ppt() || is_folder() ? !K().path.empty() : cur_book >= 0 && link_src.ok;
       case A_IMG_ROTL: case A_IMG_ROTR: case A_IMG_FLIPH: case A_IMG_FLIPV: case A_IMG_RESIZE: return is_img();
       case A_IMG_ZOOMIN: case A_IMG_ZOOMOUT: case A_IMG_FIT: case A_IMG_100: return is_img() || is_pdf() || is_word();
-      case A_PDF_FIND: case A_PDF_COPY: return is_pdf();
+      case A_PDF_FIND: case A_PDF_COPY: case A_PDF_HL: case A_PDF_NOTE: case A_PDF_BOX: case A_PDF_COLOR: case A_PDF_NOTES_COPY: return is_pdf();
+      case A_PDF_NOTE_DEL: return is_pdf() && pdfv->sel_note >= 0;
       case A_PDF_NEXT: return is_pdf() && pdfv->hits.size() > 1;
       case A_IMG_CROP: { int a, b2, c, d; return is_img() && imgv->selection(a, b2, c, d); }
       case A_LINK_REFRESH: return has_links();
@@ -25276,8 +26437,8 @@ public:
     if (cur_book >= 0) {   // con un libro delante, solo lo que vale para él
       switch (a) {
         case A_NEW: case A_OPEN: case A_SAMPLE: case A_LOCK: case A_PIN: case A_PREFS: case A_THEME: case A_LICENSE: case A_SAVE: case A_SAVEAS: return true;
-        case A_UNDO: return is_pdf() || is_folder() ? false : is_ppt() ? !K().sundo.empty() : is_word() ? !K().dundo.empty() : is_img() ? !K().pundo.empty() : !books[(size_t)cur_book]->undo.empty();
-        case A_REDO: return is_pdf() || is_folder() ? false : is_ppt() ? !K().sredo.empty() : is_word() ? !K().dredo.empty() : is_img() ? !K().predo.empty() : !books[(size_t)cur_book]->redo.empty();
+        case A_UNDO: return is_pdf() ? !K().nundo.empty() : is_folder() ? false : is_ppt() ? !K().sundo.empty() : is_word() ? !K().dundo.empty() : is_img() ? !K().pundo.empty() : !books[(size_t)cur_book]->undo.empty();
+        case A_REDO: return is_pdf() ? !K().nredo.empty() : is_folder() ? false : is_ppt() ? !K().sredo.empty() : is_word() ? !K().dredo.empty() : is_img() ? !K().predo.empty() : !books[(size_t)cur_book]->redo.empty();
         default: return false;
       }
     }
@@ -25325,6 +26486,9 @@ public:
       case A_ONLYCRIT: return only_crit;
       case A_CLEARBASE: return false;
       case A_THEME: return dark;
+      case A_PDF_HL: return is_pdf() && pdfv->tool == pb::PdfView::T_HIGHLIGHT;
+      case A_PDF_NOTE: return is_pdf() && pdfv->tool == pb::PdfView::T_NOTE;
+      case A_PDF_BOX: return is_pdf() && pdfv->tool == pb::PdfView::T_BOX;
       case A_CALC: return has_doc() && B().calc == 1;
       case A_CERT: return mode == M_CERT;
       case A_AI: return mode == M_AI;
@@ -25375,8 +26539,8 @@ public:
         break;
       }
       case A_SAMPLE: open_sample(); break;
-      case A_UNDO: if (is_ppt()) ppt_undo(false); else if (is_word()) word_undo(false); else if (is_img()) image_undo(false); else if (cur_book >= 0) book_undo(false); else undo(false); break;
-      case A_REDO: if (is_ppt()) ppt_undo(true); else if (is_word()) word_undo(true); else if (is_img()) image_undo(true); else if (cur_book >= 0) book_undo(true); else undo(true); break;
+      case A_UNDO: if (is_pdf()) pdf_undo(false); else if (is_ppt()) ppt_undo(false); else if (is_word()) word_undo(false); else if (is_img()) image_undo(false); else if (cur_book >= 0) book_undo(false); else undo(false); break;
+      case A_REDO: if (is_pdf()) pdf_undo(true); else if (is_ppt()) ppt_undo(true); else if (is_word()) word_undo(true); else if (is_img()) image_undo(true); else if (cur_book >= 0) book_undo(true); else undo(true); break;
       case A_BOOK_OPEN: {
         DlgOpen.title(tx::DLG_BOOK_OPEN);
         DlgOpen.filter(tx::FILTER_BOOK);
@@ -25440,6 +26604,12 @@ public:
       case A_PDF_FIND: pdf_find(); break;
       case A_PDF_NEXT: pdfv->next_hit(true); break;
       case A_PDF_COPY: pdf_copy(); break;
+      case A_PDF_HL: pdf_tool(pb::PdfView::T_HIGHLIGHT); break;
+      case A_PDF_NOTE: pdf_tool(pb::PdfView::T_NOTE); break;
+      case A_PDF_BOX: pdf_tool(pb::PdfView::T_BOX); break;
+      case A_PDF_COLOR: pdf_color(); break;
+      case A_PDF_NOTE_DEL: pdf_note_delete(pdfv->sel_page, pdfv->sel_note); break;
+      case A_PDF_NOTES_COPY: pdf_notes_copy(); break;
       case A_DOC_NEW: new_word(); break;
       case A_DOC_BUDGET: budget_word(); break;
       case A_DOC_B: docv->toggle(0); break;
@@ -26632,6 +27802,44 @@ public:
       act(A_BOOK_LINK);
       close_book(0);
       message.clear();
+      // anotado: una partida resaltada, una fila en un recuadro y una nota con su comentario
+      open_book(pdf_sample);
+      pdfv->set_zoom(1.2);
+      std::vector<pb::PdfRun> rr = pb::pdf_runs(*K().pdf, 0);
+      const pb::PdfRun *ra = nullptr, *rb = nullptr;
+      for (auto& x : rr) {
+        if (!ra && x.text.find("03.01.004") != std::string::npos) ra = &x;
+        if (!rb && x.text.find("03.01.002") != std::string::npos) rb = &x;
+      }
+      if (ra && rb) {
+        pdfv->tool = pb::PdfView::T_HIGHLIGHT;
+        double y = ra->y + ra->size * 0.4, xe = ra->x;
+        for (auto& x : rr)
+          if (std::fabs(x.y - ra->y) < 1 && x.x < 300) xe = std::max(xe, x.x + x.w);
+        pdfv->drag_note(0, ra->x + 0.3, y, xe - 0.3, y);
+        double x0 = 1e9, x1 = 0;
+        for (auto& x : rr)
+          if (std::fabs(x.y - rb->y) < 1) x0 = std::min(x0, x.x), x1 = std::max(x1, x.x + x.w);
+        pdfv->tool = pb::PdfView::T_BOX;
+        pdfv->ink = 0x8BE38B;
+        pdfv->drag_note(0, x0 - 4, rb->y - rb->size * 0.45, x1 + 4, rb->y + rb->size * 1.15);
+        pdfv->ink = 0xFFD400;
+        pdfv->tool = pb::PdfView::T_HAND;
+        note_answer = tx::PDF_NOTE_SAMPLE;
+        pb::PdfNote nn;
+        nn.kind = pb::NK_NOTE;
+        nn.x0 = x1 + 14, nn.y0 = ra->y - 4, nn.x1 = x1 + 34, nn.y1 = ra->y + 16;
+        nn.color = 0xFFD966;
+        pdf_note_add(0, nn);
+        note_answer.clear();
+      }
+      pdfv->st.top = 0;
+      pdf_note_selected();
+      pdfv->redraw();
+      render_to(dir + "/pdf-notes.png");
+      K().dirty = false;
+      close_book(0);
+      message.clear();
     }
     // El presupuesto en Word, con el título del capítulo elegido.
     {
@@ -27682,6 +28890,63 @@ public:
       pb::write_file(tmp + "/roto.pdf", "%PDF-1.4\nnada");
       message.clear();
       chk(!open_book(tmp + "/roto.pdf") && books.empty(), "pdf: uno roto no se abre");
+      // anotar: resaltar, una nota y un recuadro; deshacer; guardar en el mismo PDF y volver a abrirlo
+      {
+        std::string ap = tmp + "/anotar.pdf", raw0, raw1;
+        pb::write_file(ap, pb::report_pdf(pb::report_budget(B())));
+        pb::read_file(ap, raw0);
+        chk(open_book(ap) && is_pdf() && notes_count(K()) == 0 && pdfv->notes == &K().notes, "anotar: se abre sin notas");
+        render_to("");
+        bool btns = false;
+        for (auto& g : ribbon->tabs[RT_DOCS].groups)
+          for (auto& bt : g) btns = btns || bt.action == A_PDF_HL;
+        std::vector<pb::PdfRun> rr = pb::pdf_runs(*K().pdf, 0);
+        const pb::PdfRun* r = nullptr;
+        for (auto& x : rr)
+          if (!r && x.text.find("03.01.002") != std::string::npos) r = &x;
+        act(A_PDF_HL);
+        chk(btns && checked(A_PDF_HL) && !checked(A_PDF_BOX) && std::string(Status->text()).find(tx::ST_PDF_TOOL_HL) != std::string::npos, "anotar: la herramienta Resaltar");
+        if (r) pdfv->drag_note(0, r->x + 0.5, r->y + r->size * 0.4, r->x + r->w - 0.5, r->y + r->size * 0.4);
+        chk(r && K().notes[0].size() == 1 && K().notes[0][0].kind == pb::NK_HIGHLIGHT && K().dirty && can(A_BOOK_SAVE) && can(A_UNDO) &&
+                message == pb::fmt(tx::MSG_PDF_NOTE_ADDED, {tx::NK_N_HL, "1"}),
+            "anotar: resaltar al arrastrar sobre el texto");
+        act(A_PDF_NOTE);
+        note_answer = "Comprobar la medición en obra";
+        pb::PdfNote nn;
+        nn.kind = pb::NK_NOTE;
+        nn.x0 = 500, nn.y0 = 700, nn.x1 = 520, nn.y1 = 720;
+        nn.color = 0xFFD966;
+        pdf_note_add(0, nn);
+        chk(K().notes[0].size() == 2 && K().notes[0][1].text == note_answer && pdfv->tool == pb::PdfView::T_HAND, "anotar: una nota con su comentario");
+        act(A_PDF_BOX);
+        act(A_PDF_COLOR);
+        pdfv->drag_note(0, 60, 300, 250, 360);
+        chk(K().notes[0].size() == 3 && K().notes[0][2].kind == pb::NK_BOX && K().notes[0][2].color == 0x15803D && message == pb::fmt(tx::MSG_PDF_NOTE_ADDED, {tx::NK_N_BOX, "1"}),
+            "anotar: un recuadro, en verde");
+        render_to("");
+        act(A_UNDO);
+        bool un = K().notes[0].size() == 2;
+        act(A_REDO);
+        chk(un && K().notes[0].size() == 3, "anotar: deshacer y rehacer");
+        pdfv->sel_page = 0, pdfv->sel_note = 1;
+        pdf_note_selected();
+        chk(can(A_PDF_NOTE_DEL) && message.find(note_answer) != std::string::npos, "anotar: elegir una nota");
+        note_answer = "Medición revisada";
+        pdf_note_edit(0, 1);
+        pdfv->sel_page = 0, pdfv->sel_note = 2;
+        act(A_PDF_NOTE_DEL);
+        chk(K().notes[0].size() == 2 && K().notes[0][1].text == "Medición revisada" && K().notes[0][1].obj == 0 && !can(A_PDF_NOTE_DEL), "anotar: cambiar el comentario y borrar el recuadro");
+        std::string cp = pdf_notes_copy();
+        chk(cp.find("«03.01.002") != std::string::npos && cp.find("Medición revisada") != std::string::npos && message == pb::fmt(tx::MSG_PDF_NOTES_COPIED, {"2"}), "anotar: copiar las notas");
+        chk(save_book(false) && !K().dirty && notes_count(K()) == 2 && K().notes[0][0].obj > 0 && message == pb::fmt(tx::MSG_PDF_NOTES_SAVED, {"anotar.pdf", "2"}) && !can(A_UNDO),
+            "anotar: guardar en el mismo PDF");
+        pb::read_file(ap, raw1);
+        chk(raw1.size() > raw0.size() && raw1.compare(0, raw0.size(), raw0) == 0, "anotar: lo que había no cambia");
+        close_book(cur_book);
+        chk(open_book(ap) && notes_count(K()) == 2 && K().notes[0][1].text == "Medición revisada" && K().notes[0][0].kind == pb::NK_HIGHLIGHT, "anotar: al volver a abrirlo siguen ahí");
+        close_book(cur_book);
+        note_answer.clear();
+      }
       undo(false);
       bottom_tab = 0;
       message.clear();

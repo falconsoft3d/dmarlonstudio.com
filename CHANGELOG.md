@@ -3,6 +3,14 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.174 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **anotar un PDF**. En la pestaña de un PDF, la cinta de **Documentos** trae **Resaltar** (se arrastra sobre el texto y se resalta letra a letra y renglón a renglón, como en un lector; fuera del texto, el rectángulo arrastrado), **Nota** (se pulsa donde dejarla y se escribe el comentario), **Recuadro** (para rodear una fila, una cota o una zona del plano) y **Color** (amarillo, verde, azul y rosa, para lo nuevo y para la nota elegida). Una nota se elige con un clic: la barra de estado dice qué es, en qué página y su comentario; doble clic o Intro lo cambia, **Borrar nota** (o Supr) la quita y ⌘/Ctrl + Z deshace.
+- **Guardar** deja las notas **en el mismo PDF**, como anotaciones normales (/Highlight, /Text y /Square con su aspecto), así que se ven en Acrobat, Vista Previa, Edge o Chrome. Se añaden al final del archivo (una actualización incremental, también si el PDF tiene la tabla de objetos en un flujo): lo que ya tenía el PDF (contenido, firmas, formularios y enlaces) no se toca. **Guardar como** deja una copia con las notas. Con la licencia profesional, cada nota lleva como autor el nombre del titular.
+- Las notas hechas con otros programas (resaltados, subrayados, tachados, notas y recuadros) se ven y se pueden borrar o cambiar; **Copiar notas** pone todas en texto, página a página, con lo resaltado entre «» y su comentario, para un correo o un acta. Un PDF cifrado se ve, pero no se guardan notas en él. Se probó guardando y volviendo a leer más de 300 PDF reales.
+- La cinta del PDF queda más corta para que quepa todo: **Siguiente** y **Tamaño real** salen de la cinta (Intro o F3 va al próximo resultado).
+- Su manual en PDF amplía el capítulo «Documentos» con la sección «Anotar un PDF» y una captura nueva en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.173 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **partidas enlazadas con carpetas y archivos del equipo**. **Documentos → Enlazar carpeta** (o **Enlazar archivo**, o el botón derecho en la pestaña **Imágenes y documentos**) enlaza a la partida elegida la carpeta de la obra, la de las fotos de un tramo o cualquier archivo (un plano DWG, una hoja de cálculo, un vídeo). No se copian: la obra guarda dónde están (en el .sqlite y en el registro `~F` del BC3) y se leen allí cada vez; si ya no están, la tarjeta lo dice en rojo.

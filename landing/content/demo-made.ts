@@ -2256,6 +2256,28 @@ if (tag == 0x9003) orig = ascii(e);          // «2026:05:14 10:32:07» → «14
 // Buscar sin mayúsculas ni tildes, con un trozo de alrededor de lo encontrado.
 int h = text_find(f.text, query, snippet);
 `;
+const pbPdfNote = String.raw`// Guardar las notas: una actualización incremental al final del mismo archivo. Lo que
+// había no se toca; la página se reescribe con su /Annots y la nueva tabla apunta a /Prev.
+out = raw;                                        // el PDF tal cual
+for (auto& [p, list] : want) {
+  PV pg = pdf.obj(pref);                          // la página
+  for (auto& n : list) {
+    if (n.obj) continue;                          // ya estaba en el archivo: se queda
+    put(ap, 0, pdf_note_ap(n));                   // su aspecto (/AP), para cualquier lector
+    put(an, 0, pdf_note_dict(n, pageref, ap));    // /Highlight, /Text o /Square
+    arr.a.push_back(pv_ref(an));
+  }
+  pg.d["Annots"] = arr;
+  put(pref, pgen, pdf_ser(pg));
+}
+out += "xref\n" + ... + "trailer\n<</Size " + std::to_string(next) + extra + " /Prev " + std::to_string(prev) + ">>";
+
+// Resaltar al arrastrar: las letras en el orden de lectura, un trozo (QuadPoints) por renglón.
+std::vector<double> q = pdf_select_quads(runs(page), ax, ay, bx, by);
+
+// En pantalla, el resaltado se multiplica con la página, como con un rotulador.
+px[k] = px[k] * ink[k] / 255;
+`;
 const pbPdf = String.raw`// Dibujar una página: en macOS con el motor de PDF del sistema; si no, con el nuestro.
 inline bool pdf_render(Pdf& pdf, int page, double scale, Pic& out) {
 #ifdef __APPLE__
@@ -3604,6 +3626,11 @@ const es: Record<string, DemoMade> = {
         text: "Una partida guarda la ruta de una carpeta o de un archivo como sus fotos (en el .sqlite y en el registro ~F del BC3), sin copiarlo. La carpeta se abre en su pestaña: primero se listan sus archivos, con los de las subcarpetas, su tipo, tamaño y fecha; luego otro hilo los lee por dentro con los mismos lectores de las pestañas (PDF, Word, PowerPoint, Excel e imágenes, que no comparten nada entre hilos) y la ventana va poniendo lo leído en la lista, sin pararse. De un libro se toma el valor que guardó Excel en vez de recalcular, y de una foto, la fecha de la cámara del EXIF. Lo leído queda en una caché por tamaño y fecha, para buscar en todo sin tildes al momento y pasárselo a la IA junto con la pregunta.",
         code: { file: "Form1.cpp", text: pbFolder },
       },
+      {
+        title: "19. Anotar un PDF",
+        text: "Los resaltados, las notas y los recuadros son anotaciones normales de PDF (/Highlight, /Text y /Square), con su aspecto (/AP) para que cualquier lector las dibuje igual. Al guardar no se reescribe el archivo: se añade al final una actualización incremental con las notas nuevas, las páginas cambiadas y una tabla de objetos que apunta a la anterior (también si el PDF la tiene en un flujo), así que el contenido, las firmas y los formularios quedan como estaban. Al arrastrar, las letras se eligen en el orden de lectura y se guarda un trozo por renglón; en pantalla el resaltado se multiplica con la página. Se probó guardando y volviendo a leer más de 300 PDF reales y comprobándolos con otro lector.",
+        code: { file: "Form1.cpp", text: pbPdfNote },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -4950,6 +4977,11 @@ const en: Record<string, DemoMade> = {
         title: "18. Folders linked to the items",
         text: "An item keeps the path of a folder or a file like its photos (in the .sqlite file and in the BC3 ~F record), without copying it. The folder opens in its tab: first its files are listed, including those in subfolders, with their type, size and date; then another thread reads them inside with the same readers as the tabs (PDF, Word, PowerPoint, Excel and images, which share nothing between threads) and the window keeps putting what was read into the list without stopping. From a workbook it takes the value Excel saved instead of recalculating, and from a photo, the camera date in the EXIF. What was read stays in a cache keyed by size and date, to search everything ignoring accents at once and to give it to the AI with the question.",
         code: { file: "Form1.cpp", text: pbFolder },
+      },
+      {
+        title: "19. Annotating a PDF",
+        text: "Highlights, notes and boxes are standard PDF annotations (/Highlight, /Text and /Square), with their appearance (/AP) so that any reader draws them the same way. Saving does not rewrite the file: an incremental update is added at the end with the new notes, the changed pages and an object table that points to the previous one (also when the PDF keeps it in a stream), so the content, signatures and forms stay as they were. When dragging, letters are picked in reading order and one piece per line is stored; on screen the highlight is multiplied with the page. It was tested by saving and reading back more than 300 real PDFs and checking them with another reader.",
+        code: { file: "Form1.cpp", text: pbPdfNote },
       },
     ],
   },

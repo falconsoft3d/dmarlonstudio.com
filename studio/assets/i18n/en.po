@@ -4449,6 +4449,11 @@ msgstr "Lock with PIN (Cmd/Ctrl+L)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Borrado: {0} de la página {1}."
+msgstr "Deleted: {0} from page {1}."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Borrar\n"
 "línea base"
@@ -4460,6 +4465,11 @@ msgstr ""
 msgctxt "obra"
 msgid "Borrar la clave guardada"
 msgstr "Delete the saved key"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Borrar nota"
+msgstr "Delete note"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4818,8 +4828,28 @@ msgstr "Professional license key"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Color"
+msgstr "Color"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Color de lo nuevo: {0}."
+msgstr "Color for new notes: {0}."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Comentario"
 msgstr "Comment"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Comentario cambiado en la página {0}."
+msgstr "Comment changed on page {0}."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Comentario:"
+msgstr "Comment:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4887,6 +4917,11 @@ msgstr "Copied the list of {0} files with what each holds (to paste into Excel).
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Copiadas las notas: {0}."
+msgstr "Copied the notes: {0}."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Copiado el texto de la diapositiva {0}."
 msgstr "Copied the text of slide {0}."
 
@@ -4913,6 +4948,11 @@ msgstr ""
 msgctxt "obra"
 msgid "Copiar la lista"
 msgstr "Copy list"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Copiar notas"
+msgstr "Copy notes"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4993,6 +5033,11 @@ msgstr "Crew saved: enter the item's yield (Properties) to work out the quantity
 msgctxt "obra"
 msgid "Cuadrilla por defecto"
 msgstr "Default crew"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cuadro de texto"
+msgstr "Text box"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5294,6 +5339,11 @@ msgstr "The Excel file does not look like a budget: it needs a header row with C
 msgctxt "obra"
 msgid "El PDF está protegido con contraseña."
 msgstr "The PDF is password-protected."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El PDF no tiene notas."
+msgstr "The PDF has no notes."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5612,6 +5662,11 @@ msgstr "Type a date (dd/mm/yyyy)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ese cuadro de texto se hizo con otro programa: se puede borrar, pero no cambiar aquí."
+msgstr "That text box was made with another program: it can be deleted, but not changed here."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Espacio / descripción"
 msgstr "Space / description"
 
@@ -5624,6 +5679,11 @@ msgstr "This project has no measurements linked to Excel."
 msgctxt "obra"
 msgid "Estado"
 msgstr "Status"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Este PDF está cifrado: se puede ver pero no guardar notas en él."
+msgstr "This PDF is encrypted: it can be viewed but notes cannot be saved in it."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5894,6 +5954,11 @@ msgstr "Saved a copy as «{0}»."
 msgctxt "obra"
 msgid "Guardado en {0}"
 msgstr "Saved to {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guardado «{0}» con sus notas ({1})."
+msgstr "Saved «{0}» with its notes ({1})."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6834,6 +6899,11 @@ msgstr "Not found: {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No se pudieron guardar las notas: el PDF tiene una estructura que no se reconoce."
+msgstr "Could not save the notes: the PDF has a structure that is not recognized."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No se pudo escribir el archivo {0}"
 msgstr "Could not write the file {0}"
 
@@ -6934,6 +7004,11 @@ msgstr "Note"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Nota: pulse donde quiera dejarla"
+msgstr "Note: click where you want to leave it"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Notas"
 msgstr "Notes"
 
@@ -6941,6 +7016,16 @@ msgstr "Notes"
 msgctxt "obra"
 msgid "Notas de obra.txt"
 msgstr "Site notes.txt"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Notas de «{0}»"
+msgstr "Notes in «{0}»"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Notas: {0}"
+msgstr "Notes: {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7620,6 +7705,11 @@ msgstr "Page {0} of {1}     {2} words     Zoom: {3} %"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Página {0} · {1}"
+msgstr "Page {0} · {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Páginas: {0} · palabras: {1}"
 msgstr "Pages: {0} · words: {1}"
 
@@ -7666,6 +7756,16 @@ msgstr "Recalculate"
 msgctxt "obra"
 msgid "Recortar"
 msgstr "Crop"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Recuadro"
+msgstr "Box"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Recuadro: arrastre para dibujarlo (Esc para terminar)"
+msgstr "Box: drag to draw it (Esc to finish)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7759,6 +7859,21 @@ msgstr "Repeat the PIN"
 msgctxt "obra"
 msgid "Reprogramar lo pendiente después de ella"
 msgstr "Reschedule remaining work after it"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Resaltado"
+msgstr "Highlight"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Resaltar"
+msgstr "Highlight"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Resaltar: arrastre sobre el texto (Esc para terminar)"
+msgstr "Highlight: drag over the text (Esc to finish)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7862,6 +7977,11 @@ msgid ""
 msgstr ""
 "Review the\n"
 "budget"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Revisar la medición con el plano de cimentación (rev. B)"
+msgstr "Check the quantity against the foundation drawing (rev. B)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8084,6 +8204,11 @@ msgstr "TOTALS"
 msgctxt "obra"
 msgid "Tabla"
 msgstr "Table"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Tachado"
+msgstr "Strikethrough"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8385,6 +8510,16 @@ msgstr "Aug"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "amarillo"
+msgstr "yellow"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "azul"
+msgstr "blue"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "coste directo"
 msgstr "direct cost"
 
@@ -8505,8 +8640,18 @@ msgstr "yield {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "rosa"
+msgstr "pink"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "sep"
 msgstr "Sep"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "verde"
+msgstr "green"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8582,6 +8727,16 @@ msgstr "{0} chapters or items imported from {1}"
 msgctxt "obra"
 msgid "{0} capítulos · {1} partidas · {2} recursos"
 msgstr "{0} chapters · {1} items · {2} resources"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} en la página {1}. Al guardar se queda en el PDF."
+msgstr "{0} on page {1}. Saving keeps it in the PDF."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} en la página {1}{2}. Intro cambia el comentario; Supr lo borra."
+msgstr "{0} on page {1}{2}. Enter changes the comment; Delete removes it."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

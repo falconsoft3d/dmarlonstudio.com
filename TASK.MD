@@ -148,6 +148,7 @@ Hechos
 170. Presupuestos de obra (C++): PowerPoint en pestañas (.pptx, .pptm y .ppsx ver, presentar y cambiar el texto de cuadros y tablas con deshacer; .ppt y .pps de 97-2003 ver, buscar, copiar y presentar; presupuesto de la obra en PowerPoint; añadir a la partida) | ✅ |
 171. Presupuestos de obra (C++): servidores MCP en el asistente IA (en internet con el conector MCP de la API; en el equipo con un cliente MCP propio por stdio y permiso para cada llamada; ventana Servidores MCP con probar e importar de Claude Desktop) | ✅ |
 172. Presupuestos de obra (C++): enlazar partidas con carpetas y archivos del equipo (la carpeta en su pestaña con lo que dice cada archivo: páginas y palabras de PDF y Word, diapositivas, hojas y celdas con números de Excel, tamaño y fecha EXIF de las fotos; buscar en todos sin tildes, copiar la lista, pasárselo a la IA; leído en otro hilo con caché; ~F en BC3) | ✅ |
+173. Presupuestos de obra (C++): anotar PDF (resaltar el texto al arrastrar, notas con comentario, recuadros, cuatro colores, borrar, deshacer y copiar las notas; se guardan en el mismo PDF como actualización incremental, se ven en cualquier lector y se leen las de otros programas) | ✅ |
 
 
 Trabajando
@@ -158,7 +159,6 @@ Trabajando
 
 Pendiente
 =========
-173. Presupuestos de obra (C++): anotar PDF (resaltar, notas y guardar las anotaciones en el PDF) | ⏳ |
 126. MyWhatsapp IA: auto-contexto (la IA resume qué pide el cliente y rellena «Qué quiere decir») | ⏳ |
 127. MyWhatsapp IA: base de conocimiento local (precios, stock, FAQ, PDF) que la IA consulta antes de responder | ⏳ |
 128. MyWhatsapp IA: las tres respuestas con estilos distintos (directa, comercial, técnica) y traducción de lo que propone la IA al idioma del cliente | ⏳ |

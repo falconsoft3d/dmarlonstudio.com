@@ -158,7 +158,7 @@ export const budgetEn: Manual = {
             },
             {
               type: "p",
-              text: "Tick several lines with the box on the left to delete, copy or move them together. The code, name, unit, quantity and price are typed directly in the table.",
+              text: "Tick several lines with the box on the left to delete, copy or move them together. The code, name, unit, quantity and price are typed directly in the table: double-click the cell, press **Enter** or **F2**, or just start typing. The cell opens in white with what you type and a colored border; **Enter** keeps it, **Tab** moves to the next cell, **↑** and **↓** to the row above or below and **Esc** leaves it as it was. In the tree, **+** opens a chapter or an item and **−** closes it.",
             },
           ],
         },
@@ -174,7 +174,11 @@ export const budgetEn: Manual = {
               type: "img",
               src: shot("inside"),
               alt: "Inside an item: its breakdown in the table",
-              caption: "Inside the item: materials, labor and auxiliary means, with their yield and amount.",
+              caption: "Inside the item: its quantity at the top and, below, the materials, labor and auxiliary means, with their yield and amount.",
+            },
+            {
+              type: "p",
+              text: "Above the breakdown, the **Item quantity** bar shows how many units the project has, with the price and the amount (quantity × price). Change it right there: type it and press **Enter** (or move on); **Esc** brings back the previous one and ⌘/Ctrl + Z undoes it. It is the same quantity as the **Quantity** column of the chapter. If the item has measurements, the quantity comes from them and is not typed by hand: the **See the measurements** link opens their tab in the bottom panel.",
             },
             {
               type: "p",

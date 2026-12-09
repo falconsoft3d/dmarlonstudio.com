@@ -149,6 +149,7 @@ Hechos
 171. Presupuestos de obra (C++): servidores MCP en el asistente IA (en internet con el conector MCP de la API; en el equipo con un cliente MCP propio por stdio y permiso para cada llamada; ventana Servidores MCP con probar e importar de Claude Desktop) | ✅ |
 172. Presupuestos de obra (C++): enlazar partidas con carpetas y archivos del equipo (la carpeta en su pestaña con lo que dice cada archivo: páginas y palabras de PDF y Word, diapositivas, hojas y celdas con números de Excel, tamaño y fecha EXIF de las fotos; buscar en todos sin tildes, copiar la lista, pasárselo a la IA; leído en otro hilo con caché; ~F en BC3) | ✅ |
 173. Presupuestos de obra (C++): anotar PDF (resaltar el texto al arrastrar, notas con comentario, recuadros, cuatro colores, borrar, deshacer y copiar las notas; se guardan en el mismo PDF como actualización incremental, se ven en cualquier lector y se leen las de otros programas) | ✅ |
+174. Presupuestos de obra (C++): editar en las tablas se ve (el cuadro de edición encima de la celda, sin que el teclado salte al buscador), la cantidad de la partida a la vista dentro de ella para cambiarla, y + / − en el árbol | ✅ |
 
 
 Trabajando

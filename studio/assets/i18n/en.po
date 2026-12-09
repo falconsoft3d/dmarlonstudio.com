@@ -4622,6 +4622,11 @@ msgstr "Quantity"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cantidad de la partida"
+msgstr "Item quantity"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Cantidad en obra"
 msgstr "Quantity in project"
 
@@ -8435,6 +8440,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ver las mediciones"
+msgstr "See the measurements"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Visor BIM"
 msgstr "BIM viewer"
 
@@ -8642,6 +8652,11 @@ msgstr "yield {0}"
 msgctxt "obra"
 msgid "rosa"
 msgstr "pink"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "sale de las mediciones"
+msgstr "from the measurements"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

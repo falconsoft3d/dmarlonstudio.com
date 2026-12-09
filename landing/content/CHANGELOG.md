@@ -3,6 +3,13 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.175 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **editar en las tablas se ve otra vez**. Al cambiar una celda (doble clic, Intro, F2 o empezar a escribir), el cuadro de edición quedaba tapado por la propia celda: se veía un recuadro en blanco sin el número y, a veces, lo que se escribía iba a parar al buscador de arriba. Ahora el cuadro se pinta encima de la celda, con lo que se escribe y un borde de color, y el teclado se queda en la tabla al elegir una fila o al moverse por ella.
+- **La cantidad de la partida, a la vista**: dentro de una partida, encima de los descompuestos, la barra **Cantidad de la partida** enseña cuántas unidades lleva la obra, con su precio y su importe, y se cambia ahí mismo (Intro para guardar, Esc para dejarla como estaba, ⌘/Ctrl + Z para deshacer). Si la partida tiene mediciones, la cantidad sale de ellas y el enlace **Ver las mediciones** abre su pestaña.
+- En el árbol de presupuesto, los capítulos y las partidas se abren con **+** y se cierran con **−** (antes, triángulos); lo mismo en la vista comparativa.
+- Su manual en PDF explica la barra de la cantidad y cómo editar una celda, con la captura de dentro de la partida al día en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.174 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **anotar un PDF**. En la pestaña de un PDF, la cinta de **Documentos** trae **Resaltar** (se arrastra sobre el texto y se resalta letra a letra y renglón a renglón, como en un lector; fuera del texto, el rectángulo arrastrado), **Nota** (se pulsa donde dejarla y se escribe el comentario), **Recuadro** (para rodear una fila, una cota o una zona del plano) y **Color** (amarillo, verde, azul y rosa, para lo nuevo y para la nota elegida). Una nota se elige con un clic: la barra de estado dice qué es, en qué página y su comentario; doble clic o Intro lo cambia, **Borrar nota** (o Supr) la quita y ⌘/Ctrl + Z deshace.

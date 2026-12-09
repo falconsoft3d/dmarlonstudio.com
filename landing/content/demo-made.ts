@@ -2256,6 +2256,37 @@ if (tag == 0x9003) orig = ascii(e);          // «2026:05:14 10:32:07» → «14
 // Buscar sin mayúsculas ni tildes, con un trozo de alrededor de lo encontrado.
 int h = text_find(f.text, query, snippet);
 `;
+const pbGridEdit = String.raw`// Fl_Table pinta las celdas DESPUÉS de sus hijos: el cuadro de edición quedaba tapado
+// por la celda que se está cambiando. Se pinta el último, recortado a la tabla.
+void draw() override {
+  Fl_Table_Row::draw();
+  if (editing && in->visible()) {
+    fl_push_clip(tix, tiy, tiw, tih);
+    draw_child(*in);
+    fl_pop_clip();
+  }
+}
+// Colocar los paneles los esconde y los vuelve a enseñar; al esconder el que tiene
+// el foco, FLTK lo da al primer campo de la ventana (el buscador). Se devuelve.
+void lay() {
+  Fl_Widget* f = Fl::focus();
+  lay_panels();
+  if (f && f != Fl::focus() && f->window() == this && f->visible_r()) Fl::focus(f);
+}
+// Dentro de una partida: su cantidad es la de su línea en el capítulo de arriba.
+void edit_item_qty(const std::string& v) {
+  pb::Line l;
+  int idx = -1;
+  if (!item_line(l, idx) || l.measured) return;   // con mediciones, sale de ellas
+  double n = 0;
+  if (!pb::user_num(v, n)) { fail(tx::ERR_NUMBER); fill_qty_bar(); return; }
+  pb::Concept* p = B().ptr(item_parent());        // el capítulo de arriba
+  if (!p || idx >= (int)p->kids.size()) return;
+  before();                                        // para deshacer
+  p->kids[(size_t)idx].qty = n;
+  after(tx::MSG_CHANGED);
+}
+`;
 const pbPdfNote = String.raw`// Guardar las notas: una actualización incremental al final del mismo archivo. Lo que
 // había no se toca; la página se reescribe con su /Annots y la nueva tabla apunta a /Prev.
 out = raw;                                        // el PDF tal cual
@@ -3631,6 +3662,11 @@ const es: Record<string, DemoMade> = {
         text: "Los resaltados, las notas y los recuadros son anotaciones normales de PDF (/Highlight, /Text y /Square), con su aspecto (/AP) para que cualquier lector las dibuje igual. Al guardar no se reescribe el archivo: se añade al final una actualización incremental con las notas nuevas, las páginas cambiadas y una tabla de objetos que apunta a la anterior (también si el PDF la tiene en un flujo), así que el contenido, las firmas y los formularios quedan como estaban. Al arrastrar, las letras se eligen en el orden de lectura y se guarda un trozo por renglón; en pantalla el resaltado se multiplica con la página. Se probó guardando y volviendo a leer más de 300 PDF reales y comprobándolos con otro lector.",
         code: { file: "Form1.cpp", text: pbPdfNote },
       },
+      {
+        title: "20. Editar una celda y la cantidad de la partida",
+        text: "Fl_Table pinta primero los widgets que lleva dentro y después todas las celdas, así que el cuadro de edición quedaba debajo de la celda que se estaba cambiando: se veía un recuadro en blanco. Ahora la tabla lo vuelve a pintar al final y, en esa celda, solo dibuja el borde. El teclado saltaba al buscador porque, al recolocar los paneles, se escondía el que tenía el foco y FLTK se lo daba al primer campo de la ventana; ahora se guarda quién lo tenía y se le devuelve. Dentro de una partida, una barra encima de los descompuestos lleva su cantidad, que es la de su línea en el capítulo de arriba: se cambia ahí con deshacer, y si sale de las mediciones solo se lee.",
+        code: { file: "Form1.cpp", text: pbGridEdit },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -4982,6 +5018,11 @@ const en: Record<string, DemoMade> = {
         title: "19. Annotating a PDF",
         text: "Highlights, notes and boxes are standard PDF annotations (/Highlight, /Text and /Square), with their appearance (/AP) so that any reader draws them the same way. Saving does not rewrite the file: an incremental update is added at the end with the new notes, the changed pages and an object table that points to the previous one (also when the PDF keeps it in a stream), so the content, signatures and forms stay as they were. When dragging, letters are picked in reading order and one piece per line is stored; on screen the highlight is multiplied with the page. It was tested by saving and reading back more than 300 real PDFs and checking them with another reader.",
         code: { file: "Form1.cpp", text: pbPdfNote },
+      },
+      {
+        title: "20. Editing a cell and the item quantity",
+        text: "Fl_Table draws the widgets it holds first and then every cell, so the edit box ended up under the cell being changed: you saw a blank white box. Now the table draws it again at the end and, in that cell, only draws the border. Keystrokes jumped to the search box because laying out the panels hid the one with the focus, and FLTK gave it to the first field in the window; now it remembers who had it and gives it back. Inside an item, a bar above the breakdown holds its quantity, which is that of its line in the chapter above: it is changed there with undo, and when it comes from the measurements it is read-only.",
+        code: { file: "Form1.cpp", text: pbGridEdit },
       },
     ],
   },

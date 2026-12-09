@@ -158,7 +158,7 @@ export const budgetEs: Manual = {
             },
             {
               type: "p",
-              text: "Marque varias líneas con la casilla de la izquierda para borrarlas, copiarlas o moverlas a la vez. El código, el nombre, la unidad, la cantidad y el precio se escriben directamente en la tabla.",
+              text: "Marque varias líneas con la casilla de la izquierda para borrarlas, copiarlas o moverlas a la vez. El código, el nombre, la unidad, la cantidad y el precio se escriben directamente en la tabla: doble clic en la celda, **Intro** o **F2**, o empezar a escribir. La celda se abre en blanco con lo que se escribe y un borde de color; **Intro** lo guarda, **Tab** pasa a la siguiente celda, **↑** y **↓** a la fila de arriba o de abajo y **Esc** lo deja como estaba. En el árbol, **+** abre un capítulo o una partida y **−** lo cierra.",
             },
           ],
         },
@@ -174,7 +174,11 @@ export const budgetEs: Manual = {
               type: "img",
               src: shot("inside"),
               alt: "Dentro de una partida: su descompuesto en la tabla",
-              caption: "Dentro de la partida: materiales, mano de obra y medios auxiliares, con su rendimiento y su importe.",
+              caption: "Dentro de la partida: su cantidad arriba y, debajo, los materiales, la mano de obra y los medios auxiliares, con su rendimiento y su importe.",
+            },
+            {
+              type: "p",
+              text: "Encima del descompuesto, la barra **Cantidad de la partida** enseña cuántas unidades lleva la obra, con su precio y su importe (cantidad × precio). Se cambia ahí mismo: se escribe y se pulsa **Intro** (o se pasa a otra cosa); **Esc** deja la de antes y ⌘/Ctrl + Z la deshace. Es la misma cantidad que la columna **Cantidad** del capítulo. Si la partida tiene mediciones, la cantidad sale de ellas y no se escribe a mano: el enlace **Ver las mediciones** abre su pestaña en el panel de abajo.",
             },
             {
               type: "p",

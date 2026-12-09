@@ -2177,6 +2177,33 @@ inline XN docx_para_xml(const DPara& p) {
   return n;
 }
 `;
+const pbSlides = String.raw`// Cambiar el texto de un cuadro (o de una celda): los párrafos nuevos copian el formato
+// del primer trozo del párrafo de antes; <a:bodyPr> y <a:lstStyle> se quedan como estaban.
+inline bool ppt_set_text(Pptx& d, int si, int shi, int r, int c, const std::string& text) {
+  if (d.kind == 2) return false;                       // un .ppt de 97-2003 no se cambia
+  PSlide& s = d.slides[(size_t)si];
+  XN* body = ppt_txbody(s, s.shapes[(size_t)shi], r, c);   // <p:txBody> o el <a:txBody> de la celda
+  if (!body) return false;
+  std::vector<XN> olds, keep;
+  for (auto& k : body->kids) {
+    if (k.tag == "a:p") olds.push_back(k);
+    else if (k.tag == "a:bodyPr" || k.tag == "a:lstStyle") keep.push_back(k);
+  }
+  body->kids = keep;
+  // lines: el texto partido por '\n', un párrafo por línea
+  for (size_t k = 0; k < lines.size(); k++) {
+    const XN& tp = olds[std::min(k, olds.size() - 1)];   // el párrafo que da el formato
+    XN p = XN::el("a:p", tp.at);
+    if (const XN* pp = tp.child("a:pPr")) p.kids.push_back(*pp);
+    // … un <a:r> con el <a:rPr> de antes y el texto, y el <a:endParaRPr>
+    body->kids.push_back(p);
+  }
+  s.dirty = true;                                      // al guardar, solo se reescribe esta diapositiva
+  ppt_build(d, s);                                     // las formas, otra vez, para dibujarlas
+  d.version++;
+  return true;
+}
+`;
 const pbPdf = String.raw`// Dibujar una página: en macOS con el motor de PDF del sistema; si no, con el nuestro.
 inline bool pdf_render(Pdf& pdf, int page, double scale, Pic& out) {
 #ifdef __APPLE__
@@ -3510,6 +3537,11 @@ const es: Record<string, DemoMade> = {
         text: "Abrir documento también abre Word en su pestaña, con las páginas como al imprimirlas. Un .docx es un zip de XML: se lee con un pequeño árbol de XML propio, y el cuerpo pasa a párrafos, trozos de texto con su formato, tablas e imágenes, con los estilos, la numeración de las listas y el tamaño de la página. Al guardar solo se rehace lo que se puede cambiar; lo demás (encabezados, campos, gráficos…) vuelve tal cual, así que el archivo sigue abriéndose igual en Word. El widget de la pestaña reparte el texto en líneas y páginas, dibuja el cursor y la selección, y escribe, borra y da formato sobre ese modelo, con deshacer. Un .doc de Word 97-2003 se lee de su archivo compuesto (la tabla de piezas) y se guarda como .docx. «Presupuesto en Word» hace el documento con los capítulos y el cierre de la obra.",
         code: { file: "Form1.cpp", text: pbWord },
       },
+      {
+        title: "16. Las presentaciones de PowerPoint",
+        text: "Abrir documento también abre PowerPoint en su pestaña, con las miniaturas a la izquierda. Un .pptx es otro zip de XML: cada forma de la diapositiva busca su marcador en el diseño y en el patrón, y su texto hereda el formato por esa cadena (la del cuadro, la del diseño, la del patrón y la de la presentación), con los colores del tema. El widget dibuja con FLTK los rellenos, las líneas, unas treinta geometrías, las tablas con sus bandas, las imágenes recortadas y el texto con viñetas, numeración y giro, y presenta a pantalla completa. Cambiar un texto reescribe solo sus párrafos y, al guardar, solo las diapositivas cambiadas. Un .ppt de 97-2003 se lee de su archivo compuesto: la cadena de ediciones, el directorio de objetos y el dibujo de Office de cada diapositiva, con sus grupos, sus estilos de texto y su fondo. «Presupuesto en PowerPoint» hace la presentación de la obra con su tema y su patrón.",
+        code: { file: "Form1.cpp", text: pbSlides },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -4841,6 +4873,11 @@ const en: Record<string, DemoMade> = {
         title: "15. Word documents",
         text: "Open document also opens Word files in their tab, with the pages as they print. A .docx is a zip of XML: it is read with a small XML tree of our own, and the body becomes paragraphs, text runs with their formatting, tables and images, with the styles, the list numbering and the page size. Saving only rebuilds what can be changed; the rest (headers, fields, charts…) goes back as it was, so the file still opens the same in Word. The tab's widget breaks the text into lines and pages, draws the cursor and the selection, and types, deletes and formats on that model, with undo. A Word 97-2003 .doc is read from its compound file (the piece table) and saved as .docx. «Budget in Word» makes the document with the project's chapters and closing.",
         code: { file: "Form1.cpp", text: pbWord },
+      },
+      {
+        title: "16. PowerPoint presentations",
+        text: "Open document also opens PowerPoint files in their tab, with the thumbnails on the left. A .pptx is another zip of XML: each shape on the slide looks up its placeholder in the layout and the master, and its text inherits the formatting through that chain (the box's, the layout's, the master's and the presentation's), with the theme colours. The widget draws with FLTK the fills, the lines, some thirty geometries, tables with their bands, cropped images and text with bullets, numbering and rotation, and presents full screen. Changing a text rewrites only its paragraphs and, when saving, only the slides that changed. A 97-2003 .ppt is read from its compound file: the chain of edits, the object directory and each slide's Office drawing, with its groups, text styles and background. «Budget in PowerPoint» makes the project's presentation with its theme and master.",
+        code: { file: "Form1.cpp", text: pbSlides },
       },
     ],
   },

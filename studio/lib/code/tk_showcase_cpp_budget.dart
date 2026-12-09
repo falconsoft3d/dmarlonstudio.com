@@ -72,13 +72,14 @@ TkExample tkCppBudget(String Function(String) t) {
   item('MP_REP_BUD', o(markTrc('obra', 'Presupuesto formato estándar (PDF)…')), o(markTrc('obra', 'Informes')));
   item('MP_REP_BUD_X', o(markTrc('obra', 'Presupuesto formato estándar (Excel)…')), o(markTrc('obra', 'Informes')));
   item('MP_DOC_BUDGET', o(markTrc('obra', 'Presupuesto en Word')), o(markTrc('obra', 'Informes')));
+  item('MP_PPT_BUDGET', o(markTrc('obra', 'Presupuesto en PowerPoint')), o(markTrc('obra', 'Informes')));
   item('MP_PREFS', o(markTrc('obra', 'Preferencias…')), o(markTrc('obra', 'Ver')));
   item('MP_CERT', o(markTrc('obra', 'Certificación')), o(markTrc('obra', 'Ver')));
   item('MP_REP_CERT', o(markTrc('obra', 'Certificación (PDF)…')), o(markTrc('obra', 'Informes')));
   item('MP_REP_CERT_X', o(markTrc('obra', 'Certificación (Excel)…')), o(markTrc('obra', 'Informes')));
   item('MP_AI', o(markTrc('obra', 'Asistente IA')), o(markTrc('obra', 'Ver')));
   item('MP_AI_KEY', o(markTrc('obra', 'Clave API de la IA…')), o(markTrc('obra', 'Ver')));
-  item('MP_BOOK_OPEN', o(markTrc('obra', 'Abrir documento (Excel, Word, imagen, PDF)…')), o(markTrc('obra', 'Archivo')));
+  item('MP_BOOK_OPEN', o(markTrc('obra', 'Abrir documento (Excel, Word, PowerPoint, imagen, PDF)…')), o(markTrc('obra', 'Archivo')));
   item('MP_BOOK_NEW', o(markTrc('obra', 'Nuevo libro de Excel')), o(markTrc('obra', 'Archivo')));
   item('MP_DOC_NEW', o(markTrc('obra', 'Nuevo documento de Word')), o(markTrc('obra', 'Archivo')));
   lines.add(o(markTrc('obra', 'Ayuda')));
@@ -761,7 +762,7 @@ TkExample tkCppBudget(String Function(String) t) {
     'B_MLINK': o(markTrc('obra', 'Desde Excel')),
     'HEAD_BOOK': o(markTrc('obra', '{0} - [Libro: {1}]')),
     'DLG_BOOK_OPEN': o(markTrc('obra', 'Abrir un documento')),
-    'FILTER_BOOK': o(markTrc('obra', 'Documentos (Excel, Word, CSV, imágenes, PDF)|*.xlsx;*.xlsm;*.xls;*.docx;*.docm;*.doc;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf')),
+    'FILTER_BOOK': o(markTrc('obra', 'Documentos (Excel, Word, PowerPoint, CSV, imágenes, PDF)|*.xlsx;*.xlsm;*.xls;*.docx;*.docm;*.doc;*.pptx;*.ppsx;*.pptm;*.ppt;*.pps;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf')),
     'FILTER_DOCX': o(markTrc('obra', 'Documento de Word|*.docx')),
     'DLG_BOOK_SAVE': o(markTrc('obra', 'Guardar el libro')),
     'BOOK_NEW_NAME': o(markTrc('obra', 'Libro {0}')),
@@ -814,6 +815,14 @@ TkExample tkCppBudget(String Function(String) t) {
     'ERR_DOCX': o(markTrc('obra', 'No se pudo leer el documento de Word (.docx).')),
     'ERR_DOC': o(markTrc('obra', 'No se pudo leer el documento de Word 97-2003 (.doc).')),
     'ERR_DOC_LOCKED': o(markTrc('obra', 'El documento de Word está protegido con contraseña.')),
+    'ERR_PPTX': o(markTrc('obra', 'No es una presentación de PowerPoint (.pptx) o está dañada.')),
+    'ERR_PPT': o(markTrc('obra', 'No es una presentación de PowerPoint 97-2003 (.ppt) o no se puede leer.')),
+    'PPT_CHART': o(markTrc('obra', 'Gráfico')),
+    'PPT_SMARTART': o(markTrc('obra', 'SmartArt')),
+    'PPT_OBJECT': o(markTrc('obra', 'Objeto')),
+    'PPT_PICTURE': o(markTrc('obra', 'Imagen')),
+    'PPTX_SUB': o(markTrc('obra', 'Presupuesto · {0}')),
+    'PPTX_TOTAL': o(markTrc('obra', 'Total: {0}')),
     'DOCX_BUDGET_SUB': o(markTrc('obra', 'Propiedad: {0}  ·  Presupuesto de ejecución material: {1}')),
     'DOCX_BUDGET_H1': o(markTrc('obra', 'Resumen por capítulos')),
     'DOCX_BUDGET_INTRO': o(markTrc('obra', 'El presupuesto se divide en los capítulos siguientes, con su importe de ejecución material y su peso en el total.')),
@@ -870,6 +879,31 @@ TkExample tkCppBudget(String Function(String) t) {
     'B_DOC_BULLETS': o(markTrc('obra', 'Viñetas')),
     'B_DOC_NUMBERS': o(markTrc('obra', 'Numerar')),
     'B_DOC_TABLE': o(markTrc('obra', 'Tabla')),
+    'MSG_PPT_OPENED': o(markTrc('obra', 'Abierta «{0}» ({1} diapositivas). Doble clic o Intro en un cuadro para cambiar su texto.')),
+    'MSG_PPT_OPENED97': o(markTrc('obra', 'Abierta «{0}» ({1} diapositivas), un PowerPoint 97-2003: se ve y se presenta, pero no se cambia.')),
+    'MSG_PPT_SAVED': o(markTrc('obra', 'Presentación guardada: {0}.')),
+    'MSG_PPT_BUDGET': o(markTrc('obra', 'Lista «{0}»: el presupuesto en PowerPoint, para completarlo y guardarlo.')),
+    'MSG_PPT_COPIED': o(markTrc('obra', 'Copiado el texto de la diapositiva {0}.')),
+    'MSG_PPT_NOTEXT': o(markTrc('obra', 'La diapositiva {0} no tiene texto.')),
+    'MSG_PPT_READONLY': o(markTrc('obra', 'Un PowerPoint 97-2003 no se cambia: guárdelo como .pptx desde PowerPoint para editarlo aquí.')),
+    'ERR_PPT_PICK': o(markTrc('obra', 'Elija antes un cuadro de texto o una celda de una tabla en la diapositiva.')),
+    'DLG_PPT_SAVE': o(markTrc('obra', 'Guardar la presentación')),
+    'FILTER_PPTX': o(markTrc('obra', 'Presentación de PowerPoint|*.pptx	Presentación con diapositivas|*.ppsx')),
+    'FILTER_PPT97': o(markTrc('obra', 'PowerPoint 97-2003|*.ppt;*.pps')),
+    'PPT_BUDGET_NAME': o(markTrc('obra', 'Presupuesto - {0}.pptx')),
+    'HEAD_PPT': o(markTrc('obra', '{0} - [PowerPoint: {1}]')),
+    'ST_PPT': o(markTrc('obra', 'Diapositiva {0} de {1}')),
+    'ST_PPT_SEL': o(markTrc('obra', 'Elegido: {0}')),
+    'ST_PPT_HINT': o(markTrc('obra', 'Intro o doble clic: cambiar el texto · F5: presentar')),
+    'ASK_PPT_FIND': o(markTrc('obra', 'Buscar en la presentación:')),
+    'MSG_PPT_NOTFOUND': o(markTrc('obra', '«{0}» no está en la presentación.')),
+    'B_PPT_OPEN': o(markTrc('obra', 'Abrir')),
+    'B_PPT_SAVE': o(markTrc('obra', 'Guardar')),
+    'B_PPT_PREV': o(markTrc('obra', 'Anterior')),
+    'B_PPT_NEXT': o(markTrc('obra', 'Siguiente')),
+    'B_PPT_EDIT': o(markTrc('obra', 'Editar texto')),
+    'B_PPT_SHOW': o(markTrc('obra', 'Presentar')),
+    'B_PPT_BUDGET': o(markTrc('obra', 'Presupuesto\nPowerPoint')),
     'MSG_IMG_SAVED': o(markTrc('obra', 'Imagen guardada: {0}.')),
     'DLG_IMG_SAVE': o(markTrc('obra', 'Guardar la imagen')),
     'FILTER_IMG_SAVE': o(markTrc('obra', 'PNG|*.png	JPEG|*.jpg')),

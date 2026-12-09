@@ -1127,8 +1127,8 @@ export const budgetEs: Manual = {
     // ------------------------------------------------------------------ 12
     {
       slug: "documentos-excel",
-      title: "Documentos: Excel, Word, imágenes y PDF",
-      summary: "Abrir, editar y crear libros de Excel (xlsx, xls) y CSV, abrir, editar y crear documentos de Word (docx, doc), ver y retocar imágenes y leer PDF, en pestañas junto a la obra; llevar la suma de unas celdas a la medición de una partida, y las fotos y los documentos a la partida.",
+      title: "Documentos: Excel, Word, PowerPoint, imágenes y PDF",
+      summary: "Abrir, editar y crear libros de Excel (xlsx, xls) y CSV, abrir, editar y crear documentos de Word (docx, doc), ver, presentar y cambiar presentaciones de PowerPoint (pptx, ppsx, ppt), ver y retocar imágenes y leer PDF, en pestañas junto a la obra; llevar la suma de unas celdas a la medición de una partida, y las fotos y los documentos a la partida.",
       sections: [
         {
           id: "abrir-libro",
@@ -1142,7 +1142,7 @@ export const budgetEs: Manual = {
               type: "table",
               head: ["Botón", "Qué hace"],
               rows: [
-                ["**Abrir documento**", "Abre un **.xlsx** o **.xlsm** (con sus hojas, fórmulas, anchos de columna y formatos de número), un **.xls** de Excel 97-2003 (con sus valores) o un **.csv** (con «;», «,» o tabulador, en UTF-8 o Windows-1252). También en **Archivo → Abrir documento (Excel, Word, imagen, PDF)…**."],
+                ["**Abrir documento**", "Abre un **.xlsx** o **.xlsm** (con sus hojas, fórmulas, anchos de columna y formatos de número), un **.xls** de Excel 97-2003 (con sus valores) o un **.csv** (con «;», «,» o tabulador, en UTF-8 o Windows-1252). También en **Archivo → Abrir documento (Excel, Word, PowerPoint, imagen, PDF)…**."],
                 ["**Nuevo libro**", "Un libro vacío con una hoja."],
                 ["**Guardar libro**", "Guarda el xlsx o el CSV en su sitio. Un .xls o un libro nuevo se guarda como **.xlsx** donde elija."],
                 ["**Guardar como**", "Lo guarda como .xlsx con otro nombre."],
@@ -1363,18 +1363,66 @@ export const budgetEs: Manual = {
           ],
         },
         {
+          id: "powerpoint",
+          title: "PowerPoint: ver, presentar y cambiar los textos",
+          blocks: [
+            {
+              type: "p",
+              text: "**Abrir documento** abre también presentaciones de **PowerPoint** en su pestaña, con el icono naranja: la presentación de la oferta al cliente, la de la reunión de obra o la del concurso. A la izquierda van las miniaturas de las diapositivas; en el centro, la diapositiva con sus textos, formas, tablas, imágenes y fondo, y debajo, sus notas.",
+            },
+            {
+              type: "table",
+              head: ["Formato", "Qué se hace"],
+              rows: [
+                ["**.pptx** (y .pptm)", "Ver, presentar y cambiar los textos de los cuadros y de las tablas. Lo demás (animaciones, transiciones, gráficos, SmartArt, vídeos…) se guarda tal cual."],
+                ["**.ppsx** (pase de diapositivas)", "Lo mismo; al guardar sigue siendo un **.ppsx**, que en PowerPoint empieza directamente a presentar."],
+                ["**.ppt** y **.pps** (PowerPoint 97-2003)", "Ver, buscar, copiar el texto y presentar, con sus textos, colores, formas, tablas y fondos. No se cambian: «Guardar como» deja una copia."],
+              ],
+            },
+            {
+              type: "table",
+              head: ["Botón", "Qué hace"],
+              rows: [
+                ["**Anterior, Siguiente**", "Pasa de diapositiva (también las flechas, Re Pág/Av Pág, la barra espaciadora o un clic en la miniatura)."],
+                ["**Editar texto**", "Cambia el texto del cuadro o de la celda elegida (o del primer cuadro de la diapositiva): se escribe encima, Intro hace otra línea y ⌘/Ctrl + Intro o un clic fuera lo acepta; Esc lo deja como estaba. Doble clic o Intro sobre un cuadro hacen lo mismo."],
+                ["**Presentar**", "La presentación a pantalla completa desde la diapositiva que se ve (F5); las flechas, la barra espaciadora o un clic pasan de diapositiva y Esc sale."],
+                ["**Buscar**", "Busca una palabra sin distinguir mayúsculas ni tildes, en los cuadros y en las tablas, y va a su diapositiva con el cuadro elegido; otra vez, la siguiente."],
+                ["**Copiar texto**", "Copia el texto de la diapositiva (⌘/Ctrl + C copia el del cuadro elegido)."],
+                ["**Guardar, Guardar como, Añadir a la partida**", "Como en un Word: guarda la presentación y la añade a la partida elegida."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("slides"),
+              alt: "El presupuesto de la obra en PowerPoint en su pestaña, con una celda de la tabla de capítulos elegida",
+              caption: "**Informes → Presupuesto en PowerPoint**: la diapositiva de los capítulos, con una celda elegida para cambiar su texto; a la izquierda, las miniaturas, y abajo, la diapositiva y lo elegido.",
+            },
+            {
+              type: "p",
+              text: "**Presupuesto en PowerPoint** (en la pestaña **Informes** y en el menú **Informes**) hace una presentación de 16:9 con la portada (el nombre de la obra, el propietario y el total), el resumen por capítulos (importe y peso de cada uno, nueve por diapositiva) y el resumen del presupuesto con los gastos generales, el beneficio y el IVA. Lleva su tema y su patrón, así que en PowerPoint se le pueden añadir diapositivas con el mismo aspecto.",
+            },
+            {
+              type: "ul",
+              items: [
+                "**Deshacer** y **Rehacer** recuerdan los cambios de texto; al guardar solo se reescriben las diapositivas cambiadas, y el resto del archivo queda igual.",
+                "Las diapositivas se dibujan con las fuentes del sistema: una línea puede partirse en otro sitio que en PowerPoint, pero el archivo guardado es el mismo. Los gráficos y los SmartArt se ven con su imagen de vista previa, o como un recuadro con su nombre.",
+              ],
+            },
+          ],
+        },
+        {
           id: "fotos-partida",
           title: "Las fotos y los documentos de una partida",
           blocks: [
             {
               type: "p",
-              text: "Cada partida (y cada capítulo o recurso) puede llevar sus fotos, planos, PDF y documentos de Word: el estado de la obra, un detalle constructivo, la ficha técnica de un material, la oferta de un proveedor o un acta.",
+              text: "Cada partida (y cada capítulo o recurso) puede llevar sus fotos, planos, PDF, documentos de Word y presentaciones de PowerPoint: el estado de la obra, un detalle constructivo, la ficha técnica de un material, la oferta de un proveedor o un acta.",
             },
             {
               type: "ol",
               items: [
                 "Elija la partida en la obra.",
-                "Abra la imagen, el PDF o el Word en **Documentos → Abrir documento** (uno nuevo, guárdelo antes).",
+                "Abra la imagen, el PDF, el Word o el PowerPoint en **Documentos → Abrir documento** (uno nuevo, guárdelo antes).",
                 "Pulse **Añadir a la partida**.",
               ],
             },
@@ -1388,7 +1436,7 @@ export const budgetEs: Manual = {
               type: "ul",
               items: [
                 "Doble clic (o Intro) en una miniatura la abre en su pestaña; **Supr** la quita de la partida (el archivo sigue en su sitio). Se puede deshacer.",
-                "La obra guarda la ruta de cada archivo en el **.sqlite** (tabla `concept_picture`) y en **BC3**: las imágenes en el registro `~G` y los PDF y los Word en el `~F` (documentos), que también se leen. Si la obra cambia de carpeta, los archivos se buscan junto a ella.",
+                "La obra guarda la ruta de cada archivo en el **.sqlite** (tabla `concept_picture`) y en **BC3**: las imágenes en el registro `~G` y los PDF, los Word y los PowerPoint en el `~F` (documentos), que también se leen. Si la obra cambia de carpeta, los archivos se buscan junto a ella.",
               ],
             },
           ],
@@ -1518,6 +1566,7 @@ export const budgetEs: Manual = {
                 ["Intro / F3, Re Pág / Av Pág, Inicio / Fin", "En un PDF: el próximo resultado de Buscar y pasar de página"],
                 ["⌘/Ctrl + B, I, U", "En un Word: negrita, cursiva y subrayado"],
                 ["Mayús + Intro, ⌘/Ctrl + Intro", "En un Word: salto de línea y salto de página"],
+                ["Flechas, Intro / F2, Tab, F5", "En un PowerPoint: pasar de diapositiva, cambiar el texto del cuadro, el cuadro siguiente y presentar"],
               ],
             },
           ],

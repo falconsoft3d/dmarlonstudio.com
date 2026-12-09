@@ -3,6 +3,13 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.171 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **PowerPoint en pestañas**. **Documentos → Abrir documento** abre también presentaciones de **PowerPoint** en su pestaña (con el icono naranja), con las miniaturas a la izquierda, la diapositiva en el centro y sus notas debajo: textos con viñetas, numeración, giro y los colores del tema, formas (rectángulos, elipses, flechas, cheurones, conectores…), tablas con sus bandas, imágenes recortadas y fondos. **.pptx**, **.pptm** y **.ppsx** se ven, se presentan y se les cambia el texto de los cuadros y de las celdas (doble clic, Intro o **Editar texto**), con deshacer; al guardar solo se reescriben las diapositivas cambiadas y lo demás (animaciones, transiciones, gráficos…) queda tal cual, y un .ppsx sigue siendo un pase de diapositivas. Un **.ppt** o **.pps** de PowerPoint 97-2003 se lee (textos con su estilo, formas, grupos, tablas y fondos) para verlo, buscar en él, copiar su texto y presentarlo.
+- La cinta de Documentos trae los botones de PowerPoint: **Anterior** y **Siguiente**, **Editar texto**, **Presentar** a pantalla completa (F5), **Buscar** sin mayúsculas ni tildes (va a la diapositiva y elige el cuadro), **Copiar texto** de la diapositiva y **Añadir a la partida** (registro `~F` del BC3). La barra de estado dice la diapositiva y lo elegido.
+- **Informes → Presupuesto en PowerPoint** hace una presentación de 16:9 con su tema y su patrón: la portada con la obra, el propietario y el total, el resumen por capítulos (importe y %) y el resumen del presupuesto, para la oferta o la reunión con el cliente; se abre igual en PowerPoint y en LibreOffice.
+- Su manual en PDF amplía el capítulo «Documentos: Excel, Word, PowerPoint, imágenes y PDF», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.170 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **Word en pestañas**. **Documentos → Abrir documento** abre también documentos de **Word** en su pestaña (con el icono azul), con las páginas como al imprimirlas (papel, márgenes y saltos de página), y se escribe directamente en ellas: **.docx** y **.docm** se abren, editan y guardan, y lo que la app no cambia (encabezados y pies, comentarios, campos, gráficos…) se guarda tal cual; un **.doc** de Word 97-2003 se lee (texto, párrafos y tablas) y se guarda como .docx. **Nuevo Word** (también en **Archivo → Nuevo documento de Word**) hace uno en blanco, en A4 y con sus estilos.

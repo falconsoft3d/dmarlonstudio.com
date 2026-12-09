@@ -9315,6 +9315,1772 @@ inline int doc_probe(const std::string& path) {
   if (const char* o = std::getenv("DMS_BUDGET_DOCOUT")) write_file(o, out);
   return 0;
 }
+// ---- PowerPoint en pestañas: leer .pptx y .ppsx (y el .ppt de 97-2003) para ver las
+// diapositivas como son (con su patrón, su diseño y su tema), buscar en ellas, cambiar sus
+// textos y guardarlas sin tocar lo demás; y hacer una presentación con el presupuesto.
+
+struct PRun {
+  std::string text;
+  double sz = 18;   // puntos
+  bool b = false, i = false, u = false;
+  int color = 0;
+  int family = 0;    // 0 sin serifa, 1 con serifa, 2 de ancho fijo
+  double wk = 1;     // el ancho de su fuente frente a la del sistema (Calibri es más estrecha)
+};
+// La familia y el ancho de una fuente de Office, para dibujarla con las del sistema sin que el texto
+// se salga de su cuadro: Calibri es un 13 % más estrecha que Helvetica, Verdana más ancha…
+inline void ppt_font_metrics(const std::string& face, int& family, double& wk) {
+  std::string f = fold(face);
+  family = 0;
+  wk = 0.95;
+  static const std::vector<std::pair<const char*, double>> sans = {{"calibri", 0.87}, {"carlito", 0.87}, {"aptos", 0.92}, {"arial narrow", 0.82}, {"arial", 1.0},
+                                                                   {"helvetica", 1.0}, {"liberation sans", 1.0}, {"segoe", 0.97}, {"verdana", 1.1}, {"tahoma", 0.98},
+                                                                   {"century gothic", 1.08}, {"trebuchet", 0.97}, {"gill sans", 0.92}, {"franklin", 0.92}, {"open sans", 1.02},
+                                                                   {"roboto", 0.98}, {"lato", 0.96}, {"montserrat", 1.1}, {"source sans", 0.92}, {"corbel", 0.88}, {"candara", 0.9}};
+  static const std::vector<std::pair<const char*, double>> serif = {{"times", 1.0}, {"georgia", 1.08}, {"cambria", 1.02}, {"garamond", 0.95}, {"book antiqua", 1.02},
+                                                                    {"palatino", 1.02}, {"constantia", 1.0}, {"bookman", 1.1}, {"liberation serif", 1.0}};
+  static const std::vector<const char*> mono = {"courier", "consolas", "menlo", "monaco", "lucida console", "liberation mono"};
+  for (auto* m : mono)
+    if (f.find(m) != std::string::npos) { family = 2; wk = 1; return; }
+  for (auto& x : serif)
+    if (f.find(x.first) != std::string::npos) { family = 1; wk = x.second; return; }
+  for (auto& x : sans)
+    if (f.find(x.first) != std::string::npos) { wk = x.second; return; }
+}
+struct PPara {
+  std::vector<PRun> runs;
+  int algn = 0;   // 0 izquierda, 1 centro, 2 derecha, 3 justificado
+  int lvl = 0;
+  std::string bullet;   // «•», «1.»… (vacío: sin viñeta)
+  int bcolor = -1;
+  double marL = 0, indent = 0, spcBef = 0, spcAft = 0, lnSpc = 0.9, esz = 18;
+};
+struct PText {
+  std::vector<PPara> paras;
+  double l = 7.2, t = 3.6, r = 7.2, b = 3.6;   // márgenes interiores, en puntos
+  int anchor = 0;                              // 0 arriba, 1 centro, 2 abajo
+  bool wrap = true;
+  bool fit = false;   // encoger el texto si no cabe (el .ppt, que no trae los tamaños)
+  bool empty() const {
+    for (auto& p : paras)
+      for (auto& r : p.runs)
+        if (!r.text.empty()) return false;
+    return true;
+  }
+};
+struct PCell {
+  PText text;
+  int fill = -1;
+  bool hidden = false;   // tapada por otra unida
+  int span = 1, rspan = 1;
+  int line = -1;
+};
+struct PShape {
+  int kind = 0;   // 0 forma (con su texto), 1 imagen, 2 tabla, 3 línea, 4 algo que no se dibuja (gráfico, SmartArt…)
+  double x = 0, y = 0, w = 0, h = 0, rot = 0;   // puntos y grados
+  bool flipH = false, flipV = false;
+  std::string geom = "rect";
+  int fill = -1, line = -1;
+  double alpha = 1, line_w = 0.75;
+  bool has_text = false;
+  PText text;
+  std::string pic;              // la parte de la imagen (ppt/media/…)
+  double crop[4] = {0, 0, 0, 0};   // izquierda, arriba, derecha, abajo (0-1)
+  std::vector<double> cols, rows;
+  std::vector<std::vector<PCell>> cells;
+  bool own = true;          // de la diapositiva (lo del patrón y el diseño no se cambia)
+  std::vector<int> path;    // dónde está en el XML de la diapositiva
+  std::string label;
+};
+struct PSlide {
+  std::string part, layout, master;
+  XN dom;
+  std::vector<PShape> shapes;
+  int bg = 0xFFFFFF;
+  std::string bg_pic;
+  bool hidden = false, dirty = false;
+  std::string notes;
+};
+struct Pptx {
+  std::map<std::string, std::string> parts;
+  std::vector<PSlide> slides;
+  double cx = 720, cy = 540;   // el tamaño de la diapositiva, en puntos
+  int kind = 0;                // 0 pptx, 1 ppsx, 2 ppt (solo lectura)
+  int version = 0;
+  std::map<std::string, int> theme;            // dk1, lt1, accent1…
+  std::map<std::string, std::string> clrmap;   // bg1 → lt1…
+  std::map<std::string, XN> xml;               // las partes leídas (patrones, diseños)
+  XN deftext;                                  // el defaultTextStyle de presentation.xml
+  std::string font_major = "Calibri Light", font_minor = "Calibri";   // las fuentes del tema
+};
+
+// ---- pequeñas ayudas
+inline std::string fmt_hex6(int c) {
+  char b[8];
+  std::snprintf(b, sizeof b, "%06X", c & 0xFFFFFF);
+  return b;
+}
+inline const XN* xn_get(const XN* n, std::initializer_list<const char*> path) {
+  for (const char* t : path) {
+    if (!n) return nullptr;
+    n = n->child(t);
+  }
+  return n;
+}
+inline XN* xn_at(XN& root, const std::vector<int>& p) {
+  XN* n = &root;
+  for (int i : p) {
+    if (i < 0 || (size_t)i >= n->kids.size()) return nullptr;
+    n = &n->kids[(size_t)i];
+  }
+  return n;
+}
+inline double ppt_emu(const std::string& v, double def) { return v.empty() ? def : std::atof(v.c_str()) / 12700.0; }
+inline std::string ppt_av(const XN* n, const char* a) { return n ? xml_text(attr(n->at, a)) : ""; }
+// «../media/image1.png» desde «ppt/slides/slide1.xml» → «ppt/media/image1.png»
+inline std::string ppt_join(const std::string& part, const std::string& t) {
+  if (!t.empty() && t[0] == '/') return t.substr(1);
+  std::string p = part.substr(0, part.rfind('/') + 1) + t;
+  std::vector<std::string> seg;
+  size_t i = 0;
+  while (i <= p.size()) {
+    size_t e = p.find('/', i);
+    if (e == std::string::npos) e = p.size();
+    std::string s = p.substr(i, e - i);
+    if (s == "..") { if (!seg.empty()) seg.pop_back(); }
+    else if (!s.empty() && s != ".") seg.push_back(s);
+    i = e + 1;
+  }
+  std::string o;
+  for (auto& s : seg) o += (o.empty() ? "" : "/") + s;
+  return o;
+}
+inline std::string ppt_rels_of(const std::string& part) {
+  size_t s = part.rfind('/');
+  return part.substr(0, s + 1) + "_rels/" + part.substr(s + 1) + ".rels";
+}
+// Las relaciones de una parte: id → (destino, tipo)
+inline std::map<std::string, std::pair<std::string, std::string>> ppt_rels(const Pptx& d, const std::string& part) {
+  std::map<std::string, std::pair<std::string, std::string>> out;
+  auto it = d.parts.find(ppt_rels_of(part));
+  if (it == d.parts.end()) return out;
+  XN r = xn_read(it->second);
+  if (const XN* rs = r.child("Relationships"))
+    for (auto& x : rs->kids)
+      if (x.tag == "Relationship" && attr(x.at, "TargetMode") != "External") {
+        std::string ty = attr(x.at, "Type");
+        out[attr(x.at, "Id")] = {ppt_join(part, xml_text(attr(x.at, "Target"))), ty.substr(ty.rfind('/') + 1)};
+      }
+  return out;
+}
+inline std::string ppt_rel_of_type(const Pptx& d, const std::string& part, const char* type) {
+  for (auto& kv : ppt_rels(d, part))
+    if (kv.second.second == type) return kv.second.first;
+  return "";
+}
+inline const XN* ppt_part_xml(Pptx& d, const std::string& part) {
+  if (part.empty()) return nullptr;
+  auto c = d.xml.find(part);
+  if (c != d.xml.end()) return &c->second;
+  auto it = d.parts.find(part);
+  if (it == d.parts.end()) return nullptr;
+  return &(d.xml[part] = xn_read(it->second));
+}
+// El primer elemento de un XML leído (p:sld, p:sldLayout, p:sldMaster…)
+inline const XN* xn_root(const XN* doc) {
+  if (!doc) return nullptr;
+  for (auto& k : doc->kids)
+    if (!k.tag.empty()) return &k;
+  return nullptr;
+}
+
+// ---- colores: los del tema, con sus retoques (más claro, más oscuro, transparencia)
+inline void rgb_hsl(int c, double& h, double& s, double& l) {
+  double r = ((c >> 16) & 255) / 255.0, g = ((c >> 8) & 255) / 255.0, b = (c & 255) / 255.0;
+  double mx = std::max(r, std::max(g, b)), mn = std::min(r, std::min(g, b));
+  l = (mx + mn) / 2;
+  if (mx == mn) { h = s = 0; return; }
+  double dd = mx - mn;
+  s = l > 0.5 ? dd / (2 - mx - mn) : dd / (mx + mn);
+  if (mx == r) h = (g - b) / dd + (g < b ? 6 : 0);
+  else if (mx == g) h = (b - r) / dd + 2;
+  else h = (r - g) / dd + 4;
+  h /= 6;
+}
+inline int hsl_rgb(double h, double s, double l) {
+  auto hue = [](double p, double q, double t) {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1.0 / 6) return p + (q - p) * 6 * t;
+    if (t < 0.5) return q;
+    if (t < 2.0 / 3) return p + (q - p) * (2.0 / 3 - t) * 6;
+    return p;
+  };
+  double r, g, b;
+  if (s == 0) r = g = b = l;
+  else {
+    double q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    r = hue(p, q, h + 1.0 / 3);
+    g = hue(p, q, h);
+    b = hue(p, q, h - 1.0 / 3);
+  }
+  auto c8 = [](double v) { return std::max(0, std::min(255, (int)std::lround(v * 255))); };
+  return (c8(r) << 16) | (c8(g) << 8) | c8(b);
+}
+inline int ppt_hex(const std::string& v) { return v.size() == 6 ? (int)std::strtol(v.c_str(), nullptr, 16) : 0; }
+inline int ppt_preset(const std::string& v) {
+  static const std::map<std::string, int> m = {{"black", 0}, {"white", 0xFFFFFF}, {"red", 0xFF0000}, {"green", 0x008000}, {"blue", 0x0000FF}, {"yellow", 0xFFFF00},
+                                               {"gray", 0x808080}, {"grey", 0x808080}, {"orange", 0xFFA500}, {"darkGray", 0xA9A9A9}, {"lightGray", 0xD3D3D3}};
+  auto it = m.find(v);
+  return it == m.end() ? 0 : it->second;
+}
+// El color de un elemento de color (a:srgbClr, a:schemeClr…) con sus retoques; ph: el de «phClr».
+inline int ppt_color_el(const Pptx& d, const XN& k, double* alpha, int ph = -1) {
+  int c = -1;
+  if (k.tag == "a:srgbClr") c = ppt_hex(k.val("val"));
+  else if (k.tag == "a:sysClr") c = ppt_hex(k.val("lastClr"));
+  else if (k.tag == "a:prstClr") c = ppt_preset(k.val("val"));
+  else if (k.tag == "a:scrgbClr")
+    c = ((int)(std::atof(k.val("r").c_str()) / 100000 * 255) << 16) | ((int)(std::atof(k.val("g").c_str()) / 100000 * 255) << 8) | (int)(std::atof(k.val("b").c_str()) / 100000 * 255);
+  else if (k.tag == "a:schemeClr") {
+    std::string n = k.val("val");
+    if (n == "phClr") c = ph >= 0 ? ph : 0x4472C4;
+    else {
+      auto m = d.clrmap.find(n);
+      if (m != d.clrmap.end()) n = m->second;
+      else if (n == "tx1") n = "dk1";
+      else if (n == "bg1") n = "lt1";
+      else if (n == "tx2") n = "dk2";
+      else if (n == "bg2") n = "lt2";
+      auto t = d.theme.find(n);
+      c = t == d.theme.end() ? (n == "lt1" ? 0xFFFFFF : 0) : t->second;
+    }
+  }
+  if (c < 0) return -1;
+  for (auto& m : k.kids) {
+    double v = std::atof(m.val("val").c_str()) / 100000;
+    if (m.tag == "a:alpha") { if (alpha) *alpha = v; }
+    else if (m.tag == "a:lumMod" || m.tag == "a:lumOff") {
+      double h, s, l;
+      rgb_hsl(c, h, s, l);
+      l = m.tag == "a:lumMod" ? l * v : l + v;
+      c = hsl_rgb(h, s, std::max(0.0, std::min(1.0, l)));
+    } else if (m.tag == "a:tint" || m.tag == "a:shade") {
+      // como PowerPoint: en luz lineal (no en sRGB), así los tonos claros salen como en Office
+      int o = 0;
+      for (int sh = 16; sh >= 0; sh -= 8) {
+        double ch = ((c >> sh) & 255) / 255.0;
+        double l = ch <= 0.04045 ? ch / 12.92 : std::pow((ch + 0.055) / 1.055, 2.4);
+        l = m.tag == "a:shade" ? l * v : 1 - (1 - l) * v;
+        ch = l <= 0.0031308 ? l * 12.92 : 1.055 * std::pow(l, 1 / 2.4) - 0.055;
+        o |= std::max(0, std::min(255, (int)std::lround(ch * 255))) << sh;
+      }
+      c = o;
+    }
+  }
+  return c;
+}
+// El color que lleva dentro un elemento (a:solidFill, a:fontRef…): -1 si no lleva.
+inline int ppt_color(const Pptx& d, const XN* holder, double* alpha = nullptr, int ph = -1) {
+  if (!holder) return -1;
+  for (auto& k : holder->kids)
+    if (!k.tag.empty()) {
+      int c = ppt_color_el(d, k, alpha, ph);
+      if (c >= 0) return c;
+    }
+  return -1;
+}
+// El relleno de un spPr (o de un bgPr, o de un tcPr): 1 con color, 0 sin relleno, -1 no lo dice.
+inline int ppt_fill(const Pptx& d, const XN* pr, int& col, double& alpha, std::string* blip = nullptr) {
+  if (!pr) return -1;
+  for (auto& k : pr->kids) {
+    if (k.tag == "a:noFill") return 0;
+    if (k.tag == "a:solidFill") { col = ppt_color(d, &k, &alpha); return col >= 0 ? 1 : 0; }
+    if (k.tag == "a:gradFill") {
+      // el degradado: el color del medio (el de sus puntos, a partes iguales)
+      const XN* gl = k.child("a:gsLst");
+      if (!gl) return 0;
+      int n = 0;
+      double r = 0, g = 0, b = 0;
+      for (auto& gs : gl->kids)
+        if (gs.tag == "a:gs") {
+          int c = ppt_color(d, &gs, &alpha);
+          if (c < 0) continue;
+          r += (c >> 16) & 255; g += (c >> 8) & 255; b += c & 255;
+          n++;
+        }
+      if (!n) return 0;
+      col = ((int)(r / n) << 16) | ((int)(g / n) << 8) | (int)(b / n);
+      return 1;
+    }
+    if (k.tag == "a:blipFill") {
+      if (const XN* bl = k.child("a:blip"))
+        if (blip) *blip = attr(bl->at, "r:embed");
+      col = 0xF2F2F2;
+      return 1;
+    }
+    if (k.tag == "a:pattFill") { col = ppt_color(d, k.child("a:fgClr")); return col >= 0 ? 1 : 0; }
+  }
+  return -1;
+}
+
+// ---- el tema y el mapa de colores del patrón
+inline void ppt_theme(Pptx& d, const std::string& master) {
+  d.theme.clear();
+  d.clrmap.clear();
+  const XN* m = xn_root(ppt_part_xml(d, master));
+  if (const XN* cm = m ? m->child("p:clrMap") : nullptr) {
+    for (const char* k : {"bg1", "tx1", "bg2", "tx2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink"}) {
+      std::string v = cm->val(k);
+      if (!v.empty()) d.clrmap[k] = v;
+    }
+  }
+  const XN* th = xn_root(ppt_part_xml(d, ppt_rel_of_type(d, master, "theme")));
+  if (const XN* mj = xn_get(th, {"a:themeElements", "a:fontScheme", "a:majorFont", "a:latin"})) d.font_major = mj->val("typeface");
+  if (const XN* mn = xn_get(th, {"a:themeElements", "a:fontScheme", "a:minorFont", "a:latin"})) d.font_minor = mn->val("typeface");
+  const XN* cs = xn_get(th, {"a:themeElements", "a:clrScheme"});
+  if (!cs) return;
+  for (auto& k : cs->kids)
+    if (k.tag.size() > 2) {
+      int c = ppt_color(d, &k);
+      if (c >= 0) d.theme[k.tag.substr(2)] = c;
+    }
+}
+
+// ---- los marcadores de posición: el de la diapositiva busca su sitio y su estilo en el diseño y el patrón
+struct PPh {
+  bool is = false;
+  std::string type, idx;
+  std::string group() const {
+    if (type == "title" || type == "ctrTitle") return "title";
+    if (type == "dt" || type == "ftr" || type == "sldNum" || type == "hdr") return type;
+    return "body";
+  }
+};
+inline const XN* ppt_nvpr(const XN& sp) {
+  for (auto& k : sp.kids)
+    if (k.tag.size() > 4 && k.tag.compare(0, 4, "p:nv") == 0) return k.child("p:nvPr");
+  return nullptr;
+}
+inline PPh ppt_ph(const XN& sp) {
+  PPh p;
+  const XN* nv = ppt_nvpr(sp);
+  const XN* ph = nv ? nv->child("p:ph") : nullptr;
+  if (!ph) return p;
+  p.is = true;
+  p.type = ph->val("type");
+  p.idx = ph->val("idx");
+  return p;
+}
+// El marcador que le corresponde en un árbol de formas (diseño o patrón).
+inline const XN* ppt_match_ph(const XN* tree, const PPh& want, bool master) {
+  if (!tree || !want.is) return nullptr;
+  const XN* by_type = nullptr;
+  for (auto& k : tree->kids) {
+    if (k.tag != "p:sp" && k.tag != "p:pic" && k.tag != "p:graphicFrame") continue;
+    PPh p = ppt_ph(k);
+    if (!p.is) continue;
+    if (!master && !want.idx.empty() && p.idx == want.idx) return &k;
+    if (!by_type && (master ? p.group() == want.group() : (p.type == want.type || (p.group() == want.group() && want.group() == "title")))) by_type = &k;
+  }
+  if (!master && !by_type && want.type.empty() && !want.idx.empty()) return nullptr;
+  return by_type;
+}
+inline const XN* ppt_tree_of(const XN* root) { return xn_get(root, {"p:cSld", "p:spTree"}); }
+
+// La cadena de estilos de un texto: los lstStyle (y bodyPr) del más cercano al más lejano.
+struct PCtx {
+  std::vector<const XN*> lists;
+  std::vector<const XN*> bodies;
+  int font = -1;   // el color del texto que da la forma (fontRef de su p:style)
+};
+inline const XN* ppt_lvl(const XN* list, int lvl) {
+  if (!list) return nullptr;
+  std::string t = "a:lvl" + std::to_string(lvl + 1) + "pPr";
+  return list->child(t.c_str());
+}
+inline std::string ppt_roman(int n, bool up) {
+  std::string r = roman(n, up);
+  return r;
+}
+inline std::string ppt_autonum(const std::string& type, int n) {
+  std::string num;
+  if (type.compare(0, 5, "alpha") == 0) {
+    std::string s;
+    int k = n;
+    while (k > 0) { s.insert(s.begin(), (char)((type.compare(0, 7, "alphaUc") == 0 ? 'A' : 'a') + (k - 1) % 26)); k = (k - 1) / 26; }
+    num = s;
+  } else if (type.compare(0, 5, "roman") == 0) num = ppt_roman(n, type.compare(0, 7, "romanUc") == 0);
+  else num = std::to_string(n);
+  if (type.find("ParenBoth") != std::string::npos) return "(" + num + ")";
+  if (type.find("ParenR") != std::string::npos) return num + ")";
+  if (type.find("Plain") != std::string::npos) return num;
+  return num + ".";
+}
+// Un espaciado (a:spcBef, a:spcAft, a:lnSpc): en puntos (o fracción de la línea si pct).
+inline bool ppt_spacing(const XN* n, double& v, bool& pct) {
+  if (!n) return false;
+  if (const XN* p = n->child("a:spcPts")) { v = std::atof(p->val("val").c_str()) / 100; pct = false; return true; }
+  if (const XN* p = n->child("a:spcPct")) { v = std::atof(p->val("val").c_str()) / 100000; pct = true; return true; }
+  return false;
+}
+inline PText ppt_text(const Pptx& d, const XN* body, const PCtx& c, double scale_default = 1) {
+  PText t;
+  if (!body) return t;
+  // el cuadro: márgenes, anclaje, ajuste y autoajuste (del más cercano al más lejano)
+  std::vector<const XN*> bps;
+  if (const XN* bp = body->child("a:bodyPr")) bps.push_back(bp);
+  for (auto* b : c.bodies) bps.push_back(b);
+  auto bpa = [&](const char* a) -> std::string {
+    for (auto* b : bps) {
+      std::string v = b->val(a);
+      if (!v.empty()) return v;
+    }
+    return "";
+  };
+  t.l = ppt_emu(bpa("lIns"), 7.2);
+  t.t = ppt_emu(bpa("tIns"), 3.6);
+  t.r = ppt_emu(bpa("rIns"), 7.2);
+  t.b = ppt_emu(bpa("bIns"), 3.6);
+  std::string an = bpa("anchor");
+  t.anchor = an == "ctr" ? 1 : an == "b" ? 2 : 0;
+  t.wrap = bpa("wrap") != "none";
+  double scale = scale_default, lred = 0;
+  for (auto* b : bps)
+    if (const XN* na = b->child("a:normAutofit")) {
+      std::string fs = na->val("fontScale"), lr = na->val("lnSpcReduction");
+      if (!fs.empty()) scale = std::atof(fs.c_str()) / 100000;
+      if (!lr.empty()) lred = std::atof(lr.c_str()) / 100000;
+      break;
+    }
+  std::vector<const XN*> lists;
+  if (const XN* ls = body->child("a:lstStyle")) lists.push_back(ls);
+  for (auto* l : c.lists) lists.push_back(l);
+  std::map<int, int> counters;
+  for (auto& p : body->kids) {
+    if (p.tag != "a:p") continue;
+    PPara pp;
+    const XN* own = p.child("a:pPr");
+    pp.lvl = std::max(0, std::min(8, std::atoi(ppt_av(own, "lvl").c_str())));
+    std::vector<const XN*> ch;   // los pPr: el propio y los de su nivel en cada lista
+    if (own) ch.push_back(own);
+    for (auto* l : lists)
+      if (const XN* lv = ppt_lvl(l, pp.lvl)) ch.push_back(lv);
+    auto pa = [&](const char* a) -> std::string {
+      for (auto* n : ch) {
+        std::string v = n->val(a);
+        if (!v.empty()) return v;
+      }
+      return "";
+    };
+    std::string al = pa("algn");
+    pp.algn = al == "ctr" ? 1 : al == "r" ? 2 : al == "just" || al == "dist" ? 3 : 0;
+    pp.marL = ppt_emu(pa("marL"), 0);
+    pp.indent = ppt_emu(pa("indent"), 0);
+    for (auto* n : ch) {
+      double v;
+      bool pct;
+      if (ppt_spacing(n->child("a:lnSpc"), v, pct)) { pp.lnSpc = pct ? v : -v; break; }
+    }
+    if (pp.lnSpc > 0) pp.lnSpc = std::max(0.5, pp.lnSpc - lred);
+    for (auto* n : ch) {
+      double v;
+      bool pct;
+      if (ppt_spacing(n->child("a:spcBef"), v, pct)) { pp.spcBef = pct ? -v : v; break; }
+    }
+    for (auto* n : ch) {
+      double v;
+      bool pct;
+      if (ppt_spacing(n->child("a:spcAft"), v, pct)) { pp.spcAft = pct ? -v : v; break; }
+    }
+    // las propiedades del texto: las del trozo y, si no, las de la cadena (defRPr)
+    std::vector<const XN*> defs;
+    for (auto* n : ch)
+      if (const XN* dr = n->child("a:defRPr")) defs.push_back(dr);
+    auto rprop = [&](const XN* rpr, PRun& r) {
+      std::vector<const XN*> all;
+      if (rpr) all.push_back(rpr);
+      for (auto* x : defs) all.push_back(x);
+      auto ra = [&](const char* a) -> std::string {
+        for (auto* n : all) {
+          std::string v = n->val(a);
+          if (!v.empty()) return v;
+        }
+        return "";
+      };
+      std::string sz = ra("sz");
+      r.sz = (sz.empty() ? 18 : std::atof(sz.c_str()) / 100) * scale;
+      r.b = ra("b") == "1" || ra("b") == "true";
+      r.i = ra("i") == "1" || ra("i") == "true";
+      std::string u = ra("u");
+      r.u = !u.empty() && u != "none";
+      // el color: el del trozo; si no, el de la forma (fontRef de su estilo); si no, el de la cadena
+      r.color = -1;
+      if (rpr)
+        if (const XN* sf = rpr->child("a:solidFill")) r.color = ppt_color(d, sf);
+      if (r.color < 0 && c.font >= 0) r.color = c.font;
+      for (auto* n : all)
+        if (r.color < 0)
+          if (const XN* sf = n->child("a:solidFill")) { r.color = ppt_color(d, sf); break; }
+      std::string face;
+      for (auto* n : all)
+        if (const XN* lt = n->child("a:latin")) { face = lt->val("typeface"); if (!face.empty()) break; }
+      if (face.empty() || face == "+mn-lt") face = d.font_minor;
+      else if (face == "+mj-lt") face = d.font_major;
+      ppt_font_metrics(face, r.family, r.wk);
+      if (r.color < 0) r.color = c.font >= 0 ? c.font : ppt_color_el(d, XN::el("a:schemeClr", " val=\"tx1\""), nullptr);
+    };
+    for (auto& k : p.kids) {
+      if (k.tag == "a:r" || k.tag == "a:fld") {
+        PRun r;
+        rprop(k.child("a:rPr"), r);
+        if (const XN* tt = k.child("a:t"))
+          for (auto& x : tt->kids) r.text += xml_text(x.text);
+        pp.runs.push_back(r);
+      } else if (k.tag == "a:br") {
+        PRun r;
+        rprop(k.child("a:rPr"), r);
+        r.text = "\n";
+        pp.runs.push_back(r);
+      }
+    }
+    PRun er;
+    rprop(p.child("a:endParaRPr"), er);
+    pp.esz = er.sz;
+    // la viñeta: la primera de la cadena que diga algo
+    bool numbered = false;
+    bool blank = pp.runs.empty() || std::all_of(pp.runs.begin(), pp.runs.end(), [](const PRun& r) { return r.text.empty(); });
+    for (auto* n : ch) {
+      if (n->child("a:buNone")) break;
+      if (const XN* bc = n->child("a:buChar")) {
+        pp.bullet = xml_text(attr(bc->at, "char"));
+        if (pp.bullet == "\xEF\x82\xA7" || pp.bullet == "\xEF\x82\xB7" || pp.bullet.empty()) pp.bullet = "\xE2\x80\xA2";   // las de Wingdings/Symbol
+        else if ((unsigned char)pp.bullet[0] == 0xEF) pp.bullet = "\xE2\x80\xA2";
+        break;
+      }
+      if (const XN* ba = n->child("a:buAutoNum")) {
+        numbered = true;
+        if (blank) break;
+        int start = std::max(1, std::atoi(ba->val("startAt").c_str()));
+        int& cnt = counters[pp.lvl];
+        cnt = cnt ? cnt + 1 : start;
+        pp.bullet = ppt_autonum(ba->val("type"), cnt);
+        break;
+      }
+    }
+    // la numeración vuelve a empezar tras un párrafo sin número (y las sublistas, tras uno de su lista)
+    if (!blank)
+      for (auto it = counters.begin(); it != counters.end();) it = it->first > pp.lvl || (!numbered && it->first == pp.lvl) ? counters.erase(it) : std::next(it);
+    for (auto* n : ch)
+      if (const XN* bc = n->child("a:buClr")) { pp.bcolor = ppt_color(d, bc); break; }
+    if (blank) pp.bullet.clear();
+    t.paras.push_back(pp);
+  }
+  return t;
+}
+
+// ---- las formas de un árbol (de la diapositiva, del diseño o del patrón)
+struct PXf {
+  double ox = 0, oy = 0, sx = 1 / 12700.0, sy = 1 / 12700.0, cox = 0, coy = 0;
+};
+struct PBuild {
+  Pptx& d;
+  std::string part;
+  const XN* layout_tree = nullptr;
+  const XN* master_tree = nullptr;
+  const XN* master = nullptr;
+  int bg = 0xFFFFFF;
+};
+inline bool ppt_xfrm(const XN* x, double& ox, double& oy, double& cx, double& cy) {
+  if (!x) return false;
+  const XN* off = x->child("a:off");
+  const XN* ext = x->child("a:ext");
+  if (!off || !ext) return false;
+  ox = std::atof(off->val("x").c_str());
+  oy = std::atof(off->val("y").c_str());
+  cx = std::atof(ext->val("cx").c_str());
+  cy = std::atof(ext->val("cy").c_str());
+  return true;
+}
+inline const XN* ppt_sppr(const XN& sp) {
+  if (const XN* s = sp.child("p:spPr")) return s;
+  return sp.child("p:grpSpPr");
+}
+inline void ppt_table(PBuild& b, const XN* tbl, PShape& s) {
+  Pptx& d = b.d;
+  s.kind = 2;
+  const XN* pr = tbl->child("a:tblPr");
+  bool first = ppt_av(pr, "firstRow") == "1", band = ppt_av(pr, "bandRow") == "1";
+  if (const XN* g = tbl->child("a:tblGrid"))
+    for (auto& c : g->kids)
+      if (c.tag == "a:gridCol") s.cols.push_back(ppt_emu(c.val("w"), 72));
+  // el estilo de tabla de PowerPoint por omisión (Estilo medio 2, énfasis 1), aproximado
+  int acc = d.theme.count("accent1") ? d.theme["accent1"] : 0x4472C4;
+  int band1 = ppt_color_el(d, xn_read("<a:srgbClr val=\"" + std::string(fmt_hex6(acc)) + "\"><a:tint val=\"40000\"/></a:srgbClr>").kids[0], nullptr);
+  int band2 = ppt_color_el(d, xn_read("<a:srgbClr val=\"" + std::string(fmt_hex6(acc)) + "\"><a:tint val=\"20000\"/></a:srgbClr>").kids[0], nullptr);
+  int r = 0;
+  PCtx ctx;
+  ctx.lists = {&d.deftext};
+  for (auto& tr : tbl->kids) {
+    if (tr.tag != "a:tr") continue;
+    s.rows.push_back(ppt_emu(tr.val("h"), 20));
+    std::vector<PCell> row;
+    for (auto& tc : tr.kids) {
+      if (tc.tag != "a:tc") continue;
+      PCell c;
+      c.span = std::max(1, std::atoi(tc.val("gridSpan").c_str()));
+      c.rspan = std::max(1, std::atoi(tc.val("rowSpan").c_str()));
+      c.hidden = tc.val("hMerge") == "1" || tc.val("vMerge") == "1";
+      const XN* tp = tc.child("a:tcPr");
+      bool head = first && r == 0;
+      PCtx cc = ctx;
+      if (head) cc.font = d.theme.count("lt1") ? d.theme["lt1"] : 0xFFFFFF;
+      c.text = ppt_text(d, tc.child("a:txBody"), cc);
+      if (head)
+        for (auto& p : c.text.paras)
+          for (auto& rr : p.runs) rr.b = true;
+      c.text.l = ppt_emu(ppt_av(tp, "marL"), 7.2);
+      c.text.r = ppt_emu(ppt_av(tp, "marR"), 7.2);
+      c.text.t = ppt_emu(ppt_av(tp, "marT"), 3.6);
+      c.text.b = ppt_emu(ppt_av(tp, "marB"), 3.6);
+      std::string an = ppt_av(tp, "anchor");
+      c.text.anchor = an == "ctr" ? 1 : an == "b" ? 2 : 0;
+      double a = 1;
+      int col = -1;
+      int f = ppt_fill(d, tp, col, a);
+      c.fill = f == 1 ? col : f == 0 ? -1 : head ? acc : band ? (((r - (first ? 1 : 0)) % 2 == 0) ? band1 : band2) : -1;
+      if (f == -1 && !head && !band) c.fill = -1;
+      c.line = f == -1 ? 0xFFFFFF : -1;
+      if (tp)
+        for (const char* ln : {"a:lnB", "a:lnT", "a:lnL", "a:lnR"})
+          if (const XN* l = tp->child(ln)) {
+            int lc = ppt_color(d, l->child("a:solidFill"));
+            if (lc >= 0) { c.line = lc; break; }
+          }
+      row.push_back(c);
+    }
+    s.cells.push_back(row);
+    r++;
+  }
+}
+inline void ppt_tree(PBuild& b, const XN& tree, const PXf& xf, const std::vector<int>& path, std::vector<PShape>& out, bool own, bool skip_ph);
+inline void ppt_shape(PBuild& b, const XN& sp, const PXf& xf, const std::vector<int>& path, std::vector<PShape>& out, bool own, bool skip_ph) {
+  Pptx& d = b.d;
+  PPh ph = ppt_ph(sp);
+  if (skip_ph && ph.is) return;   // los marcadores del patrón y del diseño no se ven
+  if (sp.tag == "p:grpSp") {
+    const XN* gx = xn_get(&sp, {"p:grpSpPr", "a:xfrm"});
+    PXf nx = xf;
+    double ox, oy, cx, cy;
+    if (ppt_xfrm(gx, ox, oy, cx, cy)) {
+      const XN* co = gx->child("a:chOff");
+      const XN* ce = gx->child("a:chExt");
+      double chx = co ? std::atof(co->val("x").c_str()) : ox, chy = co ? std::atof(co->val("y").c_str()) : oy;
+      double chcx = ce ? std::atof(ce->val("cx").c_str()) : cx, chcy = ce ? std::atof(ce->val("cy").c_str()) : cy;
+      nx.ox = xf.ox + (ox - xf.cox) * xf.sx;
+      nx.oy = xf.oy + (oy - xf.coy) * xf.sy;
+      nx.sx = xf.sx * (chcx > 0 ? cx / chcx : 1);
+      nx.sy = xf.sy * (chcy > 0 ? cy / chcy : 1);
+      nx.cox = chx;
+      nx.coy = chy;
+    }
+    ppt_tree(b, sp, nx, path, out, own, skip_ph);
+    return;
+  }
+  // el marcador en el diseño y en el patrón (su sitio, su cuadro y su estilo)
+  const XN* lay = ph.is ? ppt_match_ph(b.layout_tree, ph, false) : nullptr;
+  const XN* mas = ph.is ? ppt_match_ph(b.master_tree, ph, true) : nullptr;
+  if (lay && !mas) mas = ppt_match_ph(b.master_tree, ppt_ph(*lay), true);
+  PShape s;
+  s.own = own;
+  s.path = path;
+  const XN* pr = ppt_sppr(sp);
+  const XN* x = sp.tag == "p:graphicFrame" ? sp.child("p:xfrm") : xn_get(pr, {"a:xfrm"});
+  double ox = 0, oy = 0, cx = 0, cy = 0;
+  bool have = ppt_xfrm(x, ox, oy, cx, cy);
+  if (!have)
+    for (const XN* src : {lay, mas})
+      if (src && ppt_xfrm(xn_get(ppt_sppr(*src), {"a:xfrm"}), ox, oy, cx, cy)) {
+        // el sitio del marcador está en la diapositiva entera
+        s.x = ox / 12700; s.y = oy / 12700; s.w = cx / 12700; s.h = cy / 12700;
+        have = true;
+        x = xn_get(ppt_sppr(*src), {"a:xfrm"});
+        break;
+      }
+  if (!have) return;
+  if (s.w == 0 && s.h == 0) {
+    s.x = xf.ox + (ox - xf.cox) * xf.sx;
+    s.y = xf.oy + (oy - xf.coy) * xf.sy;
+    s.w = cx * xf.sx;
+    s.h = cy * xf.sy;
+  }
+  s.rot = std::atof(ppt_av(x, "rot").c_str()) / 60000;
+  s.flipH = ppt_av(x, "flipH") == "1";
+  s.flipV = ppt_av(x, "flipV") == "1";
+  if (const XN* g = xn_get(pr, {"a:prstGeom"})) s.geom = g->val("prst");
+  else if (xn_get(pr, {"a:custGeom"})) s.geom = "rect";
+  // relleno y línea: los suyos, los del marcador o los de su estilo (p:style)
+  const XN* style = sp.child("p:style");
+  std::string blip;
+  int f = ppt_fill(d, pr, s.fill, s.alpha, &blip);
+  for (const XN* src : {lay, mas})
+    if (f < 0 && src) f = ppt_fill(d, ppt_sppr(*src), s.fill, s.alpha, &blip);
+  if (f < 0 && style)
+    if (const XN* fr = style->child("a:fillRef"))
+      if (std::atoi(fr->val("idx").c_str()) > 0) { s.fill = ppt_color(d, fr); f = s.fill >= 0 ? 1 : 0; }
+  if (f <= 0) s.fill = -1;
+  const XN* ln = xn_get(pr, {"a:ln"});
+  for (const XN* src : {lay, mas})
+    if (!ln && src) ln = xn_get(ppt_sppr(*src), {"a:ln"});
+  int lc = -1;
+  bool no_line = false;
+  if (ln) {
+    if (ln->child("a:noFill")) no_line = true;
+    else lc = ppt_color(d, ln->child("a:solidFill"));
+    std::string w = ln->val("w");
+    if (!w.empty()) s.line_w = std::atof(w.c_str()) / 12700;
+  }
+  if (!no_line && lc < 0 && style)
+    if (const XN* lr = style->child("a:lnRef"))
+      if (std::atoi(lr->val("idx").c_str()) > 0) lc = ppt_color(d, lr);
+  s.line = no_line ? -1 : lc;
+  if (sp.tag == "p:cxnSp" || s.geom == "line" || s.geom.find("Connector") != std::string::npos) s.kind = 3;
+  // la imagen
+  if (sp.tag == "p:pic" || !blip.empty()) {
+    const XN* bf = sp.tag == "p:pic" ? sp.child("p:blipFill") : xn_get(pr, {"a:blipFill"});
+    const XN* bl = bf ? bf->child("a:blip") : nullptr;
+    std::string rid = bl ? attr(bl->at, "r:embed") : blip;
+    auto rels = ppt_rels(d, b.part);
+    auto it = rels.find(rid);
+    if (it != rels.end()) {
+      s.kind = 1;
+      s.pic = it->second.first;
+      if (const XN* sr = bf ? bf->child("a:srcRect") : nullptr) {
+        s.crop[0] = std::atof(sr->val("l").c_str()) / 100000;
+        s.crop[1] = std::atof(sr->val("t").c_str()) / 100000;
+        s.crop[2] = std::atof(sr->val("r").c_str()) / 100000;
+        s.crop[3] = std::atof(sr->val("b").c_str()) / 100000;
+      }
+    }
+  }
+  // tablas y lo demás de un graphicFrame
+  if (sp.tag == "p:graphicFrame") {
+    const XN* gd = xn_get(&sp, {"a:graphic", "a:graphicData"});
+    std::string uri = ppt_av(gd, "uri");
+    if (const XN* tbl = gd ? gd->child("a:tbl") : nullptr) ppt_table(b, tbl, s);
+    else {
+      s.kind = 4;
+      s.label = uri.find("chart") != std::string::npos ? tx::PPT_CHART : uri.find("diagram") != std::string::npos ? tx::PPT_SMARTART : tx::PPT_OBJECT;
+    }
+  }
+  // el texto, con la cadena de estilos
+  const XN* body = sp.child("p:txBody");
+  if (body) {
+    PCtx c;
+    if (style)
+      if (const XN* fr = style->child("a:fontRef")) c.font = ppt_color(d, fr);
+    for (const XN* src : {lay, mas})
+      if (src)
+        if (const XN* tb = src->child("p:txBody")) {
+          if (const XN* ls = tb->child("a:lstStyle")) c.lists.push_back(ls);
+          if (const XN* bp = tb->child("a:bodyPr")) c.bodies.push_back(bp);
+        }
+    const XN* tst = b.master ? b.master->child("p:txStyles") : nullptr;
+    std::string grp = ph.group();
+    if (tst) {
+      if (ph.is && grp == "title") c.lists.push_back(tst->child("p:titleStyle"));
+      else if (ph.is && grp == "body") c.lists.push_back(tst->child("p:bodyStyle"));
+      else c.lists.push_back(tst->child("p:otherStyle"));
+    }
+    c.lists.push_back(&d.deftext);
+    c.lists.erase(std::remove(c.lists.begin(), c.lists.end(), nullptr), c.lists.end());
+    s.text = ppt_text(d, body, c);
+    s.has_text = true;
+    // los campos de fecha y de número de diapositiva salen vacíos en el patrón: sin texto, no se ven
+    if (!own && s.text.empty() && s.fill < 0 && s.line < 0) return;
+  }
+  if (s.kind == 0 && !s.has_text && s.fill < 0 && s.line < 0) return;
+  out.push_back(s);
+}
+inline void ppt_tree(PBuild& b, const XN& tree, const PXf& xf, const std::vector<int>& path, std::vector<PShape>& out, bool own, bool skip_ph) {
+  for (size_t k = 0; k < tree.kids.size(); k++) {
+    const XN& n = tree.kids[k];
+    std::vector<int> p = path;
+    p.push_back((int)k);
+    if (n.tag == "p:sp" || n.tag == "p:pic" || n.tag == "p:graphicFrame" || n.tag == "p:grpSp" || n.tag == "p:cxnSp") ppt_shape(b, n, xf, p, out, own, skip_ph);
+    else if (n.tag == "mc:AlternateContent") {
+      // lo que entienden todos: el «Fallback» (o, si no hay, la primera opción)
+      for (size_t j = 0; j < n.kids.size(); j++)
+        if (n.kids[j].tag == "mc:Fallback") {
+          std::vector<int> q = p;
+          q.push_back((int)j);
+          ppt_tree(b, n.kids[j], xf, q, out, own, skip_ph);
+          goto done;
+        }
+      for (size_t j = 0; j < n.kids.size(); j++)
+        if (n.kids[j].tag == "mc:Choice") {
+          std::vector<int> q = p;
+          q.push_back((int)j);
+          ppt_tree(b, n.kids[j], xf, q, out, own, skip_ph);
+          break;
+        }
+    done:;
+    }
+  }
+}
+// El fondo de una diapositiva, de su diseño o de su patrón: true si lo dice.
+inline bool ppt_bg(Pptx& d, const XN* root, const std::string& part, int& col, std::string& pic) {
+  const XN* bg = xn_get(root, {"p:cSld", "p:bg"});
+  if (!bg) return false;
+  if (const XN* bp = bg->child("p:bgPr")) {
+    double a = 1;
+    std::string blip;
+    int f = ppt_fill(d, bp, col, a, &blip);
+    if (!blip.empty()) {
+      auto rels = ppt_rels(d, part);
+      auto it = rels.find(blip);
+      if (it != rels.end()) pic = it->second.first;
+    }
+    if (f == 0) col = 0xFFFFFF;
+    return f >= 0;
+  }
+  if (const XN* br = bg->child("p:bgRef")) {
+    int c = ppt_color(d, br);
+    if (c >= 0) col = c;
+    return c >= 0;
+  }
+  return false;
+}
+// Las formas de una diapositiva: las del patrón y del diseño (si se enseñan) debajo, y las suyas.
+inline void ppt_build(Pptx& d, PSlide& s) {
+  s.shapes.clear();
+  const XN* root = xn_root(&s.dom);
+  const XN* lay = xn_root(ppt_part_xml(d, s.layout));
+  const XN* mas = xn_root(ppt_part_xml(d, s.master));
+  PBuild b{d, s.part, ppt_tree_of(lay), ppt_tree_of(mas), mas};
+  s.bg = 0xFFFFFF;
+  s.bg_pic.clear();
+  if (!ppt_bg(d, root, s.part, s.bg, s.bg_pic))
+    if (!ppt_bg(d, lay, s.layout, s.bg, s.bg_pic)) ppt_bg(d, mas, s.master, s.bg, s.bg_pic);
+  s.hidden = root && attr(root->at, "show") == "0";
+  PXf xf;
+  bool show_master = !(lay && attr(lay->at, "showMasterSp") == "0") && !(root && attr(root->at, "showMasterSp") == "0");
+  if (mas && show_master)
+    if (const XN* t = ppt_tree_of(mas)) {
+      PBuild bm{d, s.master, nullptr, nullptr, mas};
+      ppt_tree(bm, *t, xf, {}, s.shapes, false, true);
+    }
+  if (lay && !(root && attr(root->at, "showMasterSp") == "0"))
+    if (const XN* t = ppt_tree_of(lay)) {
+      PBuild bl{d, s.layout, nullptr, ppt_tree_of(mas), mas};
+      ppt_tree(bl, *t, xf, {}, s.shapes, false, true);
+    }
+  if (!root) return;
+  // la ruta de las formas de la diapositiva: documento → p:sld → p:cSld → p:spTree
+  std::vector<int> path;
+  for (size_t k = 0; k < s.dom.kids.size(); k++)
+    if (&s.dom.kids[k] == root) path.push_back((int)k);
+  const XN* csld = nullptr;
+  for (size_t k = 0; k < root->kids.size(); k++)
+    if (root->kids[k].tag == "p:cSld") { csld = &root->kids[k]; path.push_back((int)k); break; }
+  if (!csld) return;
+  for (size_t k = 0; k < csld->kids.size(); k++)
+    if (csld->kids[k].tag == "p:spTree") {
+      path.push_back((int)k);
+      ppt_tree(b, csld->kids[k], xf, path, s.shapes, true, false);
+      break;
+    }
+}
+inline std::string ppt_body_text(const PText& t) {
+  std::string o;
+  for (size_t i = 0; i < t.paras.size(); i++) {
+    if (i) o += "\n";
+    for (auto& r : t.paras[i].runs) o += r.text;
+  }
+  return o;
+}
+// El texto de una diapositiva (para buscar, copiar o dárselo a la IA): forma a forma, las tablas con tabulador.
+inline std::string ppt_slide_text(const PSlide& s, bool own_only = true) {
+  std::string o;
+  for (auto& sh : s.shapes) {
+    if (own_only && !sh.own) continue;
+    std::string t;
+    if (sh.kind == 2)
+      for (auto& row : sh.cells) {
+        std::string line;
+        for (auto& c : row)
+          if (!c.hidden) line += (line.empty() ? "" : "\t") + ppt_body_text(c.text);
+        t += line + "\n";
+      }
+    else if (sh.has_text) t = ppt_body_text(sh.text);
+    while (!t.empty() && t.back() == '\n') t.pop_back();
+    if (!t.empty()) o += t + "\n";
+  }
+  return o;
+}
+
+inline bool read_pptx(const std::string& raw, Pptx& d, std::string& err) {
+  d = Pptx();
+  if (!unzip(raw, d.parts) || !d.parts.count("ppt/presentation.xml")) { err = tx::ERR_PPTX; return false; }
+  const XN* pres = xn_root(ppt_part_xml(d, "ppt/presentation.xml"));
+  if (!pres) { err = tx::ERR_PPTX; return false; }
+  if (const XN* sz = pres->child("p:sldSz")) {
+    d.cx = ppt_emu(sz->val("cx"), 720);
+    d.cy = ppt_emu(sz->val("cy"), 540);
+  }
+  if (const XN* dt = pres->child("p:defaultTextStyle")) d.deftext = *dt;
+  std::string ct = d.parts["[Content_Types].xml"];
+  d.kind = ct.find("slideshow.main+xml") != std::string::npos ? 1 : 0;
+  auto rels = ppt_rels(d, "ppt/presentation.xml");
+  std::string first_master;
+  if (const XN* ml = pres->child("p:sldMasterIdLst"))
+    for (auto& m : ml->kids)
+      if (m.tag == "p:sldMasterId" && first_master.empty()) first_master = rels[attr(m.at, "r:id")].first;
+  if (!first_master.empty()) ppt_theme(d, first_master);
+  if (const XN* sl = pres->child("p:sldIdLst"))
+    for (auto& k : sl->kids) {
+      if (k.tag != "p:sldId") continue;
+      auto it = rels.find(attr(k.at, "r:id"));
+      if (it == rels.end() || !d.parts.count(it->second.first)) continue;
+      PSlide s;
+      s.part = it->second.first;
+      s.dom = xn_read(d.parts[s.part]);
+      s.layout = ppt_rel_of_type(d, s.part, "slideLayout");
+      s.master = ppt_rel_of_type(d, s.layout, "slideMaster");
+      if (s.master.empty()) s.master = first_master;
+      // las notas del orador
+      std::string np = ppt_rel_of_type(d, s.part, "notesSlide");
+      if (const XN* nr = xn_root(ppt_part_xml(d, np)))
+        if (const XN* t = ppt_tree_of(nr))
+          for (auto& sp : t->kids)
+            if (sp.tag == "p:sp" && ppt_ph(sp).type == "body") s.notes = ppt_body_text(ppt_text(d, sp.child("p:txBody"), PCtx()));
+      d.slides.push_back(std::move(s));
+    }
+  for (auto& s : d.slides) {
+    if (s.master != first_master) ppt_theme(d, s.master);
+    ppt_build(d, s);
+  }
+  if (!first_master.empty()) ppt_theme(d, first_master);
+  return true;
+}
+
+// ---- cambiar el texto de una forma (o de una celda): cada línea, un párrafo con el formato
+// del que estaba en su sitio (o del último); lo demás de la forma no se toca.
+inline XN* ppt_txbody(PSlide& s, const PShape& sh, int r, int c) {
+  XN* n = xn_at(s.dom, sh.path);
+  if (!n) return nullptr;
+  if (sh.kind != 2) return n->child("p:txBody");
+  XN* tbl = n->child("a:graphic");
+  tbl = tbl ? tbl->child("a:graphicData") : nullptr;
+  tbl = tbl ? tbl->child("a:tbl") : nullptr;
+  if (!tbl) return nullptr;
+  int ri = 0;
+  for (auto& tr : tbl->kids) {
+    if (tr.tag != "a:tr") continue;
+    if (ri++ != r) continue;
+    int ci = 0;
+    for (auto& tc : tr.kids) {
+      if (tc.tag != "a:tc") continue;
+      if (ci++ == c) {
+        XN* tb = tc.child("a:txBody");
+        if (!tb) {
+          XN nb = xn_read("<a:txBody><a:bodyPr/><a:lstStyle/><a:p/></a:txBody>").kids[0];
+          tc.kids.insert(tc.kids.begin(), nb);
+          tc.self = false;
+          tb = &tc.kids[0];
+        }
+        return tb;
+      }
+    }
+  }
+  return nullptr;
+}
+inline bool ppt_set_text(Pptx& d, int si, int shi, int r, int c, const std::string& text) {
+  if (d.kind == 2 || si < 0 || (size_t)si >= d.slides.size()) return false;
+  PSlide& s = d.slides[(size_t)si];
+  if (shi < 0 || (size_t)shi >= s.shapes.size() || !s.shapes[(size_t)shi].own) return false;
+  XN* body = ppt_txbody(s, s.shapes[(size_t)shi], r, c);
+  if (!body) return false;
+  std::vector<XN> olds;
+  std::vector<XN> keep;
+  for (auto& k : body->kids) {
+    if (k.tag == "a:p") olds.push_back(k);
+    else if (k.tag == "a:bodyPr" || k.tag == "a:lstStyle") keep.push_back(k);
+  }
+  if (olds.empty()) olds.push_back(XN::el("a:p"));
+  std::vector<std::string> lines;
+  size_t i = 0;
+  while (true) {
+    size_t e = text.find('\n', i);
+    lines.push_back(text.substr(i, e == std::string::npos ? std::string::npos : e - i));
+    if (e == std::string::npos) break;
+    i = e + 1;
+  }
+  body->kids = keep;
+  body->self = false;
+  for (size_t k = 0; k < lines.size(); k++) {
+    const XN& tp = olds[std::min(k, olds.size() - 1)];
+    XN p = XN::el("a:p", tp.at);
+    p.self = false;
+    if (const XN* pp = tp.child("a:pPr")) p.kids.push_back(*pp);
+    const XN* rpr = nullptr;
+    for (auto& x : tp.kids)
+      if (x.tag == "a:r" || x.tag == "a:fld") { rpr = x.child("a:rPr"); break; }
+    const XN* end = tp.child("a:endParaRPr");
+    if (!lines[k].empty()) {
+      XN run = XN::el("a:r");
+      run.self = false;
+      if (rpr) run.kids.push_back(*rpr);
+      else if (end) {
+        XN rp = *end;
+        rp.tag = "a:rPr";
+        run.kids.push_back(rp);
+      }
+      XN t = XN::el("a:t");
+      t.self = false;
+      XN txt;
+      txt.text = xml_esc(lines[k]);
+      t.kids.push_back(txt);
+      run.kids.push_back(t);
+      p.kids.push_back(run);
+    }
+    if (end) p.kids.push_back(*end);
+    else if (rpr) {
+      XN e = *rpr;
+      e.tag = "a:endParaRPr";
+      p.kids.push_back(e);
+    }
+    if (p.kids.empty()) p.self = true;
+    body->kids.push_back(p);
+  }
+  s.dirty = true;
+  ppt_theme(d, s.master);
+  ppt_build(d, s);
+  d.version++;
+  return true;
+}
+inline std::string write_pptx(Pptx& d) {
+  for (auto& s : d.slides)
+    if (s.dirty) {
+      std::string xml = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n";
+      for (auto& k : s.dom.kids)
+        if (!k.tag.empty()) xn_write(k, xml);
+      d.parts[s.part] = xml;
+    }
+  std::vector<std::pair<std::string, std::string>> files;
+  auto ct = d.parts.find("[Content_Types].xml");
+  if (ct != d.parts.end()) {
+    // presentación (.pptx) o pase de diapositivas (.ppsx): lo dice el tipo de la parte principal
+    std::string& c = ct->second;
+    const std::string pres = "presentationml.presentation.main+xml", show = "presentationml.slideshow.main+xml";
+    const std::string& from = d.kind == 1 ? pres : show;
+    const std::string& to = d.kind == 1 ? show : pres;
+    size_t at = c.find(from);
+    if (at != std::string::npos) c.replace(at, from.size(), to);
+    files.push_back(*ct);
+  }
+  for (auto& kv : d.parts)
+    if (kv.first != "[Content_Types].xml") files.push_back(kv);
+  return zip(files);
+}
+
+// ---- el .ppt de PowerPoint 97-2003 (solo lectura): sus registros dentro del archivo compuesto.
+// Las diapositivas se encuentran por el directorio de objetos persistentes (de la última edición
+// a la primera); de cada forma se toma su sitio (ClientAnchor), su relleno y su texto.
+struct PRec {
+  int ver = 0, inst = 0, type = 0;
+  size_t at = 0, len = 0;   // el contenido, sin la cabecera
+};
+inline bool ppt_rec(const std::string& s, size_t at, PRec& r) {
+  if (at + 8 > s.size()) return false;
+  uint32_t vi = le(s, at, 2);
+  r.ver = (int)(vi & 15);
+  r.inst = (int)(vi >> 4);
+  r.type = (int)le(s, at + 2, 2);
+  r.len = le(s, at + 4, 4);
+  r.at = at + 8;
+  return r.at + r.len <= s.size();
+}
+// Los hijos de un contenedor (o de un trozo de él)
+inline std::vector<PRec> ppt_kids(const std::string& s, size_t from, size_t to) {
+  std::vector<PRec> o;
+  size_t at = from;
+  PRec r;
+  while (at + 8 <= to && ppt_rec(s, at, r) && r.at + r.len <= to) {
+    o.push_back(r);
+    at = r.at + r.len;
+  }
+  return o;
+}
+inline std::string ppt_utf16(const std::string& s, size_t at, size_t len) {
+  std::string o;
+  for (size_t i = 0; i + 1 < len; i += 2) {
+    uint32_t c = le(s, at + i, 2);
+    if (c >= 0xD800 && c < 0xDC00 && i + 3 < len) {
+      uint32_t c2 = le(s, at + i + 2, 2);
+      c = 0x10000 + ((c - 0xD800) << 10) + (c2 - 0xDC00);
+      i += 2;
+    }
+    if (c < 0x80) o += (char)c;
+    else if (c < 0x800) { o += (char)(0xC0 | (c >> 6)); o += (char)(0x80 | (c & 63)); }
+    else if (c < 0x10000) { o += (char)(0xE0 | (c >> 12)); o += (char)(0x80 | ((c >> 6) & 63)); o += (char)(0x80 | (c & 63)); }
+    else { o += (char)(0xF0 | (c >> 18)); o += (char)(0x80 | ((c >> 12) & 63)); o += (char)(0x80 | ((c >> 6) & 63)); o += (char)(0x80 | (c & 63)); }
+  }
+  return o;
+}
+inline std::string ppt_latin1(const std::string& s, size_t at, size_t len) {
+  std::string o;
+  for (size_t i = 0; i < len; i++) {
+    unsigned char c = (unsigned char)s[at + i];
+    if (c < 0x80) o += (char)c;
+    else { o += (char)(0xC0 | (c >> 6)); o += (char)(0x80 | (c & 63)); }
+  }
+  return o;
+}
+// Un texto del .ppt a párrafos (\r separa párrafos y \v es un salto de línea).
+inline PText ppt_bin_text(const std::string& txt, int type) {
+  PText t;
+  t.fit = true;
+  bool title = type == 0 || type == 6;
+  double sz = type == 6 ? 44 : title ? 40 : type == 4 ? 18 : 28;
+  size_t i = 0;
+  while (i <= txt.size()) {
+    size_t e = txt.find('\r', i);
+    if (e == std::string::npos) e = txt.size();
+    PPara p;
+    PRun r;
+    r.text = txt.substr(i, e - i);
+    for (auto& ch : r.text)
+      if (ch == '\x0B') ch = '\n';
+    r.sz = sz;
+    r.b = title;
+    p.esz = sz;
+    p.algn = type == 5 || type == 6 ? 1 : 0;
+    if ((type == 1 || type == 7 || type == 8) && !r.text.empty()) {
+      p.bullet = "\xE2\x80\xA2";
+      p.marL = 27;
+      p.indent = -27;
+    }
+    p.runs.push_back(r);
+    p.spcBef = title ? 0 : 6;
+    t.paras.push_back(p);
+    i = e + 1;
+    if (e == txt.size()) break;
+  }
+  t.anchor = title ? 1 : 0;
+  return t;
+}
+// El formato del texto de un .ppt (StyleTextPropAtom): por párrafos (viñeta, alineación, nivel)
+// y por trozos (negrita, cursiva, subrayado, tamaño y color), contados en caracteres UTF-16.
+struct PBinPF {
+  bool bullet = false, has_bullet = false;
+  std::string bchar;
+  int algn = -1, lvl = 0;
+};
+struct PBinCF {
+  int b = -1, i = -1, u = -1;
+  double sz = 0;
+  int color = -1;
+};
+inline void ppt_bin_style(const std::string& s, const PRec& st, size_t n16, const std::vector<int>& scheme, std::vector<std::pair<size_t, PBinPF>>& pf,
+                          std::vector<std::pair<size_t, PBinCF>>& cf) {
+  size_t at = st.at, end = st.at + st.len;
+  auto u16 = [&](size_t& p) -> uint32_t { uint32_t v = p + 2 <= end ? le(s, p, 2) : 0; p += 2; return v; };
+  auto u32 = [&](size_t& p) -> uint32_t { uint32_t v = p + 4 <= end ? le(s, p, 4) : 0; p += 4; return v; };
+  auto color = [&](uint32_t v) {
+    int idx = (int)(v >> 24);
+    if (idx == 0xFE) return (int)(((v & 255) << 16) | (v & 0xFF00) | ((v >> 16) & 255));
+    return idx >= 0 && idx < (int)scheme.size() ? scheme[(size_t)idx] : -1;
+  };
+  size_t got = 0;
+  while (got < n16 + 1 && at + 10 <= end) {
+    uint32_t count = u32(at);
+    PBinPF p;
+    p.lvl = (int)u16(at);
+    uint32_t m = u32(at);
+    if (m & 0x0F) {
+      uint32_t f = u16(at);
+      p.has_bullet = (m & 1) != 0;
+      p.bullet = (f & 1) != 0;
+    }
+    if (m & 0x80) {
+      uint32_t c = u16(at);
+      p.bchar = c >= 0xF000 || c < 0x20 ? "\xE2\x80\xA2" : ppt_utf16(std::string{(char)(c & 255), (char)(c >> 8)}, 0, 2);
+    }
+    if (m & 0x10) u16(at);
+    if (m & 0x40) u16(at);
+    if (m & 0x20) u32(at);
+    if (m & 0x800) p.algn = (int)u16(at);
+    if (m & 0x1000) u16(at);
+    if (m & 0x2000) u16(at);
+    if (m & 0x4000) u16(at);
+    if (m & 0x100) u16(at);
+    if (m & 0x400) u16(at);
+    if (m & 0x8000) u16(at);
+    if (m & 0x100000) { uint32_t n = u16(at); at += 4 * n; }
+    if (m & 0x10000) u16(at);
+    if (m & 0xE0000) u16(at);
+    if (m & 0x200000) u16(at);
+    pf.push_back({count, p});
+    got += count;
+    if (!count) break;
+  }
+  got = 0;
+  while (got < n16 + 1 && at + 8 <= end) {
+    uint32_t count = u32(at);
+    uint32_t m = u32(at);
+    PBinCF c;
+    if (m & 0x3EB7) {
+      uint32_t f = u16(at);
+      if (m & 1) c.b = (f & 1) ? 1 : 0;
+      if (m & 2) c.i = (f & 2) ? 1 : 0;
+      if (m & 4) c.u = (f & 4) ? 1 : 0;
+    }
+    if (m & 0x10000) u16(at);
+    if (m & 0x200000) u16(at);
+    if (m & 0x400000) u16(at);
+    if (m & 0x800000) u16(at);
+    if (m & 0x20000) c.sz = u16(at);
+    if (m & 0x40000) c.color = color(u32(at));
+    if (m & 0x80000) u16(at);
+    if (m & 0x100000) u32(at);
+    if (m & 0x1000000) u16(at);
+    if (m & 0x2000000) u16(at);
+    if (m & 0x4000000) u32(at);
+    cf.push_back({count, c});
+    got += count;
+    if (!count) break;
+  }
+}
+// Un texto del .ppt con su formato: se rehace párrafo a párrafo y trozo a trozo.
+inline PText ppt_bin_rich(const std::string& u16, int type, const std::vector<std::pair<size_t, PBinPF>>& pf, const std::vector<std::pair<size_t, PBinCF>>& cf) {
+  PText t = ppt_bin_text("", type);
+  t.paras.clear();
+  bool title = type == 0 || type == 6;
+  double sz0 = type == 6 ? 44 : title ? 40 : type == 4 ? 18 : 28;
+  size_t n = u16.size() / 2, pi = 0, pleft = pf.empty() ? n + 1 : pf[0].first, ci = 0, cleft = cf.empty() ? n + 1 : cf[0].first;
+  PPara cur;
+  bool open = false;
+  auto start_para = [&]() {
+    cur = PPara();
+    const PBinPF* p = pi < pf.size() ? &pf[pi].second : nullptr;
+    cur.lvl = p ? std::min(8, p->lvl) : 0;
+    cur.algn = p && p->algn >= 0 ? std::min(3, p->algn) : (type == 5 || type == 6 ? 1 : 0);
+    bool bul = p && p->has_bullet ? p->bullet : (type == 1 || type == 7 || type == 8);
+    if (bul) {
+      cur.bullet = p && !p->bchar.empty() ? p->bchar : "\xE2\x80\xA2";
+      cur.marL = 27 * (cur.lvl + 1);
+      cur.indent = -27;
+    } else cur.marL = 27 * cur.lvl;
+    cur.spcBef = title ? 0 : 6;
+    cur.esz = sz0;
+    open = true;
+  };
+  start_para();
+  for (size_t i = 0; i < n; i++) {
+    uint32_t c = le(u16, i * 2, 2);
+    if (c == 13) {
+      if (cur.runs.empty()) cur.bullet.clear();
+      t.paras.push_back(cur);
+      open = false;
+    } else {
+      const PBinCF* f = ci < cf.size() ? &cf[ci].second : nullptr;
+      PRun r;
+      r.sz = f && f->sz > 0 ? f->sz : sz0;
+      r.b = f && f->b >= 0 ? f->b == 1 : title;
+      r.i = f && f->i == 1;
+      r.u = f && f->u == 1;
+      r.color = f && f->color >= 0 ? f->color : 0;
+      std::string ch = c == 11 ? "\n" : ppt_utf16(u16, i * 2, (c >= 0xD800 && c < 0xDC00 && i + 1 < n) ? 4 : 2);
+      if (c >= 0xD800 && c < 0xDC00 && i + 1 < n) { i++; if (cleft) cleft--; if (pleft) pleft--; }
+      if (!cur.runs.empty() && cur.runs.back().sz == r.sz && cur.runs.back().b == r.b && cur.runs.back().i == r.i && cur.runs.back().u == r.u && cur.runs.back().color == r.color)
+        cur.runs.back().text += ch;
+      else {
+        r.text = ch;
+        cur.runs.push_back(r);
+      }
+      cur.esz = r.sz;
+    }
+    if (cleft && --cleft == 0 && ci + 1 < cf.size()) cleft = cf[++ci].first;
+    if (pleft && --pleft == 0 && pi + 1 < pf.size()) pleft = pf[++pi].first;
+    if (c == 13) start_para();
+  }
+  if (open) {
+    if (cur.runs.empty()) cur.bullet.clear();
+    t.paras.push_back(cur);
+  }
+  return t;
+}
+inline bool read_ppt(const std::string& raw, Pptx& d, std::string& err) {
+  d = Pptx();
+  d.kind = 2;
+  std::string s, cu;
+  if (!cfb_stream(raw, "PowerPoint Document", s)) { err = tx::ERR_PPT; return false; }
+  // la última edición: por «Current User» o, si no está, la última UserEditAtom del archivo
+  size_t edit = std::string::npos;
+  if (cfb_stream(raw, "Current User", cu) && cu.size() >= 20) edit = le(cu, 16, 4);
+  PRec r;
+  if (edit == std::string::npos || !ppt_rec(s, edit, r) || r.type != 0x0FF5) {
+    edit = std::string::npos;
+    for (size_t at = 0; at + 8 < s.size();) {
+      if (!ppt_rec(s, at, r)) break;
+      if (r.type == 0x0FF5) edit = at;
+      at = r.at + (r.ver == 15 ? 0 : r.len);
+      if (r.ver == 15) continue;
+    }
+  }
+  std::map<uint32_t, uint32_t> persist;
+  uint32_t doc_ref = 0;
+  for (int guard = 0; edit != std::string::npos && guard < 200; guard++) {
+    if (!ppt_rec(s, edit, r) || r.type != 0x0FF5 || r.len < 20) break;
+    uint32_t last = le(s, r.at + 8, 4), pdir = le(s, r.at + 12, 4);
+    if (!doc_ref) doc_ref = le(s, r.at + 16, 4);
+    PRec pd;
+    if (ppt_rec(s, pdir, pd) && pd.type == 0x1772)
+      for (size_t at = pd.at; at + 4 <= pd.at + pd.len;) {
+        uint32_t h = le(s, at, 4), id = h & 0xFFFFF, n = h >> 20;
+        at += 4;
+        for (uint32_t k = 0; k < n && at + 4 <= pd.at + pd.len; k++, at += 4)
+          if (!persist.count(id + k)) persist[id + k] = le(s, at, 4);
+      }
+    if (!last || last == edit) break;
+    edit = last;
+  }
+  PRec doc;
+  if (!persist.count(doc_ref) || !ppt_rec(s, persist[doc_ref], doc) || doc.type != 0x03E8) { err = tx::ERR_PPT; return false; }
+  // el tamaño (en unidades de 1/576 de pulgada) y la lista de diapositivas con sus textos
+  struct SText {
+    int type;
+    std::string text, raw16;
+    PRec style;
+    bool has_style;
+  };
+  std::vector<std::pair<uint32_t, std::vector<SText>>> list;
+  for (auto& k : ppt_kids(s, doc.at, doc.at + doc.len)) {
+    if (k.type == 0x03E9 && k.len >= 8) {
+      d.cx = (double)(int32_t)le(s, k.at, 4) / 8;
+      d.cy = (double)(int32_t)le(s, k.at + 4, 4) / 8;
+    }
+    if (k.type == 0x0FF0 && k.inst == 0) {
+      int tt = 4;
+      for (auto& x : ppt_kids(s, k.at, k.at + k.len)) {
+        if (x.type == 0x03F3 && x.len >= 4) list.push_back({le(s, x.at, 4), {}});
+        else if (x.type == 0x0F9F && x.len >= 4) tt = (int)le(s, x.at, 4);
+        else if (!list.empty() && (x.type == 0x0FA0 || x.type == 0x0FA8)) {
+          std::string r16;
+          if (x.type == 0x0FA0) r16 = s.substr(x.at, x.len);
+          else
+            for (size_t q = 0; q < x.len; q++) { r16 += s[x.at + q]; r16 += '\0'; }
+          list.back().second.push_back({tt, x.type == 0x0FA0 ? ppt_utf16(s, x.at, x.len) : ppt_latin1(s, x.at, x.len), r16, PRec(), false});
+        } else if (!list.empty() && x.type == 0x0FA1 && !list.back().second.empty()) {
+          list.back().second.back().style = x;
+          list.back().second.back().has_style = true;
+        }
+      }
+    }
+  }
+  if (d.cx < 72 || d.cy < 72) { d.cx = 720; d.cy = 540; }
+  // cada diapositiva: sus formas (dibujo de Office: contenedores de formas con su anclaje)
+  for (auto& sl : list) {
+    PSlide ps;
+    ps.part = "slide" + std::to_string(d.slides.size() + 1);
+    PRec sc;
+    std::vector<int> scheme = {0xFFFFFF, 0, 0x808080, 0, 0xBBE0E3, 0x333399, 0x009999, 0x99CC00};
+    if (persist.count(sl.first) && ppt_rec(s, persist[sl.first], sc) && sc.type == 0x03EE) {
+      for (auto& k : ppt_kids(s, sc.at, sc.at + sc.len))
+        if (k.type == 0x07F0 && k.len >= 32)
+          for (size_t q = 0; q < 8; q++) {
+            uint32_t v = le(s, k.at + q * 4, 4);
+            scheme[q] = (int)(((v & 255) << 16) | (v & 0xFF00) | ((v >> 16) & 255));
+          }
+      // de las coordenadas de un grupo a puntos de la diapositiva (el anclaje de arriba va en 1/576 de pulgada)
+      struct GXf { double ox = 0, oy = 0, x0 = 0, y0 = 0, sx = 1.0 / 8, sy = 1.0 / 8; };
+      auto anchor_of = [&](const PRec& k, double& l, double& t, double& r2, double& bt) {
+        for (auto& x : ppt_kids(s, k.at, k.at + k.len)) {
+          if (x.type == 0xF010 && x.len >= 8) {
+            if (x.len >= 16) { t = (int32_t)le(s, x.at, 4); l = (int32_t)le(s, x.at + 4, 4); r2 = (int32_t)le(s, x.at + 8, 4); bt = (int32_t)le(s, x.at + 12, 4); }
+            else { t = (int16_t)le(s, x.at, 2); l = (int16_t)le(s, x.at + 2, 2); r2 = (int16_t)le(s, x.at + 4, 2); bt = (int16_t)le(s, x.at + 6, 2); }
+            return true;
+          }
+          if (x.type == 0xF00F && x.len >= 16) {
+            l = (int32_t)le(s, x.at, 4); t = (int32_t)le(s, x.at + 4, 4); r2 = (int32_t)le(s, x.at + 8, 4); bt = (int32_t)le(s, x.at + 12, 4);
+            return true;
+          }
+        }
+        return false;
+      };
+      std::function<void(size_t, size_t, GXf, bool)> walk = [&](size_t a, size_t b, GXf g, bool group) {
+        // en un grupo, la primera forma es la del grupo: da su sistema de coordenadas
+        for (auto& k : ppt_kids(s, a, b)) {
+          if (k.type == 0xF004 && group) {
+            group = false;
+            double l = 0, t = 0, r2 = 0, bt = 0;
+            bool have = anchor_of(k, l, t, r2, bt);
+            for (auto& x : ppt_kids(s, k.at, k.at + k.len))
+              if (x.type == 0xF009 && x.len >= 16 && have) {
+                double cl = (int32_t)le(s, x.at, 4), ct = (int32_t)le(s, x.at + 4, 4);
+                double cr = (int32_t)le(s, x.at + 8, 4), cb = (int32_t)le(s, x.at + 12, 4);
+                if (cr > cl && cb > ct && r2 > l && bt > t) {
+                  GXf n;
+                  n.ox = g.ox + (l - g.x0) * g.sx;
+                  n.oy = g.oy + (t - g.y0) * g.sy;
+                  n.sx = (r2 - l) * g.sx / (cr - cl);
+                  n.sy = (bt - t) * g.sy / (cb - ct);
+                  n.x0 = cl;
+                  n.y0 = ct;
+                  g = n;
+                }
+              }
+            continue;
+          }
+          if (k.type == 0xF004) {   // una forma
+            PShape sh;   // de la diapositiva (para buscar y copiar), aunque un .ppt no se cambia
+            bool anchored = false, filled = false, lined = false, back = false;
+            int stype = 1, ttype = 4;
+            std::string text, raw16;
+            bool has_text = false;
+            PRec style{};
+            bool has_style = false;
+            for (auto& x : ppt_kids(s, k.at, k.at + k.len)) {
+              if (x.type == 0xF00A) {
+                stype = x.inst;
+                if (x.len >= 8) back = (le(s, x.at + 4, 4) & 0x400) != 0;
+              } else if (x.type == 0xF00B) {   // propiedades: el color de relleno y de línea
+                size_t n = (size_t)x.inst;
+                for (size_t i = 0; i < n && x.at + i * 6 + 6 <= x.at + x.len; i++) {
+                  uint32_t id = le(s, x.at + i * 6, 2) & 0x3FFF, v = le(s, x.at + i * 6 + 2, 4);
+                  auto rgb = [](uint32_t c) { return (int)(((c & 255) << 16) | (c & 0xFF00) | ((c >> 16) & 255)); };
+                  if (id == 0x0004) sh.rot = (int32_t)v / 65536.0;
+                  else if (id == 0x0181 && !(v & 0x08000000)) { sh.fill = rgb(v); filled = true; }
+                  else if (id == 0x01BF) filled = filled && (v & 0x10);
+                  else if (id == 0x01C0 && !(v & 0x08000000)) { sh.line = rgb(v); lined = true; }
+                  else if (id == 0x01FF) lined = lined && (v & 0x08);
+                }
+              } else if (x.type == 0xF00D) {   // el texto de la forma
+                for (auto& y : ppt_kids(s, x.at, x.at + x.len)) {
+                  if (y.type == 0x0F9F && y.len >= 4) ttype = (int)le(s, y.at, 4);
+                  else if (y.type == 0x0FA0) { text = ppt_utf16(s, y.at, y.len); raw16 = s.substr(y.at, y.len); has_text = true; }
+                  else if (y.type == 0x0FA8) {
+                    text = ppt_latin1(s, y.at, y.len);
+                    raw16.clear();
+                    for (size_t q = 0; q < y.len; q++) { raw16 += s[y.at + q]; raw16 += '\0'; }
+                    has_text = true;
+                  } else if (y.type == 0x0FA1) { style = y; has_style = true; }
+                  else if (y.type == 0x0F9E && y.len >= 4) {   // el texto está en la lista de diapositivas
+                    uint32_t idx = le(s, y.at, 4);
+                    if (idx < sl.second.size()) {
+                      text = sl.second[idx].text;
+                      ttype = sl.second[idx].type;
+                      raw16 = sl.second[idx].raw16;
+                      if (sl.second[idx].has_style) { style = sl.second[idx].style; has_style = true; }
+                      has_text = true;
+                    }
+                  }
+                }
+              }
+            }
+            if (back) {   // la forma del fondo: su relleno es el fondo de la diapositiva
+              if (filled) ps.bg = sh.fill;
+              continue;
+            }
+            {
+              double l = 0, t = 0, r2 = 0, bt = 0;
+              if (anchor_of(k, l, t, r2, bt)) {
+                sh.x = g.ox + (l - g.x0) * g.sx;
+                sh.y = g.oy + (t - g.y0) * g.sy;
+                sh.w = (r2 - l) * g.sx;
+                sh.h = (bt - t) * g.sy;
+                anchored = sh.w > 0 && sh.h > 0;
+              }
+            }
+            if (!anchored) continue;
+            if (!filled) sh.fill = -1;
+            if (!lined) sh.line = -1;
+            sh.geom = stype == 3 ? "ellipse" : stype == 2 ? "roundRect" : stype == 20 ? "line" : "rect";
+            if (stype == 20) sh.kind = 3;
+            if (stype == 75) { sh.kind = 4; sh.label = tx::PPT_PICTURE; }
+            if (has_text) {
+              sh.has_text = true;
+              if (has_style) {
+                std::vector<std::pair<size_t, PBinPF>> pf;
+                std::vector<std::pair<size_t, PBinCF>> cf;
+                ppt_bin_style(s, style, raw16.size() / 2, scheme, pf, cf);
+                sh.text = ppt_bin_rich(raw16, ttype, pf, cf);
+              } else sh.text = ppt_bin_text(text, ttype);
+            }
+            if (sh.kind == 0 && !has_text && sh.fill < 0 && sh.line < 0) continue;
+            ps.shapes.push_back(sh);
+          } else if (k.type == 0xF003) {
+            // un grupo: sus formas van en las coordenadas que da la forma del grupo
+            walk(k.at, k.at + k.len, g, true);
+          } else if (k.ver == 15) walk(k.at, k.at + k.len, g, false);
+        }
+      };
+      walk(sc.at, sc.at + sc.len, GXf{}, false);
+    }
+    // sin formas con texto (un .ppt raro): los textos de la lista, en su sitio de siempre
+    bool any_text = false;
+    for (auto& sh : ps.shapes) any_text = any_text || sh.has_text;
+    if (!any_text) {
+      double y = d.cy * 0.08;
+      for (auto& t : sl.second) {
+        PShape sh;
+        sh.has_text = true;
+        bool title = t.type == 0 || t.type == 6;
+        sh.x = d.cx * 0.07;
+        sh.w = d.cx * 0.86;
+        sh.y = y;
+        sh.h = title ? d.cy * 0.18 : d.cy * 0.65;
+        sh.text = ppt_bin_text(t.text, t.type);
+        y += sh.h + d.cy * 0.03;
+        ps.shapes.push_back(sh);
+      }
+    }
+    d.slides.push_back(std::move(ps));
+  }
+  if (d.slides.empty()) { err = tx::ERR_PPT; return false; }
+  return true;
+}
+
+// ---- una presentación nueva con el presupuesto de la obra (16:9, con su tema, patrón y dos diseños)
+static const char* PPTX_NS = " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" "
+                             "xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\"";
+inline std::string pptx_rels(const std::vector<std::pair<std::string, std::string>>& rs) {
+  std::string o = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">";
+  int n = 1;
+  for (auto& r : rs)
+    o += "<Relationship Id=\"rId" + std::to_string(n++) + "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/" + r.first + "\" Target=\"" + r.second + "\"/>";
+  return o + "</Relationships>";
+}
+inline std::string pptx_theme_xml() {
+  std::string fills = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
+  std::string lns;
+  for (int w : {6350, 12700, 19050}) lns += "<a:ln w=\"" + std::to_string(w) + "\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln>";
+  return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"BIM30\"><a:themeElements>"
+         "<a:clrScheme name=\"BIM30\"><a:dk1><a:sysClr val=\"windowText\" lastClr=\"000000\"/></a:dk1><a:lt1><a:sysClr val=\"window\" lastClr=\"FFFFFF\"/></a:lt1>"
+         "<a:dk2><a:srgbClr val=\"1E293B\"/></a:dk2><a:lt2><a:srgbClr val=\"F1F5F9\"/></a:lt2><a:accent1><a:srgbClr val=\"2563EB\"/></a:accent1><a:accent2><a:srgbClr val=\"F59E0B\"/></a:accent2>"
+         "<a:accent3><a:srgbClr val=\"10B981\"/></a:accent3><a:accent4><a:srgbClr val=\"8B5CF6\"/></a:accent4><a:accent5><a:srgbClr val=\"EF4444\"/></a:accent5><a:accent6><a:srgbClr val=\"64748B\"/></a:accent6>"
+         "<a:hlink><a:srgbClr val=\"2563EB\"/></a:hlink><a:folHlink><a:srgbClr val=\"7C3AED\"/></a:folHlink></a:clrScheme>"
+         "<a:fontScheme name=\"BIM30\"><a:majorFont><a:latin typeface=\"Calibri\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont>"
+         "<a:minorFont><a:latin typeface=\"Calibri\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme>"
+         "<a:fmtScheme name=\"BIM30\"><a:fillStyleLst>" + fills + fills + fills + "</a:fillStyleLst><a:lnStyleLst>" + lns + "</a:lnStyleLst>"
+         "<a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>"
+         "<a:bgFillStyleLst>" + fills + fills + fills + "</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>";
+}
+inline std::string pptx_sp(int id, const std::string& name, const std::string& ph, double x, double y, double w, double h, const std::string& body, const std::string& sppr_extra = "",
+                           const std::string& bodypr = "<a:bodyPr/>", const std::string& lst = "<a:lstStyle/>") {
+  auto e = [](double v) { return std::to_string((long long)std::llround(v * 12700)); };
+  std::string o = "<p:sp><p:nvSpPr><p:cNvPr id=\"" + std::to_string(id) + "\" name=\"" + xml_esc(name) + "\"/><p:cNvSpPr>" + (ph.empty() ? "" : "<a:spLocks noGrp=\"1\"/>") +
+                  "</p:cNvSpPr><p:nvPr>" + ph + "</p:nvPr></p:nvSpPr><p:spPr>";
+  if (w > 0) o += "<a:xfrm><a:off x=\"" + e(x) + "\" y=\"" + e(y) + "\"/><a:ext cx=\"" + e(w) + "\" cy=\"" + e(h) + "\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>";
+  o += sppr_extra + "</p:spPr>";
+  if (!body.empty()) o += "<p:txBody>" + bodypr + lst + body + "</p:txBody>";
+  return o + "</p:sp>";
+}
+inline std::string pptx_p(const std::string& text, int sz = 0, bool b = false, const std::string& color = "", const std::string& algn = "") {
+  std::string rpr = "<a:rPr lang=\"es-ES\"" + (sz ? " sz=\"" + std::to_string(sz) + "\"" : std::string()) + (b ? " b=\"1\"" : "") + " dirty=\"0\"";
+  rpr += color.empty() ? "/>" : "><a:solidFill><a:srgbClr val=\"" + color + "\"/></a:solidFill></a:rPr>";
+  std::string o = "<a:p>" + (algn.empty() ? std::string() : "<a:pPr algn=\"" + algn + "\"/>");
+  if (!text.empty()) o += "<a:r>" + rpr + "<a:t>" + xml_esc(text) + "</a:t></a:r>";
+  return o + "<a:endParaRPr lang=\"es-ES\"" + (sz ? " sz=\"" + std::to_string(sz) + "\"" : std::string()) + " dirty=\"0\"/></a:p>";
+}
+inline std::string pptx_table(int id, double x, double y, const std::vector<double>& cols, const std::vector<std::vector<std::string>>& rows, const std::vector<int>& right,
+                              const std::vector<size_t>& strong) {
+  auto e = [](double v) { return std::to_string((long long)std::llround(v * 12700)); };
+  double w = 0;
+  for (double c : cols) w += c;
+  double rh = 26;
+  std::string o = "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"" + std::to_string(id) + "\" name=\"Tabla " + std::to_string(id) +
+                  "\"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>"
+                  "<p:xfrm><a:off x=\"" + e(x) + "\" y=\"" + e(y) + "\"/><a:ext cx=\"" + e(w) + "\" cy=\"" + e(rh * (double)rows.size()) + "\"/></p:xfrm>"
+                  "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl><a:tblPr firstRow=\"1\" bandRow=\"1\"/><a:tblGrid>";
+  for (double c : cols) o += "<a:gridCol w=\"" + e(c) + "\"/>";
+  o += "</a:tblGrid>";
+  for (size_t r = 0; r < rows.size(); r++) {
+    bool head = r == 0, bold = head || std::find(strong.begin(), strong.end(), r) != strong.end();
+    std::string fill = head ? "2563EB" : bold ? "DBEAFE" : r % 2 ? "FFFFFF" : "F1F5F9";
+    o += "<a:tr h=\"" + e(rh) + "\">";
+    for (size_t c = 0; c < rows[r].size(); c++) {
+      bool rt = std::find(right.begin(), right.end(), (int)c) != right.end();
+      o += "<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>" + pptx_p(rows[r][c], 1400, bold, head ? "FFFFFF" : "1E293B", rt ? "r" : "") +
+           "</a:txBody><a:tcPr anchor=\"ctr\"><a:lnB w=\"6350\"><a:solidFill><a:srgbClr val=\"CBD5E1\"/></a:solidFill></a:lnB><a:solidFill><a:srgbClr val=\"" + fill +
+           "\"/></a:solidFill></a:tcPr></a:tc>";
+    }
+    o += "</a:tr>";
+  }
+  return o + "</a:tbl></a:graphicData></a:graphic></p:graphicFrame>";
+}
+inline void pptx_from_budget(Pptx& d, const Budget& b) {
+  d = Pptx();
+  const double W = 960, H = 540;
+  std::map<std::string, std::string>& P = d.parts;
+  std::string tree0 = "<p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/>"
+                      "<a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>";
+  std::string decl = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n";
+  auto lvl = [](int n, int sz, const std::string& extra) {
+    return "<a:lvl" + std::to_string(n) + "pPr marL=\"" + std::to_string(228600 + (n - 1) * 457200) + "\" indent=\"-228600\" algn=\"l\"><a:lnSpc><a:spcPct val=\"90000\"/></a:lnSpc>"
+           "<a:spcBef><a:spcPts val=\"1000\"/></a:spcBef><a:buFont typeface=\"Arial\"/><a:buChar char=\"&#8226;\"/><a:defRPr sz=\"" + std::to_string(sz) + "\"" + extra +
+           "><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/></a:defRPr></a:lvl" + std::to_string(n) + "pPr>";
+  };
+  std::string title_ph = pptx_sp(2, "Title Placeholder 1", "<p:ph type=\"title\"/>", 48, 28, W - 96, 62, pptx_p(""), "",
+                                 "<a:bodyPr vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" anchor=\"ctr\"><a:normAutofit/></a:bodyPr>");
+  std::string body_ph = pptx_sp(3, "Text Placeholder 2", "<p:ph type=\"body\" idx=\"1\"/>", 48, 110, W - 96, 380, pptx_p(""), "",
+                                "<a:bodyPr vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\"><a:normAutofit/></a:bodyPr>");
+  // una banda de color a la izquierda en todas las diapositivas (del patrón)
+  std::string band = pptx_sp(4, "BIM30", "", 0, 0, 10, H, "", "<a:solidFill><a:schemeClr val=\"accent1\"/></a:solidFill><a:ln><a:noFill/></a:ln>");
+  P["ppt/slideMasters/slideMaster1.xml"] =
+      decl + "<p:sldMaster" + PPTX_NS + "><p:cSld><p:bg><p:bgRef idx=\"1001\"><a:schemeClr val=\"bg1\"/></p:bgRef></p:bg><p:spTree>" + tree0 + band + title_ph + body_ph +
+      "</p:spTree></p:cSld><p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" "
+      "accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:sldLayoutIdLst><p:sldLayoutId id=\"2147483649\" r:id=\"rId1\"/><p:sldLayoutId id=\"2147483650\" r:id=\"rId2\"/></p:sldLayoutIdLst>"
+      "<p:txStyles><p:titleStyle><a:lvl1pPr algn=\"l\"><a:lnSpc><a:spcPct val=\"90000\"/></a:lnSpc><a:spcBef><a:spcPct val=\"0\"/></a:spcBef><a:buNone/>"
+      "<a:defRPr sz=\"3200\" b=\"1\"><a:solidFill><a:schemeClr val=\"tx2\"/></a:solidFill><a:latin typeface=\"+mj-lt\"/></a:defRPr></a:lvl1pPr></p:titleStyle><p:bodyStyle>" +
+      lvl(1, 2400, "") + lvl(2, 2000, "") + lvl(3, 1800, "") + "</p:bodyStyle><p:otherStyle><a:defPPr><a:defRPr lang=\"es-ES\"/></a:defPPr><a:lvl1pPr marL=\"0\" algn=\"l\">"
+      "<a:defRPr sz=\"1800\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/></a:defRPr></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>";
+  P[ppt_rels_of("ppt/slideMasters/slideMaster1.xml")] = pptx_rels({{"slideLayout", "../slideLayouts/slideLayout1.xml"}, {"slideLayout", "../slideLayouts/slideLayout2.xml"}, {"theme", "../theme/theme1.xml"}});
+  P["ppt/slideLayouts/slideLayout1.xml"] =
+      decl + "<p:sldLayout" + PPTX_NS + " type=\"title\" preserve=\"1\"><p:cSld name=\"Title Slide\"><p:spTree>" + tree0 +
+      pptx_sp(2, "Title 1", "<p:ph type=\"ctrTitle\"/>", 72, 150, W - 144, 120, pptx_p(""), "", "<a:bodyPr anchor=\"b\"><a:normAutofit/></a:bodyPr>") +
+      pptx_sp(3, "Subtitle 2", "<p:ph type=\"subTitle\" idx=\"1\"/>", 72, 285, W - 144, 80, pptx_p(""), "", "<a:bodyPr><a:normAutofit/></a:bodyPr>",
+              "<a:lstStyle><a:lvl1pPr marL=\"0\" indent=\"0\"><a:buNone/><a:defRPr sz=\"2000\"/></a:lvl1pPr></a:lstStyle>") +
+      "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>";
+  P["ppt/slideLayouts/slideLayout2.xml"] =
+      decl + "<p:sldLayout" + PPTX_NS + " type=\"obj\" preserve=\"1\"><p:cSld name=\"Title and Content\"><p:spTree>" + tree0 +
+      pptx_sp(2, "Title 1", "<p:ph type=\"title\"/>", 0, 0, 0, 0, pptx_p("")) + pptx_sp(3, "Content Placeholder 2", "<p:ph idx=\"1\"/>", 0, 0, 0, 0, pptx_p("")) +
+      "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>";
+  for (int k = 1; k <= 2; k++) P[ppt_rels_of("ppt/slideLayouts/slideLayout" + std::to_string(k) + ".xml")] = pptx_rels({{"slideMaster", "../slideMasters/slideMaster1.xml"}});
+  P["ppt/theme/theme1.xml"] = pptx_theme_xml();
+  P["ppt/presProps.xml"] = decl + "<p:presentationPr" + PPTX_NS + "/>";
+  P["ppt/viewProps.xml"] = decl + "<p:viewPr" + PPTX_NS + "><p:normalViewPr><p:restoredLeft sz=\"15620\"/><p:restoredTop sz=\"94660\"/></p:normalViewPr><p:gridSpacing cx=\"76200\" cy=\"76200\"/></p:viewPr>";
+  P["ppt/tableStyles.xml"] = decl + "<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}\"/>";
+  // las diapositivas: portada, capítulos (de 9 en 9) y el cierre
+  std::vector<std::string> slides;
+  const Concept* root = b.get(b.root);
+  std::string name = root ? root->name : "";
+  double total = b.total(b.root);
+  auto cl = b.closing(total);
+  std::string grand = docx_money(cl.empty() ? total : cl.back().v, b.currency);
+  slides.push_back("<p:sld" + std::string(PPTX_NS) + "><p:cSld><p:spTree>" + tree0 + pptx_sp(2, "Title 1", "<p:ph type=\"ctrTitle\"/>", 0, 0, 0, 0, pptx_p(name)) +
+                   pptx_sp(3, "Subtitle 2", "<p:ph type=\"subTitle\" idx=\"1\"/>", 0, 0, 0, 0,
+                           pptx_p(fmt(tx::PPTX_SUB, {b.owner.empty() ? std::string("\xE2\x80\x94") : b.owner})) + pptx_p(fmt(tx::PPTX_TOTAL, {grand}), 0, true, "2563EB")) +
+                   "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>");
+  std::vector<std::vector<std::string>> rows;
+  for (auto& l : b.lines(b.root)) {
+    const Concept* c = b.get(l.code);
+    rows.push_back({bare_code(l.code), c ? c->name : "", docx_money(l.amount, ""), docx_pct(total > 0 ? l.amount / total * 100 : 0)});
+  }
+  double cw = W - 96;
+  for (size_t from = 0; from < rows.size() || from == 0; from += 9) {
+    std::vector<std::vector<std::string>> t = {{tx::DOCX_COL_CODE, tx::DOCX_COL_CHAPTER, tx::DOCX_COL_AMOUNT, "%"}};
+    for (size_t k = from; k < std::min(rows.size(), from + 9); k++) t.push_back(rows[k]);
+    std::vector<size_t> strong;
+    if (from + 9 >= rows.size()) {
+      t.push_back({"", tx::DOCX_PEM, docx_money(total, ""), docx_pct(100)});
+      strong.push_back(t.size() - 1);
+    }
+    slides.push_back("<p:sld" + std::string(PPTX_NS) + "><p:cSld><p:spTree>" + tree0 + pptx_sp(2, "Title 1", "<p:ph type=\"title\"/>", 0, 0, 0, 0, pptx_p(tx::DOCX_BUDGET_H1)) +
+                     pptx_table(3, 48, 110, {cw * 0.13, cw * 0.54, cw * 0.19, cw * 0.14}, t, {2, 3}, strong) + "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>");
+    if (rows.empty()) break;
+  }
+  std::vector<std::vector<std::string>> sum = {{tx::DOCX_COL_CONCEPT, tx::DOCX_COL_AMOUNT}};
+  std::vector<size_t> strong;
+  for (size_t k = 0; k < cl.size(); k++) {
+    sum.push_back({cl[k].label, docx_money(cl[k].v, b.currency)});
+    if (cl[k].strong || k + 1 == cl.size()) strong.push_back(k + 1);
+  }
+  slides.push_back("<p:sld" + std::string(PPTX_NS) + "><p:cSld><p:spTree>" + tree0 + pptx_sp(2, "Title 1", "<p:ph type=\"title\"/>", 0, 0, 0, 0, pptx_p(tx::DOCX_BUDGET_H2)) +
+                   pptx_table(3, 48, 110, {cw * 0.6, cw * 0.4}, sum, {1}, strong) + "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>");
+  // la presentación, sus relaciones y los tipos de contenido
+  std::string ids, ct = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+                        "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+                        "<Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/>"
+                        "<Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/>"
+                        "<Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/>"
+                        "<Override PartName=\"/ppt/slideLayouts/slideLayout1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/>"
+                        "<Override PartName=\"/ppt/slideLayouts/slideLayout2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/>"
+                        "<Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/>"
+                        "<Override PartName=\"/ppt/presProps.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presProps+xml\"/>"
+                        "<Override PartName=\"/ppt/viewProps.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.viewProps+xml\"/>"
+                        "<Override PartName=\"/ppt/tableStyles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml\"/>";
+  std::vector<std::pair<std::string, std::string>> prels = {{"slideMaster", "slideMasters/slideMaster1.xml"}, {"theme", "theme/theme1.xml"}, {"presProps", "presProps.xml"},
+                                                           {"viewProps", "viewProps.xml"}, {"tableStyles", "tableStyles.xml"}};
+  for (size_t k = 0; k < slides.size(); k++) {
+    std::string n = "slide" + std::to_string(k + 1) + ".xml";
+    P["ppt/slides/" + n] = decl + slides[k];
+    P["ppt/slides/_rels/" + n + ".rels"] = pptx_rels({{"slideLayout", k == 0 ? "../slideLayouts/slideLayout1.xml" : "../slideLayouts/slideLayout2.xml"}});
+    ct += "<Override PartName=\"/ppt/slides/" + n + "\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>";
+    prels.push_back({"slide", "slides/" + n});
+    ids += "<p:sldId id=\"" + std::to_string(256 + k) + "\" r:id=\"rId" + std::to_string(prels.size()) + "\"/>";
+  }
+  P["[Content_Types].xml"] = ct + "</Types>";
+  P["_rels/.rels"] = pptx_rels({{"officeDocument", "ppt/presentation.xml"}});
+  P["ppt/_rels/presentation.xml.rels"] = pptx_rels(prels);
+  P["ppt/presentation.xml"] = decl + "<p:presentation" + PPTX_NS + " saveSubsetFonts=\"1\"><p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/></p:sldMasterIdLst><p:sldIdLst>" + ids +
+                              "</p:sldIdLst><p:sldSz cx=\"12192000\" cy=\"6858000\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle><a:lvl1pPr marL=\"0\" algn=\"l\">"
+                              "<a:defRPr sz=\"1800\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/></a:defRPr></a:lvl1pPr></p:defaultTextStyle></p:presentation>";
+  std::string e;
+  read_pptx(write_pptx(d), d, e);
+  d.version++;
+}
+inline bool is_ppt_ext(const std::string& e) {
+  std::string u = upper(e);
+  return u == "PPTX" || u == "PPSX" || u == "PPTM" || u == "PPSM" || u == "PPT" || u == "PPS";
+}
+
+// DMS_BUDGET_PPTPROBE=archivo: abre una presentación, cuenta lo que trae y, si es .pptx, la guarda y la vuelve a abrir.
+inline int ppt_probe(const std::string& path) {
+  std::string raw, err;
+  if (!read_file(path, raw)) { std::printf("error read\n"); return 1; }
+  Pptx d;
+  bool ok = is_zip(raw) ? read_pptx(raw, d, err) : read_ppt(raw, d, err);
+  if (!ok) { std::printf("error %s\n", err.c_str()); return 1; }
+  size_t shapes = 0, pics = 0, tables = 0, texts = 0, chars = 0, other = 0, inherited = 0, nows = 0;
+  for (auto& s : d.slides) {
+    for (auto& sh : s.shapes) {
+      shapes++;
+      if (!sh.own) inherited++;
+      pics += sh.kind == 1;
+      tables += sh.kind == 2;
+      other += sh.kind == 4;
+      texts += sh.has_text && !sh.text.empty();
+    }
+    chars += ppt_slide_text(s).size();
+    for (char ch : ppt_slide_text(s)) nows += !std::isspace((unsigned char)ch);
+  }
+  std::printf("slides %zu size %.0fx%.0f kind %d shapes %zu inherited %zu pics %zu tables %zu other %zu texts %zu chars %zu nows %zu\n", d.slides.size(), d.cx, d.cy, d.kind, shapes, inherited, pics,
+              tables, other, texts, chars, nows);
+  if (const char* o = std::getenv("DMS_BUDGET_PPTTEXT")) {
+    std::string all;
+    for (auto& s : d.slides) all += ppt_slide_text(s);
+    write_file(o, all);
+  }
+  if (std::getenv("DMS_BUDGET_PPTDBG"))
+    for (auto& sh : d.slides[0].shapes)
+      std::printf("shape kind %d own %d %.0f,%.0f %.0fx%.0f paras %zu algn %d sz %.1f anchor %d b %d\n", sh.kind, sh.own, sh.x, sh.y, sh.w, sh.h, sh.text.paras.size(),
+                  sh.text.paras.empty() ? -1 : sh.text.paras[0].algn, sh.text.paras.empty() || sh.text.paras[0].runs.empty() ? 0.0 : sh.text.paras[0].runs[0].sz, sh.text.anchor,
+                  sh.text.paras.empty() || sh.text.paras[0].runs.empty() ? -1 : (int)sh.text.paras[0].runs[0].b);
+  if (d.kind == 2) return 0;
+  std::string all0;
+  for (auto& s : d.slides) all0 += ppt_slide_text(s);
+  // cambiar el texto de la primera forma con texto (y volverlo a poner): el archivo da lo mismo
+  for (size_t si = 0; si < d.slides.size(); si++)
+    for (size_t k = 0; k < d.slides[si].shapes.size(); k++) {
+      auto& sh = d.slides[si].shapes[k];
+      if (sh.own && sh.has_text && !sh.text.empty() && sh.kind == 0) {
+        std::string t = ppt_body_text(sh.text);
+        ppt_set_text(d, (int)si, (int)k, -1, -1, t);
+        goto done;
+      }
+    }
+done:
+  Pptx back;
+  std::string out = write_pptx(d);
+  bool rt = read_pptx(out, back, err);
+  std::string all1;
+  for (auto& s : back.slides) all1 += ppt_slide_text(s);
+  std::printf("roundtrip %d same-text %d\n", rt ? 1 : 0, all0 == all1 ? 1 : 0);
+  if (const char* o = std::getenv("DMS_BUDGET_PPTOUT")) write_file(o, out);
+  return 0;
+}
 
 // ---- SQLite: la obra en un archivo .sqlite para compartirla. SQLite viene con
 // el sistema (libsqlite3 en macOS y Linux, winsqlite3.dll en Windows 10 y 11)
@@ -10659,6 +12425,43 @@ inline int selftest(const std::string& tmp) {
     chk(!read_docx("no es un Word", back, e) && e == tx::ERR_DOCX, "word: un archivo que no lo es");
     chk(!read_doc("no es un Word", back, e), "word 97: un archivo que no lo es");
   }
+  {   // PowerPoint: el presupuesto en diapositivas, de ida y vuelta, y cambiar un texto
+    Pptx d;
+    pptx_from_budget(d, b);
+    std::string e;
+    chk(d.slides.size() >= 3 && d.cx == 960 && d.cy == 540, "powerpoint: el presupuesto en diapositivas");
+    std::string all;
+    for (auto& s : d.slides) all += ppt_slide_text(s);
+    chk(all.find(b.get(b.root)->name) != std::string::npos && all.find(docx_money(b.total(b.root), "")) != std::string::npos, "powerpoint: el nombre y el total de la obra");
+    std::string raw = write_pptx(d);
+    Pptx back;
+    chk(read_pptx(raw, back, e) && back.slides.size() == d.slides.size(), "powerpoint: de vuelta");
+    std::string all2;
+    for (auto& s : back.slides) all2 += ppt_slide_text(s);
+    chk(all2 == all, "powerpoint: el mismo texto de vuelta");
+    write_file(tmp + "/presupuesto.pptx", raw);
+    // el título de la primera diapositiva: otro texto, en dos líneas
+    int ti = -1;
+    for (size_t i = 0; i < back.slides[0].shapes.size(); i++)
+      if (back.slides[0].shapes[i].own && back.slides[0].shapes[i].has_text) { ti = (int)i; break; }
+    chk(ti >= 0 && ppt_set_text(back, 0, ti, -1, -1, "Obra nueva\nSegunda l\xC3\xADnea") && back.slides[0].dirty, "powerpoint: cambiar un texto");
+    chk(ppt_body_text(back.slides[0].shapes[(size_t)ti].text) == "Obra nueva\nSegunda l\xC3\xADnea", "powerpoint: el texto nuevo en la forma");
+    Pptx again;
+    chk(read_pptx(write_pptx(back), again, e) && ppt_body_text(again.slides[0].shapes[(size_t)ti].text) == "Obra nueva\nSegunda l\xC3\xADnea", "powerpoint: el texto nuevo, guardado");
+    // una celda de la tabla de capítulos
+    int tb = -1;
+    for (size_t i = 0; i < again.slides[1].shapes.size(); i++)
+      if (again.slides[1].shapes[i].kind == 2) { tb = (int)i; break; }
+    chk(tb >= 0 && ppt_set_text(again, 1, tb, 1, 1, "Movimiento de tierras (revisado)"), "powerpoint: cambiar una celda");
+    Pptx t3;
+    chk(read_pptx(write_pptx(again), t3, e) && ppt_body_text(t3.slides[1].shapes[(size_t)tb].cells[1][1].text) == "Movimiento de tierras (revisado)", "powerpoint: la celda, guardada");
+    // como pase de diapositivas (.ppsx) y un archivo que no lo es
+    again.kind = 1;
+    Pptx t4;
+    chk(read_pptx(write_pptx(again), t4, e) && t4.kind == 1, "powerpoint: un pase de diapositivas (.ppsx)");
+    chk(!read_pptx("no es un PowerPoint", back, e) && e == tx::ERR_PPTX, "powerpoint: un archivo que no lo es");
+    chk(!read_ppt("no es un PowerPoint", back, e) && e == tx::ERR_PPT, "powerpoint 97: un archivo que no lo es");
+  }
   if (!f) std::printf("selftest ok\n");
   return f ? 1 : 0;
 }
@@ -10804,7 +12607,7 @@ enum Icon {
   I_BANK, I_ADJUST, I_MLINE, I_MSUB, I_MDEL, I_BUDGET, I_SUMMARY, I_EXPAND, I_COLLAPSE, I_PANEL, I_THEME, I_SETTINGS,
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
   I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE,
-  I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_COUNT
+  I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_PPT, I_PRESENT, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -11059,6 +12862,21 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       fl_color(FL_WHITE);
       fl_font(FL_HELVETICA_BOLD, std::max(5, S(6.5)));
       fl_draw("W", X(2.5), Y(11), S(15), S(7.5), FL_ALIGN_CENTER);
+      break;
+    }
+    case I_PPT: {
+      pen(c); doc(5, 2.5, 14, 19);
+      fl_color(c2 == c ? (Fl_Color)0xd2471800 : c2); RF(2.5, 11, 15, 7.5, 1.2);
+      fl_color(FL_WHITE);
+      fl_font(FL_HELVETICA_BOLD, std::max(5, S(6.5)));
+      fl_draw("P", X(2.5), Y(11), S(15), S(7.5), FL_ALIGN_CENTER);
+      break;
+    }
+    // Presentar: una pantalla con el triángulo de reproducir.
+    case I_PRESENT: {
+      pen(c, 1.6); R(2.5, 4, 19, 13, 1.5); L(12, 17, 12, 20.5); L(8, 20.5, 16, 20.5);
+      fl_color(c2);
+      fl_begin_polygon(); fl_vertex(X(10), Y(7.5)); fl_vertex(X(15.5), Y(10.5)); fl_vertex(X(10), Y(13.5)); fl_end_polygon();
       break;
     }
     // El formato del texto: B, I, U, ¶ y los títulos, dibujados con letras.
@@ -15140,7 +16958,9 @@ public:
       else {
         std::string e = ext_of(files[i]);
         bool word = e == "docx" || e == "doc" || e == "docm";
-        icon(word ? I_WORD : e == "pdf" ? I_PDF : I_IMAGE, cx + CW / 2 - 20, cy + (CH - 40) / 2 - 12, 40, word ? Fl_Color(0x2B579A00) : t.muted);
+        bool ppt = e == "pptx" || e == "ppsx" || e == "pptm" || e == "ppt" || e == "pps";
+        icon(word ? I_WORD : ppt ? I_PPT : e == "pdf" ? I_PDF : I_IMAGE, cx + CW / 2 - 20, cy + (CH - 40) / 2 - 12, 40,
+             word ? Fl_Color(0x2B579A00) : ppt ? Fl_Color(0xd2471800) : t.muted);
       }
       fl_color(t.ink);
       std::string n = i < names.size() ? names[i] : base_name(files[i]);
@@ -16493,6 +18313,910 @@ public:
 };
 
 }  // namespace pb
+namespace pb {
+// ---- dibujar una diapositiva con FLTK: en la pantalla, en una miniatura o en un archivo.
+inline Fl_Color ppt_fl(int c) { return fl_rgb_color((uchar)((c >> 16) & 255), (uchar)((c >> 8) & 255), (uchar)(c & 255)); }
+inline int ppt_blend(int c, int bg, double a) {
+  if (a >= 0.999) return c;
+  int o = 0;
+  for (int sh = 16; sh >= 0; sh -= 8) o |= (int)std::lround(((c >> sh) & 255) * a + ((bg >> sh) & 255) * (1 - a)) << sh;
+  return o;
+}
+inline Fl_Font ppt_font(bool b, bool i, int family = 0) {
+#ifdef __APPLE__
+  // la negrita de la app es la seminegrita (HelveticaNeue-Medium): en las diapositivas, la negrita de verdad
+  if (family == 0 && b) {
+    static bool done = false;
+    if (!done) {
+      Fl::set_font((Fl_Font)(FL_FREE_FONT + 40), "HelveticaNeue-Bold");
+      Fl::set_font((Fl_Font)(FL_FREE_FONT + 41), "HelveticaNeue-BoldItalic");
+      done = true;
+    }
+    return (Fl_Font)(FL_FREE_FONT + (i ? 41 : 40));
+  }
+#endif
+  Fl_Font base = family == 1 ? FL_TIMES : family == 2 ? FL_COURIER : FL_HELVETICA;
+  return base + (b ? FL_BOLD : 0) + (i ? FL_ITALIC : 0);
+}
+inline Fl_Font ppt_font(const PRun& r) { return ppt_font(r.b, r.i, r.family); }
+inline int ppt_px(const PRun& r, double k, double fs) { return std::max(1, (int)std::lround(r.sz * r.wk * k * fs)); }
+
+// Las imágenes ya leídas (por parte) y escaladas (por tamaño), para no hacerlo en cada dibujo.
+struct PImgs {
+  std::map<std::string, Pic> raw;
+  struct Sc {
+    std::vector<unsigned char> px;
+    std::unique_ptr<Fl_RGB_Image> im;
+  };
+  std::map<std::string, Sc> scaled;
+  Fl_RGB_Image* get(const Pptx& d, const PShape& sh, const std::string& part, int W, int H) {
+    if (W < 1 || H < 1) return nullptr;
+    std::string key = part + "@" + std::to_string(W) + "x" + std::to_string(H) + "/" + std::to_string((int)(sh.crop[0] * 1000)) + "," + std::to_string((int)(sh.crop[1] * 1000));
+    auto it = scaled.find(key);
+    if (it != scaled.end()) return it->second.im.get();
+    if (scaled.size() > 160) scaled.clear();
+    auto rw = raw.find(part);
+    if (rw == raw.end()) {
+      if (raw.size() > 60) raw.clear();
+      Pic p;
+      std::string err;
+      auto pt = d.parts.find(part);
+      if (pt == d.parts.end() || !load_pic(pt->second, p, err)) p = Pic();
+      rw = raw.emplace(part, std::move(p)).first;
+    }
+    Sc& sc = scaled[key];
+    const Pic& p = rw->second;
+    if (p.empty()) return nullptr;
+    // el recorte (srcRect) y el tamaño
+    int cx = (int)(p.w * sh.crop[0]), cy = (int)(p.h * sh.crop[1]);
+    int cw = std::max(1, (int)(p.w * (1 - sh.crop[0] - sh.crop[2]))), ch = std::max(1, (int)(p.h * (1 - sh.crop[1] - sh.crop[3])));
+    cx = std::max(0, std::min(p.w - 1, cx));
+    cy = std::max(0, std::min(p.h - 1, cy));
+    cw = std::min(cw, p.w - cx);
+    ch = std::min(ch, p.h - cy);
+    Pic c = cx || cy || cw != p.w || ch != p.h ? crop(p, cx, cy, cw, ch) : p;
+    Pic s = pb::resize(c, W, H);
+    sc.px = s.px;
+    sc.im.reset(new Fl_RGB_Image(sc.px.data(), s.w, s.h, s.d));
+    return sc.im.get();
+  }
+};
+
+// Un trozo de texto ya colocado (para dibujarlo o para saber cuánto ocupa).
+struct PGlyphs {
+  std::string text;
+  Fl_Font font;
+  int px;
+  int color;
+  bool u;
+  double x, base, w;
+};
+// Repartir un texto en líneas dentro de su cuadro; devuelve el alto que ocupa (en píxeles).
+inline double ppt_lay_text(const PText& t, double X, double Y, double W, double k, double fs, std::vector<PGlyphs>& out) {
+  out.clear();
+  double y = 0;
+  double inner = std::max(1.0, W);
+  bool first_para = true;
+  for (auto& p : t.paras) {
+    // el alto de una línea de este párrafo
+    double maxsz = p.esz;
+    for (auto& r : p.runs)
+      if (!r.text.empty()) maxsz = std::max(maxsz, r.sz);
+    auto line_h = [&](double sz) {
+      double base = sz * k * fs * 1.2;
+      return p.lnSpc > 0 ? base * p.lnSpc : -p.lnSpc * k;
+    };
+    if (!first_para) y += p.spcBef >= 0 ? p.spcBef * k * fs : -p.spcBef * line_h(maxsz);
+    first_para = false;
+    double left = (p.marL) * k, first = (p.marL + p.indent) * k;
+    // la viñeta
+    double bullet_w = 0;
+    PGlyphs bullet{};
+    if (!p.bullet.empty()) {
+      double bsz = p.runs.empty() ? p.esz : p.runs[0].sz;
+      int px = std::max(1, (int)std::lround(bsz * k * fs));
+      fl_font(FL_HELVETICA, px);
+      bullet = {p.bullet, FL_HELVETICA, px, p.bcolor >= 0 ? p.bcolor : (p.runs.empty() ? 0 : p.runs[0].color), false, 0, 0, fl_width(p.bullet.c_str())};
+      bullet_w = bullet.w;
+    }
+    // la primera línea empieza en marL + indent; con viñeta, el texto va en marL (o detrás de ella si no cabe)
+    double start = first;
+    if (!p.bullet.empty()) start = std::max(left, first + bullet_w + bullet.px * 0.35);
+    // las palabras
+    struct Tok {
+      std::string s;
+      const PRun* r;
+      double w;
+      bool brk;
+    };
+    std::vector<Tok> toks;
+    for (auto& r : p.runs) {
+      if (r.text.empty()) continue;
+      int px = ppt_px(r, k, fs);
+      fl_font(ppt_font(r), px);
+      size_t i = 0;
+      while (i < r.text.size()) {
+        if (r.text[i] == '\n') { toks.push_back({"", &r, 0, true}); i++; continue; }
+        size_t j = i;
+        while (j < r.text.size() && r.text[j] != ' ' && r.text[j] != '\n') j++;
+        while (j < r.text.size() && r.text[j] == ' ') j++;
+        std::string w = r.text.substr(i, j - i);
+        toks.push_back({w, &r, fl_width(w.c_str()), false});
+        i = j;
+      }
+    }
+    size_t a = 0;
+    bool first_line = true;
+    if (toks.empty()) y += line_h(p.esz);
+    while (a < toks.size()) {
+      double x0 = first_line ? start : left;
+      double avail = inner - x0;
+      size_t b = a;
+      double w = 0;
+      while (b < toks.size() && !toks[b].brk) {
+        double tw = toks[b].w;
+        // sin los espacios del final para ver si cabe
+        std::string s = toks[b].s;
+        double vis = tw;
+        if (!s.empty() && s.back() == ' ') {
+          fl_font(ppt_font(*toks[b].r), ppt_px(*toks[b].r, k, fs));
+          size_t e = s.find_last_not_of(' ');
+          vis = e == std::string::npos ? 0 : fl_width(s.substr(0, e + 1).c_str());
+        }
+        if (t.wrap && b > a && w + vis > avail + 0.5) break;
+        w += tw;
+        b++;
+      }
+      bool hard = b < toks.size() && toks[b].brk;
+      // el alto de la línea: el del texto más grande
+      double lh = 0, asc = 0;
+      for (size_t q = a; q < b; q++) {
+        lh = std::max(lh, line_h(toks[q].r->sz));
+        asc = std::max(asc, toks[q].r->sz * k * fs * 0.95);
+      }
+      if (b == a) { lh = line_h(maxsz); asc = maxsz * k * fs * 0.95; }
+      // la alineación (el ancho sin los espacios del final)
+      double lw = 0;
+      for (size_t q = a; q < b; q++) lw += toks[q].w;
+      if (b > a) {
+        const Tok& lt = toks[b - 1];
+        size_t e = lt.s.find_last_not_of(' ');
+        if (e != lt.s.size() - 1) {
+          fl_font(ppt_font(*lt.r), ppt_px(*lt.r, k, fs));
+          lw -= lt.w - (e == std::string::npos ? 0 : fl_width(lt.s.substr(0, e + 1).c_str()));
+        }
+      }
+      double off = p.algn == 1 ? (avail - lw) / 2 : p.algn == 2 ? avail - lw : 0;
+      double extra = 0;
+      if (p.algn == 3 && b < toks.size() && !hard && b - a > 1) extra = (avail - lw) / (double)(b - a - 1);
+      double base = Y + y + (lh - (p.lnSpc > 0 ? lh / p.lnSpc : lh)) + asc;
+      if (first_line && !p.bullet.empty()) {
+        bullet.x = X + first;
+        bullet.base = base;
+        out.push_back(bullet);
+      }
+      double cx = X + x0 + std::max(0.0, off);
+      for (size_t q = a; q < b; q++) {
+        const Tok& tk = toks[q];
+        out.push_back({tk.s, ppt_font(*tk.r), ppt_px(*tk.r, k, fs), tk.r->color, tk.r->u, cx, base, tk.w});
+        cx += tk.w + extra;
+      }
+      y += lh;
+      a = hard ? b + 1 : b;
+      first_line = false;
+      if (hard && a >= toks.size()) y += line_h(maxsz);
+    }
+    y += p.spcAft >= 0 ? p.spcAft * k * fs : -p.spcAft * line_h(maxsz);
+  }
+  return y;
+}
+// El texto en su cuadro (con sus márgenes y su anclaje); si no cabe y es «fit», más pequeño.
+inline void ppt_draw_text(const PText& t, double X, double Y, double W, double H, double k, double rot = 0) {
+  double x = X + t.l * k, y = Y + t.t * k, w = W - (t.l + t.r) * k, h = H - (t.t + t.b) * k;
+  std::vector<PGlyphs> g;
+  double fs = 1;
+  double used = ppt_lay_text(t, x, 0, w, k, fs, g);
+  while (t.fit && used > h && fs > 0.4) {
+    fs *= 0.9;
+    used = ppt_lay_text(t, x, 0, w, k, fs, g);
+  }
+  double off = t.anchor == 1 ? (h - used) / 2 : t.anchor == 2 ? h - used : 0;
+  double cx = X + W / 2, cy = Y + H / 2, rad = rot * 3.14159265358979 / 180, cs = std::cos(rad), sn = std::sin(rad);
+  for (auto& q : g) {
+    if (q.text.empty()) continue;
+    fl_font(q.font, q.px);
+    fl_color(ppt_fl(q.color));
+    std::string s = q.text;
+    while (!s.empty() && s.back() == ' ') s.pop_back();
+    if (rot != 0) {
+      // el texto gira con su forma, alrededor del centro
+      double dx = q.x - cx, dy = y + off + q.base - cy;
+      fl_draw((int)std::lround(-rot), s.c_str(), (int)std::lround(cx + dx * cs - dy * sn), (int)std::lround(cy + dx * sn + dy * cs));
+      continue;
+    }
+    fl_draw(s.c_str(), (int)std::lround(q.x), (int)std::lround(y + off + q.base));
+    if (q.u) {
+      int uy = (int)std::lround(y + off + q.base + std::max(1.0, q.px * 0.1));
+      fl_line_style(FL_SOLID, std::max(1, q.px / 14));
+      fl_line((int)std::lround(q.x), uy, (int)std::lround(q.x + fl_width(s.c_str())), uy);
+      fl_line_style(0);
+    }
+  }
+}
+// Los vértices de una forma (en su cuadro de 0..w, 0..h), con sus giros.
+inline std::vector<std::pair<double, double>> ppt_geom(const PShape& s, double w, double h, bool& closed) {
+  std::vector<std::pair<double, double>> v;
+  closed = true;
+  const std::string& g = s.geom;
+  double m = std::min(w, h);
+  auto poly = [&](std::initializer_list<std::pair<double, double>> pts) { v.assign(pts); };
+  if (s.kind == 3) {
+    closed = false;
+    if (g.compare(0, 13, "bentConnector") == 0) v = {{0, 0}, {w / 2, 0}, {w / 2, h}, {w, h}};
+    else v = {{0, 0}, {w, h}};
+  } else if (g == "ellipse" || g == "flowChartConnector" || g == "donut") {
+    for (int i = 0; i < 48; i++) {
+      double a = i * 2 * 3.14159265358979 / 48;
+      v.push_back({w / 2 + std::cos(a) * w / 2, h / 2 + std::sin(a) * h / 2});
+    }
+  } else if (g == "roundRect" || g == "flowChartAlternateProcess" || g == "flowChartTerminator" || g == "snip1Rect" || g == "round2SameRect") {
+    double r = g == "flowChartTerminator" ? m / 2 : m * 0.16667;
+    for (int c = 0; c < 4; c++) {
+      double cx = c == 0 || c == 3 ? r : w - r, cy = c < 2 ? r : h - r;
+      for (int i = 0; i <= 6; i++) {
+        double a = (180 + c * 90 + i * 15) * 3.14159265358979 / 180;
+        v.push_back({cx + std::cos(a) * r, cy + std::sin(a) * r});
+      }
+    }
+  } else if (g == "triangle" || g == "flowChartExtract") poly({{w / 2, 0}, {w, h}, {0, h}});
+  else if (g == "rtTriangle") poly({{0, 0}, {w, h}, {0, h}});
+  else if (g == "diamond" || g == "flowChartDecision") poly({{w / 2, 0}, {w, h / 2}, {w / 2, h}, {0, h / 2}});
+  else if (g == "rightArrow") { double hl = m * 0.5; poly({{0, h * .25}, {w - hl, h * .25}, {w - hl, 0}, {w, h / 2}, {w - hl, h}, {w - hl, h * .75}, {0, h * .75}}); }
+  else if (g == "leftArrow") { double hl = m * 0.5; poly({{w, h * .25}, {hl, h * .25}, {hl, 0}, {0, h / 2}, {hl, h}, {hl, h * .75}, {w, h * .75}}); }
+  else if (g == "downArrow") { double hl = m * 0.5; poly({{w * .25, 0}, {w * .75, 0}, {w * .75, h - hl}, {w, h - hl}, {w / 2, h}, {0, h - hl}, {w * .25, h - hl}}); }
+  else if (g == "upArrow") { double hl = m * 0.5; poly({{w * .25, h}, {w * .75, h}, {w * .75, hl}, {w, hl}, {w / 2, 0}, {0, hl}, {w * .25, hl}}); }
+  else if (g == "chevron") { double a = m * 0.5; poly({{0, 0}, {w - a, 0}, {w, h / 2}, {w - a, h}, {0, h}, {a, h / 2}}); }
+  else if (g == "homePlate") { double a = m * 0.5; poly({{0, 0}, {w - a, 0}, {w, h / 2}, {w - a, h}, {0, h}}); }
+  else if (g == "hexagon") { double a = w * 0.25; poly({{a, 0}, {w - a, 0}, {w, h / 2}, {w - a, h}, {a, h}, {0, h / 2}}); }
+  else if (g == "parallelogram" || g == "flowChartInputOutput") { double a = m * 0.25; poly({{a, 0}, {w, 0}, {w - a, h}, {0, h}}); }
+  else if (g == "trapezoid") { double a = m * 0.25; poly({{0, h}, {a, 0}, {w - a, 0}, {w, h}}); }
+  else if (g == "pentagon") poly({{w / 2, 0}, {w, h * .38}, {w * .82, h}, {w * .18, h}, {0, h * .38}});
+  else if (g == "octagon") { double a = m * 0.29; poly({{a, 0}, {w - a, 0}, {w, a}, {w, h - a}, {w - a, h}, {a, h}, {0, h - a}, {0, a}}); }
+  else if (g == "plus") { double a = m * 0.25; poly({{a, 0}, {w - a, 0}, {w - a, a}, {w, a}, {w, h - a}, {w - a, h - a}, {w - a, h}, {a, h}, {a, h - a}, {0, h - a}, {0, a}, {a, a}}); }
+  else poly({{0, 0}, {w, 0}, {w, h}, {0, h}});
+  // voltear y girar alrededor del centro
+  double rad = s.rot * 3.14159265358979 / 180, cs = std::cos(rad), sn = std::sin(rad);
+  for (auto& p : v) {
+    if (s.flipH) p.first = w - p.first;
+    if (s.flipV) p.second = h - p.second;
+    if (s.rot != 0) {
+      double dx = p.first - w / 2, dy = p.second - h / 2;
+      p = {w / 2 + dx * cs - dy * sn, h / 2 + dx * sn + dy * cs};
+    }
+  }
+  return v;
+}
+inline void ppt_path(const std::vector<std::pair<double, double>>& v, double X, double Y, bool fill, bool closed) {
+  if (v.size() < 2) return;
+  if (fill) fl_begin_complex_polygon();
+  else if (closed) fl_begin_loop();
+  else fl_begin_line();
+  for (auto& p : v) fl_vertex(X + p.first, Y + p.second);
+  if (fill) fl_end_complex_polygon();
+  else if (closed) fl_end_loop();
+  else fl_end_line();
+}
+// Las filas de una tabla crecen para que quepa su texto (como en PowerPoint).
+inline std::vector<double> ppt_row_heights(const PShape& s, double k) {
+  std::vector<double> hs;
+  std::vector<double> cx = {0};
+  for (double c : s.cols) cx.push_back(cx.back() + c * k);
+  std::vector<PGlyphs> g;
+  for (size_t r = 0; r < s.cells.size(); r++) {
+    double h = (r < s.rows.size() ? s.rows[r] : 20) * k;
+    size_t col = 0;
+    for (auto& c : s.cells[r]) {
+      size_t c1 = std::min(cx.size() - 1, col + (size_t)c.span);
+      if (!c.hidden && c.rspan == 1) {
+        double w = cx[c1] - cx[std::min(col, cx.size() - 1)] - (c.text.l + c.text.r) * k;
+        double used = ppt_lay_text(c.text, 0, 0, w, k, 1, g) + (c.text.t + c.text.b) * k;
+        h = std::max(h, used);
+      }
+      col += (size_t)c.span;
+    }
+    hs.push_back(h);
+  }
+  return hs;
+}
+inline void ppt_draw_shape(const Pptx& d, const PSlide& sl, const PShape& s, double ox, double oy, double k, PImgs& imgs, double dpr) {
+  double X = ox + s.x * k, Y = oy + s.y * k, W = s.w * k, H = s.h * k;
+  if (s.kind == 1) {
+    int iw = std::max(1, (int)std::lround(W)), ih = std::max(1, (int)std::lround(H));
+    if (Fl_RGB_Image* im = imgs.get(d, s, s.pic, std::max(1, (int)std::lround(W * dpr)), std::max(1, (int)std::lround(H * dpr)))) {
+      im->scale(iw, ih, 0, 1);
+      im->draw((int)std::lround(X), (int)std::lround(Y));
+    } else {
+      // un formato que no se sabe dibujar (EMF, TIFF…): su sitio en gris claro
+      fl_color(fl_rgb_color(236, 239, 243));
+      fl_rectf((int)X, (int)Y, iw, ih);
+      fl_color(fl_rgb_color(190, 196, 204));
+      fl_rect((int)X, (int)Y, iw, ih);
+      if (iw > 30 && ih > 30) icon(I_IMAGE, (int)(X + W / 2 - 12), (int)(Y + H / 2 - 12), 24, fl_rgb_color(150, 158, 170));
+    }
+    if (s.line >= 0) {
+      fl_color(ppt_fl(s.line));
+      fl_line_style(FL_SOLID, std::max(1, (int)std::lround(s.line_w * k)));
+      fl_rect((int)X, (int)Y, iw, ih);
+      fl_line_style(0);
+    }
+    return;
+  }
+  if (s.kind == 2) {
+    std::vector<double> cx = {X};
+    for (double c : s.cols) cx.push_back(cx.back() + c * k);
+    std::vector<double> hs = ppt_row_heights(s, k);
+    double y = Y;
+    for (size_t r = 0; r < s.cells.size(); r++) {
+      size_t col = 0;
+      for (auto& c : s.cells[r]) {
+        size_t c0 = std::min(col, cx.size() - 1), c1 = std::min(cx.size() - 1, col + (size_t)c.span);
+        col += (size_t)c.span;
+        if (c.hidden) continue;
+        double h = 0;
+        for (size_t q = r; q < std::min(hs.size(), r + (size_t)c.rspan); q++) h += hs[q];
+        int ix = (int)std::lround(cx[c0]), iy = (int)std::lround(y), iw = (int)std::lround(cx[c1]) - ix, ih = (int)std::lround(y + h) - iy;
+        if (c.fill >= 0) {
+          fl_color(ppt_fl(c.fill));
+          fl_rectf(ix, iy, iw, ih);
+        }
+        if (c.line >= 0) {
+          fl_color(ppt_fl(c.line));
+          fl_rect(ix, iy, iw + 1, ih + 1);
+        }
+        fl_push_clip(ix, iy, iw, ih);
+        ppt_draw_text(c.text, cx[c0], y, cx[c1] - cx[c0], h, k);
+        fl_pop_clip();
+      }
+      y += hs[r];
+    }
+    return;
+  }
+  if (s.kind == 4) {
+    fl_color(fl_rgb_color(244, 246, 249));
+    fl_rectf((int)X, (int)Y, (int)W, (int)H);
+    fl_color(fl_rgb_color(170, 178, 190));
+    fl_line_style(FL_DASH, 1);
+    fl_rect((int)X, (int)Y, (int)W, (int)H);
+    fl_line_style(0);
+    fl_font(FL_HELVETICA, std::max(8, (int)std::lround(12 * std::min(1.5, k))));
+    fl_draw(s.label.c_str(), (int)X, (int)Y, (int)W, (int)H, FL_ALIGN_CENTER | FL_ALIGN_CLIP);
+    return;
+  }
+  bool closed;
+  auto v = ppt_geom(s, W, H, closed);
+  if (s.fill >= 0 && closed) {
+    fl_color(ppt_fl(ppt_blend(s.fill, sl.bg, s.alpha)));
+    if (s.geom == "rect" && s.rot == 0) fl_rectf((int)std::lround(X), (int)std::lround(Y), (int)std::lround(X + W) - (int)std::lround(X), (int)std::lround(Y + H) - (int)std::lround(Y));
+    else ppt_path(v, X, Y, true, true);
+  }
+  if (s.line >= 0) {
+    fl_color(ppt_fl(s.line));
+    fl_line_style(FL_SOLID, std::max(1, (int)std::lround(s.line_w * k)));
+    ppt_path(v, X, Y, false, closed);
+    fl_line_style(0);
+  }
+  if (s.has_text) {
+    // el cuadro del texto de cada forma (el de una elipse o un rombo es más pequeño que la forma)
+    double m = std::min(W, H), l = 0, t = 0, r = 0, b = 0;
+    const std::string& g = s.geom;
+    if (g == "ellipse" || g == "flowChartConnector") { l = r = W * 0.1464; t = b = H * 0.1464; }
+    else if (g == "roundRect" || g == "flowChartAlternateProcess") l = r = t = b = m * 0.16667 * 0.29289;
+    else if (g == "diamond" || g == "flowChartDecision") { l = r = W / 4; t = b = H / 4; }
+    else if (g == "triangle") { l = r = W / 4; t = H / 2; }
+    else if (g == "rightArrow") { t = b = H / 4; r = m * 0.25; }
+    else if (g == "leftArrow") { t = b = H / 4; l = m * 0.25; }
+    else if (g == "chevron") { l = r = m * 0.5; }
+    else if (g == "homePlate") r = m * 0.25;
+    else if (g == "hexagon" || g == "octagon") { l = r = W * 0.125; }
+    // el texto que se sale del cuadro se ve igual, como en PowerPoint
+    ppt_draw_text(s.text, X + l, Y + t, W - l - r, H - t - b, k, s.rot);
+  }
+}
+inline void ppt_draw_slide(const Pptx& d, int si, double ox, double oy, double k, PImgs& imgs, double dpr = 1) {
+  if (si < 0 || (size_t)si >= d.slides.size()) return;
+  const PSlide& s = d.slides[(size_t)si];
+  int W = (int)std::lround(d.cx * k), H = (int)std::lround(d.cy * k);
+  fl_push_clip((int)ox, (int)oy, W, H);
+  fl_color(ppt_fl(s.bg));
+  fl_rectf((int)ox, (int)oy, W, H);
+  if (!s.bg_pic.empty()) {
+    PShape b;
+    if (Fl_RGB_Image* im = imgs.get(d, b, s.bg_pic, std::max(1, (int)(W * dpr)), std::max(1, (int)(H * dpr)))) {
+      im->scale(W, H, 0, 1);
+      im->draw((int)ox, (int)oy);
+    }
+  }
+  for (auto& sh : s.shapes) ppt_draw_shape(d, s, sh, ox, oy, k, imgs, dpr);
+  fl_pop_clip();
+}
+// Una diapositiva a una imagen (para el manual, las pruebas o la miniatura de la partida).
+inline bool ppt_render(const Pptx& d, int si, int width, Pic& out) {
+  if (si < 0 || (size_t)si >= d.slides.size() || width < 8) return false;
+  double k = width / d.cx;
+  int H = std::max(1, (int)std::lround(d.cy * k));
+  Fl_Image_Surface surf(width, H, 0);
+  Fl_Surface_Device::push_current(&surf);
+  PImgs imgs;
+  ppt_draw_slide(d, si, 0, 0, k, imgs, 1);
+  Fl_RGB_Image* img = surf.image();
+  Fl_Surface_Device::pop_current();
+  bool ok = from_fl(img, out);
+  delete img;
+  return ok;
+}
+
+// DMS_BUDGET_PPTRENDER="archivo|diapositiva|salida.png[|ancho]": una diapositiva a PNG (para compararla).
+inline int ppt_render_probe(const std::string& spec) {
+  std::vector<std::string> a;
+  size_t i = 0;
+  while (true) {
+    size_t e = spec.find('|', i);
+    a.push_back(spec.substr(i, e == std::string::npos ? std::string::npos : e - i));
+    if (e == std::string::npos) break;
+    i = e + 1;
+  }
+  if (a.size() < 3) return 2;
+  std::string raw, err;
+  if (!read_file(a[0], raw)) return 1;
+  Pptx d;
+  if (!(is_zip(raw) ? read_pptx(raw, d, err) : read_ppt(raw, d, err))) { std::printf("error %s\n", err.c_str()); return 1; }
+  Pic p;
+  int si = std::atoi(a[1].c_str());
+  if (!ppt_render(d, si, a.size() > 3 ? std::atoi(a[3].c_str()) : 1280, p)) { std::printf("error render\n"); return 1; }
+  save_pic(p, a[2]);
+  std::printf("slides %zu\n", d.slides.size());
+  return 0;
+}
+// ---- la vista de una presentación: las miniaturas a la izquierda y la diapositiva, que se edita
+class SlideView;
+class SlideEdit : public Fl_Multiline_Input {
+ public:
+  std::function<void(bool)> done;   // true: aceptar
+  SlideEdit(int x, int y, int w, int h) : Fl_Multiline_Input(x, y, w, h) {}
+  int handle(int e) override {
+    if (e == FL_KEYBOARD) {
+      if (Fl::event_key() == FL_Escape) { if (done) done(false); return 1; }
+      if ((Fl::event_key() == FL_Enter || Fl::event_key() == FL_KP_Enter) && Fl::event_state(FL_COMMAND)) { if (done) done(true); return 1; }
+    }
+    if (e == FL_UNFOCUS) {
+      int r = Fl_Multiline_Input::handle(e);
+      if (done && visible()) done(true);
+      return r;
+    }
+    return Fl_Multiline_Input::handle(e);
+  }
+};
+class SlideView : public Fl_Group {
+ public:
+  Pptx* doc = nullptr;
+  int cur = 0;           // la diapositiva que se ve
+  int sel = -1;          // la forma elegida
+  int sel_r = -1, sel_c = -1;   // en una tabla, la celda
+  double strip_top = 0;
+  std::function<void()> before_edit, on_change, on_move;
+  static constexpr int STRIP = 176, GAP = 18, NOTES = 64;
+  SlideEdit* ed;
+  PImgs imgs;
+  SlideView(int x, int y, int w, int h) : Fl_Group(x, y, w, h) {
+    ed = new SlideEdit(x, y, 10, 10);
+    ed->hide();
+    ed->textfont(FL_HELVETICA);
+    ed->box(FL_BORDER_BOX);
+    ed->done = [this](bool ok) { end_edit(ok); };
+    end();
+    box(FL_FLAT_BOX);
+  }
+  void changed() {
+    cur = doc ? std::max(0, std::min((int)doc->slides.size() - 1, cur)) : 0;
+    sel = sel_r = sel_c = -1;
+    strip_top = 0;
+    ed->hide();
+    imgs = PImgs();
+    redraw();
+  }
+  double dpr() {
+    double r = 1;
+    if (Fl_Window* win = window()) r = std::max(1.0, (double)Fl::screen_scale(win->screen_num()) * 2);
+    return r;
+  }
+  bool has_notes() { return doc && cur < (int)doc->slides.size() && !doc->slides[(size_t)cur].notes.empty(); }
+  // dónde va la diapositiva y a qué escala
+  double scale() {
+    if (!doc) return 1;
+    double aw = w() - STRIP - 2 * GAP, ah = h() - 2 * GAP - (has_notes() ? NOTES : 0);
+    return std::max(0.05, std::min(aw / doc->cx, ah / doc->cy));
+  }
+  double sx() { return x() + STRIP + std::max((double)GAP, (w() - STRIP - doc->cx * scale()) / 2); }
+  double sy() { return y() + GAP; }
+  double thumb_k() { return doc ? (STRIP - 44.0) / doc->cx : 0.1; }
+  double thumb_h() { return doc ? doc->cy * thumb_k() + 14 : 80; }
+  int count() { return doc ? (int)doc->slides.size() : 0; }
+  void go(int i) {
+    if (!doc || doc->slides.empty()) return;
+    if (ed->visible()) end_edit(true);
+    cur = std::max(0, std::min(count() - 1, i));
+    sel = sel_r = sel_c = -1;
+    // la miniatura a la vista
+    double ty = cur * thumb_h();
+    if (ty < strip_top) strip_top = ty;
+    if (h() > thumb_h() && ty + thumb_h() > strip_top + h() - 8) strip_top = ty + thumb_h() - h() + 8;
+    redraw();
+    if (on_move) on_move();
+  }
+  // la forma bajo el ratón (de arriba abajo; solo las de la diapositiva)
+  int hit(int mx, int my, int& r, int& c) {
+    r = c = -1;
+    if (!doc || doc->slides.empty()) return -1;
+    const PSlide& s = doc->slides[(size_t)cur];
+    double k = scale(), ox = sx(), oy = sy();
+    for (int i = (int)s.shapes.size() - 1; i >= 0; i--) {
+      const PShape& sh = s.shapes[(size_t)i];
+      if (!sh.own) continue;
+      double X = ox + sh.x * k, Y = oy + sh.y * k, W = sh.w * k, H = sh.h * k;
+      if (sh.kind == 2) {
+        std::vector<double> hs = ppt_row_heights(sh, k);
+        double tot = 0;
+        for (double v : hs) tot += v;
+        H = tot;
+        if (mx >= X && mx < X + W && my >= Y && my < Y + H) {
+          double yy = Y;
+          for (size_t q = 0; q < hs.size(); q++) {
+            if (my < yy + hs[q]) { r = (int)q; break; }
+            yy += hs[q];
+          }
+          double xx = X;
+          for (size_t q = 0; q < sh.cols.size(); q++) {
+            if (mx < xx + sh.cols[q] * k) { c = (int)q; break; }
+            xx += sh.cols[q] * k;
+          }
+          if (r < 0) r = (int)hs.size() - 1;
+          if (c < 0) c = (int)sh.cols.size() - 1;
+          return i;
+        }
+        continue;
+      }
+      if (mx >= X - 3 && mx < X + W + 3 && my >= Y - 3 && my < Y + H + 3 && (sh.has_text || sh.kind == 1 || sh.fill >= 0)) return i;
+    }
+    return -1;
+  }
+  bool editable(int i) {
+    if (!doc || doc->kind == 2 || i < 0) return false;
+    const PShape& sh = doc->slides[(size_t)cur].shapes[(size_t)i];
+    return sh.own && (sh.has_text || sh.kind == 2);
+  }
+  std::string shape_text(int i, int r, int c) {
+    const PShape& sh = doc->slides[(size_t)cur].shapes[(size_t)i];
+    if (sh.kind == 2) {
+      if (r < 0 || (size_t)r >= sh.cells.size()) return "";
+      // la celda «c» de la rejilla: la que la cubre
+      int col = 0;
+      for (auto& cell : sh.cells[(size_t)r]) {
+        if (c >= col && c < col + cell.span) return ppt_body_text(cell.text);
+        col += cell.span;
+      }
+      return "";
+    }
+    return ppt_body_text(sh.text);
+  }
+  // la celda (índice de a:tc) que cubre la columna c de la rejilla
+  int cell_index(const PShape& sh, int r, int c) {
+    if (r < 0 || (size_t)r >= sh.cells.size()) return -1;
+    int col = 0;
+    for (size_t q = 0; q < sh.cells[(size_t)r].size(); q++) {
+      if (c >= col && c < col + sh.cells[(size_t)r][q].span) return (int)q;
+      col += sh.cells[(size_t)r][q].span;
+    }
+    return -1;
+  }
+  // Editar el texto de la forma elegida: un cuadro encima de ella.
+  bool begin_edit() {
+    if (!editable(sel)) return false;
+    const PShape& sh = doc->slides[(size_t)cur].shapes[(size_t)sel];
+    double k = scale();
+    int X = (int)(sx() + sh.x * k), Y = (int)(sy() + sh.y * k), W = (int)std::max(120.0, sh.w * k), H = (int)std::max(44.0, sh.h * k);
+    if (sh.kind == 2) {
+      if (sel_r < 0) sel_r = 0, sel_c = 0;
+      std::vector<double> hs = ppt_row_heights(sh, k);
+      double yy = Y;
+      for (int q = 0; q < sel_r && q < (int)hs.size(); q++) yy += hs[(size_t)q];
+      double xx = X;
+      for (int q = 0; q < sel_c && q < (int)sh.cols.size(); q++) xx += sh.cols[(size_t)q] * k;
+      X = (int)xx;
+      Y = (int)yy;
+      W = (int)std::max(120.0, sh.cols[(size_t)std::min(sel_c, (int)sh.cols.size() - 1)] * k);
+      H = (int)std::max(44.0, (sel_r < (int)hs.size() ? hs[(size_t)sel_r] : 30));
+    }
+    W = std::min(W, x() + w() - X - 4);
+    H = std::min(H, y() + h() - Y - 4);
+    ed->resize(X, Y, std::max(80, W), std::max(30, H));
+    double fsz = 14;
+    if (sh.kind == 0 && !sh.text.paras.empty() && !sh.text.paras[0].runs.empty()) fsz = sh.text.paras[0].runs[0].sz * k;
+    ed->textsize(std::max(12, std::min(40, (int)std::lround(fsz))));
+    ed->value(shape_text(sel, sel_r, sel_c).c_str());
+    ed->show();
+    ed->take_focus();
+    ed->insert_position(ed->size(), 0);
+    redraw();
+    return true;
+  }
+  void end_edit(bool ok) {
+    if (!ed->visible()) return;
+    ed->hide();
+    std::string t = ed->value();
+    if (ok && doc && sel >= 0 && t != shape_text(sel, sel_r, sel_c)) set_text(t);
+    take_focus();
+    redraw();
+  }
+  // Cambiar el texto de la forma elegida (con deshacer).
+  bool set_text(const std::string& t) {
+    if (!editable(sel)) return false;
+    const PShape& sh = doc->slides[(size_t)cur].shapes[(size_t)sel];
+    int ci = sh.kind == 2 ? cell_index(sh, sel_r, sel_c) : -1;
+    if (before_edit) before_edit();
+    bool ok = ppt_set_text(*doc, cur, sel, sel_r, ci, t);
+    redraw();
+    if (ok && on_change) on_change();
+    return ok;
+  }
+  // Buscar (sin mayúsculas ni tildes) desde la forma elegida: elige la forma y va a su diapositiva.
+  bool find_next(const std::string& q) {
+    if (!doc || q.empty()) return false;
+    std::string fq = fold(q);
+    int n = count();
+    for (int step = 0; step <= n; step++) {
+      int si = (cur + step) % std::max(1, n);
+      const PSlide& s = doc->slides[(size_t)si];
+      int from = step == 0 ? sel + 1 : 0;
+      for (int i = std::max(0, from); i < (int)s.shapes.size(); i++) {
+        const PShape& sh = s.shapes[(size_t)i];
+        if (!sh.own) continue;
+        if (sh.kind == 2) {
+          for (size_t r = 0; r < sh.cells.size(); r++) {
+            int col = 0;
+            for (auto& c : sh.cells[r]) {
+              if (fold(ppt_body_text(c.text)).find(fq) != std::string::npos) {
+                go(si);
+                sel = i;
+                sel_r = (int)r;
+                sel_c = col;
+                redraw();
+                if (on_move) on_move();
+                return true;
+              }
+              col += c.span;
+            }
+          }
+        } else if (sh.has_text && fold(ppt_body_text(sh.text)).find(fq) != std::string::npos) {
+          go(si);
+          sel = i;
+          redraw();
+          if (on_move) on_move();
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  void present();
+  int handle(int e) override {
+    if (ed->visible() && Fl::event_inside(ed) && (e == FL_PUSH || e == FL_DRAG || e == FL_RELEASE || e == FL_MOUSEWHEEL)) return Fl_Group::handle(e);
+    if (ed->visible() && (e == FL_KEYBOARD || e == FL_SHORTCUT || e == FL_PASTE)) return Fl_Group::handle(e);
+    switch (e) {
+      case FL_FOCUS: case FL_UNFOCUS: return 1;
+      case FL_PUSH: {
+        if (ed->visible()) end_edit(true);
+        take_focus();
+        int mx = Fl::event_x(), my = Fl::event_y();
+        if (mx < x() + STRIP) {
+          int i = (int)std::floor((my - y() - 8 + strip_top) / thumb_h());
+          if (i >= 0 && i < count()) go(i);
+          return 1;
+        }
+        int r, c;
+        int i = hit(mx, my, r, c);
+        sel = i;
+        sel_r = r;
+        sel_c = c;
+        redraw();
+        if (on_move) on_move();
+        if (Fl::event_clicks() && i >= 0) begin_edit();
+        return 1;
+      }
+      case FL_MOUSEWHEEL: {
+        if (Fl::event_x() < x() + STRIP) {
+          double mx = std::max(0.0, count() * thumb_h() - h() + 8);
+          strip_top = std::max(0.0, std::min(mx, strip_top + Fl::event_dy() * 40));
+          redraw();
+          return 1;
+        }
+        static double acc = 0;
+        acc += Fl::event_dy();
+        if (std::fabs(acc) >= 3) {
+          go(cur + (acc > 0 ? 1 : -1));
+          acc = 0;
+        }
+        return 1;
+      }
+      case FL_KEYBOARD: {
+        int k = Fl::event_key();
+        bool cmd = Fl::event_state(FL_COMMAND);
+        if (cmd && k == 'c') {
+          std::string t = sel >= 0 && editable(sel) ? shape_text(sel, sel_r, sel_c) : ppt_slide_text(doc->slides[(size_t)cur]);
+          Fl::copy(t.c_str(), (int)t.size(), 1);
+          return 1;
+        }
+        if (cmd) return 0;
+        switch (k) {
+          case FL_Up: case FL_Left: case FL_Page_Up: go(cur - 1); return 1;
+          case FL_Down: case FL_Right: case FL_Page_Down: case ' ': go(cur + 1); return 1;
+          case FL_Home: go(0); return 1;
+          case FL_End: go(count() - 1); return 1;
+          case FL_Enter: case FL_KP_Enter: case FL_F + 2: return begin_edit() ? 1 : 0;
+          case FL_Tab: {
+            // la forma siguiente con texto (Mayús: la anterior)
+            if (!doc || doc->slides.empty()) return 1;
+            const PSlide& s = doc->slides[(size_t)cur];
+            int n = (int)s.shapes.size(), step = Fl::event_shift() ? -1 : 1;
+            for (int q = 1; q <= n; q++) {
+              int i = ((sel < 0 ? (step > 0 ? -1 : 0) : sel) + q * step + n * 2) % std::max(1, n);
+              if (editable(i)) { sel = i; sel_r = sel_c = s.shapes[(size_t)i].kind == 2 ? 0 : -1; break; }
+            }
+            redraw();
+            if (on_move) on_move();
+            return 1;
+          }
+          case FL_F + 5: present(); return 1;
+          case FL_Escape: sel = -1; redraw(); return 1;
+        }
+        return 0;
+      }
+    }
+    return Fl_Group::handle(e);
+  }
+  void draw() override {
+    const Theme& t = T();
+    fl_push_clip(x(), y(), w(), h());
+    fl_color(t.alt);
+    fl_rectf(x(), y(), w(), h());
+    if (!doc || doc->slides.empty()) { fl_pop_clip(); return; }
+    double dp = dpr();
+    // las miniaturas
+    fl_color(t.card);
+    fl_rectf(x(), y(), STRIP, h());
+    fl_color(t.border);
+    fl_line(x() + STRIP - 1, y(), x() + STRIP - 1, y() + h());
+    fl_push_clip(x(), y(), STRIP - 1, h());
+    double tk = thumb_k(), th = thumb_h();
+    strip_top = std::max(0.0, std::min(strip_top, count() * th + 16 - h()));   // sin hueco debajo de la última
+    for (int i = 0; i < count(); i++) {
+      double ty = y() + 8 + i * th - strip_top;
+      if (ty + th < y() || ty > y() + h()) continue;
+      int tx = x() + 30, tw = (int)std::lround(doc->cx * tk), thh = (int)std::lround(doc->cy * tk);
+      if (i == cur) {
+        fl_color(t.accent);
+        fl_rectf(tx - 3, (int)ty - 3, tw + 6, thh + 6);
+      }
+      ppt_draw_slide(*doc, i, tx, ty, tk, imgs, dp);
+      fl_color(t.border);
+      if (i != cur) fl_rect(tx - 1, (int)ty - 1, tw + 2, thh + 2);
+      fl_color(doc->slides[(size_t)i].hidden ? t.muted : t.ink);
+      fl_font(FL_HELVETICA, 11);
+      fl_draw(std::to_string(i + 1).c_str(), x() + 4, (int)ty, 22, 14, FL_ALIGN_RIGHT);
+      if (doc->slides[(size_t)i].hidden) { fl_line(tx, (int)ty, tx + tw, (int)ty + thh); }
+    }
+    fl_pop_clip();
+    // la diapositiva
+    double k = scale(), ox = sx(), oy = sy();
+    int W = (int)std::lround(doc->cx * k), H = (int)std::lround(doc->cy * k);
+    fl_color(fl_rgb_color(200, 204, 210));
+    fl_rectf((int)ox + 3, (int)oy + 3, W, H);
+    ppt_draw_slide(*doc, cur, ox, oy, k, imgs, dp);
+    // la forma elegida
+    if (sel >= 0 && sel < (int)doc->slides[(size_t)cur].shapes.size()) {
+      const PShape& sh = doc->slides[(size_t)cur].shapes[(size_t)sel];
+      double X = ox + sh.x * k, Y = oy + sh.y * k, Wd = sh.w * k, Hd = sh.h * k;
+      if (sh.kind == 2) {
+        std::vector<double> hs = ppt_row_heights(sh, k);
+        Hd = 0;
+        for (double v : hs) Hd += v;
+        if (sel_r >= 0 && sel_c >= 0) {
+          double yy = Y, xx = X;
+          for (int q = 0; q < sel_r && q < (int)hs.size(); q++) yy += hs[(size_t)q];
+          for (int q = 0; q < sel_c && q < (int)sh.cols.size(); q++) xx += sh.cols[(size_t)q] * k;
+          fl_color(fl_rgb_color(245, 158, 11));
+          fl_line_style(FL_SOLID, 2);
+          fl_rect((int)xx, (int)yy, (int)(sh.cols[(size_t)std::min(sel_c, (int)sh.cols.size() - 1)] * k), (int)hs[(size_t)std::min(sel_r, (int)hs.size() - 1)]);
+          fl_line_style(0);
+        }
+      }
+      fl_color(t.accent);
+      fl_line_style(FL_DASH, 1);
+      fl_rect((int)X - 2, (int)Y - 2, (int)Wd + 4, (int)Hd + 4);
+      fl_line_style(0);
+      for (int q = 0; q < 4; q++) {
+        int hx = (int)(q % 2 ? X + Wd : X), hy = (int)(q / 2 ? Y + Hd : Y);
+        fl_color(FL_WHITE);
+        fl_rectf(hx - 4, hy - 4, 8, 8);
+        fl_color(t.accent);
+        fl_rect(hx - 4, hy - 4, 8, 8);
+      }
+    }
+    // las notas del orador
+    if (has_notes()) {
+      int ny = y() + h() - NOTES;
+      fl_color(t.card);
+      fl_rectf(x() + STRIP, ny, w() - STRIP, NOTES);
+      fl_color(t.border);
+      fl_line(x() + STRIP, ny, x() + w(), ny);
+      fl_color(t.muted);
+      fl_font(FL_HELVETICA, 12);
+      fl_draw(doc->slides[(size_t)cur].notes.c_str(), x() + STRIP + 14, ny + 6, w() - STRIP - 28, NOTES - 12, FL_ALIGN_TOP_LEFT | FL_ALIGN_WRAP | FL_ALIGN_CLIP);
+    }
+    if (ed->visible()) draw_child(*ed);
+    fl_pop_clip();
+  }
+};
+// Presentar: la diapositiva a pantalla completa; flechas, espacio o clic pasan; Esc sale.
+class SlideShow : public Fl_Double_Window {
+ public:
+  SlideView* v;
+  int cur;
+  PImgs imgs;
+  SlideShow(SlideView* view) : Fl_Double_Window(0, 0, Fl::w(), Fl::h()), v(view), cur(view->cur) {
+    color(FL_BLACK);
+    end();
+  }
+  void step(int d) {
+    int n = (int)v->doc->slides.size(), i = cur + d;
+    while (i >= 0 && i < n && v->doc->slides[(size_t)i].hidden) i += d >= 0 ? 1 : -1;
+    if (i < 0) return;
+    if (i >= n) { hide(); return; }
+    cur = i;
+    redraw();
+  }
+  int handle(int e) override {
+    if (e == FL_PUSH) { step(Fl::event_button() == FL_RIGHT_MOUSE ? -1 : 1); return 1; }
+    if (e == FL_KEYBOARD) {
+      int k = Fl::event_key();
+      if (k == FL_Escape) { hide(); return 1; }
+      if (k == FL_Left || k == FL_Up || k == FL_Page_Up || k == FL_BackSpace) { step(-1); return 1; }
+      if (k == FL_Right || k == FL_Down || k == FL_Page_Down || k == ' ' || k == FL_Enter) { step(1); return 1; }
+      if (k == FL_Home) { cur = 0; redraw(); return 1; }
+      if (k == FL_End) { cur = (int)v->doc->slides.size() - 1; redraw(); return 1; }
+      return 1;
+    }
+    return Fl_Double_Window::handle(e);
+  }
+  void draw() override {
+    fl_color(FL_BLACK);
+    fl_rectf(0, 0, w(), h());
+    double k = std::min(w() / v->doc->cx, h() / v->doc->cy);
+    double ox = (w() - v->doc->cx * k) / 2, oy = (h() - v->doc->cy * k) / 2;
+    ppt_draw_slide(*v->doc, cur, ox, oy, k, imgs, std::max(1.0, (double)Fl::screen_scale(screen_num()) * 2));
+  }
+};
+inline void SlideView::present() {
+  if (!doc || doc->slides.empty()) return;
+  if (ed->visible()) end_edit(true);
+  auto* w = new SlideShow(this);
+  w->fullscreen();
+  w->show();
+  while (w->shown()) Fl::wait();
+  cur = w->cur;
+  delete w;
+  go(cur);
+}
+}   // namespace pb
 
 // ============================================================ la ventana
 enum Action {
@@ -16507,7 +19231,8 @@ enum Action {
   A_AI, A_AI_NEW, A_AI_SUMMARY, A_AI_REVIEW, A_AI_EXPLAIN, A_AI_SAVE, A_AI_MEMO, A_AI_COPY, A_AI_STOP, A_AI_KEY, A_LICENSE,
   A_BOOK_OPEN, A_BOOK_NEW, A_BOOK_SAVE, A_BOOK_SAVEAS, A_BOOK_SUM, A_SHEET_ADD, A_SHEET_DEL, A_BOOK_LINK, A_LINK_REFRESH, A_MLINK,
   A_IMG_ROTL, A_IMG_ROTR, A_IMG_FLIPH, A_IMG_FLIPV, A_IMG_CROP, A_IMG_RESIZE, A_IMG_ZOOMIN, A_IMG_ZOOMOUT, A_IMG_FIT, A_IMG_100, A_PIC_DEL, A_PDF_FIND, A_PDF_NEXT, A_PDF_COPY, A_DOC_NEW, A_DOC_BUDGET, A_DOC_B, A_DOC_I, A_DOC_U, A_DOC_NORMAL, A_DOC_H1, A_DOC_H2,
-  A_DOC_AL_L, A_DOC_AL_C, A_DOC_AL_R, A_DOC_AL_J, A_DOC_BULLETS, A_DOC_NUMBERS, A_DOC_TABLE, A_DOC_FIND
+  A_DOC_AL_L, A_DOC_AL_C, A_DOC_AL_R, A_DOC_AL_J, A_DOC_BULLETS, A_DOC_NUMBERS, A_DOC_TABLE, A_DOC_FIND,
+  A_PPT_BUDGET, A_PPT_PREV, A_PPT_NEXT, A_PPT_EDIT, A_PPT_SHOW, A_PPT_FIND, A_PPT_COPY
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI };
 // La pestaña de la cinta de los documentos y la de Vista.
@@ -16540,7 +19265,10 @@ public:
   std::vector<std::unique_ptr<Doc>> docs;
   // Los libros de Excel (y CSV) abiertos en pestañas, detrás de los presupuestos.
   struct BookDoc {
-    int type = 0;   // 0 un libro de Excel, 1 una imagen, 2 un PDF, 3 un Word
+    int type = 0;   // 0 un libro de Excel, 1 una imagen, 2 un PDF, 3 un Word, 4 un PowerPoint
+    std::unique_ptr<pb::Pptx> ppt;
+    std::vector<std::pair<int, pb::PSlide>> sundo, sredo;   // la diapositiva antes del cambio
+    int scur = 0;
     pb::Book b;
     std::unique_ptr<pb::Pdf> pdf;
     pb::PdfView::State pview;
@@ -16569,6 +19297,8 @@ public:
   bool is_img() { return cur_book >= 0 && books[(size_t)cur_book]->type == 1; }
   bool is_pdf() { return cur_book >= 0 && books[(size_t)cur_book]->type == 2; }
   bool is_word() { return cur_book >= 0 && books[(size_t)cur_book]->type == 3; }
+  pb::SlideView* slv = nullptr;
+  bool is_ppt() { return cur_book >= 0 && books[(size_t)cur_book]->type == 4; }
   // Lo último elegido en un libro: lo que «Asociar a la partida» suma.
   struct LinkSrc {
     bool ok = false;
@@ -16648,6 +19378,8 @@ public:
     if (const char* p = fl_getenv("DMS_BUDGET_IMGCONV")) std::exit(pb::img_convert(p));
     if (const char* p = fl_getenv("DMS_BUDGET_PDFPROBE")) std::exit(pb::pdf_probe(p));
     if (const char* p = fl_getenv("DMS_BUDGET_DOCPROBE")) std::exit(pb::doc_probe(p));
+    if (const char* p = fl_getenv("DMS_BUDGET_PPTPROBE")) std::exit(pb::ppt_probe(p));
+    if (const char* p = fl_getenv("DMS_BUDGET_PPTRENDER")) { set_fonts(); std::exit(pb::ppt_render_probe(p)); }
     if (fl_getenv("DMS_BUDGET_UITEST")) { set_fonts(); std::exit(ui_test()); }
     if (const char* d = fl_getenv("DMS_BUDGET_SHOT")) { set_fonts(); std::exit(shots(d)); }
   }
@@ -17010,6 +19742,11 @@ public:
     docv->before_edit = [](int kind) { if (self()) self()->word_before(kind); };
     docv->on_change = [] { if (self()) self()->word_changed(); };
     docv->on_move = [] { if (self()) { if (self()->is_word()) self()->K().last_edit = 0; self()->status(); self()->ribbon->redraw(); } };
+    slv = new pb::SlideView(0, 0, 10, 10);
+    slv->hide();
+    slv->before_edit = [] { if (self()) self()->ppt_before(); };
+    slv->on_change = [] { if (self()) self()->ppt_changed(); };
+    slv->on_move = [] { if (self()) { self()->message.clear(); self()->status(); self()->ribbon->redraw(); } };
     pAi = panel(tx::P_AI);
     pAi->begin();
     chatv = new pb::ChatView(0, 0, 10, 10);
@@ -17091,7 +19828,8 @@ public:
         {tx::R_REPORTS,
          {{{pb::I_SUMMARY, A_SUMMARY, tx::B_SUMMARY, blue}, {pb::I_COMPARE, A_COMPARE, tx::B_COMPARE, violet}},
           {{pb::I_APU, A_REP_APU, tx::B_REP_APU, red}, {pb::I_XLSX, A_REP_APU_X, tx::B_REP_APU_X, green}},
-          {{pb::I_PRINT, A_REP_BUD, tx::B_REP_BUD, red}, {pb::I_XLSX, A_REP_BUD_X, tx::B_REP_BUD_X, green}, {pb::I_WORD, A_DOC_BUDGET, tx::B_DOC_BUDGET, blue}},
+          {{pb::I_PRINT, A_REP_BUD, tx::B_REP_BUD, red}, {pb::I_XLSX, A_REP_BUD_X, tx::B_REP_BUD_X, green}, {pb::I_WORD, A_DOC_BUDGET, tx::B_DOC_BUDGET, blue},
+           {pb::I_PPT, A_PPT_BUDGET, tx::B_PPT_BUDGET, 0xd2471800}},
           {{pb::I_XLSX, A_EXPORT_XLSX, tx::B_XLSX, green}, {pb::I_XLSX, A_EXPORT_P2000, tx::B_P2000, green}, {pb::I_EXPORT, A_EXPORT_BC3, tx::B_EXPORT, teal}}}},
         {tx::R_CERT,
          {{{pb::I_CERT, A_CERT, tx::B_CERT, green}, {pb::I_PLUS, A_CERT_NEW, tx::B_CERT_NEW, blue}, {pb::I_CALENDAR, A_CERT_EDIT, tx::B_CERT_EDIT, orange}},
@@ -17196,8 +19934,8 @@ public:
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
     if (licscr && licscr->visible()) licscr->resize(0, 0, W, H);
     if (cur_book >= 0) {   // un libro o una imagen: ocupa todo
-      Fl_Widget* on = is_img() ? (Fl_Widget*)imgv : is_pdf() ? (Fl_Widget*)pdfv : is_word() ? (Fl_Widget*)docv : (Fl_Widget*)sheetv;
-      for (Fl_Widget* v : {(Fl_Widget*)sheetv, (Fl_Widget*)imgv, (Fl_Widget*)pdfv, (Fl_Widget*)docv})
+      Fl_Widget* on = is_img() ? (Fl_Widget*)imgv : is_pdf() ? (Fl_Widget*)pdfv : is_word() ? (Fl_Widget*)docv : is_ppt() ? (Fl_Widget*)slv : (Fl_Widget*)sheetv;
+      for (Fl_Widget* v : {(Fl_Widget*)sheetv, (Fl_Widget*)imgv, (Fl_Widget*)pdfv, (Fl_Widget*)docv, (Fl_Widget*)slv})
         if (v != on) v->hide();
       on->show();
       place(on, x0, y0, W - 20, ch);
@@ -17208,6 +19946,7 @@ public:
     imgv->hide();
     pdfv->hide();
     docv->hide();
+    slv->hide();
     if (mode != M_COMPARE && tree_folded) {
       edgeL->show();
       place(edgeL, x0, y0, tw, ch);
@@ -17401,6 +20140,15 @@ public:
       if (live) imgv->take_focus();
       return;
     }
+    if (K().type == 4) {
+      slv->doc = K().ppt.get();
+      slv->changed();
+      slv->go(K().scur);
+      docs_ribbon();
+      refresh(true);
+      if (live) slv->take_focus();
+      return;
+    }
     if (K().type == 3) {
       docv->doc = K().docx.get();
       docv->changed();
@@ -17438,6 +20186,10 @@ public:
     if (cur_book < 0) return;
     if (is_img()) K().iview = imgv->st;
     else if (is_pdf()) K().pview = pdfv->st;
+    else if (is_ppt()) {
+      slv->end_edit(true);
+      K().scur = slv->cur;
+    }
     else if (is_word()) {
       K().dcaret = docv->caret;
       K().danchor = docv->anchor;
@@ -17454,7 +20206,13 @@ public:
     std::vector<std::vector<pb::RButton>> g = {{{pb::I_OPEN, A_BOOK_OPEN, tx::B_BOOK_OPEN, gold}, {pb::I_XLSX, A_BOOK_NEW, tx::B_BOOK_NEW, green},
                                                 {pb::I_WORD, A_DOC_NEW, tx::B_DOC_NEW, blue}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_BOOK_SAVE, blue},
                                                 {pb::I_SAVEAS, A_BOOK_SAVEAS, tx::B_BOOK_SAVEAS, blue}}};
-    if (is_word()) {
+    if (is_ppt()) {
+      const Fl_Color orange = 0xd2471800;
+      g[0] = {{pb::I_OPEN, A_BOOK_OPEN, tx::B_PPT_OPEN, gold}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_PPT_SAVE, blue}, {pb::I_SAVEAS, A_BOOK_SAVEAS, tx::B_BOOK_SAVEAS, blue}};
+      g.push_back({{pb::I_UP, A_PPT_PREV, tx::B_PPT_PREV, gray}, {pb::I_DOWN, A_PPT_NEXT, tx::B_PPT_NEXT, gray}});
+      g.push_back({{pb::I_WRITE, A_PPT_EDIT, tx::B_PPT_EDIT, blue}, {pb::I_PRESENT, A_PPT_SHOW, tx::B_PPT_SHOW, orange}});
+      g.push_back({{pb::I_SEARCH, A_PPT_FIND, tx::B_PDF_FIND, blue}, {pb::I_COPY, A_PPT_COPY, tx::B_PDF_COPY, teal}, {pb::I_LINK, A_BOOK_LINK, tx::B_PIC_LINK, violet}});
+    } else if (is_word()) {
       g[0] = {{pb::I_OPEN, A_BOOK_OPEN, tx::B_DOC_OPEN, gold}, {pb::I_WORD, A_DOC_NEW, tx::B_DOC_NEW, blue}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_DOC_SAVE, blue},
               {pb::I_SAVEAS, A_BOOK_SAVEAS, tx::B_BOOK_SAVEAS, blue}};
       g.push_back({{pb::I_BOLD, A_DOC_B, tx::B_DOC_B, gray}, {pb::I_ITALIC, A_DOC_I, tx::B_DOC_I, gray}, {pb::I_UNDERLINE, A_DOC_U, tx::B_DOC_U, gray}});
@@ -17505,7 +20263,7 @@ public:
   }
   void close_book(int k) {
     if (k < 0 || k >= (int)books.size() || !ask_save_book(k)) return;
-    if (cur_book == k && !is_img() && !is_pdf() && !is_word()) sheetv->commit();
+    if (cur_book == k && !is_img() && !is_pdf() && !is_word() && !is_ppt()) sheetv->commit();
     books.erase(books.begin() + k);
     if (cur_book == k) {
       cur_book = -1;
@@ -17516,6 +20274,8 @@ public:
       pdfv->changed();
       docv->doc = nullptr;
       docv->changed();
+      slv->doc = nullptr;
+      slv->changed();
       docs_ribbon();
       if (ribbon->cur == RT_DOCS) ribbon->cur = 1;
     } else if (cur_book > k) {
@@ -17523,6 +20283,7 @@ public:
       if (is_img()) imgv->pic = &K().pic;
       else if (is_pdf()) pdfv->pdf = K().pdf.get();
       else if (is_word()) docv->doc = K().docx.get();
+      else if (is_ppt()) slv->doc = K().ppt.get();
       else sheetv->bk = &K().b;
     }
     refresh(true);
@@ -17545,6 +20306,20 @@ public:
       d.type = 3;
       d.docx = std::make_unique<pb::Docx>();
       return pb::read_docx(raw, *d.docx, err);
+    }
+    // PowerPoint: un zip con ppt/presentation.xml, o el .ppt/.pps de 97-2003 (con su PowerPoint Document)
+    if ((pb::is_zip(raw) && raw.find("ppt/presentation.xml") != std::string::npos) || ue == "PPTX" || ue == "PPSX" || ue == "PPTM") {
+      d.type = 4;
+      d.ppt = std::make_unique<pb::Pptx>();
+      if (!pb::read_pptx(raw, *d.ppt, err)) return false;
+      d.kind = d.ppt->kind;
+      return true;
+    }
+    if ((raw.compare(0, 4, "\xD0\xCF\x11\xE0") == 0 && pb::cfb_stream(raw, "PowerPoint Document", wd)) || ue == "PPT" || ue == "PPS") {
+      d.type = 4;
+      d.kind = 2;
+      d.ppt = std::make_unique<pb::Pptx>();
+      return pb::read_ppt(raw, *d.ppt, err);
     }
     if ((raw.compare(0, 4, "\xD0\xCF\x11\xE0") == 0 && pb::cfb_stream(raw, "WordDocument", wd)) || ue == "DOC") {
       d.type = 3;
@@ -17574,6 +20349,7 @@ public:
     const BookDoc& nb = *books.back();
     message = nb.type == 1   ? pb::fmt(tx::MSG_IMG_OPENED, {nb.name, std::to_string(nb.pic.w), std::to_string(nb.pic.h)})
               : nb.type == 2 ? pb::fmt(tx::MSG_PDF_OPENED, {nb.name, std::to_string(nb.pdf->page_count())})
+              : nb.type == 4 ? pb::fmt(nb.kind == 2 ? tx::MSG_PPT_OPENED97 : tx::MSG_PPT_OPENED, {nb.name, std::to_string(nb.ppt->slides.size())})
               : nb.type == 3 ? pb::fmt(nb.kind == 1 ? tx::MSG_DOC_OPENED97 : tx::MSG_DOC_OPENED, {nb.name, std::to_string(pb::docx_paras(*nb.docx).size())})
                              : pb::fmt(tx::MSG_BOOK_OPENED, {nb.name, std::to_string(nb.b.sheets.size())});
     status();
@@ -17594,6 +20370,7 @@ public:
     if (is_img()) return save_image(as);
     if (is_pdf()) return save_pdf_copy();
     if (is_word()) return save_word(as);
+    if (is_ppt()) return save_ppt(as);
     sheetv->commit();
     BookDoc& d = K();
     std::string path = d.path;
@@ -17838,6 +20615,128 @@ public:
     message = ok ? "" : pb::fmt(tx::MSG_PDF_NOTFOUND, {K().pdf_query});
     status();
     return ok;
+  }
+  // ---- PowerPoint: desde la obra, guardar, deshacer, buscar y copiar
+  void budget_ppt() {
+    if (!has_doc()) return;
+    commit_edits();
+    auto d = std::make_unique<BookDoc>();
+    d->type = 4;
+    d->ppt = std::make_unique<pb::Pptx>();
+    pb::pptx_from_budget(*d->ppt, B());
+    const pb::Concept* r = B().get(B().root);
+    d->name = pb::fmt(tx::PPT_BUDGET_NAME, {pb::safe_name(r ? r->name : D().name)});
+    d->dirty = true;
+    books.push_back(std::move(d));
+    show_book((int)books.size() - 1);
+    message = pb::fmt(tx::MSG_PPT_BUDGET, {K().name});
+    status();
+  }
+  bool save_ppt_to(const std::string& path) {
+    BookDoc& d = K();
+    slv->end_edit(true);
+    std::string data;
+    if (d.kind == 2) {   // un .ppt no se cambia: la copia es el archivo tal cual
+      if (!pb::read_file(d.path, data)) { fail(pb::fmt(tx::ERR_READ, {d.path})); return false; }
+    } else {
+      d.ppt->kind = pb::upper(pb::ext_of(path)) == "PPSX" ? 1 : 0;
+      data = pb::write_pptx(*d.ppt);
+    }
+    if (!pb::write_file(path, data)) { fail(pb::fmt(tx::ERR_WRITE, {path})); return false; }
+    if (d.kind != 2) {
+      d.path = path;
+      d.name = pb::base_name(path);
+      d.kind = d.ppt->kind;
+      d.dirty = false;
+      message = pb::fmt(tx::MSG_PPT_SAVED, {d.name});
+    } else message = pb::fmt(tx::MSG_PDF_SAVED, {pb::base_name(path)});
+    refresh(true);
+    return true;
+  }
+  bool save_ppt(bool as) {
+    BookDoc& d = K();
+    std::string path = d.path;
+    if (as || path.empty() || d.kind == 2) {
+      bool old = d.kind == 2;
+      DlgSave.title(tx::DLG_PPT_SAVE);
+      DlgSave.filter(old ? tx::FILTER_PPT97 : tx::FILTER_PPTX);
+      DlgSave.filename(old || d.kind == 1 ? d.name.c_str() : (pb::strip_ext(d.name) + ".pptx").c_str());
+      path = DlgSave.execute();
+      if (path.empty()) return false;
+      std::string e = pb::upper(pb::ext_of(path));
+      if (old && e != "PPT" && e != "PPS") path += "." + pb::ext_of(d.name);
+      if (!old && e != "PPTX" && e != "PPSX") path += ".pptx";
+    }
+    return save_ppt_to(path);
+  }
+  void ppt_before() {
+    if (!is_ppt()) return;
+    BookDoc& d = K();
+    d.sundo.push_back({slv->cur, d.ppt->slides[(size_t)slv->cur]});
+    if (d.sundo.size() > 80) d.sundo.erase(d.sundo.begin());
+    d.sredo.clear();
+  }
+  void ppt_changed() {
+    if (!is_ppt()) return;
+    K().dirty = true;
+    message.clear();
+    refresh(false);
+  }
+  void ppt_undo(bool redo_it) {
+    BookDoc& d = K();
+    auto& from = redo_it ? d.sredo : d.sundo;
+    auto& to = redo_it ? d.sundo : d.sredo;
+    if (from.empty()) return;
+    int si = from.back().first;
+    to.push_back({si, d.ppt->slides[(size_t)si]});
+    d.ppt->slides[(size_t)si] = from.back().second;
+    d.ppt->slides[(size_t)si].dirty = true;
+    d.ppt->version++;
+    from.pop_back();
+    d.dirty = true;
+    slv->go(si);
+    slv->redraw();
+    message = redo_it ? tx::MSG_REDO : tx::MSG_UNDO;
+    refresh(false);
+  }
+  void ppt_edit() {
+    if (!is_ppt()) return;
+    if (K().kind == 2) { message = tx::MSG_PPT_READONLY; status(); return; }
+    if (slv->sel < 0 || !slv->editable(slv->sel)) {
+      // sin nada elegido: el primer cuadro con texto de la diapositiva
+      const pb::PSlide& s = K().ppt->slides[(size_t)slv->cur];
+      for (int i = 0; i < (int)s.shapes.size(); i++)
+        if (slv->editable(i)) { slv->sel = i; slv->sel_r = slv->sel_c = s.shapes[(size_t)i].kind == 2 ? 0 : -1; break; }
+    }
+    if (!slv->begin_edit()) fail(tx::ERR_PPT_PICK);
+  }
+  void ppt_find() {
+    std::string q = K().pdf_query;
+    if (live) {
+      const char* r = fl_input("%s", q.c_str(), tx::ASK_PPT_FIND);
+      if (!r) return;
+      q = r;
+    }
+    ppt_find_text(q);
+  }
+  bool ppt_find_text(const std::string& q) {
+    K().pdf_query = pb::trim(q);
+    bool ok = slv->find_next(K().pdf_query);
+    message = ok ? "" : pb::fmt(tx::MSG_PPT_NOTFOUND, {K().pdf_query});
+    status();
+    return ok;
+  }
+  std::string ppt_copy() {
+    if (!is_ppt()) return "";
+    int p = slv->cur;
+    std::string t = pb::ppt_slide_text(K().ppt->slides[(size_t)p]);
+    if (pb::trim(t).empty()) message = pb::fmt(tx::MSG_PPT_NOTEXT, {std::to_string(p + 1)});
+    else {
+      Fl::copy(t.c_str(), (int)t.size(), 1);
+      message = pb::fmt(tx::MSG_PPT_COPIED, {std::to_string(p + 1)});
+    }
+    status();
+    return t;
   }
   // Un PDF no se cambia: «Guardar como» deja una copia donde se elija.
   bool save_pdf_copy() {
@@ -18227,12 +21126,12 @@ public:
     for (auto& x : books) {
       doctabs->names.push_back(x->name);
       doctabs->dirty.push_back(x->dirty);
-      doctabs->icons.push_back(x->type == 1 ? pb::I_IMAGE : x->type == 2 ? pb::I_PDF : x->type == 3 ? pb::I_WORD : pb::I_XLSX);
+      doctabs->icons.push_back(x->type == 1 ? pb::I_IMAGE : x->type == 2 ? pb::I_PDF : x->type == 3 ? pb::I_WORD : x->type == 4 ? pb::I_PPT : pb::I_XLSX);
     }
     doctabs->cur = cur_book >= 0 ? (int)docs.size() + cur_book : cur;
     doctabs->redraw();
     const pb::Concept* r = B().get(B().root);
-    header->title = cur_book >= 0 ? pb::fmt(is_img() ? tx::HEAD_IMG : is_pdf() ? tx::HEAD_PDF : is_word() ? tx::HEAD_DOC : tx::HEAD_BOOK, {app_name(), books[(size_t)cur_book]->name}) : pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
+    header->title = cur_book >= 0 ? pb::fmt(is_img() ? tx::HEAD_IMG : is_pdf() ? tx::HEAD_PDF : is_word() ? tx::HEAD_DOC : is_ppt() ? tx::HEAD_PPT : tx::HEAD_BOOK, {app_name(), books[(size_t)cur_book]->name}) : pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
     copy_label(win_title().c_str());
     filling = false;
     lay();
@@ -18262,6 +21161,19 @@ public:
         in = !sp;
       }
       st = " " + pb::fmt(tx::ST_DOC, {std::to_string(docv->caret_page() + 1), std::to_string(docv->pages), std::to_string(words), std::to_string((int)std::lround(docv->zoom() / 1.333 * 100))});
+    } else if (is_ppt()) {
+      st = " " + pb::fmt(tx::ST_PPT, {std::to_string(slv->cur + 1), std::to_string(slv->count())});
+      if (slv->sel >= 0 && slv->editable(slv->sel)) {
+        std::string t = slv->shape_text(slv->sel, slv->sel_r, slv->sel_c);
+        size_t nl = t.find('\n');
+        if (nl != std::string::npos) t = t.substr(0, nl) + "…";
+        if (t.size() > 60) {   // sin partir una letra de varios bytes
+          size_t c = 60;
+          while (c > 0 && ((unsigned char)t[c] & 0xC0) == 0x80) c--;
+          t = t.substr(0, c) + "…";
+        }
+        st += "     " + pb::fmt(tx::ST_PPT_SEL, {t});
+      } else if (K().kind != 2) st += std::string("     ") + tx::ST_PPT_HINT;
     } else if (cur_book >= 0) {
       const pb::XRange x = sheetv->sel();
       int n = 0;
@@ -20121,15 +23033,20 @@ public:
     if (!has_doc()) return a == A_NEW || a == A_OPEN || a == A_SAMPLE || a == A_LICENSE || a == A_BOOK_OPEN || a == A_BOOK_NEW;
     switch (a) {
       case A_BOOK_OPEN: case A_BOOK_NEW: return true;
-      case A_BOOK_SAVE: return cur_book >= 0 && !is_pdf();
+      case A_BOOK_SAVE: return cur_book >= 0 && !is_pdf() && !(is_ppt() && K().kind == 2);
       case A_DOC_NEW: return true;
       case A_DOC_BUDGET: return has_doc();
       case A_DOC_B: case A_DOC_I: case A_DOC_U: case A_DOC_NORMAL: case A_DOC_H1: case A_DOC_H2: case A_DOC_AL_L: case A_DOC_AL_C: case A_DOC_AL_R: case A_DOC_AL_J:
       case A_DOC_BULLETS: case A_DOC_NUMBERS: case A_DOC_TABLE: case A_DOC_FIND: return is_word();
+      case A_PPT_BUDGET: return has_doc();
+      case A_PPT_PREV: return is_ppt() && slv->cur > 0;
+      case A_PPT_NEXT: return is_ppt() && slv->cur + 1 < slv->count();
+      case A_PPT_EDIT: return is_ppt() && K().kind != 2;
+      case A_PPT_SHOW: case A_PPT_FIND: case A_PPT_COPY: return is_ppt();
       case A_BOOK_SAVEAS: return cur_book >= 0;
-      case A_BOOK_SUM: case A_SHEET_ADD: return cur_book >= 0 && !is_img() && !is_pdf() && !is_word();
-      case A_SHEET_DEL: return cur_book >= 0 && !is_img() && !is_pdf() && !is_word() && books[(size_t)cur_book]->b.sheets.size() > 1;
-      case A_BOOK_LINK: return is_img() || is_pdf() || is_word() ? !K().path.empty() : cur_book >= 0 && link_src.ok;
+      case A_BOOK_SUM: case A_SHEET_ADD: return cur_book >= 0 && !is_img() && !is_pdf() && !is_word() && !is_ppt();
+      case A_SHEET_DEL: return cur_book >= 0 && !is_img() && !is_pdf() && !is_word() && !is_ppt() && books[(size_t)cur_book]->b.sheets.size() > 1;
+      case A_BOOK_LINK: return is_img() || is_pdf() || is_word() || is_ppt() ? !K().path.empty() : cur_book >= 0 && link_src.ok;
       case A_IMG_ROTL: case A_IMG_ROTR: case A_IMG_FLIPH: case A_IMG_FLIPV: case A_IMG_RESIZE: return is_img();
       case A_IMG_ZOOMIN: case A_IMG_ZOOMOUT: case A_IMG_FIT: case A_IMG_100: return is_img() || is_pdf() || is_word();
       case A_PDF_FIND: case A_PDF_COPY: return is_pdf();
@@ -20141,8 +23058,8 @@ public:
     if (cur_book >= 0) {   // con un libro delante, solo lo que vale para él
       switch (a) {
         case A_NEW: case A_OPEN: case A_SAMPLE: case A_LOCK: case A_PIN: case A_PREFS: case A_THEME: case A_LICENSE: case A_SAVE: case A_SAVEAS: return true;
-        case A_UNDO: return is_pdf() ? false : is_word() ? !K().dundo.empty() : is_img() ? !K().pundo.empty() : !books[(size_t)cur_book]->undo.empty();
-        case A_REDO: return is_pdf() ? false : is_word() ? !K().dredo.empty() : is_img() ? !K().predo.empty() : !books[(size_t)cur_book]->redo.empty();
+        case A_UNDO: return is_pdf() ? false : is_ppt() ? !K().sundo.empty() : is_word() ? !K().dundo.empty() : is_img() ? !K().pundo.empty() : !books[(size_t)cur_book]->undo.empty();
+        case A_REDO: return is_pdf() ? false : is_ppt() ? !K().sredo.empty() : is_word() ? !K().dredo.empty() : is_img() ? !K().predo.empty() : !books[(size_t)cur_book]->redo.empty();
         default: return false;
       }
     }
@@ -20240,8 +23157,8 @@ public:
         break;
       }
       case A_SAMPLE: open_sample(); break;
-      case A_UNDO: if (is_word()) word_undo(false); else if (is_img()) image_undo(false); else if (cur_book >= 0) book_undo(false); else undo(false); break;
-      case A_REDO: if (is_word()) word_undo(true); else if (is_img()) image_undo(true); else if (cur_book >= 0) book_undo(true); else undo(true); break;
+      case A_UNDO: if (is_ppt()) ppt_undo(false); else if (is_word()) word_undo(false); else if (is_img()) image_undo(false); else if (cur_book >= 0) book_undo(false); else undo(false); break;
+      case A_REDO: if (is_ppt()) ppt_undo(true); else if (is_word()) word_undo(true); else if (is_img()) image_undo(true); else if (cur_book >= 0) book_undo(true); else undo(true); break;
       case A_BOOK_OPEN: {
         DlgOpen.title(tx::DLG_BOOK_OPEN);
         DlgOpen.filter(tx::FILTER_BOOK);
@@ -20256,7 +23173,7 @@ public:
       case A_SHEET_ADD: add_sheet(); break;
       case A_SHEET_DEL: del_sheet(); break;
       case A_BOOK_LINK:
-        if (is_img() || is_pdf() || is_word()) {
+        if (is_img() || is_pdf() || is_word() || is_ppt()) {
           std::string p = K().path;
           leave_to_budget();
           add_pic_to_item(p);
@@ -20295,6 +23212,13 @@ public:
       case A_DOC_NUMBERS: word_list(true); break;
       case A_DOC_TABLE: word_table(); break;
       case A_DOC_FIND: word_find(); break;
+      case A_PPT_BUDGET: budget_ppt(); break;
+      case A_PPT_PREV: slv->go(slv->cur - 1); break;
+      case A_PPT_NEXT: slv->go(slv->cur + 1); break;
+      case A_PPT_EDIT: ppt_edit(); break;
+      case A_PPT_SHOW: slv->present(); break;
+      case A_PPT_FIND: ppt_find(); break;
+      case A_PPT_COPY: ppt_copy(); break;
       case A_MLINK: add_link_line(); break;
       case A_LINK_REFRESH: if (cur_book >= 0) leave_to_budget(); refresh_links(true, false); break;
       case A_CHAPTER: new_chapter(false); break;
@@ -21090,7 +24014,7 @@ public:
         {tx::MP_SETTINGS, A_SETTINGS}, {tx::MP_PREFS, A_PREFS}, {tx::MP_CALC, A_CALC}, {tx::MP_REP_APU, A_REP_APU}, {tx::MP_REP_APU_X, A_REP_APU_X}, {tx::MP_REP_BUD, A_REP_BUD},
         {tx::MP_REP_BUD_X, A_REP_BUD_X}, {tx::MP_CERT, A_CERT}, {tx::MP_REP_CERT, A_REP_CERT}, {tx::MP_REP_CERT_X, A_REP_CERT_X},
         {tx::MP_AI, A_AI}, {tx::MP_AI_KEY, A_AI_KEY}, {tx::MP_LICENSE, A_LICENSE},
-        {tx::MP_BOOK_OPEN, A_BOOK_OPEN}, {tx::MP_BOOK_NEW, A_BOOK_NEW}, {tx::MP_DOC_NEW, A_DOC_NEW}, {tx::MP_DOC_BUDGET, A_DOC_BUDGET}};
+        {tx::MP_BOOK_OPEN, A_BOOK_OPEN}, {tx::MP_BOOK_NEW, A_BOOK_NEW}, {tx::MP_DOC_NEW, A_DOC_NEW}, {tx::MP_DOC_BUDGET, A_DOC_BUDGET}, {tx::MP_PPT_BUDGET, A_PPT_BUDGET}};
     for (auto& [p, a] : map)
       if (item == p) {
         if (can(a)) act(a);
@@ -21431,6 +24355,17 @@ public:
       message.clear();
       status();
       render_to(dir + "/word.png");
+      K().dirty = false;
+      close_book((int)books.size() - 1);
+      message.clear();
+      // el presupuesto en PowerPoint, en la diapositiva de los capítulos con una celda elegida
+      act(A_PPT_BUDGET);
+      slv->go(1);
+      for (int i = 0; i < (int)K().ppt->slides[1].shapes.size(); i++)
+        if (K().ppt->slides[1].shapes[(size_t)i].kind == 2) { slv->sel = i; slv->sel_r = 2; slv->sel_c = 1; }
+      message.clear();
+      status();
+      render_to(dir + "/slides.png");
       K().dirty = false;
       close_book((int)books.size() - 1);
       message.clear();
@@ -22365,6 +25300,48 @@ public:
       pb::write_file(tmp + "/roto.docx", "PK\x03\x04 nada");
       message.clear();
       chk(!open_book(tmp + "/roto.docx") && books.size() == nb, "word: uno roto no se abre");
+      message.clear();
+      render_to("");
+    }
+    // PowerPoint: el presupuesto en diapositivas, cambiar un texto, deshacer, buscar, guardar y volver a abrir
+    {
+      size_t nb = books.size();
+      act(A_PPT_BUDGET);
+      chk(books.size() == nb + 1 && is_ppt() && slv->visible() && !docv->visible() && !sheetv->visible() && doctabs->icons.back() == pb::I_PPT && K().dirty,
+          "powerpoint: el presupuesto en su pestaña");
+      chk(slv->cur == 0 && !can(A_PPT_PREV) && can(A_PPT_NEXT) && can(A_PPT_EDIT) && can(A_PPT_SHOW) && !can(A_UNDO), "powerpoint: la cinta");
+      act(A_PPT_NEXT);
+      chk(slv->cur == 1 && can(A_PPT_PREV), "powerpoint: la diapositiva siguiente");
+      slv->go(0);
+      slv->sel = -1;
+      act(A_PPT_EDIT);
+      chk(slv->ed->visible() && slv->sel >= 0, "powerpoint: editar el primer texto");
+      int ti = slv->sel;
+      std::string was = slv->shape_text(ti, -1, -1);
+      slv->ed->value("Obra de prueba");
+      slv->end_edit(true);
+      chk(!slv->ed->visible() && pb::ppt_body_text(K().ppt->slides[0].shapes[(size_t)ti].text) == "Obra de prueba" && can(A_UNDO), "powerpoint: el texto cambiado");
+      act(A_UNDO);
+      chk(pb::ppt_body_text(K().ppt->slides[0].shapes[(size_t)ti].text) == was && can(A_REDO), "powerpoint: deshacer");
+      act(A_REDO);
+      chk(pb::ppt_body_text(K().ppt->slides[0].shapes[(size_t)ti].text) == "Obra de prueba", "powerpoint: rehacer");
+      chk(ppt_find_text("equipamientos") && slv->cur >= 1 && slv->sel >= 0, "powerpoint: buscar sin mayúsculas");
+      chk(!ppt_find_text("no existe en la obra") && !message.empty(), "powerpoint: buscar lo que no está");
+      chk(!ppt_copy().empty(), "powerpoint: copiar el texto de la diapositiva");
+      std::string pf = tmp + "/obra.pptx";
+      chk(save_ppt_to(pf) && !K().dirty && K().name == "obra.pptx", "powerpoint: guardar");
+      close_book((int)books.size() - 1);
+      chk(open_book(pf) && is_ppt() && K().kind == 0 && pb::ppt_body_text(K().ppt->slides[0].shapes[(size_t)ti].text) == "Obra de prueba", "powerpoint: abrir lo guardado");
+      chk(save_ppt_to(tmp + "/obra.ppsx") && K().kind == 1, "powerpoint: guardar como pase de diapositivas");
+      close_book((int)books.size() - 1);
+      chk(open_book(tmp + "/obra.ppsx") && is_ppt() && K().kind == 1, "powerpoint: abrir un .ppsx");
+      close_book((int)books.size() - 1);
+      pb::write_file(tmp + "/roto.pptx", "PK\x03\x04 nada");
+      message.clear();
+      chk(!open_book(tmp + "/roto.pptx") && books.size() == nb, "powerpoint: uno roto no se abre");
+      pb::write_file(tmp + "/roto.ppt", std::string("\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1", 8) + std::string(600, '\0'));
+      message.clear();
+      chk(!open_book(tmp + "/roto.ppt") && books.size() == nb, "powerpoint 97: uno roto no se abre");
       message.clear();
       render_to("");
     }

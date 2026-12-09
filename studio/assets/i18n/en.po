@@ -4022,6 +4022,16 @@ msgstr "APU: profit (%)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Abierta «{0}» ({1} diapositivas), un PowerPoint 97-2003: se ve y se presenta, pero no se cambia."
+msgstr "Opened «{0}» ({1} slides), a PowerPoint 97-2003 file: you can view and present it, not change it."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abierta «{0}» ({1} diapositivas). Doble clic o Intro en un cuadro para cambiar su texto."
+msgstr "Opened «{0}» ({1} slides). Double-click or Enter on a box to change its text."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Abierta «{0}» ({1} × {2} px)."
 msgstr "Opened «{0}» ({1} × {2} px)."
 
@@ -4062,8 +4072,8 @@ msgstr "Open document"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Abrir documento (Excel, Word, imagen, PDF)…"
-msgstr "Open document (Excel, Word, image, PDF)…"
+msgid "Abrir documento (Excel, Word, PowerPoint, imagen, PDF)…"
+msgstr "Open document (Excel, Word, PowerPoint, image, PDF)…"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4395,6 +4405,11 @@ msgstr "Search the project (code, item, resource…)"
 msgctxt "obra"
 msgid "Buscar en la obra: código, partida o recurso (Intro: el siguiente)"
 msgstr "Search the project: code, item or resource (Enter: next)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Buscar en la presentación:"
+msgstr "Find in the presentation:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4747,6 +4762,11 @@ msgstr "Collapse"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Copiado el texto de la diapositiva {0}."
+msgstr "Copied the text of slide {0}."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Copiado el texto de la página {0}."
 msgstr "Copied the text of page {0}."
 
@@ -5012,6 +5032,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Diapositiva {0} de {1}"
+msgstr "Slide {0} of {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Doble clic para elegirla"
 msgstr "Double-click to choose it"
 
@@ -5037,8 +5062,8 @@ msgstr "Documents"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Documentos (Excel, Word, CSV, imágenes, PDF)|*.xlsx;*.xlsm;*.xls;*.docx;*.docm;*.doc;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf"
-msgstr "Documents (Excel, Word, CSV, images, PDF)|*.xlsx;*.xlsm;*.xls;*.docx;*.docm;*.doc;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf"
+msgid "Documentos (Excel, Word, PowerPoint, CSV, imágenes, PDF)|*.xlsx;*.xlsm;*.xls;*.docx;*.docm;*.doc;*.pptx;*.ppsx;*.pptm;*.ppt;*.pps;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf"
+msgstr "Documents (Excel, Word, PowerPoint, CSV, images, PDF)|*.xlsx;*.xlsm;*.xls;*.docx;*.docm;*.doc;*.pptx;*.ppsx;*.pptm;*.ppt;*.pps;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5084,6 +5109,11 @@ msgstr "Edit"
 msgctxt "obra"
 msgid "Edificio Las Acacias"
 msgstr "Las Acacias building"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Editar texto"
+msgstr "Edit text"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5162,8 +5192,18 @@ msgstr "The budget is divided into the following chapters, with their material e
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Elegido: {0}"
+msgstr "Selected: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Elementos vinculados"
 msgstr "Linked elements"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija antes un cuadro de texto o una celda de una tabla en la diapositiva."
+msgstr "First select a text box or a table cell on the slide."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5594,6 +5634,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Gráfico"
+msgstr "Chart"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Guardada una copia en «{0}»."
 msgstr "Saved a copy as «{0}»."
 
@@ -5654,6 +5699,11 @@ msgstr "Save the image"
 msgctxt "obra"
 msgid "Guardar la obra (SQLite)"
 msgstr "Save the project (SQLite)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guardar la presentación"
+msgstr "Save the presentation"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5780,6 +5830,11 @@ msgstr "Language"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Imagen"
+msgstr "Picture"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Imagen guardada: {0}."
 msgstr "Image saved: {0}."
 
@@ -5903,6 +5958,11 @@ msgstr "Home"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Intro o doble clic: cambiar el texto · F5: presentar"
+msgstr "Enter or double-click: change the text · F5: present"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Izquierda"
 msgstr "Left"
 
@@ -5954,6 +6014,11 @@ msgstr "The key is genuine but expired on {0}: it needs renewing."
 msgctxt "obra"
 msgid "La clave no es válida: compruebe que la ha copiado entera, de BIM30- hasta el final."
 msgstr "The key is not valid: check that you copied all of it, from BIM30- to the end."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La diapositiva {0} no tiene texto."
+msgstr "Slide {0} has no text."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6088,6 +6153,11 @@ msgstr "License removed: the app is back on the educational license."
 msgctxt "obra"
 msgid "Licencia…"
 msgstr "License…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Lista «{0}»: el presupuesto en PowerPoint, para completarlo y guardarlo."
+msgstr "«{0}» is ready: the budget in PowerPoint, to finish and save."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6345,6 +6415,16 @@ msgstr "Not critical"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No es una presentación de PowerPoint (.pptx) o está dañada."
+msgstr "It is not a PowerPoint presentation (.pptx) or it is damaged."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No es una presentación de PowerPoint 97-2003 (.ppt) o no se puede leer."
+msgstr "It is not a PowerPoint 97-2003 presentation (.ppt) or it cannot be read."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No guardar"
 msgstr "Don't save"
 
@@ -6581,6 +6661,11 @@ msgstr "OTHER"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Objeto"
+msgstr "Object"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Obra"
 msgstr "Project"
 
@@ -6769,6 +6854,11 @@ msgstr "Percentage"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "PowerPoint 97-2003|*.ppt;*.pps"
+msgstr "PowerPoint 97-2003|*.ppt;*.pps"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "PrVenta"
 msgstr "SalePrice"
 
@@ -6843,6 +6933,21 @@ msgstr "Price"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Presentación de PowerPoint|*.pptx\tPresentación con diapositivas|*.ppsx"
+msgstr "PowerPoint presentation|*.pptx\tSlide show|*.ppsx"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presentación guardada: {0}."
+msgstr "Presentation saved: {0}."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presentar"
+msgstr "Present"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Presupuesto"
 msgstr "Budget"
 
@@ -6868,6 +6973,15 @@ msgstr ""
 msgctxt "obra"
 msgid ""
 "Presupuesto\n"
+"PowerPoint"
+msgstr ""
+"Budget\n"
+"PowerPoint"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Presupuesto\n"
 "Word"
 msgstr ""
 "Budget\n"
@@ -6877,6 +6991,16 @@ msgstr ""
 msgctxt "obra"
 msgid "Presupuesto - {0}.docx"
 msgstr "Budget - {0}.docx"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto - {0}.pptx"
+msgstr "Budget - {0}.pptx"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto en PowerPoint"
+msgstr "Budget in PowerPoint"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6907,6 +7031,11 @@ msgstr "Budget and items"
 msgctxt "obra"
 msgid "Presupuesto {0}"
 msgstr "Budget {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto · {0}"
+msgstr "Budget · {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7360,6 +7489,11 @@ msgstr "No maximum"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "SmartArt"
+msgstr "SmartArt"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Sobreasignado"
 msgstr "Overallocated"
 
@@ -7524,6 +7658,11 @@ msgstr "Total {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Total: {0}"
+msgstr "Total: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Título 1"
 msgstr "Heading 1"
 
@@ -7541,6 +7680,11 @@ msgstr "Unit"
 msgctxt "obra"
 msgid "Uds (N)"
 msgstr "Units (N)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Un PowerPoint 97-2003 no se cambia: guárdelo como .pptx desde PowerPoint para editarlo aquí."
+msgstr "A PowerPoint 97-2003 file cannot be changed: save it as .pptx from PowerPoint to edit it here."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7798,6 +7942,11 @@ msgstr "{0} - [PDF: {1}]"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0} - [PowerPoint: {1}]"
+msgstr "{0} - [PowerPoint: {1}]"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0} - [Word: {1}]"
 msgstr "{0} - [Word: {1}]"
 
@@ -7910,6 +8059,11 @@ msgstr "«{0}» added to {1} (Pictures and documents tab)."
 msgctxt "obra"
 msgid "«{0}» no está en el PDF."
 msgstr "«{0}» is not in the PDF."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "«{0}» no está en la presentación."
+msgstr "«{0}» is not in the presentation."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

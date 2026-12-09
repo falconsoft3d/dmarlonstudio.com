@@ -145,6 +145,7 @@ Hechos
 167. Presupuestos de obra (C++): imágenes en pestañas (PNG, JPEG, BMP, GIF: zoom, girar, voltear, recortar, cambiar tamaño, guardar en PNG y JPEG) y fotos de las partidas (~G en BC3) | ✅ |
 168. Presupuestos de obra (C++): PDF en pestañas (ver con zoom, buscar sin tildes, copiar el texto de la página, guardar una copia y añadirlo a la partida; ~F en BC3; motor de PDF del sistema en macOS y propio en Windows) | ✅ |
 169. Presupuestos de obra (C++): Word en pestañas (.docx y .docm abrir, editar y crear; .doc de 97-2003 leer y guardar como .docx; negrita, cursiva, subrayado, títulos, alineación, listas, tablas, salto de página, buscar y deshacer; presupuesto de la obra en Word; añadir a la partida) | ✅ |
+170. Presupuestos de obra (C++): PowerPoint en pestañas (.pptx, .pptm y .ppsx ver, presentar y cambiar el texto de cuadros y tablas con deshacer; .ppt y .pps de 97-2003 ver, buscar, copiar y presentar; presupuesto de la obra en PowerPoint; añadir a la partida) | ✅ |
 
 
 Trabajando
@@ -155,7 +156,6 @@ Trabajando
 
 Pendiente
 =========
-170. Presupuestos de obra (C++): PowerPoint .pptx/.ppsx (ver y editar el texto) y .ppt/.pps (solo lectura) | ⏳ |
 171. Presupuestos de obra (C++): el asistente IA con servidores MCP (conectar herramientas externas al chat) | ⏳ |
 172. Presupuestos de obra (C++): enlazar partidas con carpetas locales o archivos (y sacar su información: documentos, fotos, Excel) | ⏳ |
 173. Presupuestos de obra (C++): anotar PDF (resaltar, notas y guardar las anotaciones en el PDF) | ⏳ |

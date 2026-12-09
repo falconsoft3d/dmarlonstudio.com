@@ -1127,8 +1127,8 @@ export const budgetEn: Manual = {
     // ------------------------------------------------------------------ 12
     {
       slug: "documents-excel",
-      title: "Documents: Excel, Word, images and PDF",
-      summary: "Open, edit and create Excel (xlsx, xls) and CSV workbooks, open, edit and create Word documents (docx, doc), view and touch up images and read PDFs, in tabs next to the project; take the sum of some cells to an item's measurement, and photos and documents to the item.",
+      title: "Documents: Excel, Word, PowerPoint, images and PDF",
+      summary: "Open, edit and create Excel (xlsx, xls) and CSV workbooks, open, edit and create Word documents (docx, doc), view, present and change PowerPoint presentations (pptx, ppsx, ppt), view and touch up images and read PDFs, in tabs next to the project; take the sum of some cells to an item's measurement, and photos and documents to the item.",
       sections: [
         {
           id: "open-workbook",
@@ -1142,7 +1142,7 @@ export const budgetEn: Manual = {
               type: "table",
               head: ["Button", "What it does"],
               rows: [
-                ["**Open document**", "Opens an **.xlsx** or **.xlsm** (with its sheets, formulas, column widths and number formats), an Excel 97-2003 **.xls** (with its values) or a **.csv** (with «;», «,» or tab, in UTF-8 or Windows-1252). Also in **File → Open document (Excel, Word, image, PDF)…**."],
+                ["**Open document**", "Opens an **.xlsx** or **.xlsm** (with its sheets, formulas, column widths and number formats), an Excel 97-2003 **.xls** (with its values) or a **.csv** (with «;», «,» or tab, in UTF-8 or Windows-1252). Also in **File → Open document (Excel, Word, PowerPoint, image, PDF)…**."],
                 ["**New workbook**", "An empty workbook with one sheet."],
                 ["**Save workbook**", "Saves the xlsx or CSV in place. An .xls or a new workbook is saved as **.xlsx** wherever you choose."],
                 ["**Save as**", "Saves it as .xlsx under another name."],
@@ -1363,18 +1363,66 @@ export const budgetEn: Manual = {
           ],
         },
         {
+          id: "powerpoint",
+          title: "PowerPoint: view, present and change the text",
+          blocks: [
+            {
+              type: "p",
+              text: "**Open document** also opens **PowerPoint** presentations in their own tab, with the orange icon: the bid presentation for the client, the site meeting deck or the tender deck. The slide thumbnails are on the left; in the middle, the slide with its text, shapes, tables, images and background, and below it, its notes.",
+            },
+            {
+              type: "table",
+              head: ["Format", "What you can do"],
+              rows: [
+                ["**.pptx** (and .pptm)", "View, present and change the text of boxes and tables. Everything else (animations, transitions, charts, SmartArt, videos…) is saved as it was."],
+                ["**.ppsx** (slide show)", "The same; when saved it stays a **.ppsx**, which starts presenting right away in PowerPoint."],
+                ["**.ppt** and **.pps** (PowerPoint 97-2003)", "View, find, copy the text and present, with their text, colours, shapes, tables and backgrounds. They are not changed: «Save as» saves a copy."],
+              ],
+            },
+            {
+              type: "table",
+              head: ["Button", "What it does"],
+              rows: [
+                ["**Previous, Next**", "Moves between slides (also the arrows, Page Up/Page Down, the space bar or a click on a thumbnail)."],
+                ["**Edit text**", "Changes the text of the selected box or cell (or of the first box on the slide): type over it, Enter makes another line and ⌘/Ctrl + Enter or a click outside accepts it; Esc leaves it as it was. Double-click or Enter on a box do the same."],
+                ["**Present**", "Full-screen presentation from the current slide (F5); the arrows, the space bar or a click move on and Esc leaves."],
+                ["**Find**", "Finds a word ignoring case and accents, in boxes and tables, and goes to its slide with the box selected; again, the next one."],
+                ["**Copy text**", "Copies the slide's text (⌘/Ctrl + C copies the selected box's)."],
+                ["**Save, Save as, Add to item**", "As with a Word document: saves the presentation and adds it to the selected item."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("slides"),
+              alt: "The project budget in PowerPoint in its tab, with a cell of the chapter table selected",
+              caption: "**Reports → Budget in PowerPoint**: the chapters slide, with a cell selected to change its text; the thumbnails on the left, and the slide and the selection at the bottom.",
+            },
+            {
+              type: "p",
+              text: "**Budget in PowerPoint** (in the **Reports** tab and the **Reports** menu) makes a 16:9 presentation with a cover (the project name, the owner and the total), the summary by chapter (amount and share of each, nine per slide) and the budget summary with overheads, profit and VAT. It carries its theme and master, so in PowerPoint you can add slides with the same look.",
+            },
+            {
+              type: "ul",
+              items: [
+                "**Undo** and **Redo** remember the text changes; saving rewrites only the slides that changed, and the rest of the file stays the same.",
+                "Slides are drawn with the system fonts: a line may wrap at a different place than in PowerPoint, but the saved file is the same. Charts and SmartArt show their preview image, or a box with their name.",
+              ],
+            },
+          ],
+        },
+        {
           id: "item-pictures",
           title: "An item's pictures and documents",
           blocks: [
             {
               type: "p",
-              text: "Each item (and each chapter or resource) can carry its photos, drawings, PDFs and Word documents: progress on site, a construction detail, a material's data sheet, a supplier's quote or a site record.",
+              text: "Each item (and each chapter or resource) can carry its photos, drawings, PDFs, Word documents and PowerPoint presentations: progress on site, a construction detail, a material's data sheet, a supplier's quote or a site record.",
             },
             {
               type: "ol",
               items: [
                 "Select the item in the project.",
-                "Open the image, the PDF or the Word file with **Documents → Open document** (save a new one first).",
+                "Open the image, the PDF, the Word or the PowerPoint file with **Documents → Open document** (save a new one first).",
                 "Press **Add to item**.",
               ],
             },
@@ -1388,7 +1436,7 @@ export const budgetEn: Manual = {
               type: "ul",
               items: [
                 "Double-click (or Enter) a thumbnail to open it in its tab; **Delete** removes it from the item (the file stays where it is). It can be undone.",
-                "The project stores the path of each file in the **.sqlite** file (table `concept_picture`) and in **BC3**: images in the `~G` record and PDFs and Word files in the `~F` (documents) record, both read back too. If the project moves to another folder, the files are looked for next to it.",
+                "The project stores the path of each file in the **.sqlite** file (table `concept_picture`) and in **BC3**: images in the `~G` record and PDFs, Word and PowerPoint files in the `~F` (documents) record, both read back too. If the project moves to another folder, the files are looked for next to it.",
               ],
             },
           ],
@@ -1518,6 +1566,7 @@ export const budgetEn: Manual = {
                 ["Enter / F3, Page Up / Page Down, Home / End", "In a PDF: the next Find match and turning pages"],
                 ["⌘/Ctrl + B, I, U", "In a Word document: bold, italic and underline"],
                 ["Shift + Enter, ⌘/Ctrl + Enter", "In a Word document: line break and page break"],
+                ["Arrows, Enter / F2, Tab, F5", "In a PowerPoint: change slide, change the box text, the next box and present"],
               ],
             },
           ],

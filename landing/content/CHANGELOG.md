@@ -3,6 +3,13 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.162 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: presupuesto tipo **APU** (análisis de precios unitarios) además del estándar. Cada presupuesto elige su tipo de cálculo (botón «Cálculo APU» o «Datos de la obra»); en el APU la partida lleva su **rendimiento** y cada mano de obra o equipo su **cuadrilla** (la cantidad sale de cuadrilla × jornada ÷ rendimiento), la descomposición va por grupos (materiales, mano de obra, equipo y herramienta, subcontratos y transporte, otros) con sus subtotales, la **herramienta menor** es un % sobre la mano de obra, y el cierre es costo directo + **AIU** (administración, imprevistos y utilidad) con el IVA sobre la utilidad o sobre todo. Todo se guarda en SQLite y se deshace.
+- Informes **APU formato estándar** y **Presupuesto formato estándar**, cada uno en **PDF** (escrito por la app, A4 con cabecera y número de página) y en **Excel**, desde la pestaña y el menú Informes.
+- Su manual en PDF trae el capítulo del APU, con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Pruebas: la del dominó admite que la primera mano cierre la partida (a veces se llega a los puntos en una sola mano); en GitHub la compilación de la 1.0.161 falló por eso.
+
 ## 1.0.161 — 2026-12-09
 
 - Nueva demo **Presupuestos de obra (C++)**: presupuestos de obra al estilo de una suite de oficina, inspirados en BIM30, con una cinta de pestañas; el árbol de capítulos (verde), partidas (amarillo) y recursos con sus iconos; descompuestos con materiales, mano de obra, equipos, subcontratos y medios auxiliares en porcentaje; mediciones con fórmulas y enlaces BIM; coste, margen y venta; un banco de precios; varios presupuestos en pestañas para comparar, copiar y pegar entre ellos (también por el portapapeles del sistema y desde las bases de precios de la web con «Copiar BC3»); modo claro y oscuro y bloqueo con PIN.

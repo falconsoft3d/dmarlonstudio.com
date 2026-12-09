@@ -2043,6 +2043,21 @@ inline double yield_days(const Budget& b, const std::string& item, double qty, d
   return std::max(1.0, days);
 }`;
 
+const pbApu = String.raw`// APU: la cantidad de una línea con cuadrilla, por el rendimiento de la partida.
+double apu_qty(const std::string& item, const Child& k) const {
+  const Concept* x = get(item);
+  const Concept* y = get(k.code);
+  if (!x || !y || x->rend <= 0 || k.crew <= 0) return k.qty;
+  double j = hourly(y->unit) ? plan.hours : 1;   // horas o jornadas
+  return k.crew * j / x->rend;
+}
+// El cierre APU: costo directo, AIU y el IVA sobre la utilidad (o sobre todo).
+double a = round2(base * adm / 100), i = round2(base * imp / 100), u = round2(base * uti / 100);
+double sub = round2(base + a + i + u), tax = round2((iva_u ? u : sub) * iva / 100);
+
+// El informe en PDF, escrito a mano: Helvetica de las 14 fuentes base, en WinAnsi.
+ops += "BT /F2 8 Tf " + f(x) + " " + f(y) + " Td " + pdf_str(to_ansi(text)) + " Tj ET\n";`;
+
 const pbForward = String.raw`// Hacia delante.
 for (int j : order) {
   Act& a = s.rows[(size_t)j];
@@ -3218,7 +3233,7 @@ const es: Record<string, DemoMade> = {
       target: "Escritorio con FLTK 1.4: destino C++ del estudio, una app nativa para macOS (Apple Silicon e Intel) y Windows",
       components: [
         { name: "Form1", kind: "Ventana", text: "Presupuestos de obra: la cinta, los paneles y los presupuestos abiertos en pestañas." },
-        { name: "Menu1", kind: "Menu", text: "Archivo (nuevo, abrir, guardar, importar y exportar BC3, Excel, Plantilla 2000 y XML), Edición (deshacer, copiar, pegar, duplicar, eliminar, buscar), Ver y Ayuda." },
+        { name: "Menu1", kind: "Menu", text: "Archivo (nuevo, abrir, guardar, importar y exportar BC3, Excel, Plantilla 2000 y XML), Edición (deshacer, copiar, pegar, duplicar, eliminar, buscar), Ver, Informes (cálculo APU y los informes en PDF y Excel) y Ayuda." },
         { name: "DlgOpen, DlgSave", kind: "OpenDialog, SaveDialog", text: "Abrir una obra (SQLite, BC3 o Excel) y guardarla en SQLite." },
         { name: "TopBar, Search", kind: "Frame, Entry", text: "La barra oscura de arriba con el buscador de toda la obra (Intro: el siguiente resultado)." },
         { name: "RibbonHost", kind: "Frame", text: "Donde el código pone la cinta con sus pestañas y botones dibujados." },
@@ -3231,6 +3246,7 @@ const es: Record<string, DemoMade> = {
         "SQLite cargado en tiempo de ejecución (dlopen en macOS y Linux, LoadLibrary con winsqlite3.dll en Windows), sin enlazarlo",
         "Programación por el método del camino crítico (pasada hacia delante y hacia atrás) con vínculos FC, CC, FF y CF, calendario laboral y valor ganado",
         "El portapapeles del sistema (Fl::copy y Fl::paste) para copiar entre presupuestos, ventanas y bases de precios de la web",
+        "PDF 1.4 escrito a mano (Helvetica en WinAnsi, varias páginas) para los informes APU y de presupuesto en formato estándar",
         "Fl_Table_Row, Fl_Tree y dibujo propio con fl_* para la cinta, los iconos, el Gantt, el histograma y la curva S, en modo claro y oscuro",
       ],
     },
@@ -3270,6 +3286,11 @@ const es: Record<string, DemoMade> = {
         title: "7. La programación de obra",
         text: "La duración de cada partida sale de las horas de su descompuesto. Luego, un orden topológico de los vínculos (rompiendo los ciclos) y la pasada hacia delante, con los cuatro tipos de vínculo y los desfases en días laborables, naturales o porcentaje; la pasada hacia atrás da las holguras y el camino crítico.",
         code: { file: "Form1.cpp", text: pbYield + "\n\n" + pbForward },
+      },
+      {
+        title: "8. El APU y los informes en PDF",
+        text: "En el cálculo APU, cada partida guarda su rendimiento y cada línea su cuadrilla; la cantidad sale de cuadrilla × jornada ÷ rendimiento, y la herramienta menor es un % que solo cuenta la mano de obra. El cierre suma el AIU (administración, imprevistos y utilidad) y el IVA sobre la utilidad. Los informes «APU formato estándar» y «Presupuesto formato estándar» se arman una vez como filas y se escriben en Excel (SpreadsheetML) o en PDF, escrito a mano sin bibliotecas: páginas A4, la tabla con su cabecera en cada página y el pie con el número de página.",
+        code: { file: "Form1.cpp", text: pbApu },
       },
     ],
   },
@@ -4508,7 +4529,7 @@ const en: Record<string, DemoMade> = {
       target: "Desktop with FLTK 1.4: the studio's C++ target, a native app for macOS (Apple Silicon and Intel) and Windows",
       components: [
         { name: "Form1", kind: "Window", text: "Construction Budgets: the ribbon, the panels and the open budgets in tabs." },
-        { name: "Menu1", kind: "Menu", text: "File (new, open, save, import and export BC3, Excel, Template 2000 and XML), Edit (undo, copy, paste, duplicate, delete, find), View and Help." },
+        { name: "Menu1", kind: "Menu", text: "File (new, open, save, import and export BC3, Excel, Template 2000 and XML), Edit (undo, copy, paste, duplicate, delete, find), View, Reports (APU calculation and the PDF and Excel reports) and Help." },
         { name: "DlgOpen, DlgSave", kind: "OpenDialog, SaveDialog", text: "Open a project (SQLite, BC3 or Excel) and save it in SQLite." },
         { name: "TopBar, Search", kind: "Frame, Entry", text: "The dark top bar with the search box for the whole project (Enter: next result)." },
         { name: "RibbonHost", kind: "Frame", text: "Where the code puts the ribbon with its drawn tabs and buttons." },
@@ -4521,6 +4542,7 @@ const en: Record<string, DemoMade> = {
         "SQLite loaded at run time (dlopen on macOS and Linux, LoadLibrary with winsqlite3.dll on Windows), without linking it",
         "Scheduling with the critical path method (forward and backward pass) with FS, SS, FF and SF links, a working calendar and earned value",
         "The system clipboard (Fl::copy and Fl::paste) to copy between budgets, windows and web price databases",
+        "PDF 1.4 written by hand (Helvetica in WinAnsi, several pages) for the APU and budget reports in standard format",
         "Fl_Table_Row, Fl_Tree and custom drawing with fl_* for the ribbon, the icons, the Gantt chart, the histogram and the S-curve, in light and dark mode",
       ],
     },
@@ -4560,6 +4582,11 @@ const en: Record<string, DemoMade> = {
         title: "7. Construction scheduling",
         text: "The duration of each item comes from the hours in its breakdown. Then a topological order of the links (breaking loops) and the forward pass, with the four link types and lags in working days, calendar days or percent; the backward pass gives the float and the critical path.",
         code: { file: "Form1.cpp", text: pbYield + "\n\n" + pbForward },
+      },
+      {
+        title: "8. APU and the PDF reports",
+        text: "In the APU calculation, each item keeps its yield and each line its crew; the quantity is crew × working day ÷ yield, and minor tools are a % that only counts labor. The closing adds AIU (administration, contingencies and profit) and VAT on the profit. The «APU standard format» and «Budget standard format» reports are built once as rows and written to Excel (SpreadsheetML) or to PDF, written by hand with no libraries: A4 pages, the table with its header on every page and the footer with the page number.",
+        code: { file: "Form1.cpp", text: pbApu },
       },
     ],
   },

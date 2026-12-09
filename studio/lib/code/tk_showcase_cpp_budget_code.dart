@@ -429,6 +429,7 @@ inline Nat nat_of(Kind k) {
 struct Child {
   std::string code;
   double qty = 1;
+  double crew = 0;   // APU: la cuadrilla (personas o máquinas); 0: la cantidad se escribe a mano
 };
 // Una línea de medición: tipo 0 normal, 1 subtotal parcial, 2 subtotal acumulado.
 // Con fórmula (a, b, c, d = unidades, largo, ancho, alto), el parcial sale de ella.
@@ -475,8 +476,22 @@ struct Concept {
   Kind kind = K_OTHER;
   double price = 0;          // recursos y partidas sin descomponer: su precio (coste)
   double margin = -1;        // < 0: el margen del presupuesto
+  double rend = 0;           // APU: rendimiento de la partida (unidades por jornada); 0: sin él
+  int pbase = 0;             // un %: 0 sobre las líneas anteriores (máscara), 1 sobre la mano de obra (herramienta menor)
   std::vector<Child> kids;
 };
+// Los grupos de un APU (análisis de precios unitarios).
+enum ApuGroup { G_MATERIAL, G_LABOR, G_EQUIP, G_SUB, G_OTHER, G_COUNT };
+// Una fila de los totales: el presupuesto estándar (PEM, GG, BI, IVA) o el APU (costo directo y AIU).
+struct TRow {
+  std::string label;
+  double v = 0;
+  bool strong = false;
+};
+inline bool hourly(const std::string& unit) {
+  std::string u = fold(trim(unit));
+  return u == "h" || u == "hr" || u == "hh" || u == "hora" || u == "horas" || u == "h-h" || u == "hm" || u == "h-m";
+}
 // Una línea de la descomposición de un concepto, con todo calculado.
 struct Line {
   std::string code;
@@ -533,7 +548,12 @@ struct Plan {
 struct Budget {
   std::string owner, program, version = "FIEBDC-3/2020", charset = "ANSI", currency = "EUR", source;
   double ci = 0, gg = 13, bi = 6, iva = 21, margin = 15;
-  bool ci_mode = false;   // el CI se suma al precio de cada partida (como en el BC3 del que vino)
+  bool ci_mode = false;
+  // El tipo de cálculo: 0 estándar (PEM, GG, BI e IVA), 1 APU (costo directo y AIU:
+  // administración, imprevistos y utilidad; el IVA sobre la utilidad o sobre todo).
+  int calc = 0;
+  double adm = 10, imp = 5, uti = 5;
+  bool iva_u = true;   // el CI se suma al precio de cada partida (como en el BC3 del que vino)
   std::map<std::string, Concept> c;
   std::vector<std::string> order;
   std::map<std::string, Measure> m;   // «PADRE\HIJO»
@@ -596,9 +616,15 @@ struct Budget {
         // que empiezan así, porcentajes incluidos (como BIM30: un descuento
         // general cuenta el incremento de antes).
         std::string mask = k.code.substr(0, k.code.find('%'));
+        const Concept* pc = get(k.code);
         double base = 0;
-        for (auto& p : out)
-          if (p.code.compare(0, mask.size(), mask) == 0) base += p.amount;
+        // La herramienta menor va sobre la mano de obra de las líneas anteriores.
+        if (pc && pc->pbase == 1) {
+          for (auto& p : out)
+            if (p.kind == K_LABOR) base += p.amount;
+        } else
+          for (auto& p : out)
+            if (p.code.compare(0, mask.size(), mask) == 0) base += p.amount;
         l.price = base;
         l.amount = round2(base * l.qty);
         l.sprice = l.price;
@@ -667,6 +693,56 @@ struct Budget {
       if (l.code == code) { out = l; return true; }
     return false;
   }
+
+  // ---- APU: rendimiento, cuadrilla y AIU
+  // La cantidad de una línea con cuadrilla: cuadrilla × jornada / rendimiento
+  // (en horas si el recurso se mide en horas; si no, en jornadas).
+  double apu_qty(const std::string& item, const Child& k) const {
+    const Concept* x = get(item);
+    const Concept* y = get(k.code);
+    if (!x || !y || x->rend <= 0 || k.crew <= 0) return k.qty;
+    double j = hourly(y->unit) ? plan.hours : 1;
+    return k.crew * j / x->rend;
+  }
+  // El rendimiento o la cuadrilla cambiaron: las cantidades que salen de ellos.
+  void apu_apply(const std::string& item) {
+    Concept* x = ptr(item);
+    if (!x || x->rend <= 0) return;
+    for (auto& k : x->kids)
+      if (k.crew > 0) k.qty = apu_qty(item, k);
+    touch();
+  }
+  ApuGroup apu_group(const Line& l) const {
+    switch (l.kind) {
+      case K_MATERIAL: return G_MATERIAL;
+      case K_LABOR: return G_LABOR;
+      case K_EQUIP: return G_EQUIP;
+      case K_SUB: return G_SUB;
+      case K_PCT: {
+        const Concept* x = get(l.code);
+        return x && x->pbase == 1 ? G_EQUIP : G_OTHER;
+      }
+      default: return G_OTHER;
+    }
+  }
+  // Las filas de los totales a partir del coste («base»): estándar o APU.
+  std::vector<TRow> closing(double base) const {
+    std::vector<TRow> r;
+    auto pc = [](double v) { return number(v, std::fabs(v - std::round(v)) < 1e-9 ? 0 : 2); };
+    if (calc == 1) {
+      double a = round2(base * adm / 100), i = round2(base * imp / 100), u = round2(base * uti / 100), sub = round2(base + a + i + u);
+      double tax = round2((iva_u ? u : sub) * iva / 100);
+      r = {{tx::S_CD, base, true}, {fmt(tx::S_ADM, {pc(adm)}), a}, {fmt(tx::S_IMP, {pc(imp)}), i}, {fmt(tx::S_UTI, {pc(uti)}), u},
+           {tx::S_SUBTOTAL, sub, true}, {fmt(iva_u ? tx::S_IVA_U : tx::S_IVA, {pc(iva)}), tax}, {tx::S_TOTAL, round2(sub + tax), true}};
+    } else {
+      double g = round2(base * gg / 100), bb = round2(base * bi / 100), pec = round2(base + g + bb), tax = round2(pec * iva / 100);
+      r = {{tx::S_PEM, base, true}, {fmt(tx::S_GG, {pc(gg)}), g}, {fmt(tx::S_BI, {pc(bi)}), bb},
+           {tx::S_PEC, pec, true}, {fmt(tx::S_IVA, {pc(iva)}), tax}, {tx::S_TOTAL, round2(pec + tax), true}};
+    }
+    return r;
+  }
+  // El factor de los indirectos sobre el costo directo de una partida (sin IVA).
+  double indirect() const { return calc == 1 ? (adm + imp + uti) / 100 : (gg + bi) / 100; }
 
   // ¿En qué se va el dinero? Y las horas de mano de obra y de equipos.
   void explode(const std::string& code, double mult, double* acc, double* hours, int depth = 0) const {
@@ -908,6 +984,7 @@ inline Clip copy(const Budget& b, const std::string& parent, const std::vector<i
 }
 inline bool same(const Concept& a, const Concept& b) {
   if (a.kind != b.kind || a.unit != b.unit || a.name != b.name || std::fabs(a.price - b.price) > 1e-9 || a.kids.size() != b.kids.size()) return false;
+  if (std::fabs(a.rend - b.rend) > 1e-9 || a.pbase != b.pbase) return false;
   for (size_t i = 0; i < a.kids.size(); i++)
     if (a.kids[i].code != b.kids[i].code || std::fabs(a.kids[i].qty - b.kids[i].qty) > 1e-9) return false;
   return true;
@@ -3351,6 +3428,375 @@ inline int read_plan_xml(Budget& b, const std::string& xml, std::string& err) {
   }
   return n;
 }
+// ---- informes: «APU formato estándar» y «Presupuesto formato estándar», en Excel y en PDF
+// Una celda: texto, o un número con sus decimales (dec >= 0).
+struct RCell {
+  std::string s;
+  double v = 0;
+  int dec = -1;
+};
+// Estilos de fila: 0 normal, 1 cabecera de grupo, 2 subtotal, 3 título a todo el ancho,
+// 4 texto a todo el ancho, 5 en blanco, 6 total final.
+enum { RS_NORMAL, RS_GROUP, RS_SUB, RS_TITLE, RS_TEXT, RS_BLANK, RS_TOTAL };
+struct RRow {
+  int st = RS_NORMAL;
+  std::vector<RCell> c;
+};
+struct Report {
+  std::string title, sub, sheet;
+  std::vector<std::string> heads;
+  std::vector<double> w;      // anchos (en caracteres de Excel; en el PDF, proporcionales)
+  std::vector<bool> right;    // columnas alineadas a la derecha
+  std::vector<RRow> rows;
+};
+inline RCell rt(const std::string& s) { return RCell{s, 0, -1}; }
+inline RCell rn(double v, int dec = 2) { return RCell{"", v, dec}; }
+inline std::string bare_code(std::string c) {
+  while (!c.empty() && c.back() == '#') c.pop_back();
+  return c;
+}
+// La fecha de hoy con barras (dd/mm/aaaa).
+inline std::string report_date() {
+  std::string d = today_ddmmyyyy();
+  return d.size() == 8 ? d.substr(0, 2) + "/" + d.substr(2, 2) + "/" + d.substr(4) : d;
+}
+inline std::string cell_text(const RCell& c) { return c.dec < 0 ? c.s : number(c.v, c.dec); }
+
+// Las partidas de la obra, en el orden del árbol (cada una una vez).
+inline void items_in_order(const Budget& b, const std::string& code, std::vector<std::string>& out, std::set<std::string>& seen, int depth = 0) {
+  const Concept* x = b.get(code);
+  if (!x || depth > 40) return;
+  for (auto& k : x->kids) {
+    Kind kk = b.kind(k.code);
+    if (is_group(kk)) items_in_order(b, k.code, out, seen, depth + 1);
+    else if (kk == K_ITEM && seen.insert(k.code).second) out.push_back(k.code);
+  }
+}
+inline const char* group_name(int g) {
+  static const char* const n[G_COUNT] = {tx::RP_G_MATERIAL, tx::RP_G_LABOR, tx::RP_G_EQUIP, tx::RP_G_SUB, tx::RP_G_OTHER};
+  return n[g];
+}
+
+// APU formato estándar: cada partida con sus recursos por grupos, subtotales,
+// costo directo, indirectos y precio unitario. «only»: una partida (vacío: todas).
+inline Report report_apu(const Budget& b, const std::string& only = "") {
+  Report r;
+  const Concept* root = b.get(b.root);
+  r.title = tx::RP_APU_TITLE;
+  r.sub = (root ? root->name : b.root) + "  ·  " + (b.calc == 1 ? tx::CALC_APU : tx::CALC_STD) + "  ·  " + report_date();
+  r.sheet = tx::RP_APU_SHEET;
+  r.heads = {tx::RH_CODE, tx::RH_NAME, tx::RH_UNIT, tx::RH_CREW, tx::RH_QTY, tx::RH_PRICE, tx::RH_PARTIAL};
+  r.w = {12, 43, 8, 9, 11, 11, 12};
+  r.right = {false, false, false, true, true, true, true};
+  std::vector<std::string> items;
+  std::set<std::string> seen;
+  if (!only.empty()) items.push_back(only);
+  else items_in_order(b, b.root, items, seen);
+  for (auto& code : items) {
+    const Concept* x = b.get(code);
+    if (!x) continue;
+    r.rows.push_back({RS_TITLE, {rt(bare_code(code) + "   " + x->name + (x->unit.empty() ? "" : "   (" + x->unit + ")"))}});
+    if (x->rend > 0) r.rows.push_back({RS_TEXT, {rt(fmt(tx::RP_YIELD, {number(x->rend, 2), x->unit, number(b.plan.hours, 0)}))}});
+    auto ls = b.lines(code);
+    double cd = b.unit(code);
+    if (ls.empty()) r.rows.push_back({RS_TEXT, {rt(tx::RP_UNDEC)}});
+    for (int g = 0; g < G_COUNT; g++) {
+      double sub = 0;
+      bool any = false;
+      for (size_t i = 0; i < ls.size(); i++) {
+        const Line& l = ls[i];
+        if (b.apu_group(l) != g) continue;
+        if (!any) r.rows.push_back({RS_GROUP, {rt(""), rt(group_name(g))}});
+        any = true;
+        const Concept* y = b.get(l.code);
+        double crew = i < x->kids.size() ? x->kids[i].crew : 0;
+        RRow row;
+        row.c = {rt(bare_code(l.code)), rt(y ? y->name : ""), rt(y ? y->unit : ""), crew > 0 ? rn(crew, 2) : rt(""),
+                 l.kind == K_PCT ? rt(number(l.qty * 100, 2) + " %") : rn(l.qty, 4), rn(l.price, 2), rn(l.amount, 2)};
+        r.rows.push_back(row);
+        sub += l.amount;
+      }
+      if (any) r.rows.push_back({RS_SUB, {rt(""), rt(fmt(tx::RP_SUBTOTAL, {group_name(g)})), rt(""), rt(""), rt(""), rt(""), rn(round2(sub))}});
+    }
+    double ind = round2(cd * b.indirect());
+    r.rows.push_back({RS_SUB, {rt(""), rt(tx::RP_DIRECT), rt(x->unit), rt(""), rt(""), rt(""), rn(cd)}});
+    r.rows.push_back({RS_NORMAL, {rt(""), rt(fmt(b.calc == 1 ? tx::RP_IND_APU : tx::RP_IND_STD, {number(b.indirect() * 100, 2)})), rt(""), rt(""), rt(""), rt(""), rn(ind)}});
+    r.rows.push_back({RS_TOTAL, {rt(""), rt(tx::RP_UNIT_PRICE), rt(x->unit), rt(""), rt(""), rt(""), rn(round2(cd + ind))}});
+    r.rows.push_back({RS_BLANK, {}});
+  }
+  return r;
+}
+
+// Presupuesto formato estándar: capítulos y partidas con cantidad, precio e importe,
+// los totales de cada capítulo y el cierre (estándar o APU con su AIU).
+inline Report report_budget(const Budget& b) {
+  Report r;
+  const Concept* root = b.get(b.root);
+  r.title = tx::RP_BUDGET_TITLE;
+  r.sub = (root ? root->name : b.root) + "  ·  " + (b.owner.empty() ? "" : b.owner + "  ·  ") + (b.calc == 1 ? tx::CALC_APU : tx::CALC_STD) + "  ·  " + report_date();
+  r.sheet = tx::RP_BUDGET_SHEET;
+  r.heads = {tx::RH_ITEM, tx::RH_NAME, tx::RH_UNIT, tx::RH_QTY, tx::RH_UPRICE, tx::RH_TOTAL};
+  r.w = {12, 51, 8, 12, 13, 15};
+  r.right = {false, false, false, true, true, true};
+  std::function<void(const std::string&, int)> walk = [&](const std::string& code, int depth) {
+    if (depth > 40) return;
+    for (auto& l : b.lines(code)) {
+      const Concept* y = b.get(l.code);
+      std::string name = y ? y->name : "";
+      if (is_group(l.kind)) {
+        r.rows.push_back({RS_GROUP, {rt(bare_code(l.code)), rt(name)}});
+        walk(l.code, depth + 1);
+        r.rows.push_back({RS_SUB, {rt(""), rt(fmt(tx::RP_CH_TOTAL, {bare_code(l.code)})), rt(""), std::fabs(l.qty - 1) > 1e-9 ? rn(l.qty, 2) : rt(""), rt(""), rn(l.amount)}});
+      } else if (l.kind == K_PCT) {
+        r.rows.push_back({RS_NORMAL, {rt(bare_code(l.code)), rt(name), rt("%"), rt(number(l.qty * 100, 2) + " %"), rn(l.price), rn(l.amount)}});
+      } else {
+        r.rows.push_back({RS_NORMAL, {rt(bare_code(l.code)), rt(name), rt(y ? y->unit : ""), rn(l.qty, 2), rn(l.price), rn(l.amount)}});
+      }
+    }
+  };
+  walk(b.root, 0);
+  r.rows.push_back({RS_BLANK, {}});
+  auto cl = b.closing(b.total(b.root));
+  for (size_t i = 0; i < cl.size(); i++)
+    r.rows.push_back({i + 1 == cl.size() ? RS_TOTAL : cl[i].strong ? RS_SUB : RS_NORMAL, {rt(""), rt(cl[i].label), rt(""), rt(""), rt(""), rn(cl[i].v)}});
+  return r;
+}
+
+// ---- en Excel
+inline std::string xlsx_book(const std::string& sheet_name, const std::string& sheet, const std::string& styles) {
+  std::string name = xml_esc(sheet_name);
+  return zip({
+      {"[Content_Types].xml",
+       "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+       "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+       "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>"
+       "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"
+       "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/></Types>"},
+      {"_rels/.rels",
+       "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+       "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"},
+      {"xl/workbook.xml",
+       "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" "
+       "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"" + name + "\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"},
+      {"xl/_rels/workbook.xml.rels",
+       "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+       "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>"
+       "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/></Relationships>"},
+      {"xl/styles.xml", styles},
+      {"xl/worksheets/sheet1.xml", sheet},
+  });
+}
+inline std::string report_xlsx(const Report& r) {
+  // Estilos: 0 normal, 1 negrita, 2 número, 3 número en negrita, 4 cabecera, 5 título,
+  // 6 grupo (negrita con fondo), 7 cantidad (hasta 4 decimales), 8 número en negrita grande, 9 texto en negrita grande, 10 gris
+  std::string styles =
+      "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+      "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">"
+      "<numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"#,##0.00\"/><numFmt numFmtId=\"165\" formatCode=\"#,##0.00##\"/></numFmts>"
+      "<fonts count=\"5\"><font><sz val=\"10\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"10\"/><name val=\"Calibri\"/></font>"
+      "<font><b/><sz val=\"14\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font>"
+      "<font><sz val=\"9\"/><color rgb=\"FF64748B\"/><name val=\"Calibri\"/></font></fonts>"
+      "<fills count=\"4\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill>"
+      "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFE5E7EB\"/></patternFill></fill>"
+      "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFF1F5F9\"/></patternFill></fill></fills>"
+      "<borders count=\"2\"><border/><border><top style=\"thin\"><color rgb=\"FF94A3B8\"/></top></border></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs>"
+      "<cellXfs count=\"11\"><xf/><xf fontId=\"1\" applyFont=\"1\"/><xf numFmtId=\"164\" applyNumberFormat=\"1\"/>"
+      "<xf numFmtId=\"164\" fontId=\"1\" borderId=\"1\" applyNumberFormat=\"1\" applyFont=\"1\" applyBorder=\"1\"/>"
+      "<xf fontId=\"1\" fillId=\"2\" applyFont=\"1\" applyFill=\"1\"/><xf fontId=\"2\" applyFont=\"1\"/>"
+      "<xf fontId=\"1\" fillId=\"3\" applyFont=\"1\" applyFill=\"1\"/><xf numFmtId=\"165\" applyNumberFormat=\"1\"/>"
+      "<xf numFmtId=\"164\" fontId=\"3\" applyNumberFormat=\"1\" applyFont=\"1\"/><xf fontId=\"3\" applyFont=\"1\"/><xf fontId=\"4\" applyFont=\"1\"/></cellXfs></styleSheet>";
+  std::string rowsx;
+  int rn_ = 0, ncol = (int)r.heads.size();
+  auto put = [&](const std::vector<RCell>& cells, int ts, int ns, int qs, bool fill_all = false) {
+    rn_++;
+    std::string x = "<row r=\"" + std::to_string(rn_) + "\">";
+    for (int c = 0; c < (fill_all ? ncol : (int)cells.size()); c++) {
+      std::string ref = col_name(c) + std::to_string(rn_);
+      if (c >= (int)cells.size() || (cells[(size_t)c].dec < 0 && cells[(size_t)c].s.empty())) {
+        if (fill_all || ts == 4) x += "<c r=\"" + ref + "\" s=\"" + std::to_string(ts) + "\"/>";
+        continue;
+      }
+      const RCell& k = cells[(size_t)c];
+      if (k.dec < 0)
+        x += "<c r=\"" + ref + "\" t=\"inlineStr\" s=\"" + std::to_string(ts) + "\"><is><t xml:space=\"preserve\">" + xml_esc(k.s) + "</t></is></c>";
+      else
+        x += "<c r=\"" + ref + "\" s=\"" + std::to_string(k.dec > 2 ? qs : ns) + "\"><v>" + plain(k.v, 6) + "</v></c>";
+    }
+    rowsx += x + "</row>";
+  };
+  put({rt(r.title)}, 5, 5, 5);
+  put({rt(r.sub)}, 10, 10, 10);
+  std::vector<RCell> hs;
+  for (auto& h : r.heads) hs.push_back(rt(h));
+  put(hs, 4, 4, 4, true);
+  for (auto& row : r.rows) {
+    switch (row.st) {
+      case RS_GROUP: put(row.c, 6, 6, 6, true); break;
+      case RS_SUB: put(row.c, 1, 3, 3); break;
+      case RS_TITLE: put(row.c, 9, 9, 9); break;
+      case RS_TEXT: put({rt(""), row.c.empty() ? rt("") : row.c[0]}, 0, 2, 7); break;
+      case RS_BLANK: rn_++; break;
+      case RS_TOTAL: put(row.c, 9, 8, 8); break;
+      default: put(row.c, 0, 2, 7); break;
+    }
+  }
+  std::string cols = "<cols>";
+  for (int c = 0; c < ncol; c++)
+    cols += "<col min=\"" + std::to_string(c + 1) + "\" max=\"" + std::to_string(c + 1) + "\" width=\"" + plain(r.w[(size_t)c], 1) + "\" customWidth=\"1\"/>";
+  cols += "</cols>";
+  std::string sheet = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+                      "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">"
+                      "<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"3\" topLeftCell=\"A4\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>" +
+                      cols + "<sheetData>" + rowsx + "</sheetData><pageSetup orientation=\"portrait\" paperSize=\"9\" fitToWidth=\"1\" fitToHeight=\"0\"/></worksheet>";
+  return xlsx_book(r.sheet, sheet, styles);
+}
+
+// ---- en PDF (A4, Helvetica de las 14 fuentes base, sin nada que instalar)
+inline double pdf_width(const std::string& ansi, bool bold, double size) {
+  static const short reg[95] = {278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556,
+                                556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+                                667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556,
+                                556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584};
+  static const short bld[95] = {278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556,
+                                556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+                                667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611,
+                                611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584};
+  double w = 0;
+  for (unsigned char c : ansi) {
+    if (c >= 32 && c <= 126) w += (bold ? bld : reg)[c - 32];
+    else if (c == 0x85) w += 1000;
+    else if (c == 0xED || c == 0xEC || c == 0xEE || c == 0xEF) w += bold ? 278 : 222;   // í ì î ï
+    else w += bold ? 611 : 556;
+  }
+  return w * size / 1000;
+}
+// Recorta el texto para que quepa (con «…»).
+inline std::string pdf_fit(std::string a, bool bold, double size, double width) {
+  if (pdf_width(a, bold, size) <= width) return a;
+  while (!a.empty() && pdf_width(a + "\x85", bold, size) > width) a.pop_back();
+  return a + "\x85";
+}
+inline std::vector<std::string> pdf_wrap(const std::string& a, bool bold, double size, double width) {
+  std::vector<std::string> out;
+  std::string line;
+  for (auto& w : split(a, ' ')) {
+    std::string t = line.empty() ? w : line + " " + w;
+    if (!line.empty() && pdf_width(t, bold, size) > width) { out.push_back(line); line = w; }
+    else line = t;
+  }
+  if (!line.empty()) out.push_back(line);
+  for (auto& l : out) l = pdf_fit(l, bold, size, width);
+  return out;
+}
+inline std::string pdf_str(const std::string& ansi) {
+  std::string o = "(";
+  for (char c : ansi) {
+    if (c == '(' || c == ')' || c == '\\') o += '\\';
+    o += c;
+  }
+  return o + ")";
+}
+inline std::string report_pdf(const Report& r) {
+  const double PW = 595.28, PH = 841.89, M = 36, TW = PW - 2 * M, RH = 12.5, FS = 8;
+  double wsum = 0;
+  for (double v : r.w) wsum += v;
+  std::vector<double> cx, cw;
+  double acc = M;
+  for (double v : r.w) { cx.push_back(acc); cw.push_back(TW * v / wsum); acc += TW * v / wsum; }
+  std::vector<std::string> pages;
+  std::string ops;
+  double y = 0;
+  auto f = [](double v) { return plain(v, 2); };
+  auto text = [&](const std::string& ansi, double x, double yy, bool bold, double size, const char* color = "0 0 0") {
+    ops += std::string(color) + " rg BT /" + (bold ? "F2 " : "F1 ") + f(size) + " Tf " + f(x) + " " + f(yy) + " Td " + pdf_str(ansi) + " Tj ET\n";
+  };
+  auto rect = [&](double x, double yy, double w, double h, const char* color) { ops += std::string(color) + " rg " + f(x) + " " + f(yy) + " " + f(w) + " " + f(h) + " re f\n"; };
+  auto hline = [&](double x0, double x1, double yy, const char* color, double lw = 0.5) {
+    ops += std::string(color) + " RG " + f(lw) + " w " + f(x0) + " " + f(yy) + " m " + f(x1) + " " + f(yy) + " l S\n";
+  };
+  auto cell = [&](const std::string& s, size_t c, double yy, bool bold) {
+    if (c >= cw.size() || s.empty()) return;
+    std::string a = pdf_fit(to_ansi(s), bold, FS, cw[c] - 6);
+    double x = r.right[c] ? cx[c] + cw[c] - 3 - pdf_width(a, bold, FS) : cx[c] + 3;
+    text(a, x, yy, bold, FS);
+  };
+  auto head = [&]() {
+    y = PH - M;
+    text(pdf_fit(to_ansi(r.title), true, 14, TW), M, y - 14, true, 14);
+    text(pdf_fit(to_ansi(r.sub), false, 8.5, TW), M, y - 28, false, 8.5, "0.39 0.45 0.55");
+    y -= 40;
+    rect(M, y - RH, TW, RH, "0.9 0.91 0.92");
+    for (size_t c = 0; c < r.heads.size(); c++) cell(r.heads[c], c, y - RH + 3.6, true);
+    y -= RH + 2;
+  };
+  auto flush = [&]() { pages.push_back(ops); ops.clear(); };
+  auto need = [&](double h) {
+    if (y - h < M + 18) { flush(); head(); }
+  };
+  head();
+  for (size_t i = 0; i < r.rows.size(); i++) {
+    const RRow& row = r.rows[i];
+    if (row.st == RS_BLANK) { y -= RH * 0.6; continue; }
+    if (row.st == RS_TITLE || row.st == RS_TEXT) {
+      bool bold = row.st == RS_TITLE;
+      auto ls = pdf_wrap(to_ansi(row.c.empty() ? "" : row.c[0].s), bold, bold ? 8.5 : FS, TW - 6);
+      // Un título no se queda solo al pie de la página.
+      need(RH * (double)ls.size() + (bold ? RH * 3 : 0));
+      if (bold) { rect(M, y - RH * (double)ls.size() - 1, TW, RH * (double)ls.size() + 1, "0.94 0.96 0.98"); }
+      for (auto& l : ls) {
+        text(l, M + 3, y - RH + 3.6, bold, bold ? 8.5 : FS, bold ? "0 0 0" : "0.28 0.33 0.41");
+        y -= RH;
+      }
+      continue;
+    }
+    need(RH);
+    bool bold = row.st != RS_NORMAL;
+    if (row.st == RS_GROUP) hline(M, M + TW, y - RH + 0.5, "0.8 0.84 0.88");
+    if (row.st == RS_SUB || row.st == RS_TOTAL) hline(cx.back(), M + TW, y, "0.58 0.64 0.72");
+    if (row.st == RS_TOTAL) rect(M, y - RH, TW, RH, "0.86 0.93 0.88");
+    for (size_t c = 0; c < row.c.size(); c++) cell(cell_text(row.c[c]), c, y - RH + 3.6, bold);
+    y -= RH;
+  }
+  flush();
+  // Los objetos: catálogo, páginas, fuentes y, por cada página, la página y su contenido.
+  std::vector<std::string> obj;
+  int n = (int)pages.size();
+  std::string kids;
+  for (int p = 0; p < n; p++) kids += std::to_string(5 + 2 * p) + " 0 R ";
+  obj.push_back("<< /Type /Catalog /Pages 2 0 R >>");
+  obj.push_back("<< /Type /Pages /Kids [" + kids + "] /Count " + std::to_string(n) + " >>");
+  obj.push_back("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  obj.push_back("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  for (int p = 0; p < n; p++) {
+    std::string foot;
+    {
+      std::string s = to_ansi(fmt(tx::RP_PAGE, {std::to_string(p + 1), std::to_string(n)}));
+      std::string left = pdf_fit(to_ansi(r.title + "  ·  " + tx::APP), false, 7.5, TW * 0.7);
+      foot = "0.58 0.64 0.72 RG 0.5 w " + f(M) + " " + f(M + 10) + " m " + f(M + TW) + " " + f(M + 10) + " l S\n" + "0.39 0.45 0.55 rg BT /F1 7.5 Tf " + f(M) + " " +
+             f(M) + " Td " + pdf_str(left) + " Tj ET\n" + "0.39 0.45 0.55 rg BT /F1 7.5 Tf " + f(M + TW - pdf_width(s, false, 7.5)) + " " + f(M) + " Td " +
+             pdf_str(s) + " Tj ET\n";
+    }
+    std::string content = pages[(size_t)p] + foot;
+    obj.push_back("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + f(PW) + " " + f(PH) + "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " +
+                  std::to_string(6 + 2 * p) + " 0 R >>");
+    obj.push_back("<< /Length " + std::to_string(content.size()) + " >>\nstream\n" + content + "endstream");
+  }
+  std::string out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+  std::vector<size_t> at;
+  for (size_t i = 0; i < obj.size(); i++) {
+    at.push_back(out.size());
+    out += std::to_string(i + 1) + " 0 obj\n" + obj[i] + "\nendobj\n";
+  }
+  size_t xref = out.size();
+  out += "xref\n0 " + std::to_string(obj.size() + 1) + "\n0000000000 65535 f \n";
+  for (size_t a : at) {
+    char b[24];
+    std::snprintf(b, sizeof b, "%010zu 00000 n \n", a);
+    out += b;
+  }
+  out += "trailer\n<< /Size " + std::to_string(obj.size() + 1) + " /Root 1 0 R >>\nstartxref\n" + std::to_string(xref) + "\n%%EOF\n";
+  return out;
+}
 
 // ---- SQLite: la obra en un archivo .sqlite para compartirla. SQLite viene con
 // el sistema (libsqlite3 en macOS y Linux, winsqlite3.dll en Windows 10 y 11)
@@ -3437,7 +3883,10 @@ const char* const DB_SCHEMA =
     " deadline TEXT, actual_start TEXT, leveling_delay INTEGER, baseline_start TEXT, baseline_finish TEXT, baseline_cost REAL);"
     "CREATE TABLE schedule_link(code TEXT NOT NULL, seq INTEGER, predecessor TEXT NOT NULL, type TEXT, lag REAL, lag_unit TEXT);"
     "CREATE TABLE resource_limit(code TEXT PRIMARY KEY, max_units REAL);"
-    "CREATE TABLE earned_value(day TEXT PRIMARY KEY, pv REAL, ev REAL, ac REAL);";
+    "CREATE TABLE earned_value(day TEXT PRIMARY KEY, pv REAL, ev REAL, ac REAL);"
+    // El APU: el rendimiento de cada partida, la base de cada % y la cuadrilla de cada línea.
+    "CREATE TABLE apu_item(code TEXT PRIMARY KEY, yield REAL, pct_base TEXT);"
+    "CREATE TABLE apu_line(parent TEXT NOT NULL, seq INTEGER, child TEXT NOT NULL, crew REAL);";
 // En la base, los vínculos y desfases con nombres fijos (no se traducen).
 inline const char* link_key(int t) {
   static const char* const k[4] = {"FS", "SS", "FF", "SF"};
@@ -3478,7 +3927,9 @@ inline bool save_db(const Budget& b, const std::string& path, std::string& err) 
     std::vector<std::pair<std::string, std::string>> kv = {
         {"app", DB_APP}, {"format", "1"}, {"root", b.root}, {"owner", b.owner}, {"currency", b.currency},
         {"ci", plain(b.ci)}, {"gg", plain(b.gg)}, {"bi", plain(b.bi)}, {"iva", plain(b.iva)}, {"margin", plain(b.margin)},
-        {"ci_mode", b.ci_mode ? "1" : "0"}, {"source", b.source}, {"saved", today_ddmmyyyy()}};
+        {"ci_mode", b.ci_mode ? "1" : "0"}, {"source", b.source}, {"saved", today_ddmmyyyy()},
+        {"calc", b.calc == 1 ? "apu" : "standard"}, {"aiu_admin", plain(b.adm)}, {"aiu_contingency", plain(b.imp)}, {"aiu_profit", plain(b.uti)},
+        {"vat_on_profit", b.iva_u ? "1" : "0"}};
     const Plan& p = b.plan;
     std::string hol;
     for (int d : p.holidays) hol += (hol.empty() ? "" : ",") + iso_date(d);
@@ -3535,6 +3986,32 @@ inline bool save_db(const Budget& b, const std::string& path, std::string& err) 
         q.bind_text(st, 6, l.bim);
         for (int k = 0; k < 4; k++) q.bind_text(st, 7 + k, l.f[k]);
         q.bind_text(st, 11, l.formula);
+        put(st);
+      }
+    }
+  });
+  run("INSERT INTO apu_item VALUES(?,?,?)", [&](void* st) {
+    for (auto& code : b.order) {
+      const Concept* x = b.get(code);
+      if (!x || (x->rend <= 0 && x->pbase == 0)) continue;
+      q.bind_text(st, 1, code);
+      q.bind_double(st, 2, x->rend);
+      q.bind_text(st, 3, x->pbase == 1 ? "labor" : "mask");
+      put(st);
+    }
+  });
+  run("INSERT INTO apu_line VALUES(?,?,?,?)", [&](void* st) {
+    for (auto& code : b.order) {
+      const Concept* x = b.get(code);
+      if (!x) continue;
+      int seq = 0;
+      for (auto& k : x->kids) {
+        ++seq;
+        if (k.crew <= 0) continue;
+        q.bind_text(st, 1, code);
+        q.bind_double(st, 2, seq);
+        q.bind_text(st, 3, k.code);
+        q.bind_double(st, 4, k.crew);
         put(st);
       }
     }
@@ -3651,6 +4128,11 @@ inline bool load_db(const std::string& path, Budget& out, std::string& err) {
   num(meta["iva"], b.iva);
   num(meta["margin"], b.margin);
   b.ci_mode = meta["ci_mode"] == "1";
+  b.calc = meta["calc"] == "apu" ? 1 : 0;
+  num(meta["aiu_admin"], b.adm);
+  num(meta["aiu_contingency"], b.imp);
+  num(meta["aiu_profit"], b.uti);
+  if (!meta["vat_on_profit"].empty()) b.iva_u = meta["vat_on_profit"] == "1";
   // La programación (las obras guardadas antes no la tienen: se lee si está).
   auto iso = [](const std::string& s) {
     int y = 0, m = 0, d = 0;
@@ -3716,6 +4198,18 @@ inline bool load_db(const std::string& path, Budget& out, std::string& err) {
     for (int k = 0; k < 4; k++) l.f[k] = col(st, 5 + k);
     l.formula = col(st, 9);
     b.m[Budget::mkey(col(st, 0), col(st, 1))].lines.push_back(l);
+  });
+  // El APU (las obras guardadas antes no lo tienen).
+  optional("SELECT code, yield, pct_base FROM apu_item", [&](void* st) {
+    if (Concept* x = b.ptr(col(st, 0))) {
+      x->rend = q.column_double(st, 1);
+      x->pbase = col(st, 2) == "labor" ? 1 : 0;
+    }
+  });
+  optional("SELECT parent, seq, child, crew FROM apu_line", [&](void* st) {
+    Concept* x = b.ptr(col(st, 0));
+    int i = (int)q.column_double(st, 1) - 1;
+    if (x && i >= 0 && i < (int)x->kids.size() && x->kids[(size_t)i].code == col(st, 2)) x->kids[(size_t)i].crew = q.column_double(st, 3);
   });
   q.close(db);
   if (!good || !b.get(b.root)) { err = fmt(tx::ERR_NOT_OURS, {base_name(path)}); return false; }
@@ -4127,6 +4621,72 @@ inline int selftest(const std::string& tmp) {
     chk(samex, "XML de programación: el mismo programa al volver a leerlo");
     write_file(tmp + "/plan.xml", xml);
   }
+  {
+    // El APU: rendimiento, cuadrilla, herramienta menor y AIU.
+    Budget a = Budget::blank("Muros");
+    a.calc = 1;
+    a.adm = 10; a.imp = 5; a.uti = 5; a.iva = 19; a.iva_u = true;
+    a.create(K_CHAPTER, "01#", "Mampostería", "");
+    a.insert_child(a.root, {"01#", 1});
+    a.create(K_ITEM, "01.001", "Muro de ladrillo macizo", "m2").rend = 10;
+    a.insert_child("01#", {"01.001", 100});
+    a.create(K_MATERIAL, "MT1", "Ladrillo macizo", "ud", 0.5);
+    a.insert_child("01.001", {"MT1", 60});
+    a.create(K_LABOR, "MO1", "Oficial", "h", 20);
+    a.insert_child("01.001", {"MO1", 0, 1});
+    a.create(K_LABOR, "MO2", "Ayudante", "h", 15);
+    a.insert_child("01.001", {"MO2", 0, 1});
+    a.create(K_EQUIP, "EQ1", "Mezcladora", "día", 40);
+    a.insert_child("01.001", {"EQ1", 0, 0.5});
+    a.create(K_PCT, "%HM", "Herramienta menor", "%").pbase = 1;
+    a.insert_child("01.001", {"%HM", 0.05});
+    a.apu_apply("01.001");
+    const Concept* it = a.get("01.001");
+    // 30 + 1·8/10·20 + 1·8/10·15 + 0,5/10·40 + 5 % de 28 = 30 + 16 + 12 + 2 + 1,40 = 61,40
+    chk(it && close_to(it->kids[1].qty, 0.8) && close_to(it->kids[3].qty, 0.05), "APU: cantidad = cuadrilla × jornada / rendimiento");
+    chk(close_to(a.unit("01.001"), 61.4), "APU: costo directo con herramienta menor sobre la mano de obra");
+    auto ls = a.lines("01.001");
+    chk(ls.size() == 5 && a.apu_group(ls[4]) == G_EQUIP && a.apu_group(ls[1]) == G_LABOR && a.apu_group(ls[0]) == G_MATERIAL, "APU: grupos");
+    auto cl = a.closing(a.total(a.root));
+    // 6140 + 614 + 307 + 307 = 7368; IVA 19 % de 307 = 58,33 → 7426,33
+    chk(cl.size() == 7 && close_to(cl[0].v, 6140) && close_to(cl[4].v, 7368) && close_to(cl[5].v, 58.33) && close_to(cl.back().v, 7426.33), "APU: AIU e IVA sobre la utilidad");
+    a.iva_u = false;
+    chk(close_to(a.closing(6140).back().v, round2(7368 * 1.19)), "APU: IVA sobre todo");
+    a.iva_u = true;
+    Report ra = report_apu(a);
+    bool unit_ok = false, groups = false;
+    for (auto& r : ra.rows) {
+      if (r.st == RS_TOTAL && r.c.size() == 7 && close_to(r.c[6].v, 73.68)) unit_ok = true;
+      if (r.st == RS_GROUP && r.c.size() > 1 && r.c[1].s == tx::RP_G_EQUIP) groups = true;
+    }
+    chk(unit_ok && groups, "informe APU: grupos y precio unitario (61,40 + 20 % = 73,68)");
+    Report rb = report_budget(a);
+    chk(!rb.rows.empty() && rb.rows.back().st == RS_TOTAL && close_to(rb.rows.back().c.back().v, 7426.33), "informe de presupuesto: el total");
+    std::string pdf = report_pdf(ra), xl = report_xlsx(rb);
+    std::map<std::string, std::string> files;
+    chk(pdf.compare(0, 8, "%PDF-1.4") == 0 && pdf.find("%%EOF") != std::string::npos && pdf.find("/Count 1") != std::string::npos, "informe APU en PDF");
+    chk(unzip(xl, files) && files.count("xl/worksheets/sheet1.xml") && files["xl/worksheets/sheet1.xml"].find("7426.33") != std::string::npos, "informe de presupuesto en Excel");
+    write_file(tmp + "/apu.pdf", pdf);
+    write_file(tmp + "/apu-budget.pdf", report_pdf(rb));
+    write_file(tmp + "/apu-budget.xlsx", xl);
+    write_file(tmp + "/apu.xlsx", report_xlsx(ra));
+    // En SQLite, igual.
+    Budget back;
+    std::string db = tmp + "/apu.sqlite";
+    chk(save_db(a, db, err) && load_db(db, back, err), "APU: guardar y abrir en SQLite");
+    const Concept* bi = back.get("01.001");
+    chk(back.calc == 1 && close_to(back.adm, 10) && close_to(back.iva, 19) && back.iva_u && bi && close_to(bi->rend, 10) && back.get("%HM")->pbase == 1 &&
+            close_to(bi->kids[1].crew, 1) && close_to(bi->kids[3].crew, 0.5) && close_to(back.unit("01.001"), 61.4),
+        "APU: rendimiento, cuadrillas y AIU en SQLite");
+    // Otro rendimiento: las cantidades con cuadrilla cambian, las escritas a mano no.
+    a.ptr("01.001")->rend = 20;
+    a.apu_apply("01.001");
+    chk(close_to(a.get("01.001")->kids[1].qty, 0.4) && close_to(a.get("01.001")->kids[0].qty, 60) && close_to(a.unit("01.001"), 30 + 8 + 6 + 1 + 0.7), "APU: otro rendimiento");
+    // El estándar sigue igual: PEM, GG, BI e IVA.
+    a.calc = 0;
+    a.gg = 13; a.bi = 6; a.iva = 21;
+    chk(close_to(a.closing(1000).back().v, 1439.9) && a.closing(1000).size() == 6, "estándar: PEM, GG, BI e IVA");
+  }
   if (!f) std::printf("selftest ok\n");
   return f ? 1 : 0;
 }
@@ -4271,7 +4831,7 @@ enum Icon {
   I_DUP, I_COPY, I_PASTE, I_DELETE, I_UP, I_DOWN, I_MARGIN, I_RECALC, I_MATERIAL, I_LABOR, I_EQUIP, I_SUB, I_PCT,
   I_BANK, I_ADJUST, I_MLINE, I_MSUB, I_MDEL, I_BUDGET, I_SUMMARY, I_EXPAND, I_COLLAPSE, I_PANEL, I_THEME, I_SETTINGS,
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
-  I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_COUNT
+  I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -4461,6 +5021,23 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
     case I_LEVEL:
       fl_color(c); RF(4, 13, 3.5, 7, 0.5); RF(8.5, 9, 3.5, 11, 0.5); RF(13, 11, 3.5, 9, 0.5); RF(17.5, 14, 3.5, 6, 0.5);
       pen(c2, 1.8); for (double x = 3; x < 22; x += 4) L(x, 7, x + 2.2, 7);
+      break;
+    // Imprimir: la impresora con su hoja.
+    case I_PRINT:
+      pen(c); R(7, 3.5, 10, 5.5, 1); R(3.5, 9, 17, 8, 2);
+      fl_color(c2); RF(7, 13.5, 10, 7, 0.5); pen(c); L(9, 16.5, 15, 16.5); L(9, 18.5, 13, 18.5);
+      break;
+    // El APU: una hoja con sus grupos y el precio unitario abajo.
+    case I_APU:
+      pen(c); R(4.5, 3, 15, 18, 2);
+      fl_color(c2); RF(7, 5.8, 10, 2.6, 0.5);
+      pen(c); L(7, 11, 17, 11); L(7, 13.5, 17, 13.5);
+      pen(c2, 2); L(11, 17.5, 17, 17.5);
+      break;
+    // La herramienta menor: un martillo.
+    case I_TOOL:
+      pen(c, 2.2); L(13.5, 9.5, 5.5, 19.5);
+      fl_color(c2); fl_push_matrix(); fl_begin_polygon(); fl_vertex(X(10.5), Y(4)); fl_vertex(X(19.5), Y(8.5)); fl_vertex(X(17.5), Y(12.5)); fl_vertex(X(8.5), Y(8)); fl_end_polygon(); fl_pop_matrix();
       break;
     case I_FILTER:
       pen(c); fl_begin_line(); fl_vertex(X(4), Y(5)); fl_vertex(X(20), Y(5)); fl_vertex(X(14), Y(12)); fl_vertex(X(14), Y(19)); fl_vertex(X(10), Y(17)); fl_vertex(X(10), Y(12)); fl_vertex(X(4), Y(5)); fl_end_line();
@@ -5828,13 +6405,12 @@ public:
     row(tx::S_CONTENT, fmt(tx::S_COUNTS, {std::to_string(n_ch), std::to_string(n_it), std::to_string(n_res)}), yy);
     yy += 10;
     head(tx::S_TOTALS, X, yy, colw);
-    double pem = b->total(b->root), gg = round2(pem * b->gg / 100), bi = round2(pem * b->bi / 100), pec = round2(pem + gg + bi), iva = round2(pec * b->iva / 100);
-    row(tx::S_PEM, money(pem, b->currency), yy, true);
-    row(fmt(tx::S_GG, {number(b->gg, 0)}), money(gg, b->currency), yy);
-    row(fmt(tx::S_BI, {number(b->bi, 0)}), money(bi, b->currency), yy);
-    row(tx::S_PEC, money(pec, b->currency), yy, true);
-    row(fmt(tx::S_IVA, {number(b->iva, 0)}), money(iva, b->currency), yy);
-    row(tx::S_TOTAL, money(pec + iva, b->currency), yy, true, t.accent);
+    double pem = b->total(b->root);
+    // Estándar (PEM, GG, BI, IVA) o APU (costo directo y AIU).
+    auto rows = b->closing(pem);
+    for (size_t i = 0; i < rows.size(); i++)
+      row(rows[i].label, money(rows[i].v, b->currency), yy, rows[i].strong, i + 1 == rows.size() ? t.accent : 0);
+    row(tx::S_CALC, b->calc == 1 ? tx::CALC_APU : tx::CALC_STD, yy);
     yy += 10;
     head(tx::S_SALES, X, yy, colw);
     double sale = b->sale_total(b->root);
@@ -6508,7 +7084,7 @@ enum Action {
   A_CHAPTER, A_SUBCHAPTER, A_ITEM, A_DUP, A_COPY, A_PASTE, A_DELETE, A_UP, A_DOWN, A_MARGIN, A_RECALC,
   A_MATERIAL, A_LABOR, A_EQUIP, A_SUB, A_PCT, A_FROM_BANK, A_BANK, A_ADJUST, A_MLINE, A_MSUB, A_MDEL,
   A_VIEW_BUDGET, A_SUMMARY, A_COMPARE, A_COPYTO, A_EXPAND, A_COLLAPSE, A_PANEL, A_THEME, A_SETTINGS, A_SWAP,
-  A_LOCK, A_PIN, A_EXPORT_P2000,
+  A_LOCK, A_PIN, A_EXPORT_P2000, A_CALC, A_TOOLS, A_REP_APU, A_REP_APU_X, A_REP_BUD, A_REP_BUD_X,
   A_GANTT, A_SCHEDULE, A_CHAIN, A_CALENDAR, A_CRIT, A_ONLYCRIT, A_ZOOM_IN, A_ZOOM_OUT, A_BASELINE, A_CLEARBASE,
   A_STATUS, A_UPDATE, A_LEVEL, A_UNLEVEL, A_XML_EXPORT, A_XML_IMPORT
 };
@@ -6892,13 +7468,14 @@ public:
           {{pb::I_DUP, A_DUP, tx::B_DUP, blue}, {pb::I_COPY, A_COPY, tx::B_COPY, blue}, {pb::I_PASTE, A_PASTE, tx::B_PASTE, blue}, {pb::I_DELETE, A_DELETE, tx::B_DELETE, red}},
           {{pb::I_UP, A_UP, tx::B_UP, gray}, {pb::I_DOWN, A_DOWN, tx::B_DOWN, gray}},
           {{pb::I_COMPARE, A_COMPARE, tx::B_COMPARE, violet}, {pb::I_RECALC, A_RECALC, tx::B_RECALC, teal}, {pb::I_MARGIN, A_MARGIN, tx::B_MARGIN, green}},
+          {{pb::I_APU, A_CALC, tx::B_CALC, orange}, {pb::I_APU, A_REP_APU, tx::B_REP_APU, red}},
           {{pb::I_XLSX, A_EXPORT_XLSX, tx::B_XLSX, green}, {pb::I_EXPORT, A_EXPORT_BC3, tx::B_EXPORT, teal}}}},
         {tx::R_MEAS,
          {{{pb::I_MLINE, A_MLINE, tx::B_MLINE, green}, {pb::I_MSUB, A_MSUB, tx::B_MSUB, blue}, {pb::I_MDEL, A_MDEL, tx::B_MDEL, red}},
           {{pb::I_UP, A_UP, tx::B_UP, gray}, {pb::I_DOWN, A_DOWN, tx::B_DOWN, gray}}}},
         {tx::R_RES,
          {{{pb::I_MATERIAL, A_MATERIAL, tx::B_MATERIAL, green}, {pb::I_LABOR, A_LABOR, tx::B_LABOR, orange}, {pb::I_EQUIP, A_EQUIP, tx::B_EQUIP, gold},
-           {pb::I_SUB, A_SUB, tx::B_SUB, violet}, {pb::I_PCT, A_PCT, tx::B_PCT, gray}},
+           {pb::I_SUB, A_SUB, tx::B_SUB, violet}, {pb::I_PCT, A_PCT, tx::B_PCT, gray}, {pb::I_TOOL, A_TOOLS, tx::B_TOOLS, orange}},
           {{pb::I_BANK, A_FROM_BANK, tx::B_FROM_BANK, blue}},
           {{pb::I_BANK, A_BANK, tx::B_BANK, teal}, {pb::I_ADJUST, A_ADJUST, tx::B_ADJUST, orange}}}},
         {tx::R_PLAN,
@@ -6912,6 +7489,8 @@ public:
           {{pb::I_EXPORT, A_XML_EXPORT, tx::B_XML_EXPORT, teal}, {pb::I_IMPORT, A_XML_IMPORT, tx::B_XML_IMPORT, teal}}}},
         {tx::R_REPORTS,
          {{{pb::I_SUMMARY, A_SUMMARY, tx::B_SUMMARY, blue}, {pb::I_COMPARE, A_COMPARE, tx::B_COMPARE, violet}},
+          {{pb::I_APU, A_REP_APU, tx::B_REP_APU, red}, {pb::I_XLSX, A_REP_APU_X, tx::B_REP_APU_X, green}},
+          {{pb::I_PRINT, A_REP_BUD, tx::B_REP_BUD, red}, {pb::I_XLSX, A_REP_BUD_X, tx::B_REP_BUD_X, green}},
           {{pb::I_XLSX, A_EXPORT_XLSX, tx::B_XLSX, green}, {pb::I_XLSX, A_EXPORT_P2000, tx::B_P2000, green}, {pb::I_EXPORT, A_EXPORT_BC3, tx::B_EXPORT, teal}}}},
         {tx::R_VIEW,
          {{{pb::I_BUDGET, A_VIEW_BUDGET, tx::B_VIEW_BUDGET, blue}, {pb::I_BANK, A_BANK, tx::B_BANK, teal}, {pb::I_SUMMARY, A_SUMMARY, tx::B_SUMMARY, blue},
@@ -7612,27 +8191,84 @@ public:
       std::vector<pb::Col> cols = {{tx::COL_KIND, 9, false, pb::E_NONE},   {tx::COL_CODE, 10, false, pb::E_TEXT}, {tx::COL_NAME, 30, false, pb::E_TEXT},
                                    {tx::COL_UNIT, 6, false, pb::E_TEXT},   {tx::COL_YIELD, 10, true, pb::E_NUM},  {tx::COL_PRICE, 10, true, pb::E_NUM},
                                    {tx::COL_AMOUNT, 10, true, pb::E_NONE}, {tx::COL_SHARE, 8, true, pb::E_NONE}};
+      bool apu = b.calc == 1;
+      // El APU: con la cuadrilla y por grupos (materiales, mano de obra, equipo y herramienta…).
+      if (apu)
+        cols = {{tx::COL_KIND, 9, false, pb::E_NONE},  {tx::COL_CODE, 10, false, pb::E_TEXT},  {tx::COL_NAME, 27, false, pb::E_TEXT},
+                {tx::COL_UNIT, 6, false, pb::E_TEXT},  {tx::COL_CREW, 8, true, pb::E_NUM},     {tx::COL_APU_QTY, 9, true, pb::E_NUM},
+                {tx::COL_PRICE, 9, true, pb::E_NUM},   {tx::COL_AMOUNT, 9, true, pb::E_NONE}, {tx::COL_SHARE, 7, true, pb::E_NONE}};
       std::vector<pb::Row> rows;
       if (x) {
         auto ls = b.lines(it);
         double tot = 0;
         for (auto& dl : ls) tot += dl.amount;
-        for (auto& dl : ls) {
+        auto line_row = [&](size_t i) {
+          const pb::Line& dl = ls[i];
           const pb::Concept* y = b.get(dl.code);
           pb::Row r;
           r.kind = dl.kind;
           r.badge = 0;
+          r.tag = (int)i;
           bool pc = dl.kind == pb::K_PCT;
-          r.cells = {"", dl.code, y ? y->name : "", y ? y->unit : "", pc ? pb::number(dl.qty * 100, 2) + " %" : pb::qty(dl.qty), pb::number(dl.price),
-                     pb::number(dl.amount), tot > 0 ? pb::number(dl.amount * 100 / tot, 1) + " %" : ""};
-          if (pc || (y && !y->kids.empty())) r.ro = {5};
+          std::string q = pc ? pb::number(dl.qty * 100, 2) + " %" : pb::qty(dl.qty), share = tot > 0 ? pb::number(dl.amount * 100 / tot, 1) + " %" : "";
+          std::string unit = y ? (pc && y->pbase == 1 ? std::string(tx::PCT_LABOR) : y->unit) : "";
+          if (apu) {
+            double crew = i < x->kids.size() ? x->kids[i].crew : 0;
+            bool crewable = dl.kind == pb::K_LABOR || dl.kind == pb::K_EQUIP;
+            r.cells = {"", dl.code, y ? y->name : "", unit, crew > 0 ? pb::number(crew, 2) : "", q, pb::number(dl.price), pb::number(dl.amount), share};
+            r.ro.clear();
+            if (!crewable) r.ro.push_back(4);
+            if (pc || (y && !y->kids.empty())) r.ro.push_back(6);
+          } else {
+            r.cells = {"", dl.code, y ? y->name : "", unit, q, pb::number(dl.price), pb::number(dl.amount), share};
+            if (pc || (y && !y->kids.empty())) r.ro = {5};
+          }
           rows.push_back(r);
-        }
+        };
+        if (apu) {
+          for (int g = 0; g < pb::G_COUNT; g++) {
+            double sub = 0;
+            bool any = false;
+            for (size_t i = 0; i < ls.size(); i++) {
+              if (b.apu_group(ls[i]) != g) continue;
+              if (!any) {
+                pb::Row h;
+                h.bold = true;
+                h.muted = true;
+                h.cells = {"", "", pb::upper(pb::group_name(g)), "", "", "", "", "", ""};
+                h.ro = {1, 2, 3, 4, 5, 6};
+                rows.push_back(h);
+              }
+              any = true;
+              line_row(i);
+              sub += ls[i].amount;
+            }
+            if (any) {
+              pb::Row s;
+              s.muted = true;
+              s.cells = {"", "", pb::fmt(tx::RP_SUBTOTAL, {pb::group_name(g)}), "", "", "", "", pb::number(pb::round2(sub)), tot > 0 ? pb::number(sub * 100 / tot, 1) + " %" : ""};
+              s.ro = {1, 2, 3, 4, 5, 6};
+              rows.push_back(s);
+            }
+          }
+        } else
+          for (size_t i = 0; i < ls.size(); i++) line_row(i);
         if (!ls.empty()) {
           pb::Row t;
           t.total = true;
-          t.cells = {"", "", tx::DIRECT_COST, x->unit, "", "", pb::number(pb::round2(tot)), "100 %"};
-          rows.push_back(t);
+          if (apu) {
+            t.cells = {"", "", tx::DIRECT_COST, x->unit, "", x->rend > 0 ? pb::fmt(tx::YIELD_SHORT, {pb::number(x->rend, 2)}) : "", "", pb::number(pb::round2(tot)), "100 %"};
+            rows.push_back(t);
+            pb::Row u;
+            u.total = true;
+            double ind = pb::round2(tot * b.indirect());
+            u.cells = {"", "", pb::fmt(tx::RP_IND_APU, {pb::number(b.indirect() * 100, 2)}) + " → " + tx::RP_UNIT_PRICE, x->unit, "", "", "",
+                       pb::number(pb::round2(pb::round2(tot) + ind)), ""};
+            rows.push_back(u);
+          } else {
+            t.cells = {"", "", tx::DIRECT_COST, x->unit, "", "", pb::number(pb::round2(tot)), "100 %"};
+            rows.push_back(t);
+          }
         }
       }
       decomp->set(cols, rows, !x ? tx::PICK_ITEM : tx::NO_DECOMP);
@@ -7663,6 +8299,7 @@ public:
         row(tx::PR_MARGIN, y->kind == pb::K_ITEM ? (y->margin < 0 ? pb::fmt(tx::PR_DEFAULT, {pb::pct(b.margin)}) : pb::pct(y->margin)) : "—", y->kind == pb::K_ITEM);
         row(tx::PR_COST, pb::money(b.unit(code), b.currency), false);
         row(tx::PR_PARENTS, std::to_string(b.parents(code).size()), false);
+        if (y->kind == pb::K_ITEM) row(tx::PR_YIELD, y->rend > 0 ? pb::number(y->rend, 2) + " " + y->unit + tx::PER_DAY : "", true);
       }
       props->set(cols, rows, tx::PICK_ITEM);
     }
@@ -7752,8 +8389,23 @@ public:
   void edit_decomp(int r, int c, const std::string& v) {
     std::string it = sel_item(), err;
     pb::Concept* x = it.empty() ? nullptr : B().ptr(it);
+    r = decomp_kid(r);
     if (!x || r < 0 || r >= (int)x->kids.size()) return;
     std::string code = x->kids[(size_t)r].code;
+    // En el APU la columna 4 es la cuadrilla y las de después van una más allá.
+    if (B().calc == 1) {
+      if (c == 4) {
+        double n = 0;
+        if (pb::trim(v).empty()) n = 0;
+        else if (!pb::user_num(v, n) || n < 0) { fail(tx::ERR_NUMBER); return; }
+        before();
+        B().ptr(it)->kids[(size_t)r].crew = n;
+        B().apu_apply(it);
+        after(B().ptr(it)->rend > 0 || n == 0 ? std::string(tx::MSG_CHANGED) : std::string(tx::MSG_NEED_YIELD));
+        return;
+      }
+      if (c > 4) c--;
+    }
     double n = 0;
     if ((c == 4 || c == 5) && !pb::user_num(v, n)) { fail(tx::ERR_NUMBER); return; }
     before();
@@ -7766,7 +8418,10 @@ public:
         break;
       case 2: y->name = pb::trim(v); break;
       case 3: y->unit = pb::trim(v); break;
-      case 4: x->kids[(size_t)r].qty = y->kind == pb::K_PCT ? n / 100 : n; break;
+      case 4:
+        x->kids[(size_t)r].qty = y->kind == pb::K_PCT ? n / 100 : n;
+        x->kids[(size_t)r].crew = 0;   // la cantidad escrita a mano manda
+        break;
       case 5: y->price = n; break;
       default: D().undo.pop_back(); return;
     }
@@ -7774,7 +8429,7 @@ public:
   }
   void delete_decomp() {
     std::string it = sel_item();
-    int r = decomp->cur_r;
+    int r = decomp_kid(decomp->cur_r);
     const pb::Concept* x = it.empty() ? nullptr : B().get(it);
     if (!x || r < 0 || r >= (int)x->kids.size()) return;
     before();
@@ -7795,6 +8450,14 @@ public:
       case 1: y->name = pb::trim(v); break;
       case 3: y->unit = pb::trim(v); break;
       case 4: y->bim = pb::trim(v); break;
+      case 9:
+        if (y->kind != pb::K_ITEM) { D().undo.pop_back(); return; }
+        // Solo el número del principio («20 m3/jornada» → 20).
+        if (pb::trim(v).empty()) y->rend = 0;
+        else if (pb::user_num(pb::trim(v).substr(0, pb::trim(v).find(' ')), n) && n > 0) y->rend = n;
+        else { D().undo.pop_back(); fail(tx::ERR_NUMBER); return; }
+        B().apu_apply(code);
+        break;
       case 6:
         if (pb::trim(v).empty()) y->margin = -1;
         else if (pb::user_num(v, n)) y->margin = n;
@@ -8147,10 +8810,33 @@ public:
     B().insert_child(it, {code, k == pb::K_PCT ? 0.02 : 1});
     bottom_tab = 1;
     after(pb::fmt(tx::MSG_NEW_RES, {code}));
-    int r = (int)B().get(it)->kids.size() - 1;
+    int r = decomp_row((int)B().get(it)->kids.size() - 1);
     decomp->select(r, false);
     decomp->cur_c = 2;
     if (live && k != pb::K_PCT) decomp->start(r, 2);
+  }
+  // La herramienta menor: un % sobre la mano de obra de la partida (5 % de entrada).
+  void new_tools() {
+    std::string it = sel_item();
+    if (it.empty()) { fail(tx::PICK_ITEM); return; }
+    before();
+    std::string code;
+    for (auto& [k, x] : B().c)
+      if (x.kind == pb::K_PCT && x.pbase == 1) { code = k; break; }
+    if (code.empty()) {
+      code = B().c.count("%HM") ? B().resource_code(pb::K_PCT) : "%HM";
+      B().create(pb::K_PCT, code, tx::NEW_TOOLS, "%").pbase = 1;
+    }
+    B().insert_child(it, {code, 0.05});
+    bottom_tab = 1;
+    after(pb::fmt(tx::MSG_NEW_RES, {code}));
+  }
+  // En el APU la descomposición va por grupos: la fila de cada línea y la línea de cada fila.
+  int decomp_kid(int r) { return r >= 0 && r < (int)decomp->data.size() ? decomp->data[(size_t)r].tag : -1; }
+  int decomp_row(int kid) {
+    for (size_t r = 0; r < decomp->data.size(); r++)
+      if (decomp->data[r].tag == kid) return (int)r;
+    return kid;
   }
   bool add_existing(const std::string& code, double q = 1) {
     std::string it = sel_item();
@@ -8297,11 +8983,13 @@ public:
     return true;
   }
   bool apply_settings(const std::string& name, const std::string& owner, const std::string& cur_s, const std::string& margin, const std::string& ci,
-                      const std::string& gg, const std::string& bi, const std::string& iva, bool all) {
-    double v[5];
-    const std::string* s[5] = {&margin, &ci, &gg, &bi, &iva};
-    for (int i = 0; i < 5; i++)
-      if (!pb::user_num(*s[i], v[i])) { fail(tx::ERR_NUMBER); return false; }
+                      const std::string& gg, const std::string& bi, const std::string& iva, bool all, int calc = -1, const std::string& adm = "",
+                      const std::string& imp = "", const std::string& uti = "", int iva_u = -1) {
+    double v[8];
+    const std::string* s[8] = {&margin, &ci, &gg, &bi, &iva, &adm, &imp, &uti};
+    for (int i = 0; i < 8; i++)
+      if (i >= 5 && s[i]->empty()) v[i] = -1;
+      else if (!pb::user_num(*s[i], v[i])) { fail(tx::ERR_NUMBER); return false; }
     before();
     pb::Budget& b = B();
     if (pb::Concept* r = b.ptr(b.root)) r->name = pb::trim(name);
@@ -8312,6 +9000,11 @@ public:
     b.gg = v[2];
     b.bi = v[3];
     b.iva = v[4];
+    if (calc >= 0) b.calc = calc;
+    if (v[5] >= 0) b.adm = v[5];
+    if (v[6] >= 0) b.imp = v[6];
+    if (v[7] >= 0) b.uti = v[7];
+    if (iva_u >= 0) b.iva_u = iva_u == 1;
     if (all)
       for (auto& [k, x] : b.c)
         if (x.kind == pb::K_ITEM) x.margin = -1;
@@ -8323,8 +9016,12 @@ public:
     const pb::Concept* r = b.get(b.root);
     std::vector<Field> f = {{tx::FD_NAME, r ? r->name : ""}, {tx::FD_OWNER, b.owner}, {tx::FD_CURRENCY, b.currency},
                             {tx::FD_MARGIN, pb::number(b.margin, 2, false)}, {tx::FD_CI, pb::number(b.ci, 2, false)}, {tx::FD_GG, pb::number(b.gg, 2, false)},
-                            {tx::FD_BI, pb::number(b.bi, 2, false)}, {tx::FD_IVA, pb::number(b.iva, 2, false)}, {tx::FD_ALL, "0", 1}};
-    if (form(tx::FD_TITLE, f)) apply_settings(f[0].value, f[1].value, f[2].value, f[3].value, f[4].value, f[5].value, f[6].value, f[7].value, f[8].value == "1");
+                            {tx::FD_BI, pb::number(b.bi, 2, false)}, {tx::FD_IVA, pb::number(b.iva, 2, false)}, {tx::FD_ALL, "0", 1},
+                            {tx::FD_CALC, std::string(tx::CALC_STD) + "|" + tx::CALC_APU, 2, b.calc}, {tx::FD_ADM, pb::number(b.adm, 2, false)},
+                            {tx::FD_IMP, pb::number(b.imp, 2, false)}, {tx::FD_UTI, pb::number(b.uti, 2, false)}, {tx::FD_IVA_U, b.iva_u ? "1" : "0", 1}};
+    if (form(tx::FD_TITLE, f))
+      apply_settings(f[0].value, f[1].value, f[2].value, f[3].value, f[4].value, f[5].value, f[6].value, f[7].value, f[8].value == "1", f[9].sel, f[10].value,
+                     f[11].value, f[12].value, f[13].value == "1" ? 1 : 0);
   }
   bool apply_adjust(int which, const std::string& percent) {
     double p;
@@ -8438,6 +9135,16 @@ public:
     status();
     return true;
   }
+  // Los informes «APU formato estándar» y «Presupuesto formato estándar», en PDF o en Excel.
+  bool export_report(bool apu, bool pdf, const std::string& p0) {
+    commit_edits();
+    std::string ext = pdf ? ".pdf" : ".xlsx", p = pb::ends_with(pb::fold(p0), ext.c_str()) ? p0 : p0 + ext;
+    pb::Report r = apu ? pb::report_apu(B()) : pb::report_budget(B());
+    if (!pb::write_file(p, pdf ? pb::report_pdf(r) : pb::report_xlsx(r))) { fail(pb::fmt(tx::ERR_WRITE, {p})); return false; }
+    message = pb::fmt(tx::MSG_REPORT, {pb::base_name(p)});
+    status();
+    return true;
+  }
   bool export_xlsx(const std::string& p0) {
     commit_edits();
     std::string p = p0;
@@ -8513,12 +9220,12 @@ public:
       return;
     }
     if (bottom_tab == 1 && Fl::focus() == decomp) {
-      int r = decomp->cur_r;
+      int r = decomp_kid(decomp->cur_r);
       std::string it = sel_item();
-      if (it.empty()) return;
+      if (it.empty() || r < 0) return;
       before();
       if (!B().move_child(it, r, dir)) { D().undo.pop_back(); return; }
-      decomp->cur_r = r + dir;
+      decomp->cur_r = decomp_row(r + dir);
       after();
       return;
     }
@@ -8594,7 +9301,7 @@ public:
       case A_COPY: case A_DELETE: return mode == M_BANK || (mode == M_BUDGET && line);
       case A_PASTE: return mode == M_BUDGET && (!clip.empty() || (live && Fl::clipboard_contains(Fl::clipboard_plain_text)));
       case A_MATERIAL: case A_LABOR: case A_EQUIP: case A_SUB: return mode == M_BANK || item;
-      case A_PCT: case A_FROM_BANK: case A_MLINE: case A_MSUB: return mode == M_BUDGET && item;
+      case A_PCT: case A_TOOLS: case A_FROM_BANK: case A_MLINE: case A_MSUB: return mode == M_BUDGET && item;
       case A_MDEL: return mode == M_BUDGET && item && B().measure(chap(), sel_item());
       case A_COPYTO: return mode == M_COMPARE;
       case A_COMPARE: return docs.size() > 1 || mode == M_COMPARE;
@@ -8620,6 +9327,7 @@ public:
       case A_ONLYCRIT: return only_crit;
       case A_CLEARBASE: return false;
       case A_THEME: return dark;
+      case A_CALC: return has_doc() && B().calc == 1;
       default: return false;
     }
   }
@@ -8722,6 +9430,21 @@ public:
       case A_EQUIP: new_resource(pb::K_EQUIP); break;
       case A_SUB: new_resource(pb::K_SUB); break;
       case A_PCT: new_resource(pb::K_PCT); break;
+      case A_TOOLS: new_tools(); break;
+      case A_CALC:
+        before();
+        B().calc = B().calc == 1 ? 0 : 1;
+        after(B().calc == 1 ? tx::MSG_CALC_APU : tx::MSG_CALC_STD);
+        break;
+      case A_REP_APU: case A_REP_APU_X: case A_REP_BUD: case A_REP_BUD_X: {
+        bool apu = a == A_REP_APU || a == A_REP_APU_X, pdf = a == A_REP_APU || a == A_REP_BUD;
+        DlgSave.title(apu ? tx::DLG_REP_APU : tx::DLG_REP_BUD);
+        DlgSave.filter(pdf ? tx::FILTER_PDF : tx::FILTER_XLSX);
+        DlgSave.filename(D().name + (apu ? " - APU" : " - " + std::string(tx::RP_BUDGET_SHEET)) + (pdf ? ".pdf" : ".xlsx"));
+        std::string p = DlgSave.execute();
+        if (!p.empty()) export_report(apu, pdf, p);
+        break;
+      }
       case A_FROM_BANK: pick_from_bank(); break;
       case A_BANK: set_mode(mode == M_BANK ? M_BUDGET : M_BANK); break;
       case A_ADJUST: adjust(); break;
@@ -9370,7 +10093,8 @@ public:
         {tx::MP_EXPORT, A_EXPORT_BC3}, {tx::MP_XLSX, A_EXPORT_XLSX}, {tx::MP_P2000, A_EXPORT_P2000}, {tx::MP_XML_EXPORT, A_XML_EXPORT}, {tx::MP_XML_IMPORT, A_XML_IMPORT}, {tx::MP_SAMPLE, A_SAMPLE}, {tx::MP_UNDO, A_UNDO}, {tx::MP_REDO, A_REDO},
         {tx::MP_COPY, A_COPY}, {tx::MP_PASTE, A_PASTE}, {tx::MP_DUP, A_DUP}, {tx::MP_DELETE, A_DELETE}, {tx::MP_BUDGET, A_VIEW_BUDGET},
         {tx::MP_BANK, A_BANK}, {tx::MP_SUMMARY, A_SUMMARY}, {tx::MP_COMPARE, A_COMPARE}, {tx::MP_GANTT, A_GANTT}, {tx::MP_THEME, A_THEME}, {tx::MP_PANEL, A_PANEL}, {tx::MP_LOCK, A_LOCK}, {tx::MP_PIN, A_PIN},
-        {tx::MP_SETTINGS, A_SETTINGS}};
+        {tx::MP_SETTINGS, A_SETTINGS}, {tx::MP_CALC, A_CALC}, {tx::MP_REP_APU, A_REP_APU}, {tx::MP_REP_APU_X, A_REP_APU_X}, {tx::MP_REP_BUD, A_REP_BUD},
+        {tx::MP_REP_BUD_X, A_REP_BUD_X}};
     for (auto& [p, a] : map)
       if (item == p) {
         if (can(a)) act(a);
@@ -9515,6 +10239,42 @@ public:
     tree_folded = false;
     show_panel = true;
     lay();
+    // El APU: el forjado con su rendimiento y cuadrillas, la herramienta menor,
+    // el resumen con el AIU y los dos informes en formato estándar.
+    {
+      go({"02#"}, "02.002");
+      before();
+      B().calc = 1;
+      pb::Concept* x = B().ptr("02.002");
+      x->rend = 12;
+      for (auto& k : x->kids)
+        if (k.code == "MO001" || k.code == "MO002") k.crew = k.code == "MO001" ? 1 : 2;
+        else if (k.code == "EQ003") k.crew = 0.5;
+      B().apu_apply("02.002");
+      new_tools();
+      ribbon->cur = 1;
+      bottom_tab = 1;
+      right_tab = 1;
+      refresh(true);
+      render_to(dir + "/apu.png");
+      bottom_tab = 2;
+      refresh(false);
+      props->select((int)props->data.size() - 1, false);
+      props->row_position((int)props->data.size() - 1);
+      render_to(dir + "/apu-yield.png");
+      ribbon->cur = 5;
+      set_mode(M_SUMMARY);
+      render_to(dir + "/apu-summary.png");
+      pb::write_file(dir + "/apu-report.pdf", pb::report_pdf(pb::report_apu(B(), "02.002")));
+      pb::write_file(dir + "/apu-budget.pdf", pb::report_pdf(pb::report_budget(B())));
+      pb::write_file(dir + "/apu-report.xlsx", pb::report_xlsx(pb::report_apu(B())));
+      undo(false);
+      undo(false);
+      ribbon->cur = 1;
+      bottom_tab = 0;
+      right_tab = 0;
+      set_mode(M_BUDGET);
+    }
     // DMS_BUDGET_SHOT_OPEN=archivo: un presupuesto de verdad, abierto en su primer capítulo.
     if (const char* real = fl_getenv("DMS_BUDGET_SHOT_OPEN")) {
       auto t0 = std::chrono::steady_clock::now();
@@ -9892,6 +10652,36 @@ public:
       switch_doc(0);
       plan_tab = 0;
       set_mode(M_BUDGET);
+    }
+    // El APU: cálculo, rendimiento, cuadrilla, herramienta menor y los informes.
+    {
+      set_mode(M_BUDGET);
+      go({"02#"}, "02.002");
+      double std_total = B().total(B().root);
+      size_t nk = B().get("02.002")->kids.size();
+      act(A_CALC);
+      chk(B().calc == 1 && checked(A_CALC), "APU: el tipo de cálculo cambia");
+      chk(decomp->data.size() > nk && decomp->data[0].tag == -1 && decomp->data[1].tag >= 0, "APU: la descomposición por grupos");
+      edit_props(9, 1, "12 m3/jornada");
+      chk(close_to(B().get("02.002")->rend, 12), "APU: el rendimiento de la partida");
+      edit_decomp(decomp_row(2), 4, "1");
+      chk(close_to(B().get("02.002")->kids[2].crew, 1) && close_to(B().get("02.002")->kids[2].qty, 8.0 / 12), "APU: la cuadrilla da la cantidad (1 × 8 h / 12)");
+      edit_decomp(decomp_row(3), 5, "0,5");
+      chk(close_to(B().get("02.002")->kids[3].qty, 0.5) && B().get("02.002")->kids[3].crew == 0, "APU: la cantidad a mano");
+      new_tools();
+      const pb::Concept* x = B().get("02.002");
+      chk(x->kids.size() == nk + 1 && B().get(x->kids.back().code)->pbase == 1 && close_to(x->kids.back().qty, 0.05), "APU: la herramienta menor");
+      std::string rp = tmp + "/ui-rep";
+      chk(export_report(true, true, rp + "-apu") && export_report(true, false, rp + "-apu") && export_report(false, true, rp + "-budget") &&
+              export_report(false, false, rp + "-budget"),
+          "APU: los informes en PDF y en Excel");
+      std::string raw;
+      chk(pb::read_file(rp + "-apu.pdf", raw) && raw.compare(0, 5, "%PDF-") == 0 && pb::read_file(rp + "-budget.xlsx", raw) && pb::is_zip(raw), "APU: los archivos de los informes");
+      chk(apply_settings("Las Acacias II", "Promotora", "eur", "18", "0", "13", "6", "10", false, 1, "8", "4", "6", 0) && close_to(B().adm, 8) &&
+              close_to(B().uti, 6) && !B().iva_u,
+          "APU: el AIU en los datos de la obra");
+      for (int i = 0; i < 6; i++) undo(false);
+      chk(B().calc == 0 && close_to(B().total(B().root), std_total) && B().get("02.002")->kids.size() == nk, "APU: deshacer");
     }
     // Cerrar pestañas (sin preguntar en las pruebas).
     size_t n = docs.size();

@@ -134,8 +134,14 @@ for step in range(4000):
         form.Tick_timer()
 assert g.result, "la mano termina"
 form.redraw()
+# Si la primera mano ya cerró la partida (a veces se llega a los puntos en una
+# sola mano), el clic empieza una partida nueva: otra vez la mano 1.
+was_over = g.over
 form.Table_click(types.SimpleNamespace(x=10, y=10))
-assert form.game.hand_no == 2 or form.game.over, form.game.hand_no
+if was_over:
+    assert form.game.hand_no == 1 and not form.game.result, form.game.hand_no
+else:
+    assert form.game.hand_no == 2, form.game.hand_no
 form.Menu1_click(app.MP_SHOW_ALL)
 assert form.view.show_all
 form.Menu1_click(app.MP_TO200)

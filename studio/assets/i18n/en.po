@@ -3918,8 +3918,81 @@ msgstr "% Phys."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "% MO"
+msgstr "% labor"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "% del coste"
 msgstr "% of cost"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "/jornada"
+msgstr "/day"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "AIU ({0} %)"
+msgstr "AIU ({0} %)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "APU"
+msgstr "APU"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"APU\n"
+"Excel"
+msgstr ""
+"APU\n"
+"Excel"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"APU\n"
+"PDF"
+msgstr ""
+"APU\n"
+"PDF"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "APU formato estándar"
+msgstr "APU standard format"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "APU formato estándar (Excel)…"
+msgstr "APU standard format (Excel)…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "APU formato estándar (PDF)…"
+msgstr "APU standard format (PDF)…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "APU: administración (%)"
+msgstr "APU: administration (%)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "APU: el IVA solo sobre la utilidad"
+msgstr "APU: VAT on the profit only"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "APU: imprevistos (%)"
+msgstr "APU: contingencies (%)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "APU: utilidad (%)"
+msgstr "APU: profit (%)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -3986,6 +4059,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Administración ({0} %)"
+msgstr "Administration ({0} %)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Ajustar\n"
 "precios"
@@ -4022,6 +4100,11 @@ msgstr "Width (Y)"
 msgctxt "obra"
 msgid "Anchura"
 msgstr "Width"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Análisis de precios unitarios (APU)"
+msgstr "Unit price analysis (APU)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4387,6 +4470,11 @@ msgstr "Cost"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Costo directo"
+msgstr "Direct cost"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Crítica: retrasarla retrasa la obra"
 msgstr "Critical: delaying it delays the project"
 
@@ -4397,6 +4485,11 @@ msgstr "Crew"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cuadrilla guardada: escriba el rendimiento de la partida (Propiedades) para calcular la cantidad"
+msgstr "Crew saved: enter the item's yield (Properties) to work out the quantity"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Cuadrilla por defecto"
 msgstr "Default crew"
 
@@ -4404,6 +4497,30 @@ msgstr "Default crew"
 msgctxt "obra"
 msgid "Curva S y valor ganado"
 msgstr "S-curve and earned value"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Cálculo\n"
+"APU"
+msgstr ""
+"APU\n"
+"calculation"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cálculo APU (o estándar)"
+msgstr "APU calculation (or standard)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cálculo APU: costo directo y AIU (administración, imprevistos y utilidad)"
+msgstr "APU calculation: direct cost and AIU (administration, contingencies and profit)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cálculo estándar: ejecución material, gastos generales y beneficio"
+msgstr "Standard calculation: material execution, overheads and profit"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4475,6 +4592,11 @@ msgstr "Breakdown"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Descripción"
+msgstr "Description"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Deshacer"
 msgstr "Undo"
 
@@ -4496,6 +4618,11 @@ msgstr ""
 msgctxt "obra"
 msgid "Doble clic para elegirla"
 msgstr "Double-click to choose it"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Documento PDF|*.pdf"
+msgstr "PDF document|*.pdf"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4677,6 +4804,11 @@ msgstr "New equipment"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Equipo y herramienta"
+msgstr "Equipment and tools"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Equipos"
 msgstr "Equipment"
 
@@ -4714,6 +4846,11 @@ msgstr "Status"
 msgctxt "obra"
 msgid "Este capítulo está vacío: añada una partida o un subcapítulo desde la pestaña Presupuesto."
 msgstr "This chapter is empty: add an item or a subchapter from the Budget tab."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Estándar"
+msgstr "Standard"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4883,6 +5020,11 @@ msgstr "Overheads ({0} %)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Gastos generales y beneficio ({0} %)"
+msgstr "Overheads and profit ({0} %)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Guardado en {0}"
 msgstr "Saved to {0}"
 
@@ -4923,6 +5065,20 @@ msgstr "Save the project (SQLite)"
 msgctxt "obra"
 msgid "Hay vínculos en ciclo: revise las predecesoras"
 msgstr "There are circular links: check the predecessors"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Herram.\n"
+"menor"
+msgstr ""
+"Minor\n"
+"tools"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Herramienta menor (% de la mano de obra)"
+msgstr "Minor tools (% of labor)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4973,6 +5129,11 @@ msgstr "VAT (%)"
 msgctxt "obra"
 msgid "IVA ({0} %)"
 msgstr "VAT ({0} %)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "IVA sobre la utilidad ({0} %)"
+msgstr "VAT on profit ({0} %)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5046,6 +5207,16 @@ msgstr "Amount in project"
 msgctxt "obra"
 msgid "Importe venta"
 msgstr "Sale amount"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Imprevistos ({0} %)"
+msgstr "Contingencies ({0} %)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Informe guardado: {0}"
+msgstr "Report saved: {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5514,6 +5685,11 @@ msgstr "New item"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Partida sin descomponer: su precio es el costo directo."
+msgstr "Item without breakdown: its price is the direct cost."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Partida sin descomponer: su precio se escribe en la tabla de arriba. Añada materiales, mano de obra, equipos o subcontratos desde la pestaña Recursos y precios."
 msgstr "Item without a breakdown: its price is typed in the table above. Add materials, labor, equipment or subcontracts from the Resources & prices tab."
 
@@ -5583,6 +5759,11 @@ msgstr "Price of {0} changed in the whole project"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Precio unitario"
+msgstr "Unit price"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Predec."
 msgstr "Pred."
 
@@ -5600,6 +5781,39 @@ msgstr "Price"
 msgctxt "obra"
 msgid "Presupuesto"
 msgstr "Construction Budget"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Presupuesto\n"
+"Excel"
+msgstr ""
+"Budget\n"
+"Excel"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Presupuesto\n"
+"PDF"
+msgstr ""
+"Budget\n"
+"PDF"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto formato estándar"
+msgstr "Budget standard format"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto formato estándar (Excel)…"
+msgstr "Budget standard format (Excel)…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto formato estándar (PDF)…"
+msgstr "Budget standard format (PDF)…"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5720,6 +5934,11 @@ msgstr "Owner"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Página {0} de {1}"
+msgstr "Page {0} of {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Quitar\n"
 "redistribución"
@@ -5783,8 +6002,23 @@ msgstr "Redone"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Rend. {0}"
+msgstr "Yield {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Rendimiento"
 msgstr "Yield"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Rendimiento (por jornada)"
+msgstr "Yield (per working day)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Rendimiento: {0} {1} por jornada de {2} h"
+msgstr "Yield: {0} {1} per {2} h working day"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5920,6 +6154,11 @@ msgstr "Subcontracts"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Subcontratos y transporte"
+msgstr "Subcontracts and transport"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Subir"
 msgstr ""
 "Move\n"
@@ -5947,6 +6186,11 @@ msgstr "Partial subtotal"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Subtotal {0}"
+msgstr "Subtotal {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "TOTALES"
 msgstr "TOTALS"
 
@@ -5959,6 +6203,11 @@ msgstr "Text"
 msgctxt "obra"
 msgid "Tipo"
 msgstr "Type"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Tipo de cálculo"
+msgstr "Calculation type"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5987,6 +6236,11 @@ msgstr "Measured total"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Total {0}"
+msgstr "Total {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Ud"
 msgstr "Unit"
 
@@ -6009,6 +6263,21 @@ msgstr "Unit"
 msgctxt "obra"
 msgid "Usado en (conceptos)"
 msgstr "Used in (concepts)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Utilidad ({0} %)"
+msgstr "Profit ({0} %)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "V. total"
+msgstr "Total"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "V. unitario"
+msgstr "Unit price"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6244,6 +6513,11 @@ msgstr "Delete {0} lines from the chapter?"
 msgctxt "obra"
 msgid "Árbol de presupuesto (WBS)"
 msgstr "Budget tree (WBS)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ítem"
+msgstr "Item"
 
 #: lib/code/tk_showcase_cpp_capture.dart
 msgid "(sin comentario)"

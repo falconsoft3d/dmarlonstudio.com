@@ -292,7 +292,140 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "**Datos de la obra** (en **Vista** o en **Ver › Datos de la obra…**) guarda el nombre, el propietario, la moneda, el **margen por defecto**, los **costes indirectos**, los **gastos generales**, el **beneficio industrial** y el **IVA**. La casilla **Aplicar este margen a todas las partidas** quita los márgenes propios de cada partida.",
+              text: "**Datos de la obra** (en **Vista** o en **Ver › Datos de la obra…**) guarda el nombre, el propietario, la moneda, el **margen por defecto**, los **costes indirectos**, los **gastos generales**, el **beneficio industrial** y el **IVA**. La casilla **Aplicar este margen a todas las partidas** quita los márgenes propios de cada partida. Aquí también se elige el **Tipo de cálculo** (Estándar o APU) y los porcentajes del AIU (ver el capítulo del APU).",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ APU
+    {
+      slug: "apu",
+      title: "APU: análisis de precios unitarios",
+      summary: "El cálculo APU con rendimiento y cuadrilla, la herramienta menor, el AIU y los informes en formato estándar (PDF y Excel).",
+      sections: [
+        {
+          id: "estandar-o-apu",
+          title: "Estándar o APU",
+          blocks: [
+            {
+              type: "p",
+              text: "Cada presupuesto se calcula de una de dos formas. El cálculo **Estándar** suma la ejecución material y le añade los **gastos generales**, el **beneficio industrial** y el **IVA**. El cálculo **APU** (análisis de precios unitarios) parte del **costo directo** de cada partida, con sus recursos agrupados en materiales, mano de obra, equipo y herramienta, subcontratos y transporte, y otros, y le añade el **AIU**: **administración**, **imprevistos** y **utilidad**.",
+            },
+            {
+              type: "p",
+              text: "El tipo de cálculo se cambia con el botón **Cálculo APU** de la pestaña **Presupuesto** (o en **Informes › Cálculo APU**), y también en **Datos de la obra › Tipo de cálculo**. Se guarda con la obra en SQLite y se puede deshacer.",
+            },
+            {
+              type: "img",
+              src: shot("apu-summary"),
+              alt: "El resumen de la obra con el cálculo APU",
+              caption: "El resumen con el cálculo APU: costo directo, administración, imprevistos, utilidad, subtotal, IVA sobre la utilidad y total.",
+            },
+          ],
+        },
+        {
+          id: "rendimiento-cuadrilla",
+          title: "Rendimiento y cuadrilla",
+          blocks: [
+            {
+              type: "p",
+              text: "En el APU, la mano de obra y los equipos se calculan con el **rendimiento** de la partida (cuántas unidades se hacen en una jornada) y la **cuadrilla** de cada línea (cuántas personas o máquinas trabajan en ella):",
+            },
+            {
+              type: "code",
+              code: "cantidad = cuadrilla × jornada ÷ rendimiento\n\n  oficial: 1 × 8 h ÷ 12 m3 = 0,6667 h por m3\n  peón:    2 × 8 h ÷ 12 m3 = 1,3333 h por m3\n  grúa:  0,5 × 8 h ÷ 12 m3 = 0,3333 h por m3",
+            },
+            {
+              type: "ol",
+              items: [
+                "Entre en la partida y abra **Propiedades BIM** abajo: escriba el **Rendimiento (por jornada)**, por ejemplo `12`.",
+                "En **Descomposición**, escriba la **Cuadrilla** de cada mano de obra o equipo. La **Cantidad** sale sola.",
+                "Si cambia el rendimiento, cambian todas las cantidades que salen de una cuadrilla; las escritas a mano se quedan como están.",
+              ],
+            },
+            {
+              type: "img",
+              src: shot("apu"),
+              alt: "La descomposición de una partida en el cálculo APU",
+              caption: "En el APU la descomposición va por grupos, con la cuadrilla, el subtotal de cada grupo, el costo directo y el precio unitario con el AIU.",
+            },
+            {
+              type: "note",
+              text: "La jornada son las horas por día de **Programación › Calendario** (8 h de entrada). Si el recurso se mide en horas (h, hh, hora), la cantidad sale en horas; si se mide en días o jornales, en jornadas.",
+            },
+            {
+              type: "img",
+              src: shot("apu-yield"),
+              alt: "El rendimiento de la partida en sus propiedades",
+              caption: "El rendimiento se escribe en las propiedades de la partida.",
+            },
+          ],
+        },
+        {
+          id: "herramienta-menor",
+          title: "Herramienta menor",
+          blocks: [
+            {
+              type: "p",
+              text: "**Herram. menor**, en la pestaña **Recursos y precios**, añade a la partida un porcentaje sobre su **mano de obra** (5 % de entrada; se cambia en la columna Cantidad). A diferencia de los medios auxiliares, que se calculan sobre todas las líneas anteriores, la herramienta menor solo cuenta la mano de obra, y en el APU va en el grupo de equipo y herramienta.",
+            },
+          ],
+        },
+        {
+          id: "aiu",
+          title: "El AIU y el IVA",
+          blocks: [
+            {
+              type: "p",
+              text: "Los porcentajes del AIU están en **Datos de la obra**: **APU: administración**, **APU: imprevistos** y **APU: utilidad** (10 %, 5 % y 5 % de entrada). La casilla **APU: el IVA solo sobre la utilidad** aplica el IVA a la utilidad, como se hace en los contratos de obra con AIU; sin marcar, el IVA va sobre todo el subtotal.",
+            },
+            {
+              type: "table",
+              head: ["Concepto", "Cálculo", "Ejemplo"],
+              rows: [
+                ["Costo directo", "La suma de las partidas", "6.140,00"],
+                ["Administración (10 %)", "Costo directo × 10 %", "614,00"],
+                ["Imprevistos (5 %)", "Costo directo × 5 %", "307,00"],
+                ["Utilidad (5 %)", "Costo directo × 5 %", "307,00"],
+                ["Subtotal", "Costo directo + AIU", "7.368,00"],
+                ["IVA sobre la utilidad (19 %)", "Utilidad × 19 %", "58,33"],
+                ["Total con IVA", "Subtotal + IVA", "7.426,33"],
+              ],
+            },
+          ],
+        },
+        {
+          id: "informes",
+          title: "Informes en formato estándar",
+          blocks: [
+            {
+              type: "p",
+              text: "La pestaña **Informes** (y el menú **Informes**) saca dos informes, cada uno en **PDF** para imprimir o en **Excel** para seguir trabajando:",
+            },
+            {
+              type: "table",
+              head: ["Informe", "Qué lleva"],
+              rows: [
+                ["**APU formato estándar**", "Cada partida con su rendimiento, sus recursos por grupos (código, descripción, unidad, cuadrilla, cantidad, precio y parcial), el subtotal de cada grupo, el costo directo, el AIU y el precio unitario."],
+                ["**Presupuesto formato estándar**", "Los capítulos y sus partidas con ítem, descripción, unidad, cantidad, valor unitario y valor total, el total de cada capítulo y el cierre: costo directo y AIU en el APU, o ejecución material, gastos generales y beneficio en el estándar, con el IVA."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("apu-report"),
+              alt: "El informe APU formato estándar en PDF",
+              caption: "APU formato estándar en PDF: el forjado con su rendimiento, sus grupos, el costo directo, el AIU y el precio unitario.",
+            },
+            {
+              type: "img",
+              src: shot("apu-budget"),
+              alt: "El informe Presupuesto formato estándar en PDF",
+              caption: "Presupuesto formato estándar en PDF, con el cierre del APU.",
+            },
+            {
+              type: "note",
+              text: "Los PDF usan las fuentes de cualquier lector de PDF, con la página A4, el título, la obra y la fecha arriba, y el número de página abajo. Los Excel llevan la fila de títulos fija y los números como números.",
             },
           ],
         },

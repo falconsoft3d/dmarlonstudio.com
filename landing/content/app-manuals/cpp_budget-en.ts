@@ -292,7 +292,140 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "**Project data** (in **View** or in **View › Project data…**) keeps the name, owner, currency, **default margin**, **indirect costs**, **overheads**, **industrial profit** and **VAT**. The **Apply this margin to every item** box removes the items' own margins.",
+              text: "**Project data** (in **View** or in **View › Project data…**) keeps the name, owner, currency, **default margin**, **indirect costs**, **overheads**, **industrial profit** and **VAT**. The **Apply this margin to every item** box removes the items' own margins. This is also where you pick the **Calculation type** (Standard or APU) and the AIU percentages (see the APU chapter).",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ APU
+    {
+      slug: "apu",
+      title: "APU: unit price analysis",
+      summary: "The APU calculation with yield and crew, minor tools, AIU and the standard-format reports (PDF and Excel).",
+      sections: [
+        {
+          id: "standard-or-apu",
+          title: "Standard or APU",
+          blocks: [
+            {
+              type: "p",
+              text: "Each budget is calculated in one of two ways. The **Standard** calculation adds up the material execution and then adds **overheads**, **industrial profit** and **VAT**. The **APU** calculation (unit price analysis) starts from each item's **direct cost**, with its resources grouped into materials, labor, equipment and tools, subcontracts and transport, and other, and then adds **AIU**: **administration**, **contingencies** and **profit**.",
+            },
+            {
+              type: "p",
+              text: "Switch the calculation type with the **APU calculation** button on the **Budget** tab (or **Reports › APU calculation**), or in **Project data › Calculation type**. It is saved with the project in SQLite and can be undone.",
+            },
+            {
+              type: "img",
+              src: shot("apu-summary"),
+              alt: "The project summary with the APU calculation",
+              caption: "The summary with the APU calculation: direct cost, administration, contingencies, profit, subtotal, VAT on profit and total.",
+            },
+          ],
+        },
+        {
+          id: "yield-crew",
+          title: "Yield and crew",
+          blocks: [
+            {
+              type: "p",
+              text: "In APU, labor and equipment are worked out from the item's **yield** (how many units are done in one working day) and each line's **crew** (how many people or machines work on it):",
+            },
+            {
+              type: "code",
+              code: "quantity = crew × working day ÷ yield\n\n  skilled worker: 1 × 8 h ÷ 12 m3 = 0.6667 h per m3\n  laborer:        2 × 8 h ÷ 12 m3 = 1.3333 h per m3\n  crane:        0.5 × 8 h ÷ 12 m3 = 0.3333 h per m3",
+            },
+            {
+              type: "ol",
+              items: [
+                "Open the item and go to **BIM properties** at the bottom: enter the **Yield (per working day)**, for example `12`.",
+                "In **Breakdown**, enter the **Crew** of each labor or equipment line. The **Quantity** is worked out for you.",
+                "If the yield changes, every quantity that comes from a crew changes; quantities typed by hand stay as they are.",
+              ],
+            },
+            {
+              type: "img",
+              src: shot("apu"),
+              alt: "An item's breakdown in the APU calculation",
+              caption: "In APU the breakdown is grouped, with the crew, each group's subtotal, the direct cost and the unit price with AIU.",
+            },
+            {
+              type: "note",
+              text: "The working day is the hours per day in **Schedule › Calendar** (8 h by default). If the resource is measured in hours (h, hh, hour) the quantity is in hours; if it is measured in days, it is in working days.",
+            },
+            {
+              type: "img",
+              src: shot("apu-yield"),
+              alt: "The item's yield in its properties",
+              caption: "The yield is entered in the item's properties.",
+            },
+          ],
+        },
+        {
+          id: "minor-tools",
+          title: "Minor tools",
+          blocks: [
+            {
+              type: "p",
+              text: "**Minor tools**, on the **Resources & prices** tab, adds a percentage of the item's **labor** (5 % by default; change it in the Quantity column). Unlike auxiliary means, which are worked out on all the lines above, minor tools only count labor, and in APU they go in the equipment and tools group.",
+            },
+          ],
+        },
+        {
+          id: "aiu",
+          title: "AIU and VAT",
+          blocks: [
+            {
+              type: "p",
+              text: "The AIU percentages are in **Project data**: **APU: administration**, **APU: contingencies** and **APU: profit** (10 %, 5 % and 5 % by default). The **APU: VAT on the profit only** box charges VAT on the profit, as is usual in construction contracts with AIU; unchecked, VAT is charged on the whole subtotal.",
+            },
+            {
+              type: "table",
+              head: ["Line", "Calculation", "Example"],
+              rows: [
+                ["Direct cost", "The sum of the items", "6,140.00"],
+                ["Administration (10 %)", "Direct cost × 10 %", "614.00"],
+                ["Contingencies (5 %)", "Direct cost × 5 %", "307.00"],
+                ["Profit (5 %)", "Direct cost × 5 %", "307.00"],
+                ["Subtotal", "Direct cost + AIU", "7,368.00"],
+                ["VAT on profit (19 %)", "Profit × 19 %", "58.33"],
+                ["Total with VAT", "Subtotal + VAT", "7,426.33"],
+              ],
+            },
+          ],
+        },
+        {
+          id: "reports",
+          title: "Standard-format reports",
+          blocks: [
+            {
+              type: "p",
+              text: "The **Reports** tab (and the **Reports** menu) produces two reports, each as a **PDF** to print or as **Excel** to keep working on:",
+            },
+            {
+              type: "table",
+              head: ["Report", "What it has"],
+              rows: [
+                ["**APU standard format**", "Each item with its yield, its resources by group (code, description, unit, crew, quantity, price and partial), each group's subtotal, the direct cost, AIU and the unit price."],
+                ["**Budget standard format**", "The chapters and their items with item, description, unit, quantity, unit price and total, each chapter's total and the closing: direct cost and AIU in APU, or material execution, overheads and profit in standard, with VAT."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("apu-report"),
+              alt: "The APU standard format report as a PDF",
+              caption: "APU standard format as a PDF: the slab with its yield, its groups, the direct cost, AIU and the unit price.",
+            },
+            {
+              type: "img",
+              src: shot("apu-budget"),
+              alt: "The Budget standard format report as a PDF",
+              caption: "Budget standard format as a PDF, with the APU closing.",
+            },
+            {
+              type: "note",
+              text: "The PDFs use the fonts every PDF reader has, on A4 pages with the title, project and date at the top and the page number at the bottom. The Excel files keep the header row fixed and numbers as numbers.",
             },
           ],
         },

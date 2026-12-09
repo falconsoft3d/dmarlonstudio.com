@@ -64,6 +64,13 @@ TkExample tkCppBudget(String Function(String) t) {
   item('MP_PIN', o(markTrc('obra', 'Cambiar el PIN…')), o(markTrc('obra', 'Ver')));
   lines.add('  -');
   item('MP_SETTINGS', o(markTrc('obra', 'Datos de la obra…')), o(markTrc('obra', 'Ver')));
+  lines.add(o(markTrc('obra', 'Informes')));
+  item('MP_CALC', o(markTrc('obra', 'Cálculo APU (o estándar)')), o(markTrc('obra', 'Informes')));
+  lines.add('  -');
+  item('MP_REP_APU', o(markTrc('obra', 'APU formato estándar (PDF)…')), o(markTrc('obra', 'Informes')));
+  item('MP_REP_APU_X', o(markTrc('obra', 'APU formato estándar (Excel)…')), o(markTrc('obra', 'Informes')));
+  item('MP_REP_BUD', o(markTrc('obra', 'Presupuesto formato estándar (PDF)…')), o(markTrc('obra', 'Informes')));
+  item('MP_REP_BUD_X', o(markTrc('obra', 'Presupuesto formato estándar (Excel)…')), o(markTrc('obra', 'Informes')));
   lines.add(o(markTrc('obra', 'Ayuda')));
   item('MP_ABOUT', o(markTrc('obra', 'Acerca de Presupuestos de obra')), o(markTrc('obra', 'Ayuda')));
   final texts = <String, String>{
@@ -525,6 +532,68 @@ TkExample tkCppBudget(String Function(String) t) {
     'MSG_XML_EXPORTED': o(markTrc('obra', 'Programación exportada: {0}')),
     'MSG_XML_IMPORTED': o(markTrc('obra', '{0} actividades leídas de {1}')),
     'ERR_XML': o(markTrc('obra', '{0} no es una programación XML.')),
+    'CALC_STD': o(markTrc('obra', 'Estándar')),
+    'CALC_APU': o(markTrc('obra', 'APU')),
+    'S_CALC': o(markTrc('obra', 'Tipo de cálculo')),
+    'S_CD': o(markTrc('obra', 'Costo directo')),
+    'S_ADM': o(markTrc('obra', 'Administración ({0} %)')),
+    'S_IMP': o(markTrc('obra', 'Imprevistos ({0} %)')),
+    'S_UTI': o(markTrc('obra', 'Utilidad ({0} %)')),
+    'S_SUBTOTAL': o(markTrc('obra', 'Subtotal')),
+    'S_IVA_U': o(markTrc('obra', 'IVA sobre la utilidad ({0} %)')),
+    'RP_G_MATERIAL': o(markTrc('obra', 'Materiales')),
+    'RP_G_LABOR': o(markTrc('obra', 'Mano de obra')),
+    'RP_G_EQUIP': o(markTrc('obra', 'Equipo y herramienta')),
+    'RP_G_SUB': o(markTrc('obra', 'Subcontratos y transporte')),
+    'RP_G_OTHER': o(markTrc('obra', 'Otros')),
+    'RP_APU_TITLE': o(markTrc('obra', 'Análisis de precios unitarios (APU)')),
+    'RP_APU_SHEET': o(markTrc('obra', 'APU')),
+    'RP_BUDGET_TITLE': o(markTrc('obra', 'Presupuesto')),
+    'RP_BUDGET_SHEET': o(markTrc('obra', 'Presupuesto')),
+    'RH_CODE': o(markTrc('obra', 'Código')),
+    'RH_NAME': o(markTrc('obra', 'Descripción')),
+    'RH_UNIT': o(markTrc('obra', 'Unidad')),
+    'RH_CREW': o(markTrc('obra', 'Cuadrilla')),
+    'RH_QTY': o(markTrc('obra', 'Cantidad')),
+    'RH_PRICE': o(markTrc('obra', 'Precio')),
+    'RH_PARTIAL': o(markTrc('obra', 'Parcial')),
+    'RH_ITEM': o(markTrc('obra', 'Ítem')),
+    'RH_UPRICE': o(markTrc('obra', 'V. unitario')),
+    'RH_TOTAL': o(markTrc('obra', 'V. total')),
+    'RP_YIELD': o(markTrc('obra', 'Rendimiento: {0} {1} por jornada de {2} h')),
+    'RP_UNDEC': o(markTrc('obra', 'Partida sin descomponer: su precio es el costo directo.')),
+    'RP_SUBTOTAL': o(markTrc('obra', 'Subtotal {0}')),
+    'RP_DIRECT': o(markTrc('obra', 'Costo directo')),
+    'RP_IND_APU': o(markTrc('obra', 'AIU ({0} %)')),
+    'RP_IND_STD': o(markTrc('obra', 'Gastos generales y beneficio ({0} %)')),
+    'RP_UNIT_PRICE': o(markTrc('obra', 'Precio unitario')),
+    'RP_CH_TOTAL': o(markTrc('obra', 'Total {0}')),
+    'RP_PAGE': o(markTrc('obra', 'Página {0} de {1}')),
+    'B_CALC': o(markTrc('obra', 'Cálculo\nAPU')),
+    'B_REP_APU': o(markTrc('obra', 'APU\nPDF')),
+    'B_REP_APU_X': o(markTrc('obra', 'APU\nExcel')),
+    'B_REP_BUD': o(markTrc('obra', 'Presupuesto\nPDF')),
+    'B_REP_BUD_X': o(markTrc('obra', 'Presupuesto\nExcel')),
+    'B_TOOLS': o(markTrc('obra', 'Herram.\nmenor')),
+    'MSG_CALC_APU': o(markTrc('obra', 'Cálculo APU: costo directo y AIU (administración, imprevistos y utilidad)')),
+    'MSG_CALC_STD': o(markTrc('obra', 'Cálculo estándar: ejecución material, gastos generales y beneficio')),
+    'DLG_REP_APU': o(markTrc('obra', 'APU formato estándar')),
+    'DLG_REP_BUD': o(markTrc('obra', 'Presupuesto formato estándar')),
+    'FILTER_PDF': o(markTrc('obra', 'Documento PDF|*.pdf')),
+    'MSG_REPORT': o(markTrc('obra', 'Informe guardado: {0}')),
+    'FD_CALC': o(markTrc('obra', 'Tipo de cálculo')),
+    'FD_ADM': o(markTrc('obra', 'APU: administración (%)')),
+    'FD_IMP': o(markTrc('obra', 'APU: imprevistos (%)')),
+    'FD_UTI': o(markTrc('obra', 'APU: utilidad (%)')),
+    'FD_IVA_U': o(markTrc('obra', 'APU: el IVA solo sobre la utilidad')),
+    'NEW_TOOLS': o(markTrc('obra', 'Herramienta menor (% de la mano de obra)')),
+    'COL_CREW': o(markTrc('obra', 'Cuadrilla')),
+    'COL_APU_QTY': o(markTrc('obra', 'Cantidad')),
+    'PCT_LABOR': o(markTrc('obra', '% MO')),
+    'YIELD_SHORT': o(markTrc('obra', 'Rend. {0}')),
+    'MSG_NEED_YIELD': o(markTrc('obra', 'Cuadrilla guardada: escriba el rendimiento de la partida (Propiedades) para calcular la cantidad')),
+    'PR_YIELD': o(markTrc('obra', 'Rendimiento (por jornada)')),
+    'PER_DAY': o(markTrc('obra', '/jornada')),
   };
   final consts = [
     for (final MapEntry(:key, :value) in texts.entries)

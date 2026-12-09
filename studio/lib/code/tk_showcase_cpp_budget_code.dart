@@ -24493,6 +24493,12 @@ public:
     double ta = 0, ts = 0;
     std::vector<bool> keep;
     for (auto& r : grid->data) keep.push_back(r.checked);
+    // Dentro de una partida, las mismas columnas que en un capítulo: el margen es el de
+    // la partida y el precio y el importe de venta de cada recurso salen de él.
+    pb::Line il;
+    int iidx = -1;
+    bool has_il = in_item && item_line(il, iidx);
+    double im = has_il ? il.margin : 0;
     for (size_t i = 0; i < clines.size(); i++) {
       const pb::Line& l = clines[i];
       const pb::Concept* x = b.get(l.code);
@@ -24510,8 +24516,10 @@ public:
       else if (x && !x->kids.empty()) r.ro = {5};
       if (pctline) r.ro = {5, 7, 8, 10};
       if (l.measured) r.ro.push_back(4);
-      if (in_item) {   // dentro de una partida: coste, sin margen ni venta propios
-        r.cells[7] = r.cells[8] = r.cells[9] = "";
+      if (in_item) {   // dentro de una partida: el margen y la venta son los de la partida
+        r.cells[7] = has_il ? pb::pct(im) : "";
+        r.cells[8] = has_il ? pb::number(pb::round2(l.price * (1 + im / 100))) : "";
+        r.cells[9] = has_il ? pb::number(pb::round2(l.amount * (1 + im / 100))) : "";
         for (int c : {7, 8, 9}) r.ro.push_back(c);
       }
       r.checked = i < keep.size() && keep[i] && grid->data.size() == clines.size() + 1;
@@ -24523,11 +24531,12 @@ public:
       pb::Row t;
       t.total = true;
       t.cells = {"", "", tx::TOTAL, "", "", "", pb::number(pb::round2(ta)), pb::pct(ta > 0 ? (ts / ta - 1) * 100 : 0), "", pb::number(pb::round2(ts)), ""};
-      if (in_item) t.cells[7] = t.cells[9] = "";
+      if (in_item) {   // la venta de una unidad de la partida, como en su capítulo
+        t.cells[7] = has_il ? pb::pct(im) : "";
+        t.cells[9] = has_il ? pb::number(il.sprice) : "";
+      }
       rows.push_back(t);
     }
-    if (in_item)   // sin margen, precio de venta ni importe de venta
-      for (int c : {7, 8, 9}) cols[(size_t)c].hidden = true;
     // Con el visor BIM abierto, los enlaces ya se ven en él: más sitio para el nombre.
     if (show_panel) cols[10].hidden = true;
     grid->cur_r = D().line;
@@ -28200,7 +28209,16 @@ public:
       chk(plain >= 0, "cantidad: una partida sin mediciones");
       if (plain >= 0) {
         pb::Line l0 = clines[(size_t)plain];
+        auto shown_cols = [&] {
+          int n = 0;
+          for (auto& c : grid->cols) n += c.hidden ? 0 : 1;
+          return n;
+        };
+        int chap_cols = shown_cols();
         enter_line(plain);
+        chk(shown_cols() == chap_cols && grid->data.back().total && grid->data.back().cells[9] == pb::number(l0.sprice) &&
+                grid->data.back().cells[7] == pb::pct(l0.margin) && !grid->editable(0, 7) && !grid->editable(0, 9),
+            "columnas: dentro de la partida las mismas que en el capítulo, con su margen y su venta");
         chk(qbar->visible() && qbar->in->value() == pb::qty(l0.qty) && !qbar->in->readonly() && qbar->caption == tx::QTY_OF_ITEM, "cantidad: la barra con la de la partida");
         qbar->on_commit(pb::qty(12.5));
         pb::Line l1;

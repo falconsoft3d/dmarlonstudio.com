@@ -3,6 +3,11 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.176 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **las mismas columnas siempre**. Al entrar en una partida, la tabla ya no quita columnas: lleva las mismas que un capítulo (Concepto, Código, Nombre, Ud, Rendimiento, Costo, Importe, Margen, Precio e Importe venta, y Enlace BIM con el visor cerrado), así las columnas no bailan al pasar de un capítulo a una partida. El **Margen** es el de la partida y, con él, el **Precio** y el **Importe venta** de cada recurso; el total de la venta es el precio de venta de la partida, el mismo que en su capítulo. Esas tres columnas solo se leen dentro de la partida.
+- Su manual en PDF lo explica en «Entrar en una partida», con la captura al día en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.175 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **editar en las tablas se ve otra vez**. Al cambiar una celda (doble clic, Intro, F2 o empezar a escribir), el cuadro de edición quedaba tapado por la propia celda: se veía un recuadro en blanco sin el número y, a veces, lo que se escribía iba a parar al buscador de arriba. Ahora el cuadro se pinta encima de la celda, con lo que se escribe y un borde de color, y el teclado se queda en la tabla al elegir una fila o al moverse por ella.

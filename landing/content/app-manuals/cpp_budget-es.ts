@@ -182,7 +182,7 @@ export const budgetEs: Manual = {
             },
             {
               type: "p",
-              text: "El precio de la partida es la suma de sus recursos: **rendimiento × precio** de cada uno, y los porcentajes sobre las líneas anteriores. Si una partida no tiene descompuesto, su precio se escribe a mano.",
+              text: "El precio de la partida es la suma de sus recursos: **rendimiento × precio** de cada uno, y los porcentajes sobre las líneas anteriores. Si una partida no tiene descompuesto, su precio se escribe a mano. La tabla lleva las mismas columnas que en un capítulo: **Rendimiento** en lugar de Cantidad, y el **Margen** de la partida con el **Precio** y el **Importe venta** de cada recurso; el total de la venta es el precio de venta de la partida en su capítulo.",
             },
           ],
         },

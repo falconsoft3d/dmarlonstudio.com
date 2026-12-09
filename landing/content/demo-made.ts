@@ -2273,6 +2273,10 @@ void lay() {
   lay_panels();
   if (f && f != Fl::focus() && f->window() == this && f->visible_r()) Fl::focus(f);
 }
+// Dentro de una partida, las mismas columnas: margen de la partida y venta de cada recurso.
+r.cells[7] = pb::pct(im);
+r.cells[8] = pb::number(pb::round2(l.price * (1 + im / 100)));
+r.cells[9] = pb::number(pb::round2(l.amount * (1 + im / 100)));
 // Dentro de una partida: su cantidad es la de su línea en el capítulo de arriba.
 void edit_item_qty(const std::string& v) {
   pb::Line l;
@@ -3664,7 +3668,7 @@ const es: Record<string, DemoMade> = {
       },
       {
         title: "20. Editar una celda y la cantidad de la partida",
-        text: "Fl_Table pinta primero los widgets que lleva dentro y después todas las celdas, así que el cuadro de edición quedaba debajo de la celda que se estaba cambiando: se veía un recuadro en blanco. Ahora la tabla lo vuelve a pintar al final y, en esa celda, solo dibuja el borde. El teclado saltaba al buscador porque, al recolocar los paneles, se escondía el que tenía el foco y FLTK se lo daba al primer campo de la ventana; ahora se guarda quién lo tenía y se le devuelve. Dentro de una partida, una barra encima de los descompuestos lleva su cantidad, que es la de su línea en el capítulo de arriba: se cambia ahí con deshacer, y si sale de las mediciones solo se lee.",
+        text: "Fl_Table pinta primero los widgets que lleva dentro y después todas las celdas, así que el cuadro de edición quedaba debajo de la celda que se estaba cambiando: se veía un recuadro en blanco. Ahora la tabla lo vuelve a pintar al final y, en esa celda, solo dibuja el borde. El teclado saltaba al buscador porque, al recolocar los paneles, se escondía el que tenía el foco y FLTK se lo daba al primer campo de la ventana; ahora se guarda quién lo tenía y se le devuelve. Dentro de una partida, una barra encima de los descompuestos lleva su cantidad, que es la de su línea en el capítulo de arriba: se cambia ahí con deshacer, y si sale de las mediciones solo se lee. La tabla guarda las mismas columnas que en un capítulo: el margen de la partida da el precio y el importe de venta de cada recurso.",
         code: { file: "Form1.cpp", text: pbGridEdit },
       },
     ],
@@ -5021,7 +5025,7 @@ const en: Record<string, DemoMade> = {
       },
       {
         title: "20. Editing a cell and the item quantity",
-        text: "Fl_Table draws the widgets it holds first and then every cell, so the edit box ended up under the cell being changed: you saw a blank white box. Now the table draws it again at the end and, in that cell, only draws the border. Keystrokes jumped to the search box because laying out the panels hid the one with the focus, and FLTK gave it to the first field in the window; now it remembers who had it and gives it back. Inside an item, a bar above the breakdown holds its quantity, which is that of its line in the chapter above: it is changed there with undo, and when it comes from the measurements it is read-only.",
+        text: "Fl_Table draws the widgets it holds first and then every cell, so the edit box ended up under the cell being changed: you saw a blank white box. Now the table draws it again at the end and, in that cell, only draws the border. Keystrokes jumped to the search box because laying out the panels hid the one with the focus, and FLTK gave it to the first field in the window; now it remembers who had it and gives it back. Inside an item, a bar above the breakdown holds its quantity, which is that of its line in the chapter above: it is changed there with undo, and when it comes from the measurements it is read-only. The table keeps the same columns as in a chapter: the item margin gives the sale price and sale amount of each resource.",
         code: { file: "Form1.cpp", text: pbGridEdit },
       },
     ],

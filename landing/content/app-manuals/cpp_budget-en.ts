@@ -182,7 +182,7 @@ export const budgetEn: Manual = {
             },
             {
               type: "p",
-              text: "The price of the item is the sum of its resources: **yield × price** for each one, plus the percentages of the previous lines. If an item has no breakdown, its price is typed by hand.",
+              text: "The price of the item is the sum of its resources: **yield × price** for each one, plus the percentages of the previous lines. If an item has no breakdown, its price is typed by hand. The table has the same columns as in a chapter: **Yield** instead of Quantity, and the item **Margin** with the **Price** and **Sale amount** of each resource; the sale total is the sale price of the item in its chapter.",
             },
           ],
         },

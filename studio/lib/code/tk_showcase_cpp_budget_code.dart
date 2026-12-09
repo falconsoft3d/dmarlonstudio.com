@@ -2961,17 +2961,17 @@ struct Inflate {
     }
   }
   void fixed() {
-    static Huff lc, dc;
-    static bool ready = false;
-    if (!ready) {
+    // las tablas fijas, una vez (y sin carreras: se leen carpetas en otro hilo)
+    static const std::pair<Huff, Huff> t = [] {
+      std::pair<Huff, Huff> p;
       short l[288];
       for (int s = 0; s < 288; s++) l[s] = s < 144 ? 8 : s < 256 ? 9 : s < 280 ? 7 : 8;
-      build(lc, l, 288);
+      build(p.first, l, 288);
       for (int s = 0; s < 30; s++) l[s] = 5;
-      build(dc, l, 30);
-      ready = true;
-    }
-    codes(lc, dc);
+      build(p.second, l, 30);
+      return p;
+    }();
+    codes(t.first, t.second);
   }
   void dynamic() {
     static const short order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
@@ -3026,16 +3026,18 @@ struct Inflate {
 };
 
 inline uint32_t crc32(const std::string& s) {
-  static uint32_t table[256];
-  static bool ready = false;
-  if (!ready) {
-    for (uint32_t i = 0; i < 256; i++) {
-      uint32_t c = i;
-      for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-      table[i] = c;
+  struct Table {
+    uint32_t t[256];
+    Table() {
+      for (uint32_t i = 0; i < 256; i++) {
+        uint32_t c = i;
+        for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+        t[i] = c;
+      }
     }
-    ready = true;
-  }
+  };
+  static const Table tb;
+  const uint32_t* table = tb.t;
   uint32_t c = 0xFFFFFFFFu;
   for (unsigned char ch : s) c = table[(c ^ ch) & 0xFF] ^ (c >> 8);
   return c ^ 0xFFFFFFFFu;
@@ -11086,6 +11088,403 @@ done:
   if (const char* o = std::getenv("DMS_BUDGET_PPTOUT")) write_file(o, out);
   return 0;
 }
+// ---- Las partidas enlazadas con carpetas y archivos del equipo: qué hay en una
+// carpeta (y en sus subcarpetas) y qué dice cada archivo: las páginas y el texto de
+// un PDF, un Word o un PowerPoint, las hojas y las cifras de un Excel, el tamaño y
+// la fecha de una foto (la del EXIF). Para verlo en una pestaña, buscar en todo y
+// pasárselo a la IA. Los archivos no se copian: se leen donde están.
+
+enum FKind { FK_OTHER, FK_IMAGE, FK_PDF, FK_WORD, FK_PPT, FK_SHEET, FK_TEXT, FK_DIR };
+struct FileInfo {
+  std::string path, rel;   // dónde está y su ruta dentro de la carpeta enlazada
+  int kind = FK_OTHER;
+  long long size = -1;     // -1: ya no está
+  long long mtime = 0;
+  bool deep = false;       // ya se leyó por dentro
+  bool ok = false;         // y se pudo leer
+  int pages = 0;           // las páginas de un PDF, las diapositivas o las hojas de un libro
+  long long words = 0;
+  int w = 0, h = 0;        // una foto (ya derecha)
+  std::string taken;       // cuándo se hizo la foto (EXIF): «dd/mm/aaaa hh:mm»
+  long long nums = 0;      // las celdas con números de un libro
+  std::string text;        // lo que dice (para buscar y para la IA), recortado
+  std::string err;         // por qué no se pudo leer
+};
+inline bool is_dir(const std::string& p) { return !p.empty() && fl_filename_isdir(p.c_str()) != 0; }
+inline bool file_stat(const std::string& p, long long& size, long long& mtime) {
+  struct stat sb;
+  if (p.empty() || fl_stat(p.c_str(), &sb) != 0) { size = -1; mtime = 0; return false; }
+  size = (long long)sb.st_size;
+  mtime = (long long)sb.st_mtime;
+  return true;
+}
+inline int file_kind(const std::string& p) {
+  if (is_dir(p)) return FK_DIR;
+  std::string e = ext_of(p);
+  if (e == "png" || e == "jpg" || e == "jpeg" || e == "bmp" || e == "gif" || e == "heic" || e == "tif" || e == "tiff" || e == "webp") return FK_IMAGE;
+  if (e == "pdf") return FK_PDF;
+  if (e == "docx" || e == "docm" || e == "doc") return FK_WORD;
+  if (e == "pptx" || e == "ppsx" || e == "pptm" || e == "ppt" || e == "pps") return FK_PPT;
+  if (e == "xlsx" || e == "xlsm" || e == "xls" || e == "csv") return FK_SHEET;
+  if (e == "txt" || e == "md") return FK_TEXT;
+  return FK_OTHER;
+}
+// Lo que la app abre en una pestaña (lo demás, con el programa del sistema).
+inline bool opens_in_tab(const std::string& p) {
+  int k = file_kind(p);
+  std::string e = ext_of(p);
+  if (k == FK_IMAGE) return is_image_ext(e);
+  return k == FK_PDF || k == FK_WORD || k == FK_PPT || k == FK_SHEET || k == FK_DIR;
+}
+// Los archivos de una carpeta y de sus subcarpetas (sin los ocultos ni los de bloqueo de
+// Office), con su ruta dentro de ella; primero los de arriba, luego cada subcarpeta.
+inline void list_dir(const std::string& dir, const std::string& rel, std::vector<std::string>& out, int depth = 8, size_t cap = 5000) {
+  dirent** list = nullptr;
+  int n = fl_filename_list(dir.c_str(), &list, fl_casenumericsort);
+  if (n < 0) return;
+  std::vector<std::string> subs;
+  for (int i = 0; i < n; i++) {
+    std::string nm = list[i]->d_name;
+    bool d = !nm.empty() && (nm.back() == '/' || nm.back() == '\\');
+    if (d) nm.pop_back();
+    if (nm.empty() || nm[0] == '.' || nm.compare(0, 2, "~$") == 0 || nm == "Thumbs.db" || nm == "desktop.ini") continue;
+    std::string full = dir + (dir.back() == '/' || dir.back() == '\\' ? "" : "/") + nm;
+    if (!d && is_dir(full)) d = true;
+    if (d) subs.push_back(nm);
+    else if (out.size() < cap) out.push_back(rel.empty() ? nm : rel + "/" + nm);
+  }
+  fl_filename_free_list(&list, n);
+  if (depth > 0)
+    for (auto& s : subs)
+      if (out.size() < cap) list_dir(dir + (dir.back() == '/' || dir.back() == '\\' ? "" : "/") + s, rel.empty() ? s : rel + "/" + s, out, depth - 1, cap);
+}
+// El ancho y el alto de una imagen por su cabecera (sin descomprimirla).
+inline bool img_dims(const std::string& d, int& w, int& h) {
+  auto b = [&](size_t i) -> unsigned { return i < d.size() ? (unsigned char)d[i] : 0; };
+  if (d.size() > 24 && d.compare(0, 8, "\x89PNG\r\n\x1a\n") == 0) {
+    w = (int)(b(16) << 24 | b(17) << 16 | b(18) << 8 | b(19));
+    h = (int)(b(20) << 24 | b(21) << 16 | b(22) << 8 | b(23));
+    return w > 0 && h > 0;
+  }
+  if (d.size() > 10 && d.compare(0, 3, "GIF") == 0) {
+    w = (int)(b(6) | b(7) << 8);
+    h = (int)(b(8) | b(9) << 8);
+    return w > 0 && h > 0;
+  }
+  if (d.size() > 26 && d[0] == 'B' && d[1] == 'M') {
+    w = (int)(b(18) | b(19) << 8 | b(20) << 16 | b(21) << 24);
+    h = std::abs((int)(b(22) | b(23) << 8 | b(24) << 16 | b(25) << 24));
+    return w > 0 && h > 0;
+  }
+  if (d.size() > 4 && b(0) == 0xFF && b(1) == 0xD8) {
+    size_t i = 2;
+    while (i + 9 < d.size() && b(i) == 0xFF) {
+      unsigned m = b(i + 1);
+      size_t len = b(i + 2) << 8 | b(i + 3);
+      if (m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC) {
+        h = (int)(b(i + 5) << 8 | b(i + 6));
+        w = (int)(b(i + 7) << 8 | b(i + 8));
+        int o = jpeg_orientation(d);
+        if (o >= 5) std::swap(w, h);
+        return w > 0 && h > 0;
+      }
+      if (m == 0xDA || len < 2) break;
+      i += 2 + len;
+    }
+  }
+  return false;
+}
+// Cuándo se hizo una foto: DateTimeOriginal del EXIF (o la fecha de la cámara), «dd/mm/aaaa hh:mm».
+inline std::string jpeg_taken(const std::string& d) {
+  size_t i = 2;
+  while (i + 4 <= d.size() && (unsigned char)d[i] == 0xFF) {
+    int m = (unsigned char)d[i + 1];
+    size_t len = ((size_t)(unsigned char)d[i + 2] << 8) | (unsigned char)d[i + 3];
+    if (m == 0xDA || len < 2) break;
+    if (m == 0xE1 && len > 16 && d.compare(i + 4, 6, std::string("Exif\0\0", 6)) == 0) {
+      size_t t = i + 10, end = std::min(d.size(), i + 2 + len);
+      if (t + 8 > end) break;
+      bool le_ = d[t] == 'I';
+      auto u16 = [&](size_t at) -> unsigned { return at + 2 > end ? 0 : le_ ? ((unsigned char)d[at] | ((unsigned char)d[at + 1] << 8)) : (((unsigned char)d[at] << 8) | (unsigned char)d[at + 1]); };
+      auto u32 = [&](size_t at) -> size_t { return ((size_t)u16(le_ ? at + 2 : at) << 16) | u16(le_ ? at : at + 2); };
+      std::string cam, orig;
+      auto ascii = [&](size_t e) {
+        size_t n = u32(e + 4), at = n <= 4 ? e + 8 : t + u32(e + 8);
+        if (n > 64 || at + n > end) return std::string();
+        std::string s = d.substr(at, n);
+        while (!s.empty() && (s.back() == '\0' || s.back() == ' ')) s.pop_back();
+        return s;
+      };
+      size_t exif = 0;
+      for (int pass = 0; pass < 2; pass++) {
+        size_t ifd = pass == 0 ? t + u32(t + 4) : exif;
+        if (pass == 1 && !exif) break;
+        unsigned n = u16(ifd);
+        for (unsigned k = 0; k < n && k < 300; k++) {
+          size_t e = ifd + 2 + (size_t)k * 12;
+          if (e + 12 > end) break;
+          unsigned tag = u16(e);
+          if (pass == 0 && tag == 0x8769) exif = t + u32(e + 8);
+          if (pass == 0 && tag == 0x0132) cam = ascii(e);
+          if (pass == 1 && (tag == 0x9003 || (tag == 0x9004 && orig.empty()))) orig = ascii(e);
+        }
+      }
+      std::string s = orig.empty() ? cam : orig;   // «aaaa:mm:dd hh:mm:ss»
+      if (s.size() < 16 || s[4] != ':' || s.compare(0, 4, "0000") == 0) return "";
+      return s.substr(8, 2) + "/" + s.substr(5, 2) + "/" + s.substr(0, 4) + " " + s.substr(11, 5);
+    }
+    i += 2 + len;
+  }
+  return "";
+}
+// El texto recortado sin partir una letra de varios bytes.
+inline std::string cut_utf8(const std::string& s, size_t n) {
+  if (s.size() <= n) return s;
+  while (n > 0 && ((unsigned char)s[n] & 0xC0) == 0x80) n--;
+  return s.substr(0, n);
+}
+inline long long count_words(const std::string& s) {
+  long long n = 0;
+  bool in = false;
+  for (unsigned char c : s) {
+    bool w = std::isalnum(c) || c >= 0x80;
+    if (w && !in) n++;
+    in = w;
+  }
+  return n;
+}
+const size_t FILE_TEXT_MAX = 200000;      // lo que se guarda del texto de un archivo
+const long long FILE_READ_MAX = 80LL << 20;   // los más grandes no se leen por dentro
+// Leer un archivo por dentro (sin la caché).
+inline void file_read(FileInfo& f) {
+  f.deep = true;
+  std::string raw, err;
+  if (f.kind == FK_DIR || f.kind == FK_OTHER || f.size < 0 || f.size > FILE_READ_MAX || !read_file(f.path, raw)) return;
+  std::string ue = upper(ext_of(f.path)), t;
+  switch (f.kind) {
+    case FK_IMAGE:
+      f.ok = img_dims(raw, f.w, f.h);
+      if (raw.size() > 2 && (unsigned char)raw[0] == 0xFF && (unsigned char)raw[1] == 0xD8) f.taken = jpeg_taken(raw);
+      return;
+    case FK_PDF: {
+      Pdf pdf;
+      if (!pdf.load(raw, err)) { f.err = err; return; }
+      f.pages = pdf.page_count();
+      for (int p = 0; p < f.pages && p < 400 && t.size() < FILE_TEXT_MAX; p++) {
+        std::string pt = pdf_text(pdf, p);
+        if (!pt.empty()) t += pt + "\n";
+      }
+      break;
+    }
+    case FK_WORD: {
+      Docx dx;
+      bool ok = ue == "DOC" ? read_doc(raw, dx, err) : read_docx(raw, dx, err);
+      if (!ok) { f.err = err; return; }
+      t = docx_text(dx);
+      break;
+    }
+    case FK_PPT: {
+      Pptx px;
+      bool ok = ue == "PPT" || ue == "PPS" ? read_ppt(raw, px, err) : read_pptx(raw, px, err);
+      if (!ok) { f.err = err; return; }
+      f.pages = (int)px.slides.size();
+      for (size_t s = 0; s < px.slides.size() && t.size() < FILE_TEXT_MAX; s++) t += ppt_slide_text(px.slides[s], false) + "\n";
+      break;
+    }
+    case FK_SHEET: {
+      Book bk;
+      char sep = ';';
+      bool ok = is_zip(raw)                                 ? read_book_xlsx(raw, bk, err)
+                : raw.compare(0, 4, "\xD0\xCF\x11\xE0") == 0 ? read_book_xls(raw, bk, err)
+                : ue == "CSV"                               ? read_book_csv(raw, bk, strip_ext(base_name(f.path)), sep)
+                                                            : false;
+      if (!ok) { f.err = err; return; }
+      f.pages = (int)bk.sheets.size();
+      long long cells = 0;
+      for (size_t s = 0; s < bk.sheets.size() && t.size() < FILE_TEXT_MAX; s++) {
+        const XSheet& sh = bk.sheets[s];
+        t += "[" + sh.name + "]\n";
+        int row = -1;
+        std::string line;
+        for (auto& [k, c] : sh.cells) {
+          if (++cells > 60000) break;
+          // lo que guardó Excel (sin volver a calcular las fórmulas: un libro grande tardaría mucho)
+          const std::string& in = c.in;
+          std::string cell = in.empty() ? in : in[0] == '\'' ? in.substr(1) : in[0] == '=' ? c.cached : in;
+          double num;
+          if (!cell.empty() && (in.empty() || in[0] != '\'') && plain_num(cell, num)) {
+            f.nums++;
+            cell = gen_num(num);
+          }
+          if (k.first != row) {
+            if (!line.empty()) t += line + "\n";
+            line.clear();
+            row = k.first;
+          }
+          if (!cell.empty()) line += (line.empty() ? "" : "\t") + cell;
+        }
+        if (!line.empty()) t += line + "\n";
+      }
+      break;
+    }
+    case FK_TEXT: {
+      if (raw.compare(0, 3, "\xEF\xBB\xBF") == 0) raw = raw.substr(3);
+      bool any = false;
+      t = valid_utf8(raw, any) ? raw : decode(raw, "1252");
+      break;
+    }
+  }
+  f.ok = true;
+  f.text = cut_utf8(t, FILE_TEXT_MAX);
+  f.words = count_words(f.kind == FK_SHEET ? std::string() : t);
+}
+// Lo de fuera (tipo, tamaño y fecha), al momento.
+inline FileInfo file_quick(const std::string& path, const std::string& rel = "") {
+  FileInfo f;
+  f.path = path;
+  f.rel = rel.empty() ? base_name(path) : rel;
+  f.kind = file_kind(path);
+  file_stat(path, f.size, f.mtime);
+  return f;
+}
+// Lo ya leído (solo desde la ventana): si no cambió de tamaño ni de fecha, no se vuelve a leer.
+inline std::map<std::string, FileInfo>& file_cache() {
+  static std::map<std::string, FileInfo> cache;
+  return cache;
+}
+inline bool file_cached(FileInfo& f) {
+  auto& cache = file_cache();
+  auto it = cache.find(f.path);
+  if (it == cache.end() || it->second.size != f.size || it->second.mtime != f.mtime) return false;
+  std::string rel = f.rel;
+  f = it->second;
+  f.rel = rel;
+  return true;
+}
+inline void file_keep(const FileInfo& f) {
+  static size_t bytes = 0;
+  auto& cache = file_cache();
+  if (cache.size() > 4000 || bytes > (192u << 20)) { cache.clear(); bytes = 0; }
+  bytes += f.text.size();
+  cache[f.path] = f;
+}
+inline void file_deep(FileInfo& f) {
+  if (file_cached(f)) return;
+  file_read(f);
+  file_keep(f);
+}
+// Leer por dentro en otro hilo (los lectores no comparten nada): la ventana recoge lo leído.
+struct DirReader {
+  std::mutex mu;
+  std::vector<FileInfo> done;
+  std::atomic<bool> stop{false}, finished{false};
+};
+inline std::shared_ptr<DirReader> dir_read_async(std::vector<FileInfo> todo) {
+  auto r = std::make_shared<DirReader>();
+  std::thread([r, todo]() mutable {
+    for (auto& f : todo) {
+      if (r->stop) break;
+      file_read(f);
+      std::lock_guard<std::mutex> g(r->mu);
+      r->done.push_back(std::move(f));
+    }
+    r->finished = true;
+  }).detach();
+  return r;
+}
+// Una carpeta: sus archivos por fuera (por dentro se leen luego, de uno en uno).
+inline std::vector<FileInfo> folder_scan(const std::string& dir) {
+  std::vector<std::string> rels;
+  list_dir(dir, "", rels);
+  std::vector<FileInfo> out;
+  std::string base = dir;
+  while (base.size() > 1 && (base.back() == '/' || base.back() == '\\')) base.pop_back();
+  for (auto& r : rels) out.push_back(file_quick(base + "/" + r, r));
+  return out;
+}
+// Buscar sin mayúsculas ni tildes: cuántas veces sale y un trozo de alrededor de la primera.
+inline int text_find(const std::string& text, const std::string& query, std::string& snippet) {
+  std::string q = fold(trim(query));
+  if (q.empty()) return 0;
+  // el texto sin tildes, con dónde empieza cada letra en el original
+  std::string ft;
+  std::vector<size_t> at;
+  ft.reserve(text.size());
+  at.reserve(text.size());
+  static const char* m = "aaaaaaaceeeeiiiidnooooo/ouuuuyty";   // como fold()
+  for (size_t i = 0; i < text.size(); i++) {
+    unsigned char c = (unsigned char)text[i];
+    at.push_back(i);
+    if (c < 0x80) ft += (char)std::tolower(c);
+    else if (c == 0xC3 && i + 1 < text.size()) {
+      unsigned char d = (unsigned char)text[++i];
+      ft += d >= 0x80 && d <= 0xBF ? m[d & 0x1F] : '?';
+    } else ft += (char)c;
+  }
+  int hits = 0;
+  size_t first = std::string::npos;
+  for (size_t p = ft.find(q); p != std::string::npos; p = ft.find(q, p + q.size())) {
+    if (first == std::string::npos) first = p;
+    hits++;
+  }
+  if (!hits) return 0;
+  size_t a = at[first], b = first + q.size() < at.size() ? at[first + q.size()] : text.size();
+  size_t s = a > 60 ? a - 60 : 0, e = std::min(text.size(), b + 80);
+  while (s > 0 && ((unsigned char)text[s] & 0xC0) == 0x80) s--;
+  while (e < text.size() && ((unsigned char)text[e] & 0xC0) == 0x80) e++;
+  std::string sn = text.substr(s, e - s);
+  for (auto& ch : sn)
+    if (ch == '\n' || ch == '\t' || ch == '\r') ch = ' ';
+  snippet = (s > 0 ? "…" : "") + trim(sn) + (e < text.size() ? "…" : "");
+  return hits;
+}
+// Lo que se le pasa a la IA de unos archivos: cada uno con su nombre y lo que dice, hasta «cap».
+inline std::string files_for_ai(const std::vector<FileInfo>& fs, const std::string& folder, size_t cap = 150000) {
+  std::string o = "<carpeta ruta=\"" + folder + "\">\n";
+  for (auto& f : fs) {
+    std::string head = "<archivo nombre=\"" + f.rel + "\"";
+    if (f.pages) head += " paginas=\"" + std::to_string(f.pages) + "\"";
+    if (f.w) head += " pixeles=\"" + std::to_string(f.w) + "x" + std::to_string(f.h) + "\"";
+    if (!f.taken.empty()) head += " foto=\"" + f.taken + "\"";
+    head += ">";
+    std::string body = trim(f.text);
+    if (o.size() + head.size() + 20 > cap) { o += "<!-- … -->\n"; break; }
+    if (o.size() + head.size() + body.size() + 20 > cap) body = cut_utf8(body, cap - o.size() - head.size() - 30) + "…";
+    o += head + (body.empty() ? "" : "\n" + body + "\n") + "</archivo>\n";
+  }
+  return o + "</carpeta>";
+}
+// DMS_BUDGET_DIRPROBE=carpeta: lee la carpeta entera y cuenta lo que sacó (sin enseñar nombres ni textos).
+inline int dir_probe(const char* dir) {
+  auto t0 = std::chrono::steady_clock::now();
+  std::vector<FileInfo> fs = folder_scan(dir);
+  int kinds[8] = {0}, ok[8] = {0}, taken = 0;
+  long long words = 0, pages = 0, chars = 0, nums = 0;
+  bool dbg = fl_getenv("DMS_BUDGET_DIRDBG") != nullptr;
+  if (dbg) std::printf("listed %zu in %.0f ms\n", fs.size(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+  for (auto& f : fs) {
+    auto t1 = std::chrono::steady_clock::now();
+    if (dbg) { std::printf("%zu %s %lld ...", (size_t)(&f - fs.data()), ext_of(f.path).c_str(), f.size); std::fflush(stdout); }
+    file_deep(f);
+    if (dbg) std::printf(" %s %s", f.ok || f.kind == FK_OTHER ? "" : "FAIL", f.err.c_str());
+    if (dbg) std::printf(" %.0f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count());
+    kinds[f.kind]++;
+    ok[f.kind] += f.ok;
+    words += f.words;
+    pages += f.pages;
+    chars += (long long)f.text.size();
+    nums += f.nums;
+    taken += !f.taken.empty();
+  }
+  double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+  std::printf("files %zu other %d img %d/%d pdf %d/%d word %d/%d ppt %d/%d sheet %d/%d text %d/%d taken %d pages %lld words %lld chars %lld nums %lld ms %.0f\n", fs.size(), kinds[FK_OTHER], ok[FK_IMAGE],
+              kinds[FK_IMAGE], ok[FK_PDF], kinds[FK_PDF], ok[FK_WORD], kinds[FK_WORD], ok[FK_PPT], kinds[FK_PPT], ok[FK_SHEET], kinds[FK_SHEET], ok[FK_TEXT], kinds[FK_TEXT], taken, pages, words, chars, nums, ms);
+  // otra vez: de la caché
+  t0 = std::chrono::steady_clock::now();
+  for (auto& f : fs) file_deep(f);
+  std::printf("cached ms %.1f\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+  return 0;
+}
 
 // ---- SQLite: la obra en un archivo .sqlite para compartirla. SQLite viene con
 // el sistema (libsqlite3 en macOS y Linux, winsqlite3.dll en Windows 10 y 11)
@@ -12467,6 +12866,72 @@ inline int selftest(const std::string& tmp) {
     chk(!read_pptx("no es un PowerPoint", back, e) && e == tx::ERR_PPTX, "powerpoint: un archivo que no lo es");
     chk(!read_ppt("no es un PowerPoint", back, e) && e == tx::ERR_PPT, "powerpoint 97: un archivo que no lo es");
   }
+  {   // Carpetas enlazadas: qué hay (sin ocultos ni bloqueos de Office) y qué dice cada archivo
+    std::string dir = tmp + "/carpeta-obra";
+    fl_make_path((dir + "/fotos").c_str());
+    fl_make_path((dir + "/sub/sub2").c_str());
+    Docx wd;
+    docx_from_budget(wd, b);
+    write_file(dir + "/presupuesto.docx", write_docx(wd));
+    write_file(dir + "/~$presupuesto.docx", "bloqueo");
+    write_file(dir + "/.oculto", "x");
+    Pptx pd;
+    pptx_from_budget(pd, b);
+    write_file(dir + "/presentacion.pptx", write_pptx(pd));
+    write_file(dir + "/medicion.csv", "Concepto;Cantidad\nZanja;12\nHormig\xC3\xB3n;3\n");
+    write_file(dir + "/notas.txt", "Usar hormig\xC3\xB3n HA-25 en la cimentaci\xC3\xB3n.\nRevisar la zanja.");
+    write_file(dir + "/plano.dwg", "AC1027 no es un dibujo de verdad");
+    write_file(dir + "/sub/sub2/hondo.txt", "dentro");
+    // una foto JPEG con su EXIF: 400 x 300, hecha el 14/05/2026 a las 10:32
+    std::string j = "\xFF\xD8\xFF\xE1";
+    std::string tiff = std::string("II*\0\x08\0\0\0", 8);
+    auto le16 = [](unsigned v) { return std::string{(char)(v & 255), (char)(v >> 8)}; };
+    auto le32 = [](unsigned v) { return std::string{(char)(v & 255), (char)((v >> 8) & 255), (char)((v >> 16) & 255), (char)(v >> 24)}; };
+    tiff += le16(1) + le16(0x8769) + le16(4) + le32(1) + le32(26) + le32(0);
+    tiff += le16(1) + le16(0x9003) + le16(2) + le32(20) + le32(44) + le32(0);
+    tiff += std::string("2026:05:14 10:32:07\0", 20);
+    std::string app1 = std::string("Exif\0\0", 6) + tiff;
+    j += std::string{(char)((app1.size() + 2) >> 8), (char)((app1.size() + 2) & 255)} + app1;
+    j += std::string("\xFF\xC0\x00\x11\x08\x01\x2C\x01\x90\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01", 19) + "\xFF\xD9";
+    write_file(dir + "/fotos/foto.jpg", j);
+    Pic px;
+    px.w = 30;
+    px.h = 20;
+    px.d = 3;
+    px.px.assign(30 * 20 * 3, 200);
+    chk(save_pic(px, dir + "/fotos/plano.png"), "carpeta: una imagen");
+    std::vector<FileInfo> fs = folder_scan(dir);
+    std::string rels;
+    for (auto& x : fs) rels += x.rel + "|";
+    chk(rels == "medicion.csv|notas.txt|plano.dwg|presentacion.pptx|presupuesto.docx|fotos/foto.jpg|fotos/plano.png|sub/sub2/hondo.txt|", (std::string("carpeta: sus archivos y los de dentro (") + rels + ")").c_str());
+    chk(is_dir(dir) && !is_dir(dir + "/notas.txt") && opens_in_tab(dir + "/presupuesto.docx") && !opens_in_tab(dir + "/plano.dwg") && opens_in_tab(dir), "carpeta: qué se abre en una pestaña");
+    for (auto& x : fs) file_deep(x);
+    auto at = [&](const std::string& r) -> FileInfo& {
+      for (auto& x : fs)
+        if (x.rel == r) return x;
+      return fs[0];
+    };
+    chk(at("presupuesto.docx").kind == FK_WORD && at("presupuesto.docx").ok && at("presupuesto.docx").words > 20 && at("presupuesto.docx").text.find(b.get(b.root)->name) != std::string::npos,
+        "carpeta: lo que dice un Word");
+    chk(at("presentacion.pptx").kind == FK_PPT && at("presentacion.pptx").pages == (int)pd.slides.size() && at("presentacion.pptx").words > 10, "carpeta: un PowerPoint (diapositivas y palabras)");
+    chk(at("medicion.csv").kind == FK_SHEET && at("medicion.csv").pages == 1 && at("medicion.csv").nums == 2 && at("medicion.csv").text.find("Zanja\t12") != std::string::npos, "carpeta: un CSV (hojas y celdas con números)");
+    chk(at("fotos/foto.jpg").w == 400 && at("fotos/foto.jpg").h == 300 && at("fotos/foto.jpg").taken == "14/05/2026 10:32", (std::string("carpeta: la foto, su tamaño y su fecha (EXIF): ") + at("fotos/foto.jpg").taken).c_str());
+    chk(at("fotos/plano.png").w == 30 && at("fotos/plano.png").h == 20, "carpeta: el tamaño de un PNG");
+    chk(at("plano.dwg").kind == FK_OTHER && !at("plano.dwg").ok && at("plano.dwg").size > 0, "carpeta: un archivo que no se lee por dentro");
+    std::string sn;
+    chk(text_find(at("notas.txt").text, "HORMIGON ha-25", sn) == 1 && sn.find("hormig\xC3\xB3n HA-25") != std::string::npos, "carpeta: buscar sin mayúsculas ni tildes");
+    chk(text_find(at("notas.txt").text, "cimentacion", sn) == 1 && text_find(at("notas.txt").text, "pilote", sn) == 0, "carpeta: lo que no está");
+    std::string ai = files_for_ai(fs, dir);
+    chk(ai.find("<archivo nombre=\"notas.txt\">") != std::string::npos && ai.find("HA-25") != std::string::npos && ai.find("foto=\"14/05/2026 10:32\"") != std::string::npos, "carpeta: lo que se le pasa a la IA");
+    chk(files_for_ai(fs, dir, 600).size() < 700, "carpeta: lo de la IA, con tope");
+    // de la caché, sin volver a leer; y si el archivo cambia, otra vez
+    FileInfo again = file_quick(dir + "/notas.txt", "notas.txt");
+    chk(file_cached(again) && again.ok && again.text == at("notas.txt").text, "carpeta: lo leído se guarda");
+    write_file(dir + "/notas.txt", "Otra nota m\xC3\xA1s larga que la de antes.");
+    FileInfo changed = file_quick(dir + "/notas.txt", "notas.txt");
+    chk(!file_cached(changed), "carpeta: si cambia, se lee otra vez");
+    chk(cut_utf8("ab\xC3\xA1", 3) == "ab" && count_words("Uno, dos y tres.") == 4, "carpeta: recortar y contar palabras");
+  }
   if (!f) std::printf("selftest ok\n");
   return f ? 1 : 0;
 }
@@ -12612,7 +13077,7 @@ enum Icon {
   I_BANK, I_ADJUST, I_MLINE, I_MSUB, I_MDEL, I_BUDGET, I_SUMMARY, I_EXPAND, I_COLLAPSE, I_PANEL, I_THEME, I_SETTINGS,
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
   I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE,
-  I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_PPT, I_PRESENT, I_COUNT
+  I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_PPT, I_PRESENT, I_FOLDER, I_FILE, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -12877,6 +13342,20 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       fl_draw("P", X(2.5), Y(11), S(15), S(7.5), FL_ALIGN_CENTER);
       break;
     }
+    // Una carpeta enlazada: la carpeta (rellena con el segundo color) y su pestaña.
+    case I_FOLDER: {
+      fl_color(c2 == c ? (Fl_Color)0xf2c94c00 : c2);
+      fl_begin_polygon(); fl_vertex(X(2.5), Y(6)); fl_vertex(X(9), Y(6)); fl_vertex(X(11), Y(8)); fl_vertex(X(21.5), Y(8)); fl_vertex(X(21.5), Y(19)); fl_vertex(X(2.5), Y(19)); fl_end_polygon();
+      pen(c, 1.5);
+      fl_begin_line(); fl_vertex(X(2.5), Y(19)); fl_vertex(X(2.5), Y(5)); fl_vertex(X(9), Y(5)); fl_vertex(X(11), Y(7.5)); fl_vertex(X(21.5), Y(7.5)); fl_vertex(X(21.5), Y(19)); fl_vertex(X(2.5), Y(19)); fl_end_line();
+      L(2.5, 10.5, 21.5, 10.5);
+      break;
+    }
+    // Un archivo cualquiera: la hoja con tres renglones.
+    case I_FILE:
+      pen(c); doc(5, 2.5, 14, 19);
+      pen(c2, 1.4); L(8, 11, 16, 11); L(8, 14.5, 16, 14.5); L(8, 18, 13, 18);
+      break;
     // Presentar: una pantalla con el triángulo de reproducir.
     case I_PRESENT: {
       pen(c, 1.6); R(2.5, 4, 19, 13, 1.5); L(12, 17, 12, 20.5); L(8, 20.5, 16, 20.5);
@@ -15809,7 +16288,7 @@ public:
   std::vector<Wrapped> lines_of(const ChatMsg& m, const std::string& body, int W) const {
     std::vector<Wrapped> out;
     fl_font(FL_HELVETICA_ITALIC, 13);
-    for (auto& t : m.tools) out.push_back({fit(fmt(used.empty() ? "{0}" : used.c_str(), {t}), W), false, true});
+    for (auto& t : m.tools) out.push_back({fit(fmt(used.empty() || m.user ? "{0}" : used.c_str(), {t}), W), false, true});   // en una pregunta: los archivos que lleva
     if (!out.empty() && body.empty()) return out;
     for (auto& l : wrap(body.empty() ? " " : body, m.user, W)) out.push_back(l);
     return out;
@@ -15935,7 +16414,7 @@ public:
         int ly = y + 7 + 15;
         for (auto& l : ls) {
           fl_font(l.tool ? FL_HELVETICA_ITALIC : l.bold ? FL_HELVETICA_BOLD : FL_HELVETICA, l.tool ? 13 : 14);
-          fl_color(l.tool ? t.muted : m.user ? FL_WHITE : m.state == AI_ERROR ? 0xdc262600 : t.ink);
+          fl_color(l.tool ? (m.user ? mix(FL_WHITE, t.accent, 0.25f) : t.muted) : m.user ? FL_WHITE : m.state == AI_ERROR ? 0xdc262600 : t.ink);
           fl_draw(l.s.c_str(), bx + 14, ly);
           ly += 20;
         }
@@ -17727,8 +18206,11 @@ public:
   std::vector<std::string> files;   // las rutas ya resueltas
   std::vector<std::string> names;
   int cur = -1;
+  std::vector<std::string> notes;   // la línea de debajo del nombre (cuántos archivos, el tamaño…)
+  std::vector<char> gone;           // ya no está donde se enlazó
   std::function<void(int)> on_open;
   std::function<void(int)> on_delete;
+  std::function<void(int)> on_menu;  // el clic derecho (-1: fuera de las tarjetas)
   const char* empty_text = "";
   static const int CW = 176, CH = 150;
   PicStrip(int x, int y, int w, int h) : Fl_Widget(x, y, w, h) {}
@@ -17761,9 +18243,9 @@ public:
       double pw = 595, ph = 842;
       if (!pdf.load(raw, err)) return nullptr;
       pdf_page_size(pdf, 0, pw, ph);
-      if (!pdf_render(pdf, 0, std::min((CW - 16.0) / pw, (CH - 40.0) / ph) * 2, p)) return nullptr;
+      if (!pdf_render(pdf, 0, std::min((CW - 16.0) / pw, (CH - 52.0) / ph) * 2, p)) return nullptr;
     } else if (!load_pic(raw, p, err)) return nullptr;
-    double k = std::min(1.0, std::min((CW - 16.0) / p.w, (CH - 40.0) / p.h));
+    double k = std::min(1.0, std::min((CW - 16.0) / p.w, (CH - 52.0) / p.h));
     Pic s = k < 1 ? pb::resize(p, std::max(1, (int)(p.w * k)), std::max(1, (int)(p.h * k))) : p;
     t.px = s.px;
     t.img.reset(new Fl_RGB_Image(t.px.data(), s.w, s.h, s.d));
@@ -17784,6 +18266,10 @@ public:
         int i = hit(Fl::event_x(), Fl::event_y());
         cur = i;
         redraw();
+        if (Fl::event_button() == FL_RIGHT_MOUSE) {
+          if (on_menu) on_menu(i);
+          return 1;
+        }
         if (i >= 0 && Fl::event_clicks() && on_open) on_open(i);
         return 1;
       }
@@ -17814,17 +18300,29 @@ public:
       fl_rectf(cx, cy, CW, CH);
       fl_color(on ? t.accent : t.border);
       fl_rect(cx, cy, CW, CH);
-      if (Fl_RGB_Image* im = thumb(files[i])) im->draw(cx + (CW - im->w()) / 2, cy + 8 + (CH - 40 - im->h()) / 2);
+      bool dir = is_dir(files[i]), off = i < gone.size() && gone[i];
+      std::string fe = ext_of(files[i]);
+      Fl_RGB_Image* im = dir || off || (!is_image_ext(fe) && fe != "pdf") ? nullptr : thumb(files[i]);
+      if (im) im->draw(cx + (CW - im->w()) / 2, cy + 8 + (CH - 52 - im->h()) / 2);
       else {
         std::string e = ext_of(files[i]);
         bool word = e == "docx" || e == "doc" || e == "docm";
         bool ppt = e == "pptx" || e == "ppsx" || e == "pptm" || e == "ppt" || e == "pps";
-        icon(word ? I_WORD : ppt ? I_PPT : e == "pdf" ? I_PDF : I_IMAGE, cx + CW / 2 - 20, cy + (CH - 40) / 2 - 12, 40,
-             word ? Fl_Color(0x2B579A00) : ppt ? Fl_Color(0xd2471800) : t.muted);
+        bool xl = e == "xlsx" || e == "xlsm" || e == "xls" || e == "csv";
+        bool img = e == "png" || e == "jpg" || e == "jpeg" || e == "bmp" || e == "gif" || e == "heic" || e == "tif" || e == "tiff" || e == "webp";
+        int ic = dir ? I_FOLDER : word ? I_WORD : ppt ? I_PPT : e == "pdf" ? I_PDF : xl ? I_XLSX : img ? I_IMAGE : I_FILE;
+        Fl_Color col = off ? t.muted : dir ? Fl_Color(0xb4530900) : word ? Fl_Color(0x2B579A00) : ppt ? Fl_Color(0xd2471800) : xl ? Fl_Color(0x16a34a00) : t.muted;
+        icon(ic, cx + CW / 2 - 22, cy + (CH - 52) / 2 - 14, 44, col, dir && !off ? Fl_Color(0xfde68a00) : xl ? Fl_Color(0x16a34a00) : col);
       }
-      fl_color(t.ink);
+      fl_color(off ? t.muted : t.ink);
+      fl_font(FL_HELVETICA, 12);
       std::string n = i < names.size() ? names[i] : base_name(files[i]);
-      fl_draw(fit(n, CW - 12).c_str(), cx + 6, cy + CH - 12);
+      fl_draw(fit(n, CW - 12).c_str(), cx + 6, cy + CH - 26);
+      if (i < notes.size() && !notes[i].empty()) {
+        fl_font(FL_HELVETICA, 11);
+        fl_color(off ? Fl_Color(0xdc262600) : t.muted);
+        fl_draw(fit(notes[i], CW - 12).c_str(), cx + 6, cy + CH - 10);
+      }
     }
     fl_pop_clip();
   }
@@ -20077,6 +20575,42 @@ inline void SlideView::present() {
   go(cur);
 }
 }   // namespace pb
+namespace pb {
+// ---- una carpeta enlazada en su pestaña: arriba, la carpeta y lo que hay en ella;
+// debajo, sus archivos (nombre, tipo, tamaño, fecha y lo que se sacó de cada uno).
+class FolderView : public Fl_Group {
+public:
+  Grid* grid;
+  std::string title, sub;
+  static const int BAND = 60;
+  FolderView(int x, int y, int w, int h) : Fl_Group(x, y, w, h) {
+    box(FL_NO_BOX);
+    grid = new Grid(x, y + BAND, w, h - BAND);
+    end();
+  }
+  void resize(int X, int Y, int W, int H) override {
+    Fl_Widget::resize(X, Y, W, H);
+    grid->resize(X, Y + BAND, W, std::max(10, H - BAND));
+    grid->widths();
+  }
+  void draw() override {
+    const Theme& t = T();
+    fl_color(t.card);
+    fl_rectf(x(), y(), w(), BAND);
+    icon(I_FOLDER, x() + 14, y() + 13, 34, 0xb4530900, 0xfde68a00);
+    fl_font(FL_HELVETICA_BOLD, 15);
+    fl_color(t.ink);
+    fl_draw(fit(title, w() - 80).c_str(), x() + 60, y() + 27);
+    fl_font(FL_HELVETICA, 12);
+    fl_color(t.muted);
+    fl_draw(fit(sub, w() - 80).c_str(), x() + 60, y() + 47);
+    fl_color(t.border);
+    fl_xyline(x(), y() + BAND - 1, x() + w());
+    if (damage() & FL_DAMAGE_ALL) draw_child(*grid);
+    else update_child(*grid);
+  }
+};
+}  // namespace pb
 
 // ============================================================ la ventana
 enum Action {
@@ -20092,7 +20626,8 @@ enum Action {
   A_BOOK_OPEN, A_BOOK_NEW, A_BOOK_SAVE, A_BOOK_SAVEAS, A_BOOK_SUM, A_SHEET_ADD, A_SHEET_DEL, A_BOOK_LINK, A_LINK_REFRESH, A_MLINK,
   A_IMG_ROTL, A_IMG_ROTR, A_IMG_FLIPH, A_IMG_FLIPV, A_IMG_CROP, A_IMG_RESIZE, A_IMG_ZOOMIN, A_IMG_ZOOMOUT, A_IMG_FIT, A_IMG_100, A_PIC_DEL, A_PDF_FIND, A_PDF_NEXT, A_PDF_COPY, A_DOC_NEW, A_DOC_BUDGET, A_DOC_B, A_DOC_I, A_DOC_U, A_DOC_NORMAL, A_DOC_H1, A_DOC_H2,
   A_DOC_AL_L, A_DOC_AL_C, A_DOC_AL_R, A_DOC_AL_J, A_DOC_BULLETS, A_DOC_NUMBERS, A_DOC_TABLE, A_DOC_FIND,
-  A_PPT_BUDGET, A_PPT_PREV, A_PPT_NEXT, A_PPT_EDIT, A_PPT_SHOW, A_PPT_FIND, A_PPT_COPY
+  A_PPT_BUDGET, A_PPT_PREV, A_PPT_NEXT, A_PPT_EDIT, A_PPT_SHOW, A_PPT_FIND, A_PPT_COPY,
+  A_DIR_OPENDIR, A_DIR_REFRESH, A_DIR_OPEN, A_DIR_SHOW, A_DIR_FIND, A_DIR_COPY, A_DIR_AI, A_DIR_LINKFILE, A_LINK_DIR, A_LINK_FILE
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI };
 // La pestaña de la cinta de los documentos y la de Vista.
@@ -20113,6 +20648,7 @@ public:
     // El chat con la IA (solo mientras la obra está abierta; no se guarda).
     std::vector<pb::ChatMsg> chat;
     std::string ai_ctx, ai_ctx_next;          // los datos de la obra que ya vio la IA, y los que van en camino
+    std::string ai_files, ai_files_label;     // lo que dicen los archivos de una carpeta: va con la próxima pregunta
     std::shared_ptr<pb::AiJob> ai_job;        // la petición en curso
     // Las herramientas (MCP) de la respuesta en curso: los mensajes de las llamadas
     // y sus resultados, dónde empezó el texto de esta vuelta y cuántas van.
@@ -20131,7 +20667,12 @@ public:
   std::vector<std::unique_ptr<Doc>> docs;
   // Los libros de Excel (y CSV) abiertos en pestañas, detrás de los presupuestos.
   struct BookDoc {
-    int type = 0;   // 0 un libro de Excel, 1 una imagen, 2 un PDF, 3 un Word, 4 un PowerPoint
+    int type = 0;   // 0 un libro de Excel, 1 una imagen, 2 un PDF, 3 un Word, 4 un PowerPoint, 5 una carpeta
+    std::vector<pb::FileInfo> files;   // una carpeta: sus archivos (por dentro se leen poco a poco)
+    std::string fquery;                // lo que se buscó en ellos
+    std::vector<int> fhits;            // cuántas veces sale en cada uno
+    std::vector<std::string> fsnip;    // y un trozo de alrededor
+    int fsel = -1;                     // el archivo elegido
     std::unique_ptr<pb::Pptx> ppt;
     std::vector<std::pair<int, pb::PSlide>> sundo, sredo;   // la diapositiva antes del cambio
     int scur = 0;
@@ -20165,6 +20706,9 @@ public:
   bool is_word() { return cur_book >= 0 && books[(size_t)cur_book]->type == 3; }
   pb::SlideView* slv = nullptr;
   bool is_ppt() { return cur_book >= 0 && books[(size_t)cur_book]->type == 4; }
+  pb::FolderView* fldv = nullptr;
+  bool is_folder() { return cur_book >= 0 && books[(size_t)cur_book]->type == 5; }
+  bool is_sheet() { return cur_book >= 0 && books[(size_t)cur_book]->type == 0; }
   // Lo último elegido en un libro: lo que «Asociar a la partida» suma.
   struct LinkSrc {
     bool ok = false;
@@ -20249,6 +20793,7 @@ public:
     if (const char* p = fl_getenv("DMS_BUDGET_PDFPROBE")) std::exit(pb::pdf_probe(p));
     if (const char* p = fl_getenv("DMS_BUDGET_DOCPROBE")) std::exit(pb::doc_probe(p));
     if (const char* p = fl_getenv("DMS_BUDGET_PPTPROBE")) std::exit(pb::ppt_probe(p));
+    if (const char* p = fl_getenv("DMS_BUDGET_DIRPROBE")) std::exit(pb::dir_probe(p));
   if (fl_getenv("DMS_BUDGET_MCP_FAKE")) std::exit(pb::mcp_fake_main());
   if (const char* u = fl_getenv("DMS_BUDGET_MCPPROBE")) {   // probar un servidor MCP de internet (desarrollo)
     pb::McpServer x;
@@ -20537,6 +21082,7 @@ public:
     pics->empty_text = tx::PICS_EMPTY;
     pics->on_open = [](int i) { if (self() && i < (int)self()->pics->files.size()) self()->open_book(self()->pics->files[(size_t)i]); };
     pics->on_delete = [](int i) { if (self()) self()->del_pic(i); };
+    pics->on_menu = [](int i) { if (self()) self()->pics_menu(i); };
     pBottom->end();
 
     pBank = panel(tx::P_BANK);
@@ -20629,6 +21175,10 @@ public:
     slv->before_edit = [] { if (self()) self()->ppt_before(); };
     slv->on_change = [] { if (self()) self()->ppt_changed(); };
     slv->on_move = [] { if (self()) { self()->message.clear(); self()->status(); self()->ribbon->redraw(); } };
+    fldv = new pb::FolderView(0, 0, 10, 10);
+    fldv->hide();
+    fldv->grid->on_activate = [](int r) { if (self()) self()->folder_open_row(r); };
+    fldv->grid->on_select = [](int r) { if (self() && self()->is_folder()) { self()->K().fsel = self()->folder_file(r); self()->status(); self()->ribbon->redraw(); } };
     pAi = panel(tx::P_AI);
     pAi->begin();
     chatv = new pb::ChatView(0, 0, 10, 10);
@@ -20774,7 +21324,7 @@ public:
     tree->selection_color(t.sel);
     tree->item_labelfgcolor(t.ink);
     tree->item_labelbgcolor(t.card);
-    for (pb::Grid* gr : {grid, meas, decomp, props, bank, cmpA, cmpB, ggrid, ficha, resgrid, certgrid}) gr->theme();
+    for (pb::Grid* gr : {grid, meas, decomp, props, bank, cmpA, cmpB, ggrid, ficha, resgrid, certgrid, fldv->grid}) gr->theme();
     gantt->sync();
     text->color(t.card);
     text->textcolor(t.ink);
@@ -20816,8 +21366,8 @@ public:
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
     if (licscr && licscr->visible()) licscr->resize(0, 0, W, H);
     if (cur_book >= 0) {   // un libro o una imagen: ocupa todo
-      Fl_Widget* on = is_img() ? (Fl_Widget*)imgv : is_pdf() ? (Fl_Widget*)pdfv : is_word() ? (Fl_Widget*)docv : is_ppt() ? (Fl_Widget*)slv : (Fl_Widget*)sheetv;
-      for (Fl_Widget* v : {(Fl_Widget*)sheetv, (Fl_Widget*)imgv, (Fl_Widget*)pdfv, (Fl_Widget*)docv, (Fl_Widget*)slv})
+      Fl_Widget* on = is_img() ? (Fl_Widget*)imgv : is_pdf() ? (Fl_Widget*)pdfv : is_word() ? (Fl_Widget*)docv : is_ppt() ? (Fl_Widget*)slv : is_folder() ? (Fl_Widget*)fldv : (Fl_Widget*)sheetv;
+      for (Fl_Widget* v : {(Fl_Widget*)sheetv, (Fl_Widget*)imgv, (Fl_Widget*)pdfv, (Fl_Widget*)docv, (Fl_Widget*)slv, (Fl_Widget*)fldv})
         if (v != on) v->hide();
       on->show();
       place(on, x0, y0, W - 20, ch);
@@ -20829,6 +21379,7 @@ public:
     pdfv->hide();
     docv->hide();
     slv->hide();
+    fldv->hide();
     if (mode != M_COMPARE && tree_folded) {
       edgeL->show();
       place(edgeL, x0, y0, tw, ch);
@@ -21013,6 +21564,14 @@ public:
     cur_book = k;
     ribbon->cur = RT_DOCS;
     message.clear();
+    if (K().type == 5) {
+      fill_folder();
+      docs_ribbon();
+      refresh(true);
+      folder_start();
+      if (live) fldv->grid->take_focus();
+      return;
+    }
     if (K().type == 1) {
       imgv->pic = &K().pic;
       imgv->st = K().iview;
@@ -21067,6 +21626,7 @@ public:
   void keep_view() {
     if (cur_book < 0) return;
     if (is_img()) K().iview = imgv->st;
+    else if (is_folder()) {}
     else if (is_pdf()) K().pview = pdfv->st;
     else if (is_ppt()) {
       slv->end_edit(true);
@@ -21088,7 +21648,13 @@ public:
     std::vector<std::vector<pb::RButton>> g = {{{pb::I_OPEN, A_BOOK_OPEN, tx::B_BOOK_OPEN, gold}, {pb::I_XLSX, A_BOOK_NEW, tx::B_BOOK_NEW, green},
                                                 {pb::I_WORD, A_DOC_NEW, tx::B_DOC_NEW, blue}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_BOOK_SAVE, blue},
                                                 {pb::I_SAVEAS, A_BOOK_SAVEAS, tx::B_BOOK_SAVEAS, blue}}};
-    if (is_ppt()) {
+    const Fl_Color amber = 0xb4530900;
+    if (is_folder()) {
+      g[0] = {{pb::I_OPEN, A_BOOK_OPEN, tx::B_BOOK_OPEN, gold}, {pb::I_FOLDER, A_DIR_OPENDIR, tx::B_DIR_OPENDIR, amber}, {pb::I_RECALC, A_DIR_REFRESH, tx::B_DIR_REFRESH, teal}};
+      g.push_back({{pb::I_FILE, A_DIR_OPEN, tx::B_DIR_OPEN, blue}, {pb::I_EXPORT, A_DIR_SHOW, tx::B_DIR_SHOW, gray}});
+      g.push_back({{pb::I_SEARCH, A_DIR_FIND, tx::B_DIR_FIND, blue}, {pb::I_COPY, A_DIR_COPY, tx::B_DIR_COPY, teal}, {pb::I_AI, A_DIR_AI, tx::B_DIR_AI, violet}});
+      g.push_back({{pb::I_LINK, A_BOOK_LINK, tx::B_DIR_LINK, violet}, {pb::I_LINK, A_DIR_LINKFILE, tx::B_DIR_LINKFILE, violet}});
+    } else if (is_ppt()) {
       const Fl_Color orange = 0xd2471800;
       g[0] = {{pb::I_OPEN, A_BOOK_OPEN, tx::B_PPT_OPEN, gold}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_PPT_SAVE, blue}, {pb::I_SAVEAS, A_BOOK_SAVEAS, tx::B_BOOK_SAVEAS, blue}};
       g.push_back({{pb::I_UP, A_PPT_PREV, tx::B_PPT_PREV, gray}, {pb::I_DOWN, A_PPT_NEXT, tx::B_PPT_NEXT, gray}});
@@ -21118,6 +21684,11 @@ public:
       g.push_back({{pb::I_SUMMARY, A_BOOK_SUM, tx::B_BOOK_SUM, green}, {pb::I_PLUS, A_SHEET_ADD, tx::B_SHEET_ADD, blue}, {pb::I_DELETE, A_SHEET_DEL, tx::B_SHEET_DEL, red}});
       g.push_back({{pb::I_LINK, A_BOOK_LINK, tx::B_BOOK_LINK, violet}, {pb::I_RECALC, A_LINK_REFRESH, tx::B_LINK_REFRESH, teal}});
     }
+    // la carpeta y los archivos de la obra, enlazados a la partida elegida
+    if (!is_folder()) {
+      g[0].insert(g[0].begin() + 1, {pb::I_FOLDER, A_DIR_OPENDIR, tx::B_DIR_OPENDIR, amber});
+      g.push_back({{pb::I_FOLDER, A_LINK_DIR, tx::B_LINK_DIR, amber}, {pb::I_FILE, A_LINK_FILE, tx::B_LINK_FILE, violet}});
+    }
     ribbon->tabs[RT_DOCS].groups = g;
     ribbon->redraw();
   }
@@ -21145,7 +21716,7 @@ public:
   }
   void close_book(int k) {
     if (k < 0 || k >= (int)books.size() || !ask_save_book(k)) return;
-    if (cur_book == k && !is_img() && !is_pdf() && !is_word() && !is_ppt()) sheetv->commit();
+    if (cur_book == k && is_sheet()) sheetv->commit();
     books.erase(books.begin() + k);
     if (cur_book == k) {
       cur_book = -1;
@@ -21166,12 +21737,23 @@ public:
       else if (is_pdf()) pdfv->pdf = K().pdf.get();
       else if (is_word()) docv->doc = K().docx.get();
       else if (is_ppt()) slv->doc = K().ppt.get();
-      else sheetv->bk = &K().b;
+      else if (is_sheet()) sheetv->bk = &K().b;
     }
     refresh(true);
   }
   // Leer un libro del disco: xlsx, xls o CSV (por lo que trae, no solo por la extensión).
   bool load_book(const std::string& path, BookDoc& d, std::string& err) {
+    if (pb::is_dir(path)) {   // una carpeta: sus archivos (por dentro, luego)
+      std::string p = path;
+      while (p.size() > 1 && (p.back() == '/' || p.back() == '\\')) p.pop_back();
+      d.type = 5;
+      d.path = p;
+      d.name = pb::base_name(p);
+      d.files = pb::folder_scan(p);
+      if (!live)
+        for (auto& f : d.files) pb::file_deep(f);
+      return true;
+    }
     std::string raw;
     if (!pb::read_file(path, raw)) { err = pb::fmt(tx::ERR_READ, {path}); return false; }
     std::string ext = pb::ext_of(path);
@@ -21221,15 +21803,20 @@ public:
     return pb::read_book_csv(raw, d.b, pb::strip_ext(d.name), d.sep);
   }
   bool open_book(const std::string& path) {
+    if (!pb::file_exists(path)) { fail(pb::fmt(tx::ERR_DIR_GONE, {path})); return false; }
+    if (!pb::opens_in_tab(path)) return system_open(path);
+    std::string key = path;
+    while (key.size() > 1 && (key.back() == '/' || key.back() == '\\')) key.pop_back();
     for (size_t k = 0; k < books.size(); k++)
-      if (books[k]->path == path) { show_book((int)k); return true; }
+      if (books[k]->path == key || books[k]->path == path) { show_book((int)k); return true; }
     auto d = std::make_unique<BookDoc>();
     std::string err;
     if (!load_book(path, *d, err)) { fail(err); return false; }
     books.push_back(std::move(d));
     show_book((int)books.size() - 1);
     const BookDoc& nb = *books.back();
-    message = nb.type == 1   ? pb::fmt(tx::MSG_IMG_OPENED, {nb.name, std::to_string(nb.pic.w), std::to_string(nb.pic.h)})
+    message = nb.type == 5   ? pb::fmt(tx::MSG_DIR_OPENED, {nb.name, std::to_string(nb.files.size())})
+              : nb.type == 1 ? pb::fmt(tx::MSG_IMG_OPENED, {nb.name, std::to_string(nb.pic.w), std::to_string(nb.pic.h)})
               : nb.type == 2 ? pb::fmt(tx::MSG_PDF_OPENED, {nb.name, std::to_string(nb.pdf->page_count())})
               : nb.type == 4 ? pb::fmt(nb.kind == 2 ? tx::MSG_PPT_OPENED97 : tx::MSG_PPT_OPENED, {nb.name, std::to_string(nb.ppt->slides.size())})
               : nb.type == 3 ? pb::fmt(nb.kind == 1 ? tx::MSG_DOC_OPENED97 : tx::MSG_DOC_OPENED, {nb.name, std::to_string(pb::docx_paras(*nb.docx).size())})
@@ -21678,6 +22265,364 @@ public:
     after(pb::fmt(tx::MSG_PIC_ADDED, {pb::base_name(path), it}));
     return true;
   }
+  // ---- carpetas y archivos del equipo enlazados a las partidas: verlos, buscar en
+  // lo que dicen y pasárselo a la IA (se leen donde están; no se copian)
+  static std::string size_text(long long b) {
+    if (b < 1024) return std::to_string(std::max(0LL, b)) + " B";
+    double v = (double)b / 1024;
+    std::string u = "KB";
+    if (v >= 1024) { v /= 1024; u = "MB"; }
+    if (v >= 1024) { v /= 1024; u = "GB"; }
+    return pb::number(v, v < 10 && u != "KB" ? 1 : 0) + " " + u;
+  }
+  static std::string date_text(long long t) {
+    if (t <= 0) return "";
+    std::time_t tt = (std::time_t)t;
+    std::tm* lt = std::localtime(&tt);
+    if (!lt) return "";
+    char buf[32];
+    std::strftime(buf, sizeof buf, "%d/%m/%Y %H:%M", lt);
+    return buf;
+  }
+  // Cuántos archivos tiene una carpeta (se vuelve a contar a los pocos segundos).
+  static int folder_count(const std::string& dir) {
+    static std::map<std::string, std::pair<std::time_t, int>> seen;
+    std::time_t now = std::time(nullptr);
+    auto it = seen.find(dir);
+    if (it != seen.end() && now - it->second.first < 5) return it->second.second;
+    std::vector<std::string> v;
+    pb::list_dir(dir, "", v);
+    seen[dir] = {now, (int)v.size()};
+    return (int)v.size();
+  }
+  static std::string kind_name(const pb::FileInfo& f) {
+    switch (f.kind) {
+      case pb::FK_IMAGE: return tx::FK_N_IMAGE;
+      case pb::FK_PDF: return "PDF";
+      case pb::FK_WORD: return "Word";
+      case pb::FK_PPT: return "PowerPoint";
+      case pb::FK_SHEET: return pb::ext_of(f.path) == "csv" ? "CSV" : "Excel";
+      case pb::FK_TEXT: return tx::FK_N_TEXT;
+      default: {
+        std::string e = pb::upper(pb::ext_of(f.path));
+        return e.empty() ? std::string(tx::FK_N_OTHER) : e;
+      }
+    }
+  }
+  // Lo que se sacó de un archivo, en una línea.
+  static std::string file_note(const pb::FileInfo& f) {
+    if (f.kind == pb::FK_OTHER || f.size < 0) return "";
+    if (f.kind == pb::FK_IMAGE && !pb::is_image_ext(pb::ext_of(f.path))) return "";
+    if (f.size > pb::FILE_READ_MAX) return tx::INFO_BIG;
+    if (!f.deep) return tx::INFO_READING;
+    if (!f.ok) return f.err.empty() ? std::string(tx::INFO_UNREAD) : f.err;
+    auto n = [](long long v) { return pb::number((double)v, 0); };
+    switch (f.kind) {
+      case pb::FK_IMAGE:
+        return f.taken.empty() ? pb::fmt(tx::INFO_IMG, {std::to_string(f.w), std::to_string(f.h)})
+                               : pb::fmt(tx::INFO_IMG_TAKEN, {std::to_string(f.w), std::to_string(f.h), f.taken});
+      case pb::FK_PDF: return pb::fmt(tx::INFO_PDF, {n(f.pages), n(f.words)});
+      case pb::FK_PPT: return pb::fmt(tx::INFO_PPT, {n(f.pages), n(f.words)});
+      case pb::FK_SHEET: return pb::fmt(tx::INFO_SHEET, {n(f.pages), n(f.nums)});
+      default: return pb::fmt(tx::INFO_WORDS, {n(f.words)});
+    }
+  }
+  int folder_file(int r) { return r >= 0 && r < (int)fldv->grid->data.size() ? fldv->grid->data[(size_t)r].tag : -1; }
+  // La pestaña de la carpeta: la lista (o lo encontrado) y, arriba, lo que hay y a qué partidas está enlazada.
+  void fill_folder() {
+    if (!is_folder()) return;
+    BookDoc& d = K();
+    bool find = !pb::trim(d.fquery).empty();
+    std::vector<pb::Col> cols = {{tx::COL_FILE, 4, false, pb::E_NONE}, {tx::COL_FTYPE, 1, false, pb::E_NONE}, {tx::COL_FSIZE, 1, true, pb::E_NONE},
+                                 {tx::COL_FDATE, 1, false, pb::E_NONE}, {find ? tx::COL_FFOUND : tx::COL_FINFO, 4, false, pb::E_NONE}};
+    std::vector<pb::Row> rows;
+    int cur = -1, hits = 0, nhit = 0;
+    for (size_t i = 0; i < d.files.size(); i++) {
+      const pb::FileInfo& f = d.files[i];
+      std::string info = file_note(f);
+      if (find) {
+        int h = i < d.fhits.size() ? d.fhits[i] : 0;
+        if (!h) continue;
+        hits += h;
+        nhit++;
+        info = pb::fmt(tx::INFO_HITS, {std::to_string(h), i < d.fsnip.size() ? d.fsnip[i] : ""});
+      }
+      pb::Row r;
+      r.cells = {f.rel, kind_name(f), f.size >= 0 ? size_text(f.size) : "", date_text(f.mtime), info};
+      r.tag = (int)i;
+      r.muted = f.deep && !f.ok && f.kind != pb::FK_OTHER && !info.empty();
+      if ((int)i == d.fsel) cur = (int)rows.size();
+      rows.push_back(r);
+    }
+    if (cur < 0) d.fsel = -1;
+    fldv->grid->cur_r = cur;
+    fldv->grid->set(cols, rows, find ? pb::fmt(tx::DIR_NOFIND, {d.fquery}) : std::string(tx::DIR_EMPTY));
+    fldv->title = d.path;   // con «~» por la carpeta del usuario
+    const char* home = fl_getenv("HOME");
+    if (home && *home && d.path.size() > std::strlen(home) && d.path.compare(0, std::strlen(home), home) == 0 && (d.path[std::strlen(home)] == '/' || d.path[std::strlen(home)] == '\\'))
+      fldv->title = "~" + d.path.substr(std::strlen(home));
+    if (find) fldv->sub = pb::fmt(tx::DIR_SUB_FIND, {d.fquery, std::to_string(nhit), std::to_string(d.files.size()), std::to_string(hits)});
+    else {
+      std::vector<std::pair<std::string, int>> kinds;
+      long long size = 0;
+      for (auto& f : d.files) {
+        size += std::max(0LL, f.size);
+        std::string k = kind_name(f);
+        auto it = std::find_if(kinds.begin(), kinds.end(), [&](const std::pair<std::string, int>& x) { return x.first == k; });
+        if (it == kinds.end()) kinds.push_back({k, 1});
+        else it->second++;
+      }
+      std::string ks;
+      for (auto& [k, n] : kinds) ks += (ks.empty() ? "" : ", ") + k + ": " + std::to_string(n);
+      fldv->sub = pb::fmt(tx::DIR_SUB, {std::to_string(d.files.size()), ks, size_text(size)});
+      // las partidas de la obra que enlazan esta carpeta
+      if (has_doc()) {
+        std::string codes;
+        int nc = 0;
+        for (auto& [code, x] : B().c)
+          for (auto& g : x.pics) {
+            std::string p = pic_path(g);
+            while (p.size() > 1 && (p.back() == '/' || p.back() == '\\')) p.pop_back();
+            if (p == d.path) {
+              if (++nc <= 4) codes += (codes.empty() ? "" : ", ") + code;
+              break;
+            }
+          }
+        if (nc > 4) codes += "…";
+        if (nc) fldv->sub += pb::fmt(tx::DIR_SUB_LINKED, {codes});
+      }
+    }
+    fldv->redraw();
+  }
+  // Leer por dentro los archivos de la carpeta de delante en otro hilo (la ventana sigue
+  // a lo suyo) e ir poniendo lo leído en la lista.
+  std::shared_ptr<pb::DirReader> dir_reader;
+  void folder_start() {
+    if (dir_reader) dir_reader->stop = true;
+    dir_reader.reset();
+    if (!is_folder()) return;
+    std::vector<pb::FileInfo> todo;
+    bool any = false;
+    for (auto& f : K().files)
+      if (!f.deep) {
+        if (pb::file_cached(f)) any = true;
+        else todo.push_back(f);
+      }
+    if (any) fill_folder();
+    if (todo.empty() || !live) return;
+    dir_reader = pb::dir_read_async(todo);
+    Fl::remove_timeout(folder_tick);
+    Fl::add_timeout(0.15, folder_tick);
+  }
+  static void folder_tick(void*) { if (self()) self()->folder_step(); }
+  // Lo que ya leyó el hilo: a la caché y a las carpetas abiertas que lo tienen.
+  bool folder_collect() {
+    auto r = dir_reader;
+    if (!r) return true;
+    bool fin = r->finished;
+    std::vector<pb::FileInfo> got;
+    {
+      std::lock_guard<std::mutex> g(r->mu);
+      got.swap(r->done);
+    }
+    for (auto& f : got) {
+      pb::file_keep(f);
+      for (auto& b : books)
+        if (b->type == 5)
+          for (auto& x : b->files)
+            if (!x.deep && x.path == f.path && x.size == f.size && x.mtime == f.mtime) {
+              std::string rel = x.rel;
+              x = f;
+              x.rel = rel;
+            }
+    }
+    if (!got.empty() && is_folder()) {
+      fill_folder();
+      status();
+    }
+    if (fin && dir_reader == r) dir_reader.reset();
+    return fin;
+  }
+  void folder_step() {
+    if (!folder_collect()) Fl::repeat_timeout(0.15, folder_tick);
+  }
+  // Todo leído ya (para buscar, copiar o pasarlo a la IA): lo que falte, aquí mismo.
+  void folder_all() {
+    if (dir_reader) {
+      dir_reader->stop = true;
+      folder_collect();
+      dir_reader.reset();
+    }
+    bool wait = false;
+    for (auto& f : K().files)
+      if (!f.deep) {
+        if (!wait && live) { fl_cursor(FL_CURSOR_WAIT); Fl::flush(); }
+        wait = true;
+        pb::file_deep(f);
+      }
+    if (wait && live) fl_cursor(FL_CURSOR_DEFAULT);
+  }
+  void folder_open_row(int r) {
+    int i = folder_file(r);
+    if (!is_folder() || i < 0 || i >= (int)K().files.size()) return;
+    K().fsel = i;
+    open_book(K().files[(size_t)i].path);
+  }
+  void folder_find(const std::string& q) {
+    if (!is_folder()) return;
+    BookDoc& d = K();
+    d.fquery = pb::trim(q);
+    d.fhits.assign(d.files.size(), 0);
+    d.fsnip.assign(d.files.size(), "");
+    if (d.fquery.empty()) {
+      fill_folder();
+      message.clear();
+      status();
+      return;
+    }
+    folder_all();
+    BookDoc& e = K();
+    std::string fq = pb::fold(e.fquery);
+    int nf = 0;
+    e.fsel = -1;
+    for (size_t i = 0; i < e.files.size(); i++) {
+      std::string sn;
+      int h = pb::text_find(e.files[i].text, e.fquery, sn);
+      if (pb::fold(e.files[i].rel).find(fq) != std::string::npos) {
+        h++;
+        if (sn.empty()) sn = e.files[i].rel;
+      }
+      e.fhits[i] = h;
+      e.fsnip[i] = sn;
+      if (h && e.fsel < 0) e.fsel = (int)i;
+      nf += h > 0;
+    }
+    fill_folder();
+    message = nf ? pb::fmt(tx::MSG_DIR_FOUND, {e.fquery, std::to_string(nf)}) : pb::fmt(tx::DIR_NOFIND, {e.fquery});
+    status();
+  }
+  void folder_refresh() {
+    if (!is_folder()) return;
+    BookDoc& d = K();
+    std::string keep = d.fsel >= 0 && d.fsel < (int)d.files.size() ? d.files[(size_t)d.fsel].path : "";
+    d.files = pb::folder_scan(d.path);
+    if (!live)
+      for (auto& f : d.files) pb::file_deep(f);
+    d.fsel = -1;
+    for (size_t i = 0; i < d.files.size(); i++)
+      if (d.files[i].path == keep) d.fsel = (int)i;
+    if (!d.fquery.empty()) folder_find(d.fquery);
+    else fill_folder();
+    message = pb::fmt(tx::MSG_DIR_REFRESHED, {std::to_string(K().files.size())});
+    folder_start();
+    status();
+  }
+  // La lista (o lo encontrado) con lo que tiene cada archivo, separada por tabuladores: para pegarla en Excel.
+  std::string folder_copy() {
+    if (!is_folder()) return "";
+    folder_all();
+    fill_folder();
+    std::string o;
+    for (auto& c : fldv->grid->cols) o += (o.empty() ? "" : "\t") + c.title;
+    o += "\n";
+    for (auto& r : fldv->grid->data) {
+      std::string line;
+      for (size_t c = 0; c < r.cells.size(); c++) line += (c ? "\t" : "") + r.cells[c];
+      o += line + "\n";
+    }
+    Fl::copy(o.c_str(), (int)o.size(), 1);
+    message = pb::fmt(tx::MSG_DIR_COPIED, {std::to_string(fldv->grid->data.size())});
+    status();
+    return o;
+  }
+  // Lo que dicen los archivos (o los encontrados) va con la próxima pregunta a la IA.
+  bool folder_ai() {
+    if (!is_folder() || !has_doc()) return false;
+    folder_all();
+    BookDoc& d = K();
+    bool find = !d.fquery.empty();
+    std::vector<pb::FileInfo> sel;
+    for (size_t i = 0; i < d.files.size(); i++)
+      if (!find || (i < d.fhits.size() && d.fhits[i] > 0)) sel.push_back(d.files[i]);
+    bool any = false;
+    for (auto& f : sel) any = any || !pb::trim(f.text).empty() || !f.taken.empty();
+    if (!any) { fail(pb::fmt(tx::ERR_DIR_NOTEXT, {d.name})); return false; }
+    std::string name = d.name;
+    D().ai_files = pb::files_for_ai(sel, d.path);
+    D().ai_files_label = pb::fmt(tx::AI_FILES_USED, {name, std::to_string(sel.size())});
+    std::string it = sel_item();
+    leave_to_budget();
+    ribbon->cur = 7;
+    set_mode(M_AI);
+    chatv->input->value(it.empty() ? pb::fmt(tx::AI_DIR_Q0, {name}).c_str() : pb::fmt(tx::AI_DIR_Q, {name, it}).c_str());
+    chatv->input->insert_position(chatv->input->size());
+    if (live) chatv->input->take_focus();
+    message = pb::fmt(tx::MSG_DIR_AI, {name, std::to_string(sel.size())});
+    status();
+    return true;
+  }
+  // Abrir con el programa del sistema (un plano DWG, un vídeo…) o enseñar una carpeta en el Finder o el Explorador.
+  bool system_open(const std::string& path) {
+    message = pb::fmt(tx::MSG_SYS_OPEN, {pb::base_name(path)});
+    status();
+    if (!live) return true;
+    std::string p = path, uri = "file://";
+    for (auto& c : p)
+      if (c == '\\') c = '/';
+    if (!p.empty() && p[0] != '/') uri += "/";   // C:/… en Windows
+    static const char* hex = "0123456789ABCDEF";
+    for (unsigned char c : p) {
+      if (std::isalnum(c) || std::strchr("/-_.~:", c)) uri += (char)c;
+      else {
+        uri += '%';
+        uri += hex[c >> 4];
+        uri += hex[c & 15];
+      }
+    }
+    char err[256] = "";
+    if (!fl_open_uri(uri.c_str(), err, sizeof err)) { fail(pb::fmt(tx::ERR_DIR_GONE, {path})); return false; }
+    return true;
+  }
+  // Enlazar una carpeta o un archivo a la partida elegida.
+  void link_pick(bool dir) {
+    std::string p;
+    if (!live) return;
+    if (dir) {
+      Fl_Native_File_Chooser ch;
+      ch.type(Fl_Native_File_Chooser::BROWSE_DIRECTORY);
+      ch.title(tx::DLG_LINK_DIR);
+      if (ch.show() != 0 || !ch.filename()) return;
+      p = ch.filename();
+    } else {
+      DlgOpen.title(tx::DLG_LINK_FILE);
+      DlgOpen.filter(tx::FILTER_ALL);
+      p = DlgOpen.execute();
+    }
+    if (p.empty()) return;
+    while (p.size() > 1 && (p.back() == '/' || p.back() == '\\')) p.pop_back();
+    leave_to_budget();
+    add_pic_to_item(p);
+  }
+  // El botón derecho en la pestaña Imágenes y documentos.
+  void pics_menu(int i) {
+    if (!live) return;
+    bool on = i >= 0 && i < (int)pics->files.size();
+    Fl_Menu_Item m[] = {{tx::MN_OPEN, 0, nullptr, nullptr, on ? 0 : FL_MENU_INACTIVE},
+                        {tx::MN_SHOW, 0, nullptr, nullptr, on ? 0 : FL_MENU_INACTIVE},
+                        {tx::MN_REMOVE, 0, nullptr, nullptr, (on ? 0 : FL_MENU_INACTIVE) | FL_MENU_DIVIDER},
+                        {tx::MN_LINK_DIR, 0, nullptr, nullptr, 0},
+                        {tx::MN_LINK_FILE, 0, nullptr, nullptr, 0},
+                        {nullptr, 0, nullptr, nullptr, 0}};
+    const Fl_Menu_Item* r = m->popup(Fl::event_x(), Fl::event_y());
+    if (!r) return;
+    int k = (int)(r - m);
+    std::string p = on ? pics->files[(size_t)i] : "";
+    if (k == 0) open_book(p);
+    else if (k == 1) system_open(pb::is_dir(p) ? p : p.substr(0, p.find_last_of("/\\")));
+    else if (k == 2) del_pic(i);
+    else if (k == 3) link_pick(true);
+    else if (k == 4) link_pick(false);
+  }
   bool save_book_to(const std::string& path, bool csv) {
     BookDoc& d = K();
     std::string data = csv ? pb::write_book_csv(d.b, sheetv->st.sheet, d.sep) : pb::write_book_xlsx(d.b);
@@ -22008,12 +22953,12 @@ public:
     for (auto& x : books) {
       doctabs->names.push_back(x->name);
       doctabs->dirty.push_back(x->dirty);
-      doctabs->icons.push_back(x->type == 1 ? pb::I_IMAGE : x->type == 2 ? pb::I_PDF : x->type == 3 ? pb::I_WORD : x->type == 4 ? pb::I_PPT : pb::I_XLSX);
+      doctabs->icons.push_back(x->type == 1 ? pb::I_IMAGE : x->type == 2 ? pb::I_PDF : x->type == 3 ? pb::I_WORD : x->type == 4 ? pb::I_PPT : x->type == 5 ? pb::I_FOLDER : pb::I_XLSX);
     }
     doctabs->cur = cur_book >= 0 ? (int)docs.size() + cur_book : cur;
     doctabs->redraw();
     const pb::Concept* r = B().get(B().root);
-    header->title = cur_book >= 0 ? pb::fmt(is_img() ? tx::HEAD_IMG : is_pdf() ? tx::HEAD_PDF : is_word() ? tx::HEAD_DOC : is_ppt() ? tx::HEAD_PPT : tx::HEAD_BOOK, {app_name(), books[(size_t)cur_book]->name}) : pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
+    header->title = cur_book >= 0 ? pb::fmt(is_img() ? tx::HEAD_IMG : is_pdf() ? tx::HEAD_PDF : is_word() ? tx::HEAD_DOC : is_ppt() ? tx::HEAD_PPT : is_folder() ? tx::HEAD_DIR : tx::HEAD_BOOK, {app_name(), books[(size_t)cur_book]->name}) : pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
     copy_label(win_title().c_str());
     filling = false;
     lay();
@@ -22056,6 +23001,12 @@ public:
         }
         st += "     " + pb::fmt(tx::ST_PPT_SEL, {t});
       } else if (K().kind != 2) st += std::string("     ") + tx::ST_PPT_HINT;
+    } else if (is_folder()) {
+      long long size = 0;
+      for (auto& f : K().files) size += std::max(0LL, f.size);
+      st = " " + pb::fmt(tx::ST_DIR, {std::to_string(K().files.size()), size_text(size)});
+      int fi = K().fsel;
+      if (fi >= 0 && fi < (int)K().files.size()) st += "     " + K().files[(size_t)fi].rel;
     } else if (cur_book >= 0) {
       const pb::XRange x = sheetv->sel();
       int n = 0;
@@ -22564,10 +23515,18 @@ public:
     pics_code = tc ? text_code() : "";
     pics->files.clear();
     pics->names.clear();
+    pics->notes.clear();
+    pics->gone.clear();
     if (tc)
       for (auto& g : tc->pics) {
-        pics->files.push_back(pic_path(g));
-        pics->names.push_back(pb::base_name(g));
+        std::string p = pic_path(g), n = g;
+        while (n.size() > 1 && (n.back() == '/' || n.back() == '\\')) n.pop_back();
+        pics->files.push_back(p);
+        pics->names.push_back(pb::base_name(n));
+        bool off = !pb::file_exists(p);
+        pics->gone.push_back(off);
+        long long sz = 0, mt = 0;
+        pics->notes.push_back(off ? tx::NOTE_GONE : pb::is_dir(p) ? pb::fmt(tx::NOTE_DIR, {std::to_string(folder_count(p))}) : pb::file_stat(p, sz, mt) ? size_text(sz) : "");
       }
     if (pics->cur >= (int)pics->files.size()) pics->cur = (int)pics->files.size() - 1;
     pics->redraw();
@@ -23451,6 +24410,12 @@ public:
     u.user = true;
     u.text = q;
     u.api = pb::ai_user_text(ctx, d.ai_ctx, q);
+    if (!d.ai_files.empty()) {   // lo que dicen los archivos de una carpeta, una vez
+      u.api = d.ai_files + "\n\n" + u.api;
+      u.tools.push_back(d.ai_files_label);
+      d.ai_files.clear();
+      d.ai_files_label.clear();
+    }
     d.chat.push_back(u);
     d.chat.push_back(pb::ChatMsg());
     ribbon->cur = 7;
@@ -24280,7 +25245,13 @@ public:
     if (!has_doc()) return a == A_NEW || a == A_OPEN || a == A_SAMPLE || a == A_LICENSE || a == A_BOOK_OPEN || a == A_BOOK_NEW;
     switch (a) {
       case A_BOOK_OPEN: case A_BOOK_NEW: return true;
-      case A_BOOK_SAVE: return cur_book >= 0 && !is_pdf() && !(is_ppt() && K().kind == 2);
+      case A_BOOK_SAVE: return cur_book >= 0 && !is_pdf() && !is_folder() && !(is_ppt() && K().kind == 2);
+      case A_DIR_OPENDIR: return true;
+      case A_DIR_REFRESH: case A_DIR_FIND: case A_DIR_COPY: return is_folder();
+      case A_DIR_OPEN: case A_DIR_SHOW: return is_folder() && K().fsel >= 0 && K().fsel < (int)K().files.size();
+      case A_DIR_AI: return is_folder() && !K().files.empty();
+      case A_DIR_LINKFILE: return is_folder() && K().fsel >= 0 && K().fsel < (int)K().files.size();
+      case A_LINK_DIR: case A_LINK_FILE: return true;
       case A_DOC_NEW: return true;
       case A_DOC_BUDGET: return has_doc();
       case A_DOC_B: case A_DOC_I: case A_DOC_U: case A_DOC_NORMAL: case A_DOC_H1: case A_DOC_H2: case A_DOC_AL_L: case A_DOC_AL_C: case A_DOC_AL_R: case A_DOC_AL_J:
@@ -24290,10 +25261,10 @@ public:
       case A_PPT_NEXT: return is_ppt() && slv->cur + 1 < slv->count();
       case A_PPT_EDIT: return is_ppt() && K().kind != 2;
       case A_PPT_SHOW: case A_PPT_FIND: case A_PPT_COPY: return is_ppt();
-      case A_BOOK_SAVEAS: return cur_book >= 0;
-      case A_BOOK_SUM: case A_SHEET_ADD: return cur_book >= 0 && !is_img() && !is_pdf() && !is_word() && !is_ppt();
-      case A_SHEET_DEL: return cur_book >= 0 && !is_img() && !is_pdf() && !is_word() && !is_ppt() && books[(size_t)cur_book]->b.sheets.size() > 1;
-      case A_BOOK_LINK: return is_img() || is_pdf() || is_word() || is_ppt() ? !K().path.empty() : cur_book >= 0 && link_src.ok;
+      case A_BOOK_SAVEAS: return cur_book >= 0 && !is_folder();
+      case A_BOOK_SUM: case A_SHEET_ADD: return is_sheet();
+      case A_SHEET_DEL: return is_sheet() && books[(size_t)cur_book]->b.sheets.size() > 1;
+      case A_BOOK_LINK: return is_img() || is_pdf() || is_word() || is_ppt() || is_folder() ? !K().path.empty() : cur_book >= 0 && link_src.ok;
       case A_IMG_ROTL: case A_IMG_ROTR: case A_IMG_FLIPH: case A_IMG_FLIPV: case A_IMG_RESIZE: return is_img();
       case A_IMG_ZOOMIN: case A_IMG_ZOOMOUT: case A_IMG_FIT: case A_IMG_100: return is_img() || is_pdf() || is_word();
       case A_PDF_FIND: case A_PDF_COPY: return is_pdf();
@@ -24305,8 +25276,8 @@ public:
     if (cur_book >= 0) {   // con un libro delante, solo lo que vale para él
       switch (a) {
         case A_NEW: case A_OPEN: case A_SAMPLE: case A_LOCK: case A_PIN: case A_PREFS: case A_THEME: case A_LICENSE: case A_SAVE: case A_SAVEAS: return true;
-        case A_UNDO: return is_pdf() ? false : is_ppt() ? !K().sundo.empty() : is_word() ? !K().dundo.empty() : is_img() ? !K().pundo.empty() : !books[(size_t)cur_book]->undo.empty();
-        case A_REDO: return is_pdf() ? false : is_ppt() ? !K().sredo.empty() : is_word() ? !K().dredo.empty() : is_img() ? !K().predo.empty() : !books[(size_t)cur_book]->redo.empty();
+        case A_UNDO: return is_pdf() || is_folder() ? false : is_ppt() ? !K().sundo.empty() : is_word() ? !K().dundo.empty() : is_img() ? !K().pundo.empty() : !books[(size_t)cur_book]->undo.empty();
+        case A_REDO: return is_pdf() || is_folder() ? false : is_ppt() ? !K().sredo.empty() : is_word() ? !K().dredo.empty() : is_img() ? !K().predo.empty() : !books[(size_t)cur_book]->redo.empty();
         default: return false;
       }
     }
@@ -24419,8 +25390,35 @@ public:
       case A_BOOK_SUM: autosum(); break;
       case A_SHEET_ADD: add_sheet(); break;
       case A_SHEET_DEL: del_sheet(); break;
+      case A_DIR_OPENDIR: {
+        if (!live) break;
+        Fl_Native_File_Chooser ch;
+        ch.type(Fl_Native_File_Chooser::BROWSE_DIRECTORY);
+        ch.title(tx::DLG_DIR_OPEN);
+        if (ch.show() == 0 && ch.filename()) open_book(ch.filename());
+        break;
+      }
+      case A_DIR_REFRESH: folder_refresh(); break;
+      case A_DIR_OPEN: open_book(K().files[(size_t)K().fsel].path); break;
+      case A_DIR_SHOW: system_open(K().files[(size_t)K().fsel].path.substr(0, K().files[(size_t)K().fsel].path.find_last_of("/\\"))); break;
+      case A_DIR_FIND: {
+        if (!live) break;
+        const char* q = fl_input("%s", K().fquery.c_str(), tx::ASK_DIR_FIND);
+        if (q) folder_find(q);
+        break;
+      }
+      case A_DIR_COPY: folder_copy(); break;
+      case A_DIR_AI: folder_ai(); break;
+      case A_DIR_LINKFILE: {
+        std::string p = K().files[(size_t)K().fsel].path;
+        leave_to_budget();
+        add_pic_to_item(p);
+        break;
+      }
+      case A_LINK_DIR: link_pick(true); break;
+      case A_LINK_FILE: link_pick(false); break;
       case A_BOOK_LINK:
-        if (is_img() || is_pdf() || is_word() || is_ppt()) {
+        if (is_img() || is_pdf() || is_word() || is_ppt() || is_folder()) {
           std::string p = K().path;
           leave_to_budget();
           add_pic_to_item(p);
@@ -25244,6 +26242,7 @@ public:
       else if (k == 'o') a = A_OPEN;
       else if (k == 'n') a = A_NEW;
       else if (k == 'e') a = A_EXPORT_BC3;
+      else if (k == 'f' && is_folder()) a = A_DIR_FIND;
       else if (k == 'f') { Search->take_focus(); return 1; }
       if (a >= 0) {
         if (can(a)) act(a);
@@ -25262,7 +26261,8 @@ public:
         {tx::MP_SETTINGS, A_SETTINGS}, {tx::MP_PREFS, A_PREFS}, {tx::MP_CALC, A_CALC}, {tx::MP_REP_APU, A_REP_APU}, {tx::MP_REP_APU_X, A_REP_APU_X}, {tx::MP_REP_BUD, A_REP_BUD},
         {tx::MP_REP_BUD_X, A_REP_BUD_X}, {tx::MP_CERT, A_CERT}, {tx::MP_REP_CERT, A_REP_CERT}, {tx::MP_REP_CERT_X, A_REP_CERT_X},
         {tx::MP_AI, A_AI}, {tx::MP_AI_KEY, A_AI_KEY}, {tx::MP_AI_MCP, A_AI_MCP}, {tx::MP_LICENSE, A_LICENSE},
-        {tx::MP_BOOK_OPEN, A_BOOK_OPEN}, {tx::MP_BOOK_NEW, A_BOOK_NEW}, {tx::MP_DOC_NEW, A_DOC_NEW}, {tx::MP_DOC_BUDGET, A_DOC_BUDGET}, {tx::MP_PPT_BUDGET, A_PPT_BUDGET}};
+        {tx::MP_BOOK_OPEN, A_BOOK_OPEN}, {tx::MP_BOOK_NEW, A_BOOK_NEW}, {tx::MP_DOC_NEW, A_DOC_NEW}, {tx::MP_DOC_BUDGET, A_DOC_BUDGET}, {tx::MP_PPT_BUDGET, A_PPT_BUDGET},
+        {tx::MP_DIR_OPENDIR, A_DIR_OPENDIR}, {tx::MP_LINK_DIR, A_LINK_DIR}, {tx::MP_LINK_FILE, A_LINK_FILE}};
     for (auto& [p, a] : map)
       if (item == p) {
         if (can(a)) act(a);
@@ -25679,6 +26679,83 @@ public:
       close_book(0);
       std::remove(ph.c_str());
       std::remove(pdf_sample.c_str());
+      bottom_tab = 0;
+      message.clear();
+      refresh(true);
+    }
+    // La carpeta de la obra enlazada a una partida: en su pestaña, con lo que tiene cada archivo,
+    // buscando en todos; y su tarjeta en la partida.
+    {
+      std::string fd = dir + "/" + tx::SAMPLE_DIR, ph = fd + "/" + tx::SAMPLE_F_PHOTOS, pl = fd + "/" + tx::SAMPLE_F_PLANS;
+      fl_make_path(ph.c_str());
+      fl_make_path(pl.c_str());
+      pb::Docx wd;
+      pb::docx_from_budget(wd, B());
+      pb::write_file(fd + "/" + tx::SAMPLE_F_BUDGET, pb::write_docx(wd));
+      pb::Pptx pp;
+      pb::pptx_from_budget(pp, B());
+      pb::write_file(fd + "/" + tx::SAMPLE_F_PPT, pb::write_pptx(pp));
+      pb::write_file(fd + "/" + tx::SAMPLE_F_SPEC, pb::report_pdf(pb::report_budget(B())));
+      pb::write_file(pl + "/" + tx::SAMPLE_F_PLAN, pb::report_pdf(pb::report_budget(B())));
+      pb::write_file(pl + "/" + tx::SAMPLE_F_DWG, std::string("AC1032") + std::string(48000, '\0'));
+      pb::write_file(fd + "/" + tx::SAMPLE_F_NOTES, tx::SAMPLE_NOTES);
+      pb::Book bk;
+      pb::XSheet sh;
+      sh.name = tx::SAMPLE_SHEET;
+      std::vector<std::string> head = pb::split(tx::SAMPLE_COLS, ';');
+      for (size_t c = 0; c < head.size(); c++) sh.cells[{0, (int)c}].in = head[c];
+      double dims[4][3] = {{12.5, 0.6, 0.8}, {8.4, 0.6, 0.8}, {15.2, 0.8, 1.0}, {6.0, 0.6, 0.8}};
+      for (int r = 0; r < 4; r++) {
+        sh.cells[{r + 1, 0}].in = std::to_string(r + 1);
+        for (int c = 0; c < 3; c++) sh.cells[{r + 1, c + 1}].in = pb::gen_num(dims[r][c]);
+        std::string rr = std::to_string(r + 2);
+        sh.cells[{r + 1, 4}].in = "=B" + rr + "*C" + rr + "*D" + rr;
+        sh.cells[{r + 1, 4}].cached = pb::gen_num(dims[r][0] * dims[r][1] * dims[r][2]);
+      }
+      bk.sheets.push_back(sh);
+      pb::write_file(fd + "/" + tx::SAMPLE_F_MEAS, pb::write_book_xlsx(bk));
+      // dos fotos de la obra, con la fecha de la cámara (EXIF)
+      auto exif_photo = [&](const std::string& path, int W, int H, const char* when) {
+        bim_photo(path, W, H);
+        std::string j;
+        if (!pb::read_file(path, j) || j.size() < 4) return;
+        auto le16 = [](unsigned v) { return std::string{(char)(v & 255), (char)(v >> 8)}; };
+        auto le32 = [](unsigned v) { return std::string{(char)(v & 255), (char)((v >> 8) & 255), (char)((v >> 16) & 255), (char)(v >> 24)}; };
+        std::string tiff = std::string("II*\0\x08\0\0\0", 8) + le16(1) + le16(0x8769) + le16(4) + le32(1) + le32(26) + le32(0) + le16(1) + le16(0x9003) + le16(2) + le32(20) + le32(44) + le32(0) +
+                           std::string(when, 19) + std::string(1, '\0');
+        std::string app1 = std::string("Exif\0\0", 6) + tiff;
+        pb::write_file(path, j.substr(0, 2) + "\xFF\xE1" + std::string{(char)((app1.size() + 2) >> 8), (char)((app1.size() + 2) & 255)} + app1 + j.substr(2));
+      };
+      exif_photo(ph + "/" + tx::SAMPLE_F_PH1, 1600, 1000, "2026:05:14 10:32:07");
+      exif_photo(ph + "/" + tx::SAMPLE_F_PH2, 1200, 900, "2026:05:21 09:15:44");
+      go({"03#", "03.01#"}, "03.01.002");
+      std::string it = sel_item();
+      open_book(fd);
+      act(A_BOOK_LINK);
+      show_book((int)books.size() - 1);
+      fldv->title = std::string(tx::SAMPLE_ROOT) + tx::SAMPLE_DIR;
+      for (size_t r = 0; r < fldv->grid->data.size(); r++)
+        if (fldv->grid->data[r].cells[0] == std::string(tx::SAMPLE_F_PHOTOS) + "/" + tx::SAMPLE_F_PH1) fldv->grid->select((int)r);
+      message.clear();
+      status();
+      render_to(dir + "/folder.png");
+      folder_find(tx::SAMPLE_FIND);
+      fldv->title = std::string(tx::SAMPLE_ROOT) + tx::SAMPLE_DIR;
+      if (!fldv->grid->data.empty()) fldv->grid->select(0);
+      status();
+      render_to(dir + "/folder-find.png");
+      folder_find("");
+      // y su tarjeta en la partida, con la ficha técnica y una foto
+      for (const std::string& p : {fd + "/" + tx::SAMPLE_F_SPEC, ph + "/" + tx::SAMPLE_F_PH1, pl + "/" + tx::SAMPLE_F_DWG}) add_pic_to_item(p);
+      leave_to_budget();
+      go({"03#", "03.01#"}, "03.01.002");
+      bottom_tab = 4;
+      right_tab = 0;
+      message.clear();
+      refresh(true);
+      render_to(dir + "/item-links.png");
+      for (int k = 0; k < 4; k++) undo(false);
+      for (size_t k = books.size(); k-- > 0;) close_book((int)k);
       bottom_tab = 0;
       message.clear();
       refresh(true);
@@ -26735,6 +27812,120 @@ public:
       pb::write_file(tmp + "/roto.ppt", std::string("\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1", 8) + std::string(600, '\0'));
       message.clear();
       chk(!open_book(tmp + "/roto.ppt") && books.size() == nb, "powerpoint 97: uno roto no se abre");
+      message.clear();
+      render_to("");
+    }
+    // Carpetas y archivos enlazados: la carpeta en su pestaña con lo que dice cada archivo,
+    // buscar en todos, copiar la lista, pasárselo a la IA y enlazarla (o un archivo) a la partida.
+    {
+      std::string fd = tmp + "/Obra Calle Mayor";
+      fl_make_path((fd + "/fotos").c_str());
+      pb::Docx wd;
+      pb::docx_from_budget(wd, B());
+      pb::write_file(fd + "/presupuesto.docx", pb::write_docx(wd));
+      pb::write_file(fd + "/notas.txt", "Hormig\xC3\xB3n HA-25 para la cimentaci\xC3\xB3n. Proveedor: \xC3\x81ridos Vegamar.");
+      pb::write_file(fd + "/medicion.csv", "Concepto;Cantidad\nZanja;12\n");
+      pb::write_file(fd + "/plano.dwg", "AC1027");
+      bim_photo(fd + "/fotos/frente.png", 320, 200);
+      go({"03#", "03.01#"}, "03.01.002");
+      std::string it = sel_item();
+      size_t nb = books.size(), np0 = B().get(it) ? B().get(it)->pics.size() : 0;
+      chk(!it.empty() && open_book(fd) && is_folder() && books.size() == nb + 1 && fldv->visible() && !sheetv->visible() && !slv->visible() && doctabs->icons.back() == pb::I_FOLDER,
+          "carpeta: en su pestaña");
+      int fb = cur_book;
+      chk(K().files.size() == 5 && fldv->grid->data.size() == 5 && K().files[0].deep && fldv->title.find("Obra Calle Mayor") != std::string::npos && !can(A_BOOK_SAVE) && !can(A_UNDO),
+          "carpeta: sus archivos, ya leídos");
+      auto row = [&](const std::string& rel) {
+        for (size_t r = 0; r < fldv->grid->data.size(); r++)
+          if (fldv->grid->data[r].cells[0] == rel) return (int)r;
+        return -1;
+      };
+      int wr = row("presupuesto.docx"), fr = row("fotos/frente.png"), dr = row("plano.dwg"), nr = row("notas.txt");
+      chk(wr >= 0 && fldv->grid->data[(size_t)wr].cells[1] == "Word" && fldv->grid->data[(size_t)wr].cells[4].find(pb::fmt(tx::INFO_WORDS, {""})) == 0, "carpeta: un Word y sus palabras");
+      chk(fr >= 0 && fldv->grid->data[(size_t)fr].cells[4] == pb::fmt(tx::INFO_IMG, {"320", "200"}), "carpeta: una foto y su tamaño");
+      chk(dr >= 0 && fldv->grid->data[(size_t)dr].cells[1] == "DWG" && fldv->grid->data[(size_t)dr].cells[4].empty(), "carpeta: un plano DWG (se abre con su programa)");
+      chk(fldv->sub.find(pb::fmt(tx::DIR_SUB, {"5", "", ""}).substr(0, 8)) == 0, "carpeta: lo que hay, arriba");
+      chk(!can(A_DIR_OPEN) && !can(A_DIR_LINKFILE) && can(A_DIR_FIND) && can(A_DIR_AI), "carpeta: la cinta sin archivo elegido");
+      fldv->grid->select(nr);
+      chk(K().fsel >= 0 && K().files[(size_t)K().fsel].rel == "notas.txt" && can(A_DIR_OPEN) && can(A_DIR_LINKFILE), "carpeta: elegir un archivo");
+      // buscar en lo que dicen todos (sin mayúsculas ni tildes)
+      folder_find("HORMIGON ha-25");
+      chk(fldv->grid->data.size() == 1 && fldv->grid->data[0].cells[0] == "notas.txt" && fldv->grid->data[0].cells[4].find("HA-25") != std::string::npos &&
+              fldv->grid->cols[4].title == tx::COL_FFOUND && message == pb::fmt(tx::MSG_DIR_FOUND, {"HORMIGON ha-25", "1"}),
+          "carpeta: buscar en los archivos");
+      std::string cp = folder_copy();
+      chk(std::count(cp.begin(), cp.end(), '\n') == 2 && cp.find("notas.txt\t") != std::string::npos, "carpeta: copiar lo encontrado");
+      folder_find("pilotes");
+      chk(fldv->grid->data.empty() && fldv->grid->empty == pb::fmt(tx::DIR_NOFIND, {"pilotes"}), "carpeta: lo que no está");
+      folder_find("");
+      chk(fldv->grid->data.size() == 5 && fldv->grid->cols[4].title == tx::COL_FINFO, "carpeta: buscar nada vuelve a la lista");
+      // un archivo nuevo en la carpeta: «Actualizar»
+      pb::write_file(fd + "/fotos/detalle.txt", "Detalle del encofrado");
+      act(A_DIR_REFRESH);
+      chk(K().files.size() == 6 && fldv->grid->data.size() == 6 && message == pb::fmt(tx::MSG_DIR_REFRESHED, {"6"}), "carpeta: actualizar");
+      // abrir un archivo: el Word en su pestaña; el DWG, con el programa del sistema
+      folder_open_row(row("presupuesto.docx"));
+      chk(is_word() && books.size() == nb + 2, "carpeta: abrir un Word de la carpeta");
+      close_book(cur_book);
+      show_book(fb);
+      folder_open_row(row("plano.dwg"));
+      chk(is_folder() && books.size() == nb + 1 && message == pb::fmt(tx::MSG_SYS_OPEN, {"plano.dwg"}), "carpeta: un DWG se abre con su programa");
+      // enlazar la carpeta a la partida (y un archivo suyo)
+      act(A_BOOK_LINK);
+      const pb::Concept* cx = B().get(it);
+      chk(cur_book < 0 && cx && std::find(cx->pics.begin(), cx->pics.end(), fd) != cx->pics.end() && bottom_tab == 4, "carpeta: enlazada a la partida");
+      refresh(true);
+      size_t pi = pics->files.size() - 1;
+      chk(pics->files[pi] == fd && pics->names[pi] == "Obra Calle Mayor" && pics->notes[pi] == pb::fmt(tx::NOTE_DIR, {"6"}) && !pics->gone[pi], "carpeta: su tarjeta en la partida");
+      show_book(fb);
+      chk(fldv->sub.find(pb::fmt(tx::DIR_SUB_LINKED, {it})) != std::string::npos, "carpeta: a qué partidas está enlazada");
+      fldv->grid->select(row("notas.txt"));
+      act(A_DIR_LINKFILE);
+      cx = B().get(it);
+      chk(cur_book < 0 && cx && cx->pics.back() == fd + "/notas.txt", "carpeta: enlazar un archivo suyo");
+      refresh(true);
+      long long nsz = 0, nmt = 0;
+      chk(pb::file_stat(fd + "/notas.txt", nsz, nmt) && pics->notes.back() == size_text(nsz), "carpeta: el tamaño del archivo en su tarjeta");
+      pics->on_open((int)pics->files.size() - 2);
+      chk(is_folder() && books.size() == nb + 1 && cur_book == fb, "carpeta: abrir la tarjeta vuelve a su pestaña");
+      leave_to_budget();
+      // un enlace que ya no está
+      before();
+      B().ptr(it)->pics.push_back(tmp + "/ya-no-existe");
+      after("");
+      refresh(true);
+      chk(pics->gone.back() && pics->notes.back() == tx::NOTE_GONE, "carpeta: un enlace que ya no está");
+      chk(!open_book(tmp + "/ya-no-existe") && message == pb::fmt(tx::ERR_DIR_GONE, {tmp + "/ya-no-existe"}), "carpeta: avisa si no está");
+      // en BC3, la carpeta va en ~F
+      std::string bc3 = pb::to_bc3(B());
+      pb::Budget back;
+      std::string e;
+      chk(bc3.find(fd) != std::string::npos && pb::parse_bc3(bc3, back, e) && back.get(it) && std::find(back.get(it)->pics.begin(), back.get(it)->pics.end(), fd) != back.get(it)->pics.end(),
+          "carpeta: enlazada también en el BC3");
+      undo(false);
+      undo(false);
+      undo(false);
+      chk(B().get(it)->pics.size() == np0, "carpeta: deshacer los enlaces");
+      // pasarle a la IA lo que dicen los archivos
+      show_book(fb);
+      folder_find("aridos VEGAMAR");
+      chk(folder_ai() && mode == M_AI && cur_book < 0 && !D().ai_files.empty() && std::string(chatv->input->value()) == pb::fmt(tx::AI_DIR_Q, {"Obra Calle Mayor", it}),
+          "carpeta: preguntar a la IA");
+      chk(D().ai_files.find("<archivo nombre=\"notas.txt\">") != std::string::npos && D().ai_files.find("presupuesto.docx") == std::string::npos, "carpeta: a la IA, solo lo encontrado");
+      ai_mock.clear();
+      ai_mock_sse = {pb::sse_of("Hormig\xC3\xB3n HA-25 (notas.txt).")};
+      ai_ask(chatv->input->value());
+      const pb::ChatMsg& q = D().chat[D().chat.size() - 2];
+      chk(q.api.find("<carpeta ruta=") == 0 && q.api.find("HA-25") != std::string::npos && q.tools.size() == 1 && q.tools[0] == pb::fmt(tx::AI_FILES_USED, {"Obra Calle Mayor", "1"}) &&
+              D().ai_files.empty() && D().chat.back().text == "Hormig\xC3\xB3n HA-25 (notas.txt).",
+          "carpeta: los archivos van con la pregunta");
+      ai_mock_sse = {pb::sse_of("Vale.")};
+      ai_ask("Gracias");
+      chk(D().chat[D().chat.size() - 2].api.find("<carpeta") == std::string::npos, "carpeta: y solo una vez");
+      set_mode(M_BUDGET);
+      for (size_t k = books.size(); k-- > 0;)
+        if (books[k]->type == 5) close_book((int)k);
+      chk(books.size() == nb, "carpeta: cerrar su pestaña");
       message.clear();
       render_to("");
     }

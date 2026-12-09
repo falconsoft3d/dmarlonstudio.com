@@ -1037,7 +1037,7 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "A la API de Anthropic van sus preguntas, las respuestas anteriores del mismo chat y un resumen de la obra en texto: los datos y el cierre, los capítulos y partidas con cantidades, precios e importes, la partida elegida con su descompuesto y lo certificado. El resumen solo se vuelve a mandar cuando la obra cambia. No se envían archivos; con servidores MCP, también va lo que devuelven sus herramientas.",
+              text: "A la API de Anthropic van sus preguntas, las respuestas anteriores del mismo chat y un resumen de la obra en texto: los datos y el cierre, los capítulos y partidas con cantidades, precios e importes, la partida elegida con su descompuesto y lo certificado. El resumen solo se vuelve a mandar cuando la obra cambia. No se envían archivos, salvo lo que dicen los de una carpeta cuando se pulsa **Preguntar a la IA** en su pestaña; con servidores MCP, también va lo que devuelven sus herramientas.",
             },
           ],
         },
@@ -1170,8 +1170,8 @@ export const budgetEs: Manual = {
     // ------------------------------------------------------------------ 12
     {
       slug: "documentos-excel",
-      title: "Documentos: Excel, Word, PowerPoint, imágenes y PDF",
-      summary: "Abrir, editar y crear libros de Excel (xlsx, xls) y CSV, abrir, editar y crear documentos de Word (docx, doc), ver, presentar y cambiar presentaciones de PowerPoint (pptx, ppsx, ppt), ver y retocar imágenes y leer PDF, en pestañas junto a la obra; llevar la suma de unas celdas a la medición de una partida, y las fotos y los documentos a la partida.",
+      title: "Documentos: Excel, Word, PowerPoint, imágenes, PDF y carpetas",
+      summary: "Abrir, editar y crear libros de Excel (xlsx, xls) y CSV, abrir, editar y crear documentos de Word (docx, doc), ver, presentar y cambiar presentaciones de PowerPoint (pptx, ppsx, ppt), ver y retocar imágenes y leer PDF, en pestañas junto a la obra; llevar la suma de unas celdas a la medición de una partida, y las fotos y los documentos a la partida; y enlazar las partidas con carpetas y archivos del equipo para ver lo que dice cada uno, buscar en todos y pasárselo a la IA.",
       sections: [
         {
           id: "abrir-libro",
@@ -1484,6 +1484,82 @@ export const budgetEs: Manual = {
             },
           ],
         },
+        {
+          id: "carpetas-partida",
+          title: "Carpetas y archivos enlazados: lo que dice cada uno",
+          blocks: [
+            {
+              type: "p",
+              text: "Una partida también se puede **enlazar** con una carpeta del equipo (la de la obra, la de las fotos de un tramo, la de las ofertas de un proveedor) o con cualquier archivo: un plano DWG, una hoja de cálculo, un vídeo. No se copian: la obra guarda dónde están y la app los lee allí cada vez, así que lo que se añada después a la carpeta también se ve.",
+            },
+            {
+              type: "ol",
+              items: [
+                "Elija la partida en la obra.",
+                "Pulse **Documentos → Enlazar carpeta** (o **Enlazar archivo**), o el botón derecho en la pestaña **Imágenes y documentos** de la partida, y elíjala.",
+                "La carpeta aparece en la partida con cuántos archivos tiene; doble clic la abre en su pestaña.",
+              ],
+            },
+            {
+              type: "img",
+              src: shot("folder"),
+              alt: "La carpeta de la obra en su pestaña, con lo que tiene cada archivo",
+              caption: "La carpeta **enlazada a la partida 03.01.002** en su pestaña: cada archivo (también los de las subcarpetas) con su tipo, tamaño, fecha y lo que se sacó de él: las páginas y las palabras de un PDF o un Word, las diapositivas de un PowerPoint, las hojas y las celdas con números de un Excel y el tamaño y la fecha de cada foto.",
+            },
+            {
+              type: "table",
+              head: ["Archivo", "Qué se lee"],
+              rows: [
+                ["PDF", "Las páginas y su texto."],
+                ["Word (.docx, .docm, .doc)", "El texto, con sus tablas."],
+                ["PowerPoint (.pptx, .ppsx, .ppt, .pps)", "Las diapositivas y sus textos."],
+                ["Excel (.xlsx, .xlsm, .xls) y CSV", "Las hojas y lo que hay en cada celda (de las fórmulas, el valor que guardó Excel)."],
+                ["Fotos (JPEG, PNG, BMP, GIF)", "El tamaño en píxeles y, en las de una cámara o un móvil, la fecha en que se hizo (EXIF)."],
+                ["Texto (.txt, .md)", "El texto."],
+                ["Lo demás (DWG, vídeos, HEIC…)", "El tipo, el tamaño y la fecha; se abren con su programa."],
+              ],
+            },
+            {
+              type: "table",
+              head: ["Botón", "Qué hace"],
+              rows: [
+                ["**Abrir el archivo**", "Abre el archivo elegido en su pestaña (también con doble clic o Intro); un plano DWG o un vídeo, con el programa del sistema."],
+                ["**Mostrar en la carpeta**", "Enseña el archivo en el Finder o en el Explorador."],
+                ["**Actualizar**", "Vuelve a leer la carpeta; lo que no cambió no se lee otra vez."],
+                ["**Buscar en los archivos**", "Busca una palabra en lo que dicen todos los archivos y en sus nombres, sin distinguir mayúsculas ni tildes (⌘/Ctrl + F): quedan los que la tienen, con cuántas veces sale y un trozo de alrededor. Buscar con el texto vacío vuelve a la lista entera."],
+                ["**Copiar la lista**", "Copia la lista (o lo encontrado) con lo que tiene cada archivo, separada por tabuladores, para pegarla en Excel."],
+                ["**Preguntar a la IA**", "Lleva lo que dicen los archivos (o solo los encontrados) a la próxima pregunta del asistente."],
+                ["**Enlazar a la partida, Enlazar el archivo**", "Enlaza la carpeta, o el archivo elegido, a la partida elegida en la obra."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("folder-find"),
+              alt: "Lo encontrado al buscar «zanja» en los archivos de la carpeta",
+              caption: "**Buscar en los archivos** con «zanja»: el Excel de mediciones, las notas de obra y una foto (por su nombre), cada uno con un trozo de lo que dice.",
+            },
+            {
+              type: "p",
+              text: "**Preguntar a la IA** pasa a la pestaña **IA** con una pregunta ya escrita (qué dicen los archivos y qué datos sirven para la partida: mediciones, materiales, marcas, precios y plazos), que se puede cambiar antes de enviarla. Lo que dicen los archivos va con esa pregunta, una sola vez, y la IA dice de qué archivo sale cada dato. Para no mandar de más, busque antes: solo van los archivos encontrados.",
+            },
+            {
+              type: "img",
+              src: shot("item-links"),
+              alt: "La pestaña Imágenes y documentos de una partida con una carpeta, un PDF, una foto y un plano DWG",
+              caption: "La pestaña **Imágenes y documentos** de la partida, con la carpeta de la obra (y cuántos archivos tiene), la ficha técnica en PDF, una foto y un plano DWG.",
+            },
+            {
+              type: "ul",
+              items: [
+                "**Abrir carpeta** (en **Documentos** y en el menú **Archivo**) abre cualquier carpeta en una pestaña sin enlazarla. Los archivos se leen por dentro poco a poco, sin parar la ventana; mientras, su columna dice «Leyendo…».",
+                "El botón derecho en la pestaña **Imágenes y documentos**: abrir, mostrar en la carpeta, quitar de la partida (la carpeta sigue en su sitio) y enlazar otra carpeta u otro archivo.",
+                "Si una carpeta o un archivo ya no está (se movió, se renombró o está en un disco sin conectar), su tarjeta lo dice en rojo; si la obra cambió de carpeta, se buscan junto a ella.",
+                "La obra guarda los enlaces en el **.sqlite** y en el **BC3** (en el registro `~F`, como los documentos).",
+                "No se leen por dentro los archivos de más de 80 MB ni los .xls de Excel 95 o anterior (la lista dice por qué).",
+              ],
+            },
+          ],
+        },
       ],
     },
     // ------------------------------------------------------------------ 13
@@ -1610,6 +1686,7 @@ export const budgetEs: Manual = {
                 ["⌘/Ctrl + B, I, U", "En un Word: negrita, cursiva y subrayado"],
                 ["Mayús + Intro, ⌘/Ctrl + Intro", "En un Word: salto de línea y salto de página"],
                 ["Flechas, Intro / F2, Tab, F5", "En un PowerPoint: pasar de diapositiva, cambiar el texto del cuadro, el cuadro siguiente y presentar"],
+                ["⌘/Ctrl + F, Intro", "En una carpeta: buscar en lo que dicen los archivos y abrir el elegido"],
               ],
             },
           ],

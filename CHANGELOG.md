@@ -3,6 +3,14 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.173 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **partidas enlazadas con carpetas y archivos del equipo**. **Documentos → Enlazar carpeta** (o **Enlazar archivo**, o el botón derecho en la pestaña **Imágenes y documentos**) enlaza a la partida elegida la carpeta de la obra, la de las fotos de un tramo o cualquier archivo (un plano DWG, una hoja de cálculo, un vídeo). No se copian: la obra guarda dónde están (en el .sqlite y en el registro `~F` del BC3) y se leen allí cada vez; si ya no están, la tarjeta lo dice en rojo.
+- Una carpeta se abre en su pestaña (con **Abrir carpeta** también sin enlazarla) con todos sus archivos, los de las subcarpetas incluidos, y **lo que se saca de cada uno**: las páginas y las palabras de un PDF o un Word, las diapositivas de un PowerPoint, las hojas y las celdas con números de un Excel o un CSV (sin volver a calcular las fórmulas) y el tamaño y la fecha de cada foto (la de la cámara, del EXIF). Se leen en otro hilo, sin parar la ventana, y lo ya leído no se vuelve a leer.
+- **Buscar en los archivos** (⌘/Ctrl + F) busca una palabra en lo que dicen todos y en sus nombres, sin mayúsculas ni tildes, con cuántas veces sale y un trozo de alrededor; **Copiar la lista** la deja lista para pegar en Excel; **Abrir el archivo** lo abre en su pestaña (o con su programa, un DWG o un vídeo) y **Mostrar en la carpeta**, en el Finder o el Explorador.
+- **Preguntar a la IA** lleva lo que dicen los archivos (o solo los encontrados) a la próxima pregunta del asistente, con una pregunta ya escrita sobre las mediciones, materiales, marcas, precios y plazos para la partida; la IA dice de qué archivo sale cada dato.
+- Su manual en PDF amplía el capítulo «Documentos» con la sección de las carpetas enlazadas y tres capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.172 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **servidores MCP en el asistente IA**. La IA puede usar herramientas de fuera de la app (la tarifa de un proveedor, un ERP, una base de precios, las carpetas de las obras) con servidores **MCP** (Model Context Protocol). Los de **internet** (una URL https, con su token si lo pide) los conecta la API de Anthropic con el conector MCP; los de **este equipo** son programas, como en Claude Desktop (por ejemplo `npx -y @modelcontextprotocol/server-filesystem …`): la app los arranca con el PATH de la terminal, lee sus herramientas, se las ofrece a Claude y **pregunta antes de cada llamada** (Permitir, Permitir siempre en esta sesión o No).

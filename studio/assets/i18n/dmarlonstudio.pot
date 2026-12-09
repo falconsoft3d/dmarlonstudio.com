@@ -3883,6 +3883,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid " · enlazada a {0}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "%"
 msgstr ""
 
@@ -4032,6 +4037,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Abrir carpeta"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abrir carpeta…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Abrir documento"
 msgstr ""
 
@@ -4049,6 +4064,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Abrir el archivo"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Abrir el ejemplo"
 msgstr ""
 
@@ -4060,6 +4080,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Abrir un presupuesto (SQLite o BC3)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abrir una carpeta"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4105,6 +4130,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Actual"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Actualizar"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4194,6 +4224,21 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Archivo"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Archivos de «{0}»: {1}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Archivos: {0} ({1}) · {2}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Archivos: {0} · {1}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4389,6 +4434,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Buscar en lo que dicen todos los archivos de la carpeta (sin mayúsculas ni tildes):"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Buscar en los archivos"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "CAP"
 msgstr ""
 
@@ -4526,6 +4581,21 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Carpeta leída de nuevo: {0} archivos."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Carpeta «{0}»: {1} archivos. Doble clic en uno para abrirlo; «Buscar en los archivos» busca en lo que dicen todos."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Carpeta · archivos: {0}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Centrar"
 msgstr ""
 
@@ -4628,6 +4698,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Cierre del presupuesto:"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cimentación.pdf"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4736,6 +4811,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Copiada la lista de {0} archivos, con lo que tiene cada uno (para pegar en Excel)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Copiado el texto de la diapositiva {0}."
 msgstr ""
 
@@ -4754,6 +4834,11 @@ msgctxt "obra"
 msgid ""
 "Copiar la\n"
 "respuesta"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Copiar la lista"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4934,6 +5019,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Demasiado grande para leerlo"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Dentro de {0}: la flecha del título (o Alt+↑) sube un nivel"
 msgstr ""
 
@@ -4997,6 +5087,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Diapositiva {0} de {1}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Diapositivas: {0} · palabras: {1}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5206,6 +5301,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Elija un archivo de la lista."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Elija un recurso en Recursos y escriba su Máx. ud."
 msgstr ""
 
@@ -5287,6 +5387,56 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Enlazar a la partida"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Enlazar archivo"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Enlazar archivo a la partida…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Enlazar archivo…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Enlazar carpeta"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Enlazar carpeta a la partida…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Enlazar carpeta…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Enlazar el archivo"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Enlazar un archivo a la partida"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Enlazar una carpeta a la partida"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Equipo"
 msgstr ""
 
@@ -5313,6 +5463,8 @@ msgid ""
 "Los mensajes del usuario pueden traer, entre <obra> y </obra>, los datos actuales de la obra abierta; valen los más recientes. Básate en ellos y cita códigos e importes de ahí. No inventes precios ni partidas que no estén: si das una cifra estimada o de mercado, dilo y explica de dónde sale. Si falta un dato, pídelo.\n"
 "\n"
 "Si tienes herramientas (de servidores MCP que conectó el usuario), úsalas cuando la pregunta pida datos de fuera de la obra (la tarifa de un proveedor, un ERP, documentos) y di de qué herramienta sale cada dato.\n"
+"\n"
+"Si el mensaje trae archivos de una carpeta del equipo (<carpeta> con sus <archivo>), sácales los datos que se piden y di de qué archivo sale cada uno.\n"
 "\n"
 "Contesta en el idioma del usuario y en texto llano: párrafos cortos y listas con «- ». Sin tablas, sin encabezados con # y sin bloques de código. Sé concreto y breve."
 msgstr ""
@@ -5551,12 +5703,27 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ficha técnica hormigón HA-25.pdf"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Filtrar capítulos y partidas"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Fin"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Fotos"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Frente de obra.jpg"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5710,6 +5877,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Hojas: {0} · celdas con números: {1}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Holg."
 msgstr ""
 
@@ -5736,6 +5908,14 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Horas por día laborable. Máximo: {0} ud. × {1} h = {2} h/día"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Hormigón HA-25/B/20/IIa para zapatas y zanjas de cimentación.\n"
+"Proveedor: Áridos Vegamar. Entrega prevista: 3 de junio.\n"
+"Revisar la cota de la zanja del tramo 2 antes de hormigonar."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5798,11 +5978,6 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Imagen guardada: {0}."
-msgstr ""
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
-msgid "Imagen quitada de la partida (el archivo sigue en su sitio)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5985,6 +6160,11 @@ msgid "La URL de un servidor en internet tiene que empezar por https://"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La carpeta está vacía (o no se puede leer)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
 msgid "La cinta, el árbol, las tablas, el visor BIM y el resumen los crea el código de Form1.cpp"
 msgstr ""
 
@@ -6072,6 +6252,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Leyendo…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Libro de Excel|*.xlsx"
 msgstr ""
 
@@ -6147,7 +6332,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Lo encontrado"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Lo más tarde posible"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Lo que dicen los archivos de «{0}» ({1}) va con la próxima pregunta a la IA."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Lo que tiene"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6286,6 +6486,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Mediciones zanjas.xlsx"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Medición"
 msgstr ""
 
@@ -6328,6 +6533,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Modificado"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Modo\n"
 "oscuro"
@@ -6346,6 +6556,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Moneda"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Mostrar en la carpeta"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6371,6 +6586,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Negrita"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ningún archivo de la carpeta dice «{0}»."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ningún archivo de «{0}» tiene texto que pasar a la IA."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6401,6 +6626,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "No es una presentación de PowerPoint 97-2003 (.ppt) o no se puede leer."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No está en su sitio"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6445,6 +6675,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No se encuentra «{0}». ¿Se movió, se renombró o está en un disco sin conectar?"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No se encuentra: {0}"
 msgstr ""
 
@@ -6466,6 +6701,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "No se pudo hablar con la API de Anthropic: revise la conexión a internet."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se pudo leer"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6546,6 +6786,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Notas"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Notas de obra.txt"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6653,6 +6898,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Obra Calle Mayor 12"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Obra en SQLite|*.sqlite"
 msgstr ""
 
@@ -6724,6 +6974,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "PREVISIÓN (EAC)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Palabras: {0}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6825,6 +7080,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Planos"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Planta general.dwg"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Plantilla\n"
 "2000"
@@ -6909,12 +7174,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Preguntar a la IA"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Pregunte a la IA sobre esta obra"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Pres"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presentación a la propiedad.pptx"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7013,6 +7288,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Presupuesto · {0}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto.docx"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7169,6 +7449,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Páginas: {0} · palabras: {1}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Quitado de la partida (el archivo o la carpeta sigue en su sitio)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Quitar"
 msgstr ""
 
@@ -7177,6 +7467,11 @@ msgctxt "obra"
 msgid ""
 "Quitar\n"
 "redistribución"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Quitar de la partida"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7316,6 +7611,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Resume la obra"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Resume lo que dicen los archivos de la carpeta «{0}» y qué datos sirven para el presupuesto: mediciones, materiales, marcas, precios y plazos."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Resume lo que dicen los archivos de la carpeta «{0}» y qué datos sirven para la partida {1}: mediciones, materiales, marcas, precios y plazos."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7460,6 +7765,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Sin archivos ni carpetas. Pulse Documentos → «Enlazar carpeta» o «Enlazar archivo» (o el botón derecho aquí) para enlazar a esta partida la carpeta de la obra, sus fotos, planos, fichas técnicas, Word o Excel; o abra un documento y pulse «Añadir a la partida»."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Sin caducidad"
 msgstr ""
 
@@ -7471,11 +7781,6 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Sin fecha de estado"
-msgstr ""
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
-msgid "Sin imágenes ni documentos. Abra una foto, un plano, una ficha técnica en PDF o un Word en Documentos → Abrir documento y pulse «Añadir a la partida» con esta partida elegida."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7584,6 +7889,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Tamaño"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Tamaño real"
 msgstr ""
 
@@ -7641,6 +7951,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Todos los archivos|*"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Token (si lo pide)"
 msgstr ""
 
@@ -7672,6 +7987,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Total: {0}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Tramo;Largo (m);Ancho (m);Alto (m);Volumen (m3)"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7838,6 +8158,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Zanja de cimentación.jpg"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Zanjas"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Zona|Cuadros|Precio|Importe"
 msgstr ""
 
@@ -7978,6 +8308,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "zanja"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0}     Suma: {1}     Promedio: {2}     Recuento: {3}"
 msgstr ""
 
@@ -7989,6 +8324,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "{0}   ·   en internet   ·   {1}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} - [Carpeta: {1}]"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -8113,7 +8453,17 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0} × {1} px"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0} × {1} px     Zoom: {2} %"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} × {1} px · foto del {2}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -8123,7 +8473,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0}× · {1}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "~/Obras/"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "«{0}» añadido a {1} (pestaña Imágenes y documentos)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "«{0}» está en {1} archivos."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -8148,12 +8513,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "«{0}» se abre con el programa del sistema."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "«{0}» tiene cambios sin guardar. ¿Guardarlos?"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "«{0}» ya está en las imágenes de {1}."
+msgid "«{0}» ya está enlazado a {1}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "«{0}»: en {1} de {2} archivos (coincidencias: {3}). Buscar con el texto vacío vuelve a la lista entera."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

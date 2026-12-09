@@ -2229,6 +2229,33 @@ bool request(const std::string& method, const std::string& params, Json& result,
 case pb::EV_TOOLS: ai_tools(*d, e.text); break;          // pedir permiso y llamarlas
 case pb::EV_TOOLRES: ai_tool_results(*d, e.text); break; // otra vuelta con los resultados
 `;
+const pbFolder = String.raw`// Una carpeta enlazada: sus archivos por fuera al momento (tipo, tamaño, fecha) y por
+// dentro en otro hilo; la ventana recoge lo leído y lo guarda en la caché.
+inline std::shared_ptr<DirReader> dir_read_async(std::vector<FileInfo> todo) {
+  auto r = std::make_shared<DirReader>();
+  std::thread([r, todo]() mutable {
+    for (auto& f : todo) {
+      if (r->stop) break;
+      file_read(f);                          // PDF, Word, PowerPoint, Excel, fotos, texto
+      std::lock_guard<std::mutex> g(r->mu);
+      r->done.push_back(std::move(f));
+    }
+    r->finished = true;
+  }).detach();
+  return r;
+}
+
+// De un libro, lo que guardó Excel (sin volver a calcular las fórmulas).
+std::string cell = in.empty() ? in : in[0] == '\'' ? in.substr(1) : in[0] == '=' ? c.cached : in;
+if (plain_num(cell, num)) f.nums++;
+
+// De una foto, la fecha de la cámara: DateTimeOriginal (0x9003) en el EXIF.
+if (tag == 0x8769) exif = t + u32(e + 8);    // IFD0 → el IFD de Exif
+if (tag == 0x9003) orig = ascii(e);          // «2026:05:14 10:32:07» → «14/05/2026 10:32»
+
+// Buscar sin mayúsculas ni tildes, con un trozo de alrededor de lo encontrado.
+int h = text_find(f.text, query, snippet);
+`;
 const pbPdf = String.raw`// Dibujar una página: en macOS con el motor de PDF del sistema; si no, con el nuestro.
 inline bool pdf_render(Pdf& pdf, int page, double scale, Pic& out) {
 #ifdef __APPLE__
@@ -3572,6 +3599,11 @@ const es: Record<string, DemoMade> = {
         text: "El asistente IA puede usar herramientas de servidores MCP. Los de internet los conecta la API de Anthropic (el conector MCP): basta con nombrarlos en la petición. Los de este equipo son programas, como en Claude Desktop: la app los arranca con el PATH de la terminal, les habla JSON-RPC por su entrada y su salida (un hilo lee las líneas y otro espera la respuesta), y ofrece sus herramientas a Claude. El lector del streaming rehace cada bloque de la respuesta (texto, razonamiento y llamadas, con su entrada que llega a trozos); si la respuesta pide herramientas, la app pregunta al usuario, las llama en otro hilo y manda los resultados en otra vuelta. Las pruebas arrancan la propia app como servidor MCP de prueba.",
         code: { file: "Form1.cpp", text: pbMcp },
       },
+      {
+        title: "18. Carpetas enlazadas a las partidas",
+        text: "Una partida guarda la ruta de una carpeta o de un archivo como sus fotos (en el .sqlite y en el registro ~F del BC3), sin copiarlo. La carpeta se abre en su pestaña: primero se listan sus archivos, con los de las subcarpetas, su tipo, tamaño y fecha; luego otro hilo los lee por dentro con los mismos lectores de las pestañas (PDF, Word, PowerPoint, Excel e imágenes, que no comparten nada entre hilos) y la ventana va poniendo lo leído en la lista, sin pararse. De un libro se toma el valor que guardó Excel en vez de recalcular, y de una foto, la fecha de la cámara del EXIF. Lo leído queda en una caché por tamaño y fecha, para buscar en todo sin tildes al momento y pasárselo a la IA junto con la pregunta.",
+        code: { file: "Form1.cpp", text: pbFolder },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -4913,6 +4945,11 @@ const en: Record<string, DemoMade> = {
         title: "17. MCP servers for the AI",
         text: "The AI assistant can use tools from MCP servers. Internet ones are connected by the Anthropic API (the MCP connector): naming them in the request is enough. Local ones are programs, as in Claude Desktop: the app starts them with the terminal's PATH, talks JSON-RPC over their input and output (one thread reads the lines and another waits for the answer), and offers their tools to Claude. The streaming reader rebuilds each block of the answer (text, reasoning and calls, with their input arriving in pieces); if the answer asks for tools, the app asks the user, calls them on another thread and sends the results in another round. The tests start the app itself as a test MCP server.",
         code: { file: "Form1.cpp", text: pbMcp },
+      },
+      {
+        title: "18. Folders linked to the items",
+        text: "An item keeps the path of a folder or a file like its photos (in the .sqlite file and in the BC3 ~F record), without copying it. The folder opens in its tab: first its files are listed, including those in subfolders, with their type, size and date; then another thread reads them inside with the same readers as the tabs (PDF, Word, PowerPoint, Excel and images, which share nothing between threads) and the window keeps putting what was read into the list without stopping. From a workbook it takes the value Excel saved instead of recalculating, and from a photo, the camera date in the EXIF. What was read stays in a cache keyed by size and date, to search everything ignoring accents at once and to give it to the AI with the question.",
+        code: { file: "Form1.cpp", text: pbFolder },
       },
     ],
   },

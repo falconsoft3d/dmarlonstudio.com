@@ -1037,7 +1037,7 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "The Anthropic API receives your questions, the earlier answers of the same chat and a text summary of the project: the data and closing, the chapters and items with quantities, prices and amounts, the selected item with its breakdown and what has been certified. The summary is only sent again when the project changes. No files are sent; with MCP servers, what their tools return is sent too.",
+              text: "The Anthropic API receives your questions, the earlier answers of the same chat and a text summary of the project: the data and closing, the chapters and items with quantities, prices and amounts, the selected item with its breakdown and what has been certified. The summary is only sent again when the project changes. No files are sent, except what the files of a folder say when you press **Ask the AI** in its tab; with MCP servers, what their tools return is sent too.",
             },
           ],
         },
@@ -1170,8 +1170,8 @@ export const budgetEn: Manual = {
     // ------------------------------------------------------------------ 12
     {
       slug: "documents-excel",
-      title: "Documents: Excel, Word, PowerPoint, images and PDF",
-      summary: "Open, edit and create Excel (xlsx, xls) and CSV workbooks, open, edit and create Word documents (docx, doc), view, present and change PowerPoint presentations (pptx, ppsx, ppt), view and touch up images and read PDFs, in tabs next to the project; take the sum of some cells to an item's measurement, and photos and documents to the item.",
+      title: "Documents: Excel, Word, PowerPoint, images, PDF and folders",
+      summary: "Open, edit and create Excel (xlsx, xls) and CSV workbooks, open, edit and create Word documents (docx, doc), view, present and change PowerPoint presentations (pptx, ppsx, ppt), view and touch up images and read PDFs, in tabs next to the project; take the sum of some cells to an item's measurement, and photos and documents to the item; and link items to folders and files on your computer to see what each one says, search them all and give them to the AI.",
       sections: [
         {
           id: "open-workbook",
@@ -1484,6 +1484,82 @@ export const budgetEn: Manual = {
             },
           ],
         },
+        {
+          id: "linked-folders",
+          title: "Linked folders and files: what each one says",
+          blocks: [
+            {
+              type: "p",
+              text: "An item can also be **linked** to a folder on your computer (the job folder, the photos of a section, a supplier's quotes) or to any file: a DWG drawing, a spreadsheet, a video. They are not copied: the project keeps where they are and the app reads them there every time, so whatever is added to the folder later shows up too.",
+            },
+            {
+              type: "ol",
+              items: [
+                "Select the item in the project.",
+                "Press **Documents → Link folder** (or **Link file**), or right-click in the item's **Pictures and documents** tab, and pick it.",
+                "The folder appears in the item with how many files it holds; double-click opens it in its tab.",
+              ],
+            },
+            {
+              type: "img",
+              src: shot("folder"),
+              alt: "The job folder in its tab, with what each file holds",
+              caption: "The folder **linked to item 03.01.002** in its tab: every file (also those in subfolders) with its type, size, date and what was taken from it: the pages and words of a PDF or Word file, the slides of a PowerPoint, the sheets and cells with numbers of an Excel workbook and the size and date of each photo.",
+            },
+            {
+              type: "table",
+              head: ["File", "What is read"],
+              rows: [
+                ["PDF", "The pages and their text."],
+                ["Word (.docx, .docm, .doc)", "The text, with its tables."],
+                ["PowerPoint (.pptx, .ppsx, .ppt, .pps)", "The slides and their texts."],
+                ["Excel (.xlsx, .xlsm, .xls) and CSV", "The sheets and what each cell holds (for formulas, the value Excel saved)."],
+                ["Photos (JPEG, PNG, BMP, GIF)", "The size in pixels and, for camera or phone photos, when it was taken (EXIF)."],
+                ["Text (.txt, .md)", "The text."],
+                ["Anything else (DWG, videos, HEIC…)", "The type, size and date; they open with their own program."],
+              ],
+            },
+            {
+              type: "table",
+              head: ["Button", "What it does"],
+              rows: [
+                ["**Open file**", "Opens the selected file in its tab (also double-click or Enter); a DWG drawing or a video, with the system program."],
+                ["**Show in folder**", "Shows the file in the Finder or in Explorer."],
+                ["**Refresh**", "Reads the folder again; what did not change is not read again."],
+                ["**Search the files**", "Searches a word in what all the files say and in their names, ignoring case and accents (⌘/Ctrl + F): the files that have it remain, with how many times it appears and a snippet around it. Searching with empty text shows the whole list again."],
+                ["**Copy list**", "Copies the list (or what was found) with what each file holds, tab-separated, to paste into Excel."],
+                ["**Ask the AI**", "Takes what the files say (or only the ones found) to the assistant's next question."],
+                ["**Link to item, Link the file**", "Links the folder, or the selected file, to the item selected in the project."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("folder-find"),
+              alt: "What was found searching «trench» in the folder files",
+              caption: "**Search the files** for «trench»: the quantities workbook, the site notes and a photo (by its name), each with a snippet of what it says.",
+            },
+            {
+              type: "p",
+              text: "**Ask the AI** goes to the **AI** tab with a question already written (what the files say and which data are useful for the item: quantities, materials, brands, prices and deadlines), which you can change before sending it. What the files say goes with that question, only once, and the AI says which file each figure comes from. To avoid sending too much, search first: only the files found are sent.",
+            },
+            {
+              type: "img",
+              src: shot("item-links"),
+              alt: "An item's Pictures and documents tab with a folder, a PDF, a photo and a DWG drawing",
+              caption: "The item's **Pictures and documents** tab, with the job folder (and how many files it holds), the PDF data sheet, a photo and a DWG drawing.",
+            },
+            {
+              type: "ul",
+              items: [
+                "**Open folder** (in **Documents** and in the **File** menu) opens any folder in a tab without linking it. Files are read one by one without blocking the window; meanwhile, their column says «Reading…».",
+                "Right-click in the **Pictures and documents** tab: open, show in folder, remove from the item (the folder stays where it is) and link another folder or file.",
+                "If a folder or file is no longer there (moved, renamed or on a disconnected drive), its card says so in red; if the project moved to another folder, they are looked for next to it.",
+                "The project keeps the links in the **.sqlite** file and in **BC3** (in the `~F` record, like documents).",
+                "Files over 80 MB are not read inside, nor Excel 95 or older .xls files (the list says why).",
+              ],
+            },
+          ],
+        },
       ],
     },
     // ------------------------------------------------------------------ 13
@@ -1610,6 +1686,7 @@ export const budgetEn: Manual = {
                 ["⌘/Ctrl + B, I, U", "In a Word document: bold, italic and underline"],
                 ["Shift + Enter, ⌘/Ctrl + Enter", "In a Word document: line break and page break"],
                 ["Arrows, Enter / F2, Tab, F5", "In a PowerPoint: change slide, change the box text, the next box and present"],
+                ["⌘/Ctrl + F, Enter", "In a folder: search what the files say and open the selected one"],
               ],
             },
           ],

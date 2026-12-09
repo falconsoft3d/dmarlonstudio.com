@@ -77,6 +77,8 @@ TkExample tkCppBudget(String Function(String) t) {
   item('MP_REP_CERT_X', o(markTrc('obra', 'Certificación (Excel)…')), o(markTrc('obra', 'Informes')));
   item('MP_AI', o(markTrc('obra', 'Asistente IA')), o(markTrc('obra', 'Ver')));
   item('MP_AI_KEY', o(markTrc('obra', 'Clave API de la IA…')), o(markTrc('obra', 'Ver')));
+  item('MP_BOOK_OPEN', o(markTrc('obra', 'Abrir documento (Excel, CSV)…')), o(markTrc('obra', 'Archivo')));
+  item('MP_BOOK_NEW', o(markTrc('obra', 'Nuevo libro de Excel')), o(markTrc('obra', 'Archivo')));
   lines.add(o(markTrc('obra', 'Ayuda')));
   item('MP_ABOUT', o(markTrc('obra', 'Acerca de Presupuestos de obra')), o(markTrc('obra', 'Ayuda')));
   item('MP_LICENSE', o(markTrc('obra', 'Licencia…')), o(markTrc('obra', 'Ayuda')));
@@ -744,6 +746,49 @@ TkExample tkCppBudget(String Function(String) t) {
     'LIC_REMOVED': o(markTrc('obra', 'Licencia quitada: la app vuelve a la licencia educativa.')),
     'LIC_BUY_URL': o(markTrc('obra', 'https://bim30.com/licencia')),
     'LIC_ABOUT': o(markTrc('obra', '\n\nLicencia: gratis para aprender y para uso no comercial (PolyForm Noncommercial 1.0.0); el uso profesional necesita una licencia de BIM30 (Ayuda → Licencia…).')),
+    'R_DOCS': o(markTrc('obra', 'Documentos')),
+    'B_BOOK_OPEN': o(markTrc('obra', 'Abrir documento')),
+    'B_BOOK_NEW': o(markTrc('obra', 'Nuevo libro')),
+    'B_BOOK_SAVE': o(markTrc('obra', 'Guardar libro')),
+    'B_BOOK_SAVEAS': o(markTrc('obra', 'Guardar como')),
+    'B_BOOK_SUM': o(markTrc('obra', 'Autosuma')),
+    'B_SHEET_ADD': o(markTrc('obra', 'Nueva hoja')),
+    'B_SHEET_DEL': o(markTrc('obra', 'Eliminar hoja')),
+    'B_BOOK_LINK': o(markTrc('obra', 'Asociar a la partida')),
+    'B_LINK_REFRESH': o(markTrc('obra', 'Actualizar vínculos')),
+    'B_MLINK': o(markTrc('obra', 'Desde Excel')),
+    'HEAD_BOOK': o(markTrc('obra', '{0} - [Libro: {1}]')),
+    'DLG_BOOK_OPEN': o(markTrc('obra', 'Abrir un documento')),
+    'FILTER_BOOK': o(markTrc('obra', 'Hojas de cálculo (xlsx, xls, csv)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt')),
+    'DLG_BOOK_SAVE': o(markTrc('obra', 'Guardar el libro')),
+    'BOOK_NEW_NAME': o(markTrc('obra', 'Libro {0}')),
+    'SHEET_BASE': o(markTrc('obra', 'Hoja')),
+    'ST_BOOK': o(markTrc('obra', '{0}     Suma: {1}     Promedio: {2}     Recuento: {3}')),
+    'MSG_BOOK_OPENED': o(markTrc('obra', 'Abierto «{0}» ({1} hojas).')),
+    'MSG_BOOK_SAVED': o(markTrc('obra', 'Libro guardado: {0}.')),
+    'ERR_BOOK_SAVE': o(markTrc('obra', 'No se pudo guardar el libro.')),
+    'ERR_XLS': o(markTrc('obra', 'No se pudo leer el .xls: no es un libro de Excel 97-2003 válido.')),
+    'ERR_XLS_OLD': o(markTrc('obra', 'Es un .xls de Excel 95 o anterior: ábralo en Excel y guárdelo como .xlsx.')),
+    'ASK_SHEET_DEL': o(markTrc('obra', '¿Eliminar la hoja «{0}»?')),
+    'ASK_SHEET_NAME': o(markTrc('obra', 'Nombre de la hoja')),
+    'ERR_SHEET_NAME': o(markTrc('obra', 'Ya hay una hoja con ese nombre.')),
+    'ERR_SUM_NONE': o(markTrc('obra', 'No hay números encima para sumar: elija las celdas.')),
+    'LINK_COMMENT': o(markTrc('obra', 'Excel {0}!{1} · {2}')),
+    'MSG_LINKED': o(markTrc('obra', 'Medición vinculada a {0}: {1}.')),
+    'ERR_LINK_NOSEL': o(markTrc('obra', 'Elija antes, en un libro abierto, las celdas que quiere sumar.')),
+    'ERR_LINK_ITEM': o(markTrc('obra', 'Elija antes una partida en el presupuesto «{0}» y vuelva a pulsar.')),
+    'ERR_LINK_NONUM': o(markTrc('obra', 'Las celdas elegidas no tienen números.')),
+    'MSG_LINKS': o(markTrc('obra', 'Vínculos con Excel: {0}, {1} cambiaron')),
+    'LINKS_MISSING': o(markTrc('obra', ', {0} sin su libro')),
+    'MSG_LINKS_NONE': o(markTrc('obra', 'Esta obra no tiene mediciones vinculadas a Excel.')),
+    'XS_TITLE': o(markTrc('obra', 'Cuadros eléctricos por planta')),
+    'XS_SHEET': o(markTrc('obra', 'Mediciones')),
+    'XS_SHEET2': o(markTrc('obra', 'Notas')),
+    'XS_HEAD': o(markTrc('obra', 'Zona|Cuadros|Precio|Importe')),
+    'XS_ROWS': o(markTrc('obra', 'Cuadro general|Viviendas planta 1|Viviendas planta 2|Viviendas planta 3')),
+    'XS_TOTAL': o(markTrc('obra', 'Total')),
+    'XS_NOTE': o(markTrc('obra', 'Medición del instalador, revisada en obra')),
+    'XS_FILE': o(markTrc('obra', 'cuadros-electricos.xlsx')),
     // La versión del estudio (version.dart): la app la muestra entre paréntesis.
     'APP_VERSION': appVersion,
   };

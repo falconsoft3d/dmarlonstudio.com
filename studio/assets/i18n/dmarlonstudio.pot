@@ -3903,6 +3903,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ", {0} sin su libro"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "/jornada"
 msgstr ""
 
@@ -3977,7 +3982,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Abierto «{0}» ({1} hojas)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Abrir"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abrir documento"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abrir documento (Excel, CSV)…"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -3990,6 +4010,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Abrir el ejemplo"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abrir un documento"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4037,6 +4062,11 @@ msgctxt "obra"
 msgid ""
 "Actualizar según\n"
 "lo programado"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Actualizar vínculos"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4124,6 +4154,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Asistente IA: clave API (ya guardada)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Asociar a la partida"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Autosuma"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4653,6 +4693,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cuadro general|Viviendas planta 1|Viviendas planta 2|Viviendas planta 3"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cuadros eléctricos por planta"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Curva S y valor ganado"
 msgstr ""
 
@@ -4759,6 +4809,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Desde Excel"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Deshacer"
 msgstr ""
 
@@ -4792,6 +4847,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Documento PDF|*.pdf"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Documentos"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4896,6 +4956,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Elija antes una partida en el presupuesto «{0}» y vuelva a pulsar."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija antes, en un libro abierto, las celdas que quiere sumar."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Elija o marque una línea."
 msgstr ""
 
@@ -4951,6 +5021,11 @@ msgctxt "obra"
 msgid ""
 "Eliminar\n"
 "línea"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Eliminar hoja"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5012,6 +5087,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Es un .xls de Excel 95 o anterior: ábralo en Excel y guárdelo como .xlsx."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Escriba su identificador IFC en «Enlace BIM»"
 msgstr ""
 
@@ -5037,6 +5117,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Esta obra no tiene mediciones vinculadas a Excel."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Estado"
 msgstr ""
 
@@ -5048,6 +5133,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Estándar"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Excel {0}!{1} · {2}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5276,12 +5366,27 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Guardar como"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Guardar como…"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Guardar el libro"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Guardar la obra (SQLite)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guardar libro"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5299,6 +5404,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Herramienta menor (% de la mano de obra)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Hoja"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Hojas de cálculo (xlsx, xls, csv)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5580,12 +5695,27 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Las celdas elegidas no tienen números."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Las partidas no tienen mano de obra ni equipos."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Libro de Excel|*.xlsx"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Libro guardado: {0}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Libro {0}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5789,6 +5919,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Medición del instalador, revisada en obra"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Medición vinculada a {0}: {1}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Medios\n"
 "aux. %"
@@ -5873,6 +6013,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No hay números encima para sumar: elija las celdas."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No hay recursos de este tipo."
 msgstr ""
 
@@ -5903,12 +6048,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No se pudo guardar el libro."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No se pudo guardar la clave API"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "No se pudo hablar con la API de Anthropic: revise la conexión a internet."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se pudo leer el .xls: no es un libro de Excel 97-2003 válido."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5938,12 +6093,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Nombre de la hoja"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Nombre de la obra"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Nota"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Notas"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5967,6 +6132,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Nueva hoja"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Nuevo"
 msgstr ""
 
@@ -5982,6 +6152,16 @@ msgctxt "obra"
 msgid ""
 "Nuevo\n"
 "chat"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nuevo libro"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nuevo libro de Excel"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6935,7 +7115,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Vínculos con Excel: {0}, {1} cambiaron"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Ya hay un concepto con el código {0}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ya hay una hoja con ese nombre."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Zona|Cuadros|Precio|Importe"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6951,6 +7146,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "coste directo"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "cuadros-electricos.xlsx"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7021,6 +7221,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "sep"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0}     Suma: {1}     Promedio: {2}     Recuento: {3}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} - [Libro: {1}]"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7131,6 +7341,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "¿EN QUÉ SE VA EL DINERO?"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "¿Eliminar la hoja «{0}»?"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

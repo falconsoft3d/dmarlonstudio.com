@@ -2095,6 +2095,34 @@ std::string left = pdf_fit(to_ansi(r.title + "  ·  " + tx::APP +
     (lic::report_mark().empty() ? "" : "  ·  " + lic::report_mark())), false, 7.5, TW * 0.7);
 `;
 
+const pbBook = String.raw`// Un libro de Excel en su pestaña: las celdas guardan lo escrito («in», con las fórmulas
+// en inglés y comas, como en el xlsx) y el valor se calcula al pedirlo, con memoria.
+struct XCell { std::string in, cached; signed char dp = -1; bool pct = false; };
+inline XVal Book::value(int s, int r, int c) const {
+  ...
+  if (busy.count(key) || busy.size() > 150) return XVal::err("#CIRC!");   // referencia circular
+  busy.insert(key);
+  XVal v = eval_formula(s, in.substr(1));   // =SUMA(B4:B7) se guardó como =SUM(B4:B7)
+  busy.erase(key);
+  // «Precisión de pantalla» de Excel: la fórmula vale lo que enseña su formato.
+  if (shown_precision && v.t == XV_NUM && cell->dp >= 0) {
+    double p = std::pow(10.0, cell->dp + (cell->pct ? 2 : 0));
+    v.n = std::round(v.n * p) / p;
+  }
+  memo[key] = v;
+  return v;
+}
+
+// La medición vinculada: la línea guarda el archivo, la hoja y las celdas; sus unidades
+// son la suma, que se vuelve a calcular al volver a la obra o con «Actualizar vínculos».
+pb::MLine nl;
+nl.comment = pb::fmt(tx::LINK_COMMENT, {link_src.sheet, link_src.range, link_src.book});
+nl.f[0] = pb::plain(link_src.sum, 6);
+nl.xfile = link_src.file;  nl.xsheet = link_src.sheet;  nl.xrange = link_src.range;
+me.lines.push_back(nl);
+B().measured(ch, it);
+`;
+
 const pbAi = String.raw`// La petición a Claude: Opus 5.5 en streaming, el respaldo del servidor si declina
 // («fallbacks») y la caché del prompt. La clave va en el archivo de órdenes de curl.
 return "{\"model\":" + jstr(model) + ",\"max_tokens\":64000,\"stream\":true,\"output_config\":{\"effort\":\"medium\"},"
@@ -3362,6 +3390,11 @@ const es: Record<string, DemoMade> = {
         title: "11. La licencia",
         text: "El código es público con la licencia PolyForm Noncommercial: gratis para aprender y para fines no comerciales. El uso profesional se activa con una clave que lleva los datos del titular firmados con Ed25519; la app trae solo la clave pública y comprueba la firma en el equipo, sin conexión, con SHA-512 y Ed25519 escritos en C++ sin librerías y probados con los vectores del RFC 8032. Las claves se firman con un script de Node (una a una o todas las de un JSON) y la privada nunca sale del equipo de quien las vende. Sin licencia profesional, los PDF llevan «Licencia educativa · uso no comercial» al pie.",
         code: { file: "Form1.cpp", text: pbLic },
+      },
+      {
+        title: "12. Los libros de Excel",
+        text: "La pestaña Documentos abre libros de Excel en pestañas junto a las obras, con una hoja dibujada a mano en FLTK (barra de fórmulas, selección, copiar y pegar con Excel, hojas). El xlsx se lee y se escribe con el mismo zip del Excel BIM30; el .xls de Excel 97-2003 se lee del contenedor OLE y sus registros BIFF8. Las fórmulas más usadas, también en español, se calculan con un intérprete propio que respeta las tablas de Excel y la precisión de pantalla: con los Excel de obras reales, sus miles de fórmulas dan lo mismo que en Excel. Unas celdas elegidas se llevan a la medición de una partida como una línea vinculada que se pone al día si cambia el libro.",
+        code: { file: "Form1.cpp", text: pbBook },
       },
     ],
   },
@@ -4674,6 +4707,11 @@ const en: Record<string, DemoMade> = {
         title: "11. The license",
         text: "The code is public under the PolyForm Noncommercial license: free for learning and non-commercial purposes. Professional use is activated with a key that carries the licensee's details signed with Ed25519; the app only ships the public key and checks the signature on the computer, offline, with SHA-512 and Ed25519 written in C++ with no libraries and tested against the RFC 8032 vectors. Keys are signed with a Node script (one by one or every one in a JSON file) and the private key never leaves the seller's computer. Without a professional license, PDFs carry «Educational license · non-commercial use» in the footer.",
         code: { file: "Form1.cpp", text: pbLic },
+      },
+      {
+        title: "12. The Excel workbooks",
+        text: "The Documents tab opens Excel workbooks in tabs next to the projects, with a sheet drawn by hand in FLTK (formula bar, selection, copy and paste with Excel, sheets). The xlsx is read and written with the same zip code as the BIM30 Excel; the Excel 97-2003 .xls is read from its OLE container and BIFF8 records. The most used formulas, in Spanish too, are computed by its own interpreter, which honours Excel tables and precision as displayed: with the Excel files of real projects, their thousands of formulas give the same results as in Excel. Selected cells go to an item's measurement as a linked line that updates when the workbook changes.",
+        code: { file: "Form1.cpp", text: pbBook },
       },
     ],
   },

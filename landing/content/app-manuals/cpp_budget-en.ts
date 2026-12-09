@@ -10,7 +10,7 @@ export const budgetEn: Manual = {
   ui: {
     title: "Construction Budgets",
     subtitle:
-      "Full manual: budget, measurements, resources, construction scheduling, tracking, certification, AI assistant and license, with BC3, BIM30 Excel, Template 2000 and SQLite",
+      "Full manual: budget, measurements, resources, construction scheduling, tracking, certification, AI assistant, Excel documents and license, with BC3, BIM30 Excel, Template 2000 and SQLite",
     intro:
       "How to use the construction budget app made with DMarlon Studio in C++: every ribbon tab, every panel and every file format, with examples on the sample project.",
     contents: "Contents",
@@ -1126,6 +1126,117 @@ export const budgetEn: Manual = {
     },
     // ------------------------------------------------------------------ 12
     {
+      slug: "documents-excel",
+      title: "Documents: Excel workbooks",
+      summary: "Open, edit and create Excel (xlsx, xls) and CSV workbooks in tabs next to the project, and take the sum of some cells to an item's measurement.",
+      sections: [
+        {
+          id: "open-workbook",
+          title: "Opening and creating workbooks",
+          blocks: [
+            {
+              type: "p",
+              text: "The **Documents** ribbon tab opens spreadsheets **in their own tab**, next to the projects: you can have two budgets and three Excel workbooks open at once and switch between them with one click. Workbooks have the green spreadsheet icon.",
+            },
+            {
+              type: "table",
+              head: ["Button", "What it does"],
+              rows: [
+                ["**Open document**", "Opens an **.xlsx** or **.xlsm** (with its sheets, formulas, column widths and number formats), an Excel 97-2003 **.xls** (with its values) or a **.csv** (with «;», «,» or tab, in UTF-8 or Windows-1252). Also in **File → Open document (Excel, CSV)…**."],
+                ["**New workbook**", "An empty workbook with one sheet."],
+                ["**Save workbook**", "Saves the xlsx or CSV in place. An .xls or a new workbook is saved as **.xlsx** wherever you choose."],
+                ["**Save as**", "Saves it as .xlsx under another name."],
+                ["**AutoSum**", "Writes `=SUM(…)` under the selection (or, with a single cell, of the numbers above it)."],
+                ["**New sheet / Delete sheet**", "Adds a sheet or removes the one in view (after confirming). Double-click a sheet tab to rename it."],
+                ["**Link to item**", "Takes the sum of the selection to the measurement of the item selected in the project (see below)."],
+                ["**Refresh links**", "Reads the sums of the linked measurements again."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("book"),
+              alt: "An Excel workbook open in its tab with four cells selected",
+              caption: "A workbook in its tab: the formula bar, the sheet and, at the bottom, its sheets; in the status bar, the sum, average and count of the selection.",
+            },
+          ],
+        },
+        {
+          id: "edit-sheet",
+          title: "Editing the sheet",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "Type in a cell to start editing it; **Enter** moves down, **Tab** moves right and **Esc** cancels. **F2** or a double-click edits what is already there.",
+                "Drag or use **Shift + arrows** to select a range; click a column letter or a row number to select all of it. **⌘A / Ctrl+A** selects the whole sheet.",
+                "**⌘C / ⌘X / ⌘V** (Ctrl on Windows) copy, cut and paste, also from and to Excel or LibreOffice (as tab-separated text). Pasted formulas shift their references, as in Excel; `$A$1` does not move.",
+                "**Delete** clears the selection. **⌘Z / ⌘⇧Z** undo and redo, separately for each workbook.",
+                "Numbers use the language's decimal separator (`2.5`), and `15%` is 0.15. Text that starts with `'` stays text (`'0123`).",
+              ],
+            },
+            {
+              type: "p",
+              text: "Formulas start with `=`, in English or Spanish: `=SUM(B4:B7)`, `=ROUND(AVERAGE(C4:C7),2)`, `=IF(B8>10,\"many\",\"few\")`, `=SUMIF(B4:B7,\">3\",D4:D7)`, `=Notes!A1` or `='Sheet 2'!B3`.",
+            },
+            {
+              type: "table",
+              head: ["Functions", "In Spanish"],
+              rows: [
+                ["SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, PRODUCT, SUMPRODUCT", "SUMA, PROMEDIO, MIN, MAX, CONTAR, CONTARA, PRODUCTO, SUMAPRODUCTO"],
+                ["SUMIF, COUNTIF", "SUMAR.SI, CONTAR.SI"],
+                ["ROUND, ROUNDUP, ROUNDDOWN, INT, ABS, SQRT, POWER", "REDONDEAR, REDONDEAR.MAS, REDONDEAR.MENOS, ENTERO, ABS, RAIZ, POTENCIA"],
+                ["IF, AND, OR, NOT, TRUE, FALSE", "SI, Y, O, NO, VERDADERO, FALSO"],
+                ["CONCATENATE and the & operator", "CONCATENAR"],
+              ],
+            },
+            {
+              type: "note",
+              tone: "info",
+              text: "A function the app does not know keeps the value Excel saved. Excel table references (`Table1[[#This Row],[PRICE]]`) and the «precision as displayed» option of workbooks that use it are honoured too: with the Excel files of real projects, every formula gives the same result as in Excel, to the cent.",
+            },
+          ],
+        },
+        {
+          id: "link-measurement",
+          title: "Taking cells to a measurement",
+          blocks: [
+            {
+              type: "p",
+              text: "A measurement can come from an Excel file: for example, the installer sends the electrical panels per floor and the item **Distribution panels** must carry their sum.",
+            },
+            {
+              type: "ol",
+              items: [
+                "In the workbook's tab, select the cells (for example **B4:B7**). The status bar shows their sum.",
+                "Go back to the project's tab and select the item.",
+                "In **Measurements**, press **From Excel** (or, from the workbook, **Documents → Link to item**).",
+              ],
+            },
+            {
+              type: "p",
+              text: "A measurement line is added with the description `Excel Measurements!B4:B7 · electrical-panels.xlsx` and the sum in **Units (N)**; the item's quantity is recalculated.",
+            },
+            {
+              type: "img",
+              src: shot("book-link"),
+              alt: "The measurement of Distribution panels with a line linked to the Excel file",
+              caption: "The linked line (17 panels) next to the lines typed by hand.",
+            },
+            {
+              type: "ul",
+              items: [
+                "If the open workbook changes, the line **updates itself** when you go back to the project (the status bar says how many changed), and this can be undone.",
+                "With the workbook closed, **Refresh links** reads it from disk; if the project was moved to another folder, it looks for the file next to the project.",
+                "With a new unsaved workbook, the link moves to its file when it is saved.",
+                "The link (file, sheet and cells) is saved with the project in the **.sqlite** file (table `measurement_link`). In BC3 and Excel BIM30 the line goes out as a normal line with its value.",
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 13
+    {
       slug: "reports-view",
       title: "Reports and view",
       summary: "The project summary, dark mode, language, the PIN lock and preferences.",
@@ -1214,7 +1325,7 @@ export const budgetEn: Manual = {
         },
       ],
     },
-    // ------------------------------------------------------------------ 13
+    // ------------------------------------------------------------------ 14
     {
       slug: "shortcuts",
       title: "Shortcuts and FAQ",
@@ -1243,6 +1354,7 @@ export const budgetEn: Manual = {
                 ["Alt+↑", "Up a level (inside an item)"],
                 ["Double-click", "Go into an item or chapter"],
                 ["⌘ / Ctrl + wheel", "Gantt zoom"],
+                ["Enter, Tab, F2, Delete, arrows", "In a workbook sheet: edit and move as in Excel"],
               ],
             },
           ],
@@ -1256,6 +1368,7 @@ export const budgetEn: Manual = {
               head: ["Question", "Answer"],
               rows: [
                 ["Can I use it at my company without paying?", "To learn or try it out, yes. For professional work (budgets for clients, your company or as a freelancer) you need the professional license: Help → License…."],
+                ["Can I add up cells from an Excel file in a measurement?", "Yes: open the Excel file in **Documents**, select the cells and press **Measurements → From Excel** with the item selected. The line updates if the workbook changes."],
                 ["How do I share a project?", "Save it and send the `.sqlite` file; whoever opens it sees the same, with the schedule and the tracking. For another budgeting program, export to BC3."],
                 ["Is the imported total the same as the file's?", "Yes: the app recalculates from the resources with the same rounding as the source program, auxiliary means in percent included, and the total comes out to the cent."],
                 ["Why can't I paste resources into a chapter?", "Only chapters and items go in a chapter: go into an item (double-click) and paste there."],

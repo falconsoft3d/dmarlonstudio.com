@@ -191,6 +191,17 @@ void main() {
         expect(out, contains('probe ok'), reason: name);
         final want = known[name];
         if (want != null) expect(out, contains('total $want '), reason: '$name\n$out');
+        // El mismo Excel abierto como libro en su pestaña: cada fórmula calcula
+        // lo mismo que guardó Excel, y guardarlo lo deja igual.
+        if (name.toLowerCase().endsWith('.xlsx')) {
+          final b = await Process.run(exe, const [], environment: {
+            'DMS_BUDGET_BOOKPROBE': f.absolute.path,
+            'DMS_BUDGET_TMP': tmp.path,
+          }).timeout(const Duration(minutes: 3));
+          final bout = '${b.stdout}${b.stderr}';
+          expect(b.exitCode, 0, reason: 'libro $name\n$bout');
+          expect(bout, contains('bookprobe ok'), reason: 'libro $name');
+        }
       }
     },
     timeout: const Timeout(Duration(minutes: 10)),

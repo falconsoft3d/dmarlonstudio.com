@@ -29,8 +29,10 @@ const _budgetIncludes = r'''#include <algorithm>
 #include <FL/Fl_Image_Surface.H>
 #include <FL/Fl_Input.H>
 #include <FL/Fl_Multiline_Input.H>
+#include <FL/Fl_Output.H>
 #include <FL/Fl_PNG_Image.H>
 #include <FL/Fl_RGB_Image.H>
+#include <FL/Fl_Scrollbar.H>
 #include <FL/Fl_Table_Row.H>
 #include <FL/Fl_Text_Buffer.H>
 #include <FL/Fl_Text_Editor.H>
@@ -929,6 +931,8 @@ struct MLine {
   std::string comment, bim, formula, f[4];
   double partial = 0;
   bool has = false;
+  // Vinculada a un Excel: las unidades (N) son la suma de ese rango (archivo, hoja, A1:B8).
+  std::string xfile, xsheet, xrange;
 };
 struct Measure {
   std::vector<MLine> lines;
@@ -4495,6 +4499,1715 @@ inline std::string report_pdf(const Report& r) {
   return out;
 }
 
+// ============================================================ libros de Excel en pestañas
+// Un libro con sus hojas y sus celdas, las fórmulas (las de Excel más usadas, también
+// en español: SUMA, PROMEDIO…), y leer y guardar xlsx, leer xls (BIFF8) y CSV.
+
+// Una celda: lo que tiene escrito (in) y, si vino de un archivo, el valor guardado.
+//   in: «12.5» (número, siempre con punto), «hola» (texto), «'0123» (texto que parece número),
+//   «TRUE»/«FALSE» y «=SUM(A1:A3)» (fórmula, con los nombres de Excel en inglés y comas).
+struct XCell {
+  std::string in, cached;
+  // El formato del número: decimales (-1: «General») y si es un porcentaje.
+  signed char dp = -1;
+  bool pct = false;
+};
+struct XSheet {
+  std::string name;
+  std::map<std::pair<int, int>, XCell> cells;   // (fila, columna), desde 0
+  std::map<int, int> widths;                     // el ancho de las columnas (px) que no tienen el de siempre
+  int rows() const {
+    int n = 0;
+    for (auto& [k, c] : cells) n = std::max(n, k.first + 1);
+    return n;
+  }
+  int cols() const {
+    int n = 0;
+    for (auto& [k, c] : cells) n = std::max(n, k.second + 1);
+    return n;
+  }
+  const XCell* at(int r, int c) const {
+    auto it = cells.find({r, c});
+    return it == cells.end() ? nullptr : &it->second;
+  }
+};
+// Un valor: vacío, número, texto, error («#DIV/0!») o verdadero/falso.
+enum XType { XV_EMPTY, XV_NUM, XV_TEXT, XV_ERR, XV_BOOL };
+struct XVal {
+  XType t = XV_EMPTY;
+  double n = 0;
+  std::string s;
+  static XVal num(double v) { XVal x; x.t = std::isfinite(v) ? XV_NUM : XV_ERR; x.n = v; if (x.t == XV_ERR) x.s = "#NUM!"; return x; }
+  static XVal text(const std::string& v) { XVal x; x.t = XV_TEXT; x.s = v; return x; }
+  static XVal err(const char* e) { XVal x; x.t = XV_ERR; x.s = e; return x; }
+  static XVal boolean(bool b) { XVal x; x.t = XV_BOOL; x.n = b ? 1 : 0; return x; }
+};
+struct XRange {
+  int s = 0, r0 = 0, c0 = 0, r1 = 0, c1 = 0;
+};
+// «A1» → (fila 0, columna 0); acepta $.
+inline bool parse_cell(const std::string& t, size_t& i, int& r, int& c) {
+  size_t k = i;
+  if (k < t.size() && t[k] == '$') k++;
+  int col = 0, nl = 0;
+  while (k < t.size() && std::isalpha((unsigned char)t[k]) && nl < 4) { col = col * 26 + (std::toupper((unsigned char)t[k]) - 'A' + 1); k++; nl++; }
+  if (nl == 0 || nl > 3) return false;
+  if (k < t.size() && t[k] == '$') k++;
+  int row = 0, nd = 0;
+  while (k < t.size() && std::isdigit((unsigned char)t[k]) && nd < 8) { row = row * 10 + (t[k] - '0'); k++; nd++; }
+  if (nd == 0 || row == 0) return false;
+  if (k < t.size() && (std::isalnum((unsigned char)t[k]) || t[k] == '_' || t[k] == '(')) return false;
+  r = row - 1;
+  c = col - 1;
+  i = k;
+  return true;
+}
+inline std::string cell_name(int r, int c) { return col_name(c) + std::to_string(r + 1); }
+inline std::string range_name(const XRange& x) {
+  std::string a = cell_name(x.r0, x.c0);
+  return x.r0 == x.r1 && x.c0 == x.c1 ? a : a + ":" + cell_name(x.r1, x.c1);
+}
+// El nombre de una hoja para una fórmula: entre comillas si hace falta.
+inline std::string sheet_ref(const std::string& name) {
+  bool plain = !name.empty() && !std::isdigit((unsigned char)name[0]);
+  for (unsigned char ch : name)
+    if (!(std::isalnum(ch) || ch == '_' || ch >= 0x80)) plain = false;
+  if (plain) return name;
+  std::string o = "'";
+  for (char ch : name) o += ch == '\'' ? std::string("''") : std::string(1, ch);
+  return o + "'";
+}
+
+// Los nombres en español que se aceptan al escribir, y su nombre de Excel.
+inline const std::map<std::string, std::string>& fn_alias() {
+  static const std::map<std::string, std::string> m = {
+      {"SUMA", "SUM"}, {"PROMEDIO", "AVERAGE"}, {"CONTAR", "COUNT"}, {"CONTARA", "COUNTA"}, {"REDONDEAR", "ROUND"}, {"SI", "IF"},
+      {"PRODUCTO", "PRODUCT"}, {"RAIZ", "SQRT"}, {"ENTERO", "INT"}, {"POTENCIA", "POWER"}, {"SUMAPRODUCTO", "SUMPRODUCT"}, {"Y", "AND"},
+      {"O", "OR"}, {"NO", "NOT"}, {"CONCATENAR", "CONCATENATE"}, {"VERDADERO", "TRUE"}, {"FALSO", "FALSE"}, {"MAX", "MAX"}, {"MIN", "MIN"},
+      {"ABS", "ABS"}, {"REDONDEAR.MAS", "ROUNDUP"}, {"REDONDEAR.MENOS", "ROUNDDOWN"}, {"SUMAR.SI", "SUMIF"}, {"CONTAR.SI", "COUNTIF"}};
+  return m;
+}
+// Una fórmula como la guarda Excel: nombres en inglés, comas entre argumentos y punto
+// decimal. Con «;» entre argumentos (como en Excel en español), o con la app en un
+// idioma de coma decimal, la coma entre cifras es el decimal.
+inline std::string canon_formula(const std::string& f) {
+  bool semi = std::string(tx::DECIMAL) == ",";
+  {
+    bool q = false;
+    for (char ch : f) {
+      if (ch == '"') q = !q;
+      else if (ch == ';' && !q) semi = true;
+    }
+  }
+  std::string o;
+  size_t i = 0;
+  while (i < f.size()) {
+    char ch = f[i];
+    if (ch == '"') {
+      size_t e = i + 1;
+      while (e < f.size()) {
+        if (f[e] == '"' && e + 1 < f.size() && f[e + 1] == '"') { e += 2; continue; }
+        if (f[e] == '"') break;
+        e++;
+      }
+      o += f.substr(i, e - i + 1);
+      i = e + 1;
+      continue;
+    }
+    if (ch == '\'') {   // un nombre de hoja entre comillas
+      size_t e = i + 1;
+      while (e < f.size()) {
+        if (f[e] == '\'' && e + 1 < f.size() && f[e + 1] == '\'') { e += 2; continue; }
+        if (f[e] == '\'') break;
+        e++;
+      }
+      o += f.substr(i, e - i + 1);
+      i = e + 1;
+      continue;
+    }
+    if (std::isalpha((unsigned char)ch) || ch == '_') {
+      size_t e = i;
+      while (e < f.size() && (std::isalnum((unsigned char)f[e]) || f[e] == '_' || f[e] == '.' || (unsigned char)f[e] >= 0x80)) e++;
+      std::string w = f.substr(i, e - i);
+      size_t k = e;
+      while (k < f.size() && f[k] == ' ') k++;
+      if (k < f.size() && f[k] == '(') {
+        std::string u = upper(w);
+        auto it = fn_alias().find(u);
+        o += it != fn_alias().end() ? it->second : u;
+      } else {
+        o += w;
+      }
+      i = e;
+      continue;
+    }
+    if (std::isdigit((unsigned char)ch) || (ch == '.' && i + 1 < f.size() && std::isdigit((unsigned char)f[i + 1]))) {
+      size_t e = i;
+      while (e < f.size() && (std::isdigit((unsigned char)f[e]) || f[e] == '.' || (semi && f[e] == ',' && e + 1 < f.size() && std::isdigit((unsigned char)f[e + 1])))) e++;
+      std::string n = f.substr(i, e - i);
+      for (auto& c : n)
+        if (c == ',') c = '.';
+      o += n;
+      i = e;
+      continue;
+    }
+    o += ch == ';' ? ',' : ch;
+    i++;
+  }
+  return o;
+}
+// Mueve las referencias relativas de una fórmula (sin $) dr filas y dc columnas: para las
+// fórmulas compartidas de los xlsx y para copiar y pegar fórmulas.
+inline std::string shift_refs(const std::string& f, int dr, int dc) {
+  std::string o;
+  size_t i = 0;
+  while (i < f.size()) {
+    char ch = f[i];
+    if (ch == '"' || ch == '\'') {
+      size_t e = i + 1;
+      while (e < f.size() && f[e] != ch) e++;
+      o += f.substr(i, e - i + 1);
+      i = e + 1;
+      continue;
+    }
+    bool start = i == 0 || !(std::isalnum((unsigned char)f[i - 1]) || f[i - 1] == '_' || f[i - 1] == '.');
+    if (start && (ch == '$' || std::isalpha((unsigned char)ch))) {
+      size_t k = i;
+      bool acol = false, arow = false;
+      if (f[k] == '$') { acol = true; k++; }
+      size_t ls = k;
+      while (k < f.size() && std::isalpha((unsigned char)f[k])) k++;
+      size_t le_ = k;
+      if (k < f.size() && f[k] == '$') { arow = true; k++; }
+      size_t ds = k;
+      while (k < f.size() && std::isdigit((unsigned char)f[k])) k++;
+      bool ok = le_ > ls && le_ - ls <= 3 && k > ds && !(k < f.size() && (std::isalnum((unsigned char)f[k]) || f[k] == '_' || f[k] == '('));
+      if (ok) {
+        int col = 0;
+        for (size_t q = ls; q < le_; q++) col = col * 26 + (std::toupper((unsigned char)f[q]) - 'A' + 1);
+        int row = std::atoi(f.substr(ds, k - ds).c_str());
+        if (!acol) col += dc;
+        if (!arow) row += dr;
+        if (col < 1 || row < 1) o += "#REF!";
+        else o += (acol ? "$" : "") + col_name(col - 1) + (arow ? "$" : "") + std::to_string(row);
+        i = k;
+        continue;
+      }
+      // una palabra que no es una referencia: entera
+      size_t e = i + (ch == '$' ? 1 : 0);
+      while (e < f.size() && (std::isalnum((unsigned char)f[e]) || f[e] == '_' || f[e] == '.')) e++;
+      o += f.substr(i, e - i);
+      i = e;
+      continue;
+    }
+    o += ch;
+    i++;
+  }
+  return o;
+}
+
+// Un número como lo enseña Excel en «General»: sin ceros de sobra, con el decimal del idioma.
+inline std::string gen_num(double v) {
+  if (v == 0) return "0";
+  char b[64];
+  if (std::fabs(v) < 1e15 && std::fabs(v - std::round(v)) < 1e-9) std::snprintf(b, sizeof b, "%.0f", std::round(v));
+  else if (std::fabs(v) >= 1e11 || std::fabs(v) < 1e-9) std::snprintf(b, sizeof b, "%.6g", v);
+  else {
+    // 10 cifras significativas en total
+    int ip = std::fabs(v) >= 1 ? (int)std::floor(std::log10(std::fabs(v))) + 1 : 0;
+    std::snprintf(b, sizeof b, "%.*f", std::max(0, 10 - ip), v);
+    std::string s = b;
+    if (s.find('.') != std::string::npos && s.find('e') == std::string::npos) {
+      while (s.back() == '0') s.pop_back();
+      if (s.back() == '.') s.pop_back();
+    }
+    std::snprintf(b, sizeof b, "%s", s.c_str());
+  }
+  std::string s = b;
+  if (s == "-0") s = "0";
+  size_t d = s.find('.');
+  if (d != std::string::npos) s.replace(d, 1, tx::DECIMAL);
+  return s;
+}
+inline std::string show(const XVal& v) {
+  switch (v.t) {
+    case XV_NUM: return gen_num(v.n);
+    case XV_TEXT: case XV_ERR: return v.s;
+    case XV_BOOL: return v.n != 0 ? "TRUE" : "FALSE";
+    default: return "";
+  }
+}
+// Lo que enseña una celda, con su formato de número.
+inline std::string show_cell(const XVal& v, const XCell* c) {
+  if (v.t != XV_NUM || !c || c->dp < 0) return show(v);
+  return number(c->pct ? v.n * 100 : v.n, c->dp) + (c->pct ? "%" : "");
+}
+// Un número escrito tal cual en una celda (con punto: así se guarda).
+inline bool plain_num(const std::string& s, double& v) {
+  if (s.empty()) return false;
+  char* e = nullptr;
+  v = std::strtod(s.c_str(), &e);
+  return e && *e == 0 && e != s.c_str() && std::isfinite(v);
+}
+
+struct Book {
+  std::vector<XSheet> sheets;
+  // «Establecer precisión de pantalla» de Excel: las fórmulas valen lo que enseñan.
+  bool shown_precision = false;
+  // Los valores ya calculados (se borran con cada cambio) y las celdas que se están calculando.
+  mutable std::map<std::tuple<int, int, int>, XVal> memo;
+  mutable std::set<std::tuple<int, int, int>> busy;
+  mutable bool fresh = false;
+  void changed() const {
+    memo.clear();
+    fresh = false;
+  }
+  // Calcula todas las fórmulas por orden (hoja, fila, columna): las que dependen de las
+  // filas de arriba (los acumulados) ya las encuentran hechas y no se anidan.
+  void ensure() const {
+    if (fresh) return;
+    fresh = true;
+    for (size_t s = 0; s < sheets.size(); s++)
+      for (auto& [k, cell] : sheets[s].cells)
+        if (!cell.in.empty() && cell.in[0] == '=') value((int)s, k.first, k.second);
+  }
+  int sheet_index(const std::string& name) const {
+    std::string u = fold(name);
+    for (size_t i = 0; i < sheets.size(); i++)
+      if (fold(sheets[i].name) == u) return (int)i;
+    return -1;
+  }
+  XVal value(int s, int r, int c) const;
+  XVal eval_formula(int s, const std::string& f) const;
+  // Suma de los números de un rango (los textos y vacíos no cuentan).
+  double range_sum(const XRange& x, int* count = nullptr) const {
+    double t = 0;
+    int n = 0;
+    if (x.s < 0 || x.s >= (int)sheets.size()) return 0;
+    const XSheet& sh = sheets[(size_t)x.s];
+    for (auto& [k, cell] : sh.cells) {
+      if (k.first < x.r0 || k.first > x.r1 || k.second < x.c0 || k.second > x.c1) continue;
+      XVal v = value(x.s, k.first, k.second);
+      if (v.t == XV_NUM) { t += v.n; n++; }
+    }
+    if (count) *count = n;
+    return t;
+  }
+  std::string unique_sheet_name(const std::string& base) const {
+    for (int i = 1;; i++) {
+      std::string n = base + std::to_string(i);
+      if (sheet_index(n) < 0) return n;
+    }
+  }
+};
+
+// ---- el cálculo de las fórmulas
+class XEval {
+public:
+  const Book& b;
+  int sheet;
+  const std::string& f;
+  size_t i = 0;
+  bool semi = false;   // «;» entre argumentos: la coma es el decimal
+  XEval(const Book& bk, int s, const std::string& formula) : b(bk), sheet(s), f(formula) {
+    bool q = false;
+    for (char ch : f) {
+      if (ch == '"') q = !q;
+      else if (ch == ';' && !q) semi = true;
+    }
+  }
+  void ws() {
+    while (i < f.size() && (f[i] == ' ' || f[i] == '\n' || f[i] == '\r' || f[i] == '\t')) i++;
+  }
+  bool eat(char c) {
+    ws();
+    if (i < f.size() && f[i] == c) { i++; return true; }
+    return false;
+  }
+  bool at_sep() {
+    ws();
+    return i < f.size() && (f[i] == ',' || f[i] == ';');
+  }
+  static double num_of(const XVal& v, bool& bad) {
+    if (v.t == XV_NUM || v.t == XV_BOOL) return v.n;
+    if (v.t == XV_EMPTY) return 0;
+    if (v.t == XV_TEXT) {
+      double d;
+      if (plain_num(v.s, d) || user_num(v.s, d)) return d;
+    }
+    bad = true;
+    return 0;
+  }
+  // [hoja!]A1[:B2], A:A o 1:1. false (sin mover i) si no hay una referencia.
+  bool ref(XRange& out) {
+    size_t keep = i;
+    ws();
+    int s = sheet;
+    size_t k = i;
+    if (k < f.size() && f[k] == '\'') {
+      std::string name;
+      k++;
+      while (k < f.size()) {
+        if (f[k] == '\'' && k + 1 < f.size() && f[k + 1] == '\'') { name += '\''; k += 2; continue; }
+        if (f[k] == '\'') break;
+        name += f[k++];
+      }
+      if (k + 1 >= f.size() || f[k + 1] != '!') { i = keep; return false; }
+      s = b.sheet_index(name);
+      k += 2;
+      if (s < 0) { i = keep; out.s = -1; return false; }
+    } else {
+      size_t e = k;
+      while (e < f.size() && (std::isalnum((unsigned char)f[e]) || f[e] == '_' || f[e] == '.' || (unsigned char)f[e] >= 0x80)) e++;
+      if (e < f.size() && f[e] == '!' && e > k) {
+        s = b.sheet_index(f.substr(k, e - k));
+        if (s < 0) { i = keep; return false; }
+        k = e + 1;
+      }
+    }
+    int r0, c0, r1, c1;
+    size_t p = k;
+    if (parse_cell(f, p, r0, c0)) {
+      r1 = r0;
+      c1 = c0;
+      if (p < f.size() && f[p] == ':') {
+        size_t q = p + 1;
+        if (!parse_cell(f, q, r1, c1)) { i = keep; return false; }
+        p = q;
+      }
+    } else {
+      // columnas enteras (A:B) o filas enteras (1:3)
+      auto letters = [&](size_t& q, int& c) {
+        if (q < f.size() && f[q] == '$') q++;
+        int v = 0, n = 0;
+        while (q < f.size() && std::isalpha((unsigned char)f[q]) && n < 4) { v = v * 26 + (std::toupper((unsigned char)f[q]) - 'A' + 1); q++; n++; }
+        c = v - 1;
+        return n > 0 && n <= 3;
+      };
+      auto digits = [&](size_t& q, int& r) {
+        if (q < f.size() && f[q] == '$') q++;
+        int v = 0, n = 0;
+        while (q < f.size() && std::isdigit((unsigned char)f[q])) { v = v * 10 + (f[q] - '0'); q++; n++; }
+        r = v - 1;
+        return n > 0 && v > 0;
+      };
+      size_t q = p;
+      if (letters(q, c0) && q < f.size() && f[q] == ':') {
+        q++;
+        if (!letters(q, c1) || (q < f.size() && (std::isalnum((unsigned char)f[q]) || f[q] == '('))) { i = keep; return false; }
+        r0 = 0;
+        r1 = 1048575;
+        p = q;
+      } else {
+        q = p;
+        if (digits(q, r0) && q < f.size() && f[q] == ':') {
+          q++;
+          if (!digits(q, r1) || (q < f.size() && std::isalnum((unsigned char)f[q]))) { i = keep; return false; }
+          c0 = 0;
+          c1 = 16383;
+          p = q;
+        } else {
+          i = keep;
+          return false;
+        }
+      }
+    }
+    out.s = s;
+    out.r0 = std::min(r0, r1);
+    out.r1 = std::max(r0, r1);
+    out.c0 = std::min(c0, c1);
+    out.c1 = std::max(c0, c1);
+    i = p;
+    return true;
+  }
+  // Los valores de un rango (solo las celdas que tienen algo).
+  void each(const XRange& x, const std::function<void(const XVal&)>& fn) {
+    if (x.s < 0 || x.s >= (int)b.sheets.size()) return;
+    for (auto& [k, cell] : b.sheets[(size_t)x.s].cells)
+      if (k.first >= x.r0 && k.first <= x.r1 && k.second >= x.c0 && k.second <= x.c1) fn(b.value(x.s, k.first, k.second));
+  }
+  // Un argumento: un rango (si lo es entero) o una expresión.
+  struct Arg {
+    bool range = false;
+    XRange r;
+    XVal v;
+  };
+  Arg arg() {
+    Arg a;
+    size_t keep = i;
+    XRange r;
+    if (ref(r)) {
+      ws();
+      if (i >= f.size() || f[i] == ',' || f[i] == ';' || f[i] == ')') {
+        a.range = !(r.r0 == r.r1 && r.c0 == r.c1);
+        if (a.range) a.r = r;
+        else { a.r = r; a.v = b.value(r.s, r.r0, r.c0); }
+        return a;
+      }
+      i = keep;
+    }
+    a.v = expr();
+    return a;
+  }
+  XVal call(const std::string& name0) {
+    std::string name = upper(name0);
+    auto al = fn_alias().find(name);
+    if (al != fn_alias().end()) name = al->second;
+    std::vector<Arg> args;
+    if (!eat(')')) {
+      for (;;) {
+        args.push_back(arg());
+        if (eat(')')) break;
+        if (!at_sep()) return XVal::err("#VALUE!");
+        i++;
+      }
+    }
+    // los números de todos los argumentos (como SUMA: los textos de un rango no cuentan)
+    auto nums = [&](std::vector<double>& out, int* counta = nullptr) -> const char* {
+      for (auto& a : args) {
+        if (a.range) {
+          const char* e = nullptr;
+          each(a.r, [&](const XVal& v) {
+            if (v.t == XV_ERR && !e) e = "#ERR";
+            if (v.t == XV_NUM) out.push_back(v.n);
+            if (counta && v.t != XV_EMPTY) (*counta)++;
+          });
+          if (e) return e;
+        } else {
+          if (a.v.t == XV_ERR) return "#ERR";
+          if (counta && a.v.t != XV_EMPTY) (*counta)++;
+          bool bad = false;
+          double d = num_of(a.v, bad);
+          if (!bad && a.v.t != XV_EMPTY) out.push_back(d);
+        }
+      }
+      return nullptr;
+    };
+    auto first_err = [&]() -> XVal {
+      for (auto& a : args) {
+        if (!a.range && a.v.t == XV_ERR) return a.v;
+        if (a.range) {
+          XVal found;
+          each(a.r, [&](const XVal& v) { if (v.t == XV_ERR && found.t != XV_ERR) found = v; });
+          if (found.t == XV_ERR) return found;
+        }
+      }
+      return XVal::err("#VALUE!");
+    };
+    auto scalar = [&](size_t k, bool& bad) -> double {
+      if (k >= args.size()) { bad = true; return 0; }
+      if (args[k].range) { bad = true; return 0; }
+      return num_of(args[k].v, bad);
+    };
+    std::vector<double> v;
+    if (name == "SUM" || name == "AVERAGE" || name == "MIN" || name == "MAX" || name == "COUNT" || name == "PRODUCT" || name == "COUNTA") {
+      int counta = 0;
+      if (nums(v, &counta)) return first_err();
+      if (name == "SUM") { double t = 0; for (double d : v) t += d; return XVal::num(t); }
+      if (name == "COUNT") return XVal::num((double)v.size());
+      if (name == "COUNTA") return XVal::num(counta);
+      if (name == "PRODUCT") { double t = 1; for (double d : v) t *= d; return XVal::num(v.empty() ? 0 : t); }
+      if (v.empty()) return name == "AVERAGE" ? XVal::err("#DIV/0!") : XVal::num(0);
+      if (name == "AVERAGE") { double t = 0; for (double d : v) t += d; return XVal::num(t / (double)v.size()); }
+      return XVal::num(name == "MIN" ? *std::min_element(v.begin(), v.end()) : *std::max_element(v.begin(), v.end()));
+    }
+    if (name == "SUMPRODUCT") {
+      if (args.empty()) return XVal::err("#VALUE!");
+      for (auto& a : args)
+        if (!a.range || a.r.r1 - a.r.r0 != args[0].r.r1 - args[0].r.r0 || a.r.c1 - a.r.c0 != args[0].r.c1 - args[0].r.c0) return XVal::err("#VALUE!");
+      double t = 0;
+      for (int r = 0; r <= args[0].r.r1 - args[0].r.r0 && r < 100000; r++)
+        for (int c = 0; c <= args[0].r.c1 - args[0].r.c0; c++) {
+          double p = 1;
+          for (auto& a : args) {
+            XVal x = b.value(a.r.s, a.r.r0 + r, a.r.c0 + c);
+            if (x.t == XV_ERR) return x;
+            p *= x.t == XV_NUM ? x.n : 0;
+          }
+          t += p;
+        }
+      return XVal::num(t);
+    }
+    if (name == "SUMIF" || name == "COUNTIF") {
+      // SUMAR.SI(rango; criterio; [rango_suma]): criterio «>5», «=texto» o un valor.
+      if (args.size() < 2 || !args[0].range) return XVal::err("#VALUE!");
+      XRange cr = args[0].r;
+      std::string crit = args[1].range ? "" : show(args[1].v);
+      if (!args[1].range && args[1].v.t == XV_NUM) crit = plain(args[1].v.n, 10);
+      std::string op = "=";
+      for (const char* o : {">=", "<=", "<>", ">", "<", "="})
+        if (starts_with(crit, o)) { op = o; crit = crit.substr(std::strlen(o)); break; }
+      double cv = 0;
+      bool cnum = plain_num(crit, cv) || user_num(crit, cv);
+      auto match = [&](const XVal& x) {
+        if (cnum && (x.t == XV_NUM || x.t == XV_BOOL)) {
+          double d = x.n;
+          if (op == "=") return std::fabs(d - cv) < 1e-12;
+          if (op == "<>") return std::fabs(d - cv) >= 1e-12;
+          if (op == ">") return d > cv;
+          if (op == "<") return d < cv;
+          if (op == ">=") return d >= cv;
+          return d <= cv;
+        }
+        std::string s = fold(show(x));
+        if (op == "=") return s == fold(crit);
+        if (op == "<>") return s != fold(crit);
+        return false;
+      };
+      XRange sr = args.size() > 2 && args[2].range ? args[2].r : cr;
+      double t = 0;
+      int n = 0;
+      for (int r = cr.r0; r <= std::min(cr.r1, cr.r0 + 200000); r++) {
+        if (cr.s < 0 || cr.s >= (int)b.sheets.size()) break;
+        if (r >= b.sheets[(size_t)cr.s].rows()) break;
+        for (int c = cr.c0; c <= std::min(cr.c1, cr.c0 + 500); c++) {
+          if (!match(b.value(cr.s, r, c))) continue;
+          n++;
+          XVal y = b.value(sr.s, sr.r0 + (r - cr.r0), sr.c0 + (c - cr.c0));
+          if (y.t == XV_NUM) t += y.n;
+        }
+      }
+      return XVal::num(name == "SUMIF" ? t : n);
+    }
+    bool bad = false;
+    if (name == "ROUND" || name == "ROUNDUP" || name == "ROUNDDOWN") {
+      double x = scalar(0, bad), d = args.size() > 1 ? scalar(1, bad) : 0;
+      if (bad) return first_err();
+      double p = std::pow(10.0, std::floor(d));
+      double y = x * p;
+      if (name == "ROUND") y = (y >= 0 ? std::floor(y + 0.5 + 1e-9) : -std::floor(-y + 0.5 + 1e-9));
+      else if (name == "ROUNDUP") y = y >= 0 ? std::ceil(y - 1e-9) : -std::ceil(-y - 1e-9);
+      else y = y >= 0 ? std::floor(y + 1e-9) : -std::floor(-y + 1e-9);
+      return XVal::num(y / p);
+    }
+    if (name == "ABS" || name == "SQRT" || name == "INT") {
+      double x = scalar(0, bad);
+      if (bad || args.size() != 1) return first_err();
+      if (name == "ABS") return XVal::num(std::fabs(x));
+      if (name == "INT") return XVal::num(std::floor(x));
+      return x < 0 ? XVal::err("#NUM!") : XVal::num(std::sqrt(x));
+    }
+    if (name == "POWER") {
+      double x = scalar(0, bad), y = scalar(1, bad);
+      if (bad) return first_err();
+      return XVal::num(std::pow(x, y));
+    }
+    if (name == "IF") {
+      if (args.empty() || args[0].range) return XVal::err("#VALUE!");
+      if (args[0].v.t == XV_ERR) return args[0].v;
+      double c = num_of(args[0].v, bad);
+      if (bad) return XVal::err("#VALUE!");
+      size_t k = c != 0 ? 1 : 2;
+      if (k >= args.size()) return c != 0 ? XVal::boolean(true) : XVal::boolean(false);
+      return args[k].range ? XVal::err("#VALUE!") : args[k].v;
+    }
+    if (name == "AND" || name == "OR") {
+      if (nums(v)) return first_err();
+      bool r = name == "AND";
+      for (double d : v) r = name == "AND" ? (r && d != 0) : (r || d != 0);
+      return XVal::boolean(r);
+    }
+    if (name == "NOT") {
+      double x = scalar(0, bad);
+      if (bad) return first_err();
+      return XVal::boolean(x == 0);
+    }
+    if (name == "TRUE" || name == "FALSE") return XVal::boolean(name == "TRUE");
+    if (name == "CONCATENATE") {
+      std::string s;
+      for (auto& a : args) {
+        if (a.range) return XVal::err("#VALUE!");
+        if (a.v.t == XV_ERR) return a.v;
+        s += show(a.v);
+      }
+      return XVal::text(s);
+    }
+    return XVal::err("#NAME?");
+  }
+  XVal primary() {
+    ws();
+    if (i >= f.size()) return XVal::err("#VALUE!");
+    char ch = f[i];
+    if (ch == '(') {
+      i++;
+      XVal v = expr();
+      if (!eat(')')) return XVal::err("#VALUE!");
+      return v;
+    }
+    if (ch == '"') {
+      std::string s;
+      i++;
+      while (i < f.size()) {
+        if (f[i] == '"' && i + 1 < f.size() && f[i + 1] == '"') { s += '"'; i += 2; continue; }
+        if (f[i] == '"') break;
+        s += f[i++];
+      }
+      i++;
+      return XVal::text(s);
+    }
+    if (std::isdigit((unsigned char)ch) || (ch == '.' && i + 1 < f.size() && std::isdigit((unsigned char)f[i + 1]))) {
+      std::string n;
+      while (i < f.size() && (std::isdigit((unsigned char)f[i]) || f[i] == '.' || (semi && f[i] == ',' && i + 1 < f.size() && std::isdigit((unsigned char)f[i + 1])))) {
+        n += f[i] == ',' ? '.' : f[i];
+        i++;
+      }
+      if (i < f.size() && (f[i] == 'e' || f[i] == 'E') && i + 1 < f.size() && (std::isdigit((unsigned char)f[i + 1]) || f[i + 1] == '-' || f[i + 1] == '+')) {
+        n += f[i++];
+        n += f[i++];
+        while (i < f.size() && std::isdigit((unsigned char)f[i])) n += f[i++];
+      }
+      if (i < f.size() && f[i] == '%') { i++; return XVal::num(std::strtod(n.c_str(), nullptr) / 100); }
+      return XVal::num(std::strtod(n.c_str(), nullptr));
+    }
+    if (ch == '#') {   // un error escrito (#REF!)
+      size_t e = i;
+      while (e < f.size() && (std::isalnum((unsigned char)f[e]) || f[e] == '#' || f[e] == '/' || f[e] == '!' || f[e] == '?')) e++;
+      std::string s = f.substr(i, e - i);
+      i = e;
+      XVal x = XVal::err("#REF!");
+      x.s = s;
+      return x;
+    }
+    XRange r;
+    if (ref(r)) {
+      if (r.r0 != r.r1 || r.c0 != r.c1) return XVal::err("#VALUE!");
+      return b.value(r.s, r.r0, r.c0);
+    }
+    if (std::isalpha((unsigned char)ch) || ch == '_' || (unsigned char)ch >= 0x80) {
+      size_t e = i;
+      while (e < f.size() && (std::isalnum((unsigned char)f[e]) || f[e] == '_' || f[e] == '.' || (unsigned char)f[e] >= 0x80)) e++;
+      std::string w = f.substr(i, e - i);
+      i = e;
+      if (eat('(')) return call(w);
+      std::string u = upper(w);
+      if (u == "TRUE" || u == "VERDADERO") return XVal::boolean(true);
+      if (u == "FALSE" || u == "FALSO") return XVal::boolean(false);
+      return XVal::err("#NAME?");
+    }
+    return XVal::err("#VALUE!");
+  }
+  XVal unary() {
+    ws();
+    if (i < f.size() && (f[i] == '-' || f[i] == '+')) {
+      char op = f[i++];
+      XVal v = unary();
+      if (v.t == XV_ERR) return v;
+      bool bad = false;
+      double d = num_of(v, bad);
+      if (bad) return XVal::err("#VALUE!");
+      return XVal::num(op == '-' ? -d : d);
+    }
+    XVal v = primary();
+    ws();
+    if (i < f.size() && f[i] == '%') {
+      i++;
+      bool bad = false;
+      double d = num_of(v, bad);
+      if (v.t == XV_ERR) return v;
+      if (bad) return XVal::err("#VALUE!");
+      return XVal::num(d / 100);
+    }
+    return v;
+  }
+  XVal arith(const XVal& a, char op, const XVal& b2) {
+    if (a.t == XV_ERR) return a;
+    if (b2.t == XV_ERR) return b2;
+    bool bad = false;
+    double x = num_of(a, bad), y = num_of(b2, bad);
+    if (bad) return XVal::err("#VALUE!");
+    switch (op) {
+      case '+': return XVal::num(x + y);
+      case '-': return XVal::num(x - y);
+      case '*': return XVal::num(x * y);
+      case '/': return y == 0 ? XVal::err("#DIV/0!") : XVal::num(x / y);
+      default: return XVal::num(std::pow(x, y));
+    }
+  }
+  XVal power() {
+    XVal v = unary();
+    while (eat('^')) v = arith(v, '^', unary());
+    return v;
+  }
+  XVal term() {
+    XVal v = power();
+    for (;;) {
+      ws();
+      if (i < f.size() && (f[i] == '*' || f[i] == '/')) {
+        char op = f[i++];
+        v = arith(v, op, power());
+      } else
+        return v;
+    }
+  }
+  XVal sum() {
+    XVal v = term();
+    for (;;) {
+      ws();
+      if (i < f.size() && (f[i] == '+' || f[i] == '-')) {
+        char op = f[i++];
+        v = arith(v, op, term());
+      } else
+        return v;
+    }
+  }
+  XVal concat() {
+    XVal v = sum();
+    while (eat('&')) {
+      XVal w = sum();
+      if (v.t == XV_ERR) continue;
+      if (w.t == XV_ERR) { v = w; continue; }
+      v = XVal::text(show(v) + show(w));
+    }
+    return v;
+  }
+  XVal expr() {
+    XVal v = concat();
+    for (;;) {
+      ws();
+      std::string op;
+      for (const char* o : {"<=", ">=", "<>", "=", "<", ">"})
+        if (f.compare(i, std::strlen(o), o) == 0) { op = o; break; }
+      if (op.empty()) return v;
+      i += op.size();
+      XVal w = concat();
+      if (v.t == XV_ERR) continue;
+      if (w.t == XV_ERR) { v = w; continue; }
+      int c;
+      bool bad = false;
+      if ((v.t == XV_TEXT) != (w.t == XV_TEXT) && v.t != XV_EMPTY && w.t != XV_EMPTY) c = v.t == XV_TEXT ? 1 : -1;
+      else if (v.t == XV_TEXT || w.t == XV_TEXT) {
+        std::string a = fold(show(v)), bb = fold(show(w));
+        c = a < bb ? -1 : a > bb ? 1 : 0;
+      } else {
+        double x = num_of(v, bad), y = num_of(w, bad);
+        c = std::fabs(x - y) < 1e-12 ? 0 : x < y ? -1 : 1;
+      }
+      bool r = op == "=" ? c == 0 : op == "<>" ? c != 0 : op == "<" ? c < 0 : op == ">" ? c > 0 : op == "<=" ? c <= 0 : c >= 0;
+      v = XVal::boolean(r);
+    }
+  }
+  XVal run() {
+    XVal v = expr();
+    ws();
+    if (i < f.size()) return XVal::err("#VALUE!");
+    return v;
+  }
+};
+inline XVal Book::eval_formula(int s, const std::string& f) const {
+  XEval e(*this, s, f);
+  return e.run();
+}
+inline XVal Book::value(int s, int r, int c) const {
+  if (s < 0 || s >= (int)sheets.size()) return XVal::err("#REF!");
+  const XCell* cell = sheets[(size_t)s].at(r, c);
+  if (!cell || cell->in.empty()) return XVal();
+  if (!fresh && busy.empty()) ensure();
+  const std::string& in = cell->in;
+  if (in[0] == '\'') return XVal::text(in.substr(1));
+  if (in[0] != '=' || in.size() == 1) {
+    double v;
+    if (plain_num(in, v)) return XVal::num(v);
+    if (in == "TRUE" || in == "FALSE") return XVal::boolean(in == "TRUE");
+    return XVal::text(in);
+  }
+  auto key = std::make_tuple(s, r, c);
+  auto m = memo.find(key);
+  if (m != memo.end()) return m->second;
+  if (busy.count(key) || busy.size() > 150) return XVal::err("#CIRC!");   // referencia circular (o demasiado honda)
+  busy.insert(key);
+  XVal v = eval_formula(s, in.substr(1));
+  busy.erase(key);
+  // Una función que no conocemos: vale el resultado que guardó Excel.
+  if (v.t == XV_ERR && v.s == "#NAME?" && !cell->cached.empty()) {
+    double d;
+    v = plain_num(cell->cached, d) ? XVal::num(d) : XVal::text(cell->cached);
+  }
+  if (shown_precision && v.t == XV_NUM && cell->dp >= 0) {
+    double p = std::pow(10.0, cell->dp + (cell->pct ? 2 : 0));
+    v.n = std::round(v.n * p) / p;
+  }
+  memo[key] = v;
+  return v;
+}
+// Lo que se escribe en una celda (en el idioma de la app) → lo que se guarda en «in».
+inline std::string cell_input(const std::string& typed) {
+  std::string t = typed;
+  while (!t.empty() && (t.back() == '\n' || t.back() == '\r')) t.pop_back();
+  if (t.empty()) return "";
+  if (t[0] == '=' && t.size() > 1) return "=" + canon_formula(t.substr(1));
+  if (t[0] == '\'') return t;
+  std::string u = upper(trim(t));
+  if (u == "TRUE" || u == "VERDADERO") return "TRUE";
+  if (u == "FALSE" || u == "FALSO") return "FALSE";
+  double v;
+  std::string tt = trim(t);
+  bool looks = !tt.empty() && (std::isdigit((unsigned char)tt[0]) || ((tt[0] == '-' || tt[0] == '+' || tt[0] == ',' || tt[0] == '.') && tt.size() > 1));
+  for (unsigned char ch : tt)
+    if (!(std::isdigit(ch) || ch == '.' || ch == ',' || ch == '-' || ch == '+' || ch == ' ' || ch == '%' || ch == 'e' || ch == 'E')) looks = false;
+  if (looks && user_num(tt, v)) {
+    if (tt.back() == '%') v /= 100;
+    return plain(v, 12);
+  }
+  return t;
+}
+// Una fórmula como se escribe en el idioma de la app: en español, «;» entre argumentos
+// y coma decimal (los nombres de las funciones quedan como en Excel en inglés).
+inline std::string local_formula(const std::string& f) {
+  if (std::string(tx::DECIMAL) != ",") return f;
+  std::string o;
+  char q = 0;
+  for (size_t i = 0; i < f.size(); i++) {
+    char ch = f[i];
+    if (q) {
+      if (ch == q) q = 0;
+      o += ch;
+      continue;
+    }
+    if (ch == '"' || ch == '\'') { q = ch; o += ch; continue; }
+    if (ch == ',') { o += ';'; continue; }
+    bool in_num = ch == '.' && i + 1 < f.size() && std::isdigit((unsigned char)f[i + 1]);
+    if (in_num) {
+      // Solo el punto de un número, no el de un nombre.
+      size_t k = i;
+      while (k > 0 && std::isdigit((unsigned char)f[k - 1])) k--;
+      bool word = k > 0 && (std::isalpha((unsigned char)f[k - 1]) || f[k - 1] == '_' || f[k - 1] == '$');
+      if (!word) { o += ','; continue; }
+    }
+    o += ch;
+  }
+  return o;
+}
+// Lo que se edita de una celda (el número con el decimal del idioma).
+inline std::string cell_edit_text(const XCell* c) {
+  if (!c) return "";
+  if (!c->in.empty() && c->in[0] == '=') return local_formula(c->in);
+  double v;
+  if (plain_num(c->in, v)) {
+    std::string s = plain(v, 12);
+    size_t d = s.find('.');
+    if (d != std::string::npos) s.replace(d, 1, tx::DECIMAL);
+    return s;
+  }
+  return c->in;
+}
+
+// ---- xlsx: leer y escribir el libro entero
+// Los decimales de un formato de número de Excel («#,##0.00» → 2; «0%» → 0 y porcentaje);
+// -1 si no es un número con decimales fijos (General, fechas, texto).
+inline int fmt_decimals(const std::string& code0, bool& pct) {
+  std::string code;
+  bool q = false;
+  for (size_t i = 0; i < code0.size(); i++) {
+    char ch = code0[i];
+    if (ch == ';' && !q) break;
+    if (ch == '"') { q = !q; continue; }
+    if (q) continue;
+    if (ch == '\\' || ch == '_' || ch == '*') { i++; continue; }
+    if (ch == '[') { size_t e = code0.find(']', i); if (e == std::string::npos) break; i = e; continue; }
+    code += ch;
+  }
+  std::string u = upper(code);
+  if (u.find("GENERAL") != std::string::npos || u.find('@') != std::string::npos) return -1;
+  for (char ch : u)
+    if (ch == 'Y' || ch == 'D' || ch == 'H' || ch == 'S' || ch == 'M' || ch == 'E') return -1;
+  if (u.find_first_of("0#?") == std::string::npos) return -1;
+  pct = u.find('%') != std::string::npos;
+  size_t d = u.find('.');
+  int n = 0;
+  if (d != std::string::npos)
+    for (size_t i = d + 1; i < u.size() && (u[i] == '0' || u[i] == '#' || u[i] == '?'); i++) n++;
+  return std::min(n, 15);
+}
+inline int builtin_decimals(int id, bool& pct) {
+  pct = id == 9 || id == 10;
+  switch (id) {
+    case 1: case 3: case 9: case 37: case 38: return 0;
+    case 2: case 4: case 10: case 39: case 40: return 2;
+    default: return -1;
+  }
+}
+// Las tablas de Excel (Insertar → Tabla): su nombre, dónde está y sus columnas, para
+// pasar las referencias estructuradas («Tabla1[[#Esta fila],[PRECIO]]») a celdas.
+struct XTable {
+  std::string name;
+  int sheet = 0, r0 = 0, c0 = 0, r1 = 0, c1 = 0;
+  bool header = true, totals = false;
+  std::vector<std::string> cols;
+};
+inline std::string table_refs(const std::string& f, int sheet, int row, const std::vector<XTable>& tables, const std::vector<std::string>& names) {
+  if (f.find('[') == std::string::npos || tables.empty()) return f;
+  auto col_of = [&](const XTable& t, std::string n) {
+    std::string m;
+    for (size_t i = 0; i < n.size(); i++) {
+      if (n[i] == '\'' && i + 1 < n.size()) i++;
+      m += n[i];
+    }
+    m = upper(trim(m));
+    for (size_t i = 0; i < t.cols.size(); i++)
+      if (upper(t.cols[i]) == m) return t.c0 + (int)i;
+    return -1;
+  };
+  std::string o;
+  size_t i = 0;
+  bool q = false;
+  while (i < f.size()) {
+    char ch = f[i];
+    if (ch == '"') { q = !q; o += ch; i++; continue; }
+    if (q) { o += ch; i++; continue; }
+    // Un nombre de tabla seguido de «[», o «[@…]» sin nombre (la tabla de la celda).
+    const XTable* t = nullptr;
+    size_t e = i;
+    if (std::isalpha((unsigned char)ch) || ch == '_' || ch == '\\') {
+      while (e < f.size() && (std::isalnum((unsigned char)f[e]) || f[e] == '_' || f[e] == '.' || f[e] == '\\')) e++;
+      std::string w = upper(f.substr(i, e - i));
+      bool prev_ok = o.empty() || !(std::isalnum((unsigned char)o.back()) || o.back() == '_' || o.back() == '!' || o.back() == '$');
+      for (auto& x : tables)
+        if (prev_ok && upper(x.name) == w) t = &x;
+      if (!t) { o += f.substr(i, e - i); i = e; continue; }
+    } else if (ch == '[') {
+      for (auto& x : tables)
+        if (x.sheet == sheet && row >= x.r0 && row <= x.r1) t = &x;
+      if (!t) { o += ch; i++; continue; }
+    } else {
+      o += ch;
+      i++;
+      continue;
+    }
+    // la parte entre corchetes (con corchetes dentro)
+    std::string spec;
+    if (e < f.size() && f[e] == '[') {
+      int depth = 0;
+      size_t k = e;
+      for (; k < f.size(); k++) {
+        if (f[k] == '\'' && k + 1 < f.size()) { k++; continue; }
+        if (f[k] == '[') depth++;
+        else if (f[k] == ']' && --depth == 0) break;
+      }
+      if (k >= f.size()) { o += f.substr(i); break; }
+      spec = f.substr(e + 1, k - e - 1);
+      e = k + 1;
+    }
+    // las piezas: «#This Row», «@», «#Data», «#All», «#Headers», «#Totals» y columnas
+    std::vector<std::string> parts;
+    bool this_row = false, all = false, headers = false, totals = false;
+    std::string s2 = spec;
+    if (!s2.empty() && s2[0] == '@') { this_row = true; s2 = s2.substr(1); }
+    if (s2.find('[') == std::string::npos) {
+      if (!s2.empty()) parts.push_back(s2);
+    } else {
+      for (size_t a = 0; (a = s2.find('[', a)) != std::string::npos;) {
+        size_t b = a + 1;
+        for (; b < s2.size() && s2[b] != ']'; b++)
+          if (s2[b] == '\'' && b + 1 < s2.size()) b++;
+        std::string p = s2.substr(a + 1, b - a - 1);
+        // «[ColA]:[ColB]»
+        if (b + 1 < s2.size() && s2[b + 1] == ':') p += ":";
+        parts.push_back(p);
+        a = b;
+      }
+    }
+    std::vector<std::string> cols;
+    for (auto& p : parts) {
+      std::string u = upper(trim(p));
+      if (u == "#THIS ROW" || u == "#ESTA FILA" || u == "@") this_row = true;
+      else if (u == "#ALL" || u == "#TODO") all = true;
+      else if (u == "#HEADERS" || u == "#ENCABEZADOS") headers = true;
+      else if (u == "#TOTALS" || u == "#TOTALES") totals = true;
+      else if (u == "#DATA" || u == "#DATOS") {}
+      else cols.push_back(p);
+    }
+    int ca = t->c0, cb = t->c1;
+    if (!cols.empty()) {
+      std::string first = cols.front(), last = cols.back();
+      if (!first.empty() && first.back() == ':') first.pop_back();
+      if (!last.empty() && last.back() == ':') last.pop_back();
+      ca = col_of(*t, first);
+      cb = col_of(*t, last);
+      if (ca < 0 || cb < 0) { o += f.substr(i, e - i); i = e; continue; }
+      if (cb < ca) std::swap(ca, cb);
+    }
+    int ra = t->r0 + (t->header ? 1 : 0), rb = t->r1 - (t->totals ? 1 : 0);
+    if (all) { ra = t->r0; rb = t->r1; }
+    if (headers) { ra = rb = t->r0; }
+    if (totals) { ra = rb = t->r1; }
+    if (this_row) ra = rb = row;
+    std::string pre = t->sheet != sheet && t->sheet < (int)names.size() ? sheet_ref(names[(size_t)t->sheet]) + "!" : "";
+    std::string ref = cell_name(ra, ca);
+    if (ra != rb || ca != cb) ref += ":" + cell_name(rb, cb);
+    o += pre + ref;
+    i = e;
+  }
+  return o;
+}
+inline bool read_book_xlsx(const std::string& raw, Book& bk, std::string& err) {
+  std::map<std::string, std::string> f;
+  if (!unzip(raw, f)) { err = tx::ERR_XLSX; return false; }
+  // los formatos de número de cada estilo (cellXfs)
+  std::vector<std::pair<int, bool>> xf_dec;
+  {
+    const std::string& st = f["xl/styles.xml"];
+    std::map<int, std::string> codes;
+    for (size_t i = 0; (i = st.find("<numFmt ", i)) != std::string::npos; i++) {
+      std::string tag = st.substr(i, st.find('>', i) - i);
+      codes[std::atoi(attr(tag, "numFmtId").c_str())] = xml_text(attr(tag, "formatCode"));
+    }
+    size_t a = st.find("<cellXfs"), b = st.find("</cellXfs>");
+    if (a != std::string::npos && b != std::string::npos)
+      for (size_t i = a; (i = st.find("<xf", i)) != std::string::npos && i < b; i++) {
+        if (st[i + 3] != ' ' && st[i + 3] != '/' && st[i + 3] != '>') continue;
+        std::string tag = st.substr(i, st.find('>', i) - i);
+        int id = std::atoi(attr(tag, "numFmtId").c_str());
+        bool pct = false;
+        int d = codes.count(id) ? fmt_decimals(codes[id], pct) : builtin_decimals(id, pct);
+        xf_dec.push_back({d, pct});
+      }
+  }
+  std::vector<std::string> shared;
+  const std::string& ss = f["xl/sharedStrings.xml"];
+  for (size_t i = 0; (i = ss.find("<si", i)) != std::string::npos;) {
+    size_t e = ss.find("</si>", i);
+    if (e == std::string::npos) break;
+    shared.push_back(texts_of(ss.substr(i, e - i)));
+    i = e + 5;
+  }
+  std::map<std::string, std::string> rels;
+  {
+    const std::string& r = f["xl/_rels/workbook.xml.rels"];
+    for (size_t i = 0; (i = r.find("<Relationship ", i)) != std::string::npos; i++) {
+      std::string tag = r.substr(i, r.find('>', i) - i);
+      std::string t = attr(tag, "Target");
+      rels[attr(tag, "Id")] = !t.empty() && t[0] == '/' ? t.substr(1) : "xl/" + t;
+    }
+  }
+  const std::string& wb = f["xl/workbook.xml"];
+  std::vector<std::pair<std::string, std::string>> list;   // nombre, archivo
+  for (size_t i = 0; (i = wb.find("<sheet ", i)) != std::string::npos; i++) {
+    std::string tag = wb.substr(i, wb.find('>', i) - i);
+    std::string rid = attr(tag, "r:id");
+    if (rid.empty()) {   // otro prefijo para el espacio de nombres
+      size_t a = tag.find(":id=\"");
+      if (a != std::string::npos) rid = tag.substr(a + 5, tag.find('"', a + 5) - a - 5);
+    }
+    list.push_back({xml_text(attr(tag, "name")), rels.count(rid) ? rels[rid] : ""});
+  }
+  if (list.empty()) list.push_back({"Sheet1", "xl/worksheets/sheet1.xml"});
+  bk.sheets.clear();
+  bk.shown_precision = false;
+  {
+    size_t a = wb.find("<calcPr");
+    if (a != std::string::npos) bk.shown_precision = attr(wb.substr(a, wb.find('>', a) - a), "fullPrecision") == "0";
+  }
+  std::vector<XTable> tables;
+  for (auto& [name, file] : list) {
+    auto it = f.find(file);
+    if (it == f.end()) continue;   // hojas de gráficos
+    XSheet sh;
+    sh.name = name;
+    const std::string& x = it->second;
+    // sus tablas: xl/worksheets/_rels/sheetN.xml.rels → ../tables/tableN.xml
+    {
+      size_t sl = file.rfind('/');
+      std::string dir = file.substr(0, sl + 1), rf = dir + "_rels/" + file.substr(sl + 1) + ".rels";
+      const std::string& r = f[rf];
+      for (size_t i = 0; (i = r.find("<Relationship ", i)) != std::string::npos; i++) {
+        std::string tag = r.substr(i, r.find('>', i) - i);
+        if (attr(tag, "Type").find("/table") == std::string::npos) continue;
+        std::string t = attr(tag, "Target"), path = dir;
+        if (!t.empty() && t[0] == '/') { path = ""; t = t.substr(1); }
+        while (t.compare(0, 3, "../") == 0) {
+          t = t.substr(3);
+          if (!path.empty()) path.pop_back();
+          path = path.substr(0, path.rfind('/') + 1);
+        }
+        const std::string& tx_ = f[path + t];
+        size_t ta = tx_.find("<table ");
+        if (ta == std::string::npos) continue;
+        std::string ttag = tx_.substr(ta, tx_.find('>', ta) - ta);
+        XTable tb;
+        tb.name = xml_text(attr(ttag, "displayName"));
+        if (tb.name.empty()) tb.name = xml_text(attr(ttag, "name"));
+        tb.sheet = (int)bk.sheets.size();
+        std::string ref = attr(ttag, "ref");
+        size_t p = 0;
+        if (!parse_cell(ref, p, tb.r0, tb.c0)) continue;
+        tb.r1 = tb.r0;
+        tb.c1 = tb.c0;
+        if (p < ref.size() && ref[p] == ':') { p++; parse_cell(ref, p, tb.r1, tb.c1); }
+        tb.header = attr(ttag, "headerRowCount") != "0";
+        tb.totals = !attr(ttag, "totalsRowCount").empty() && attr(ttag, "totalsRowCount") != "0";
+        for (size_t k = 0; (k = tx_.find("<tableColumn ", k)) != std::string::npos; k++)
+          tb.cols.push_back(xml_text(attr(tx_.substr(k, tx_.find('>', k) - k), "name")));
+        tables.push_back(tb);
+      }
+    }
+    // los anchos de columna
+    for (size_t i = 0; (i = x.find("<col ", i)) != std::string::npos; i++) {
+      std::string tag = x.substr(i, x.find('>', i) - i);
+      int a = std::atoi(attr(tag, "min").c_str()), b = std::atoi(attr(tag, "max").c_str());
+      double w = std::atof(attr(tag, "width").c_str());
+      if (a >= 1 && b >= a && b - a < 200 && w > 0) {
+        int px = std::max(24, std::min(600, (int)(w * 7 + 5)));
+        for (int c = a; c <= b; c++) sh.widths[c - 1] = px;
+      }
+    }
+    std::map<std::string, std::pair<std::string, std::pair<int, int>>> shared_f;   // si → (fórmula, celda de origen)
+    size_t i = 0;
+    int last_row = -1;
+    while ((i = x.find("<row", i)) != std::string::npos) {
+      size_t gt = x.find('>', i);
+      if (gt == std::string::npos) break;
+      std::string rtag = x.substr(i, gt - i);
+      int rn = std::atoi(attr(rtag, "r").c_str()) - 1;
+      if (rn < 0) rn = last_row + 1;
+      last_row = rn;
+      if (x[gt - 1] == '/') { i = gt; continue; }
+      size_t end = x.find("</row>", gt);
+      if (end == std::string::npos) break;
+      size_t c = gt;
+      int last_col = -1;
+      while ((c = x.find("<c", c)) != std::string::npos && c < end) {
+        if (x[c + 2] != ' ' && x[c + 2] != '>' && x[c + 2] != '/') { c += 2; continue; }
+        size_t cg = x.find('>', c);
+        std::string tag = x.substr(c, cg - c);
+        int col = last_col + 1;
+        std::string r = attr(tag, "r");
+        if (!r.empty()) col = col_index(r);
+        last_col = col;
+        size_t ce = cg;
+        std::string t = attr(tag, "t"), v, fx, body;
+        bool fshared_dep = false;
+        if (x[cg - 1] != '/') {
+          ce = x.find("</c>", cg);
+          if (ce == std::string::npos) break;
+          body = x.substr(cg + 1, ce - cg - 1);
+          size_t a = body.find("<v>"), b = body.find("</v>");
+          if (a != std::string::npos && b != std::string::npos) v = xml_text(body.substr(a + 3, b - a - 3));
+          size_t fa = body.find("<f");
+          if (fa != std::string::npos) {
+            size_t fg = body.find('>', fa);
+            std::string ftag = body.substr(fa, fg - fa);
+            if (body[fg - 1] != '/') {
+              size_t fe = body.find("</f>", fg);
+              if (fe != std::string::npos) fx = xml_text(body.substr(fg + 1, fe - fg - 1));
+            }
+            if (attr(ftag, "t") == "shared") {
+              std::string si = attr(ftag, "si");
+              if (!fx.empty()) shared_f[si] = {fx, {rn, col}};
+              else if (shared_f.count(si)) {
+                auto& [base, at] = shared_f[si];
+                fx = shift_refs(base, rn - at.first, col - at.second);
+              } else
+                fshared_dep = true;
+            }
+          }
+        }
+        XCell cell;
+        std::string val;
+        if (t == "s") {
+          size_t k = (size_t)std::atol(v.c_str());
+          val = k < shared.size() ? shared[k] : "";
+        } else if (t == "inlineStr")
+          val = texts_of(body);
+        else if (t == "b")
+          val = v == "1" ? "TRUE" : "FALSE";
+        else
+          val = v;
+        bool text = t == "s" || t == "inlineStr" || t == "str" || t == "e";
+        if (!fx.empty()) {
+          cell.in = "=" + fx;
+          cell.cached = val;
+        } else if (!val.empty()) {
+          double d;
+          if (text && (plain_num(val, d) || val == "TRUE" || val == "FALSE" || val[0] == '=' || val[0] == '\'')) cell.in = "'" + val;
+          else cell.in = val;
+          (void)fshared_dep;
+        }
+        if (!cell.in.empty()) {
+          std::string s = attr(tag, "s");
+          size_t si = s.empty() ? 0 : (size_t)std::atoi(s.c_str());
+          if (si < xf_dec.size()) {
+            cell.dp = (signed char)xf_dec[si].first;
+            cell.pct = xf_dec[si].second;
+          }
+          sh.cells[{rn, col}] = cell;
+        }
+        c = ce + 1;
+      }
+      i = end;
+    }
+    bk.sheets.push_back(std::move(sh));
+  }
+  if (bk.sheets.empty()) { err = tx::ERR_XLSX; return false; }
+  if (!tables.empty()) {
+    std::vector<std::string> names;
+    for (auto& s : bk.sheets) names.push_back(s.name);
+    for (size_t s = 0; s < bk.sheets.size(); s++)
+      for (auto& [k, c] : bk.sheets[s].cells)
+        if (!c.in.empty() && c.in[0] == '=' && c.in.find('[') != std::string::npos) c.in = table_refs(c.in, (int)s, k.first, tables, names);
+  }
+  bk.changed();
+  return true;
+}
+inline std::string write_book_xlsx(const Book& bk) {
+  std::vector<std::pair<std::string, std::string>> files;
+  std::string sheets, rels, types;
+  // un estilo por cada formato de número que se usa (decimales, porcentaje)
+  std::map<std::pair<int, bool>, int> fmts;
+  for (auto& sh : bk.sheets)
+    for (auto& [k, c] : sh.cells)
+      if (c.dp >= 0 && !fmts.count({c.dp, c.pct})) {
+        int n = (int)fmts.size() + 1;
+        fmts[{c.dp, c.pct}] = n;
+      }
+  auto style = [&](const XCell& c) -> std::string {
+    if (c.dp < 0) return "";
+    return "\" s=\"" + std::to_string(fmts[{c.dp, c.pct}]);
+  };
+  for (size_t s = 0; s < bk.sheets.size(); s++) {
+    const XSheet& sh = bk.sheets[s];
+    std::string id = std::to_string(s + 1);
+    sheets += "<sheet name=\"" + xml_esc(sh.name) + "\" sheetId=\"" + id + "\" r:id=\"rId" + id + "\"/>";
+    rels += "<Relationship Id=\"rId" + id + "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet" + id + ".xml\"/>";
+    types += "<Override PartName=\"/xl/worksheets/sheet" + id + ".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>";
+    std::string cols;
+    for (auto& [c, px] : sh.widths)
+      cols += "<col min=\"" + std::to_string(c + 1) + "\" max=\"" + std::to_string(c + 1) + "\" width=\"" + plain(std::max(1.0, (px - 5) / 7.0), 2) + "\" customWidth=\"1\"/>";
+    std::string data;
+    int row = -1;
+    for (auto& [k, cell] : sh.cells) {
+      if (cell.in.empty()) continue;
+      if (k.first != row) {
+        if (row >= 0) data += "</row>";
+        row = k.first;
+        data += "<row r=\"" + std::to_string(row + 1) + "\">";
+      }
+      // r va entre comillas en <c r="…">: el estilo se añade como otro atributo
+      std::string r = cell_name(k.first, k.second) + style(cell);
+      const std::string& in = cell.in;
+      double d;
+      if (in[0] == '=' && in.size() > 1) {
+        XVal v = bk.value((int)s, k.first, k.second);
+        std::string f = "<f>" + xml_esc(in.substr(1)) + "</f>";
+        if (v.t == XV_NUM) data += "<c r=\"" + r + "\">" + f + "<v>" + plain(v.n, 12) + "</v></c>";
+        else if (v.t == XV_BOOL) data += "<c r=\"" + r + "\" t=\"b\">" + f + "<v>" + (v.n != 0 ? "1" : "0") + "</v></c>";
+        else if (v.t == XV_ERR) data += "<c r=\"" + r + "\" t=\"e\">" + f + "<v>" + xml_esc(v.s) + "</v></c>";
+        else data += "<c r=\"" + r + "\" t=\"str\">" + f + "<v>" + xml_esc(v.s) + "</v></c>";
+      } else if (in[0] != '\'' && plain_num(in, d)) {
+        data += "<c r=\"" + r + "\"><v>" + plain(d, 12) + "</v></c>";
+      } else if (in == "TRUE" || in == "FALSE") {
+        data += "<c r=\"" + r + "\" t=\"b\"><v>" + (in == "TRUE" ? "1" : "0") + "</v></c>";
+      } else {
+        std::string t = in[0] == '\'' ? in.substr(1) : in;
+        data += "<c r=\"" + r + "\" t=\"inlineStr\"><is><t xml:space=\"preserve\">" + xml_esc(t) + "</t></is></c>";
+      }
+    }
+    if (row >= 0) data += "</row>";
+    files.push_back({"xl/worksheets/sheet" + id + ".xml",
+                     "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" +
+                         (cols.empty() ? "" : "<cols>" + cols + "</cols>") + "<sheetData>" + data + "</sheetData></worksheet>"});
+  }
+  std::string numfmts, xfs;
+  {
+    std::vector<std::pair<int, std::pair<int, bool>>> order;
+    for (auto& [k, n] : fmts) order.push_back({n, k});
+    std::sort(order.begin(), order.end());
+    for (auto& [n, k] : order) {
+      std::string code = k.first == 0 ? (k.second ? "0" : "#,##0") : (k.second ? "0." : "#,##0.") + std::string((size_t)k.first, '0');
+      if (k.second) code += "%";
+      numfmts += "<numFmt numFmtId=\"" + std::to_string(163 + n) + "\" formatCode=\"" + xml_esc(code) + "\"/>";
+      xfs += "<xf numFmtId=\"" + std::to_string(163 + n) + "\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>";
+    }
+    if (!numfmts.empty()) numfmts = "<numFmts count=\"" + std::to_string(fmts.size()) + "\">" + numfmts + "</numFmts>";
+  }
+  std::string n = std::to_string(bk.sheets.size() + 1);
+  rels += "<Relationship Id=\"rId" + n + "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>";
+  std::vector<std::pair<std::string, std::string>> out = {
+      {"[Content_Types].xml",
+       "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+       "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+       "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" +
+           types + "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/></Types>"},
+      {"_rels/.rels",
+       "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+       "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"},
+      {"xl/workbook.xml",
+       "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" "
+       "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets>" +
+           sheets + "</sheets><calcPr calcId=\"191029\" fullCalcOnLoad=\"1\"" + (bk.shown_precision ? " fullPrecision=\"0\"" : "") + "/></workbook>"},
+      {"xl/_rels/workbook.xml.rels",
+       "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" + rels +
+           "</Relationships>"},
+      {"xl/styles.xml",
+       "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" + numfmts +
+       "<fonts count=\"1\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill>"
+       "<fill><patternFill patternType=\"gray125\"/></fill></fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs>"
+       "<cellXfs count=\"" + std::to_string(fmts.size() + 1) + "\"><xf/>" + xfs + "</cellXfs></styleSheet>"},
+  };
+  for (auto& x : files) out.push_back(x);
+  return zip(out);
+}
+
+// ---- xls (Excel 97–2003): el contenedor OLE (CFB) y los registros BIFF8. Se leen los
+// valores; de las fórmulas, su resultado.
+inline bool cfb_stream(const std::string& d, const std::string& want, std::string& out) {
+  if (d.size() < 512 || d.compare(0, 8, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") != 0) return false;
+  auto u32 = [&](size_t at) -> uint32_t { return at + 4 <= d.size() ? le(d, at, 4) : 0xFFFFFFFFu; };
+  int shift = (int)le(d, 0x1E, 2), mshift = (int)le(d, 0x20, 2);
+  if (shift < 7 || shift > 16 || mshift < 4 || mshift > shift) return false;
+  size_t ssz = (size_t)1 << shift, msz = (size_t)1 << mshift;
+  uint32_t nfat = u32(0x2C), dir0 = u32(0x30), cutoff = u32(0x38), mfat0 = u32(0x3C), difat0 = u32(0x44), ndifat = u32(0x48);
+  auto sector = [&](uint32_t n) -> size_t { return ((size_t)n + 1) << shift; };
+  std::vector<uint32_t> fat_secs;
+  for (int k = 0; k < 109 && fat_secs.size() < nfat; k++) {
+    uint32_t s = u32(0x4C + 4 * (size_t)k);
+    if (s >= 0xFFFFFFFA) break;
+    fat_secs.push_back(s);
+  }
+  for (uint32_t s = difat0, guard = 0; s < 0xFFFFFFFA && fat_secs.size() < nfat && guard < ndifat + 1 && guard < 100000; guard++) {
+    size_t at = sector(s);
+    for (size_t k = 0; k + 1 < ssz / 4 && fat_secs.size() < nfat; k++) {
+      uint32_t x = u32(at + 4 * k);
+      if (x < 0xFFFFFFFA) fat_secs.push_back(x);
+    }
+    s = u32(at + ssz - 4);
+  }
+  std::vector<uint32_t> fat;
+  for (uint32_t s : fat_secs) {
+    size_t at = sector(s);
+    if (at + ssz > d.size()) return false;
+    for (size_t k = 0; k < ssz / 4; k++) fat.push_back(u32(at + 4 * k));
+  }
+  auto chain = [&](uint32_t s, std::string& o) {
+    o.clear();
+    for (size_t guard = 0; s < 0xFFFFFFFA && guard <= fat.size(); guard++) {
+      size_t at = sector(s);
+      if (at + ssz > d.size()) return false;
+      o.append(d, at, ssz);
+      if (s >= fat.size()) return false;
+      s = fat[s];
+    }
+    return true;
+  };
+  std::string dir;
+  if (!chain(dir0, dir)) return false;
+  uint32_t root_start = 0xFFFFFFFE, start = 0xFFFFFFFE;
+  uint64_t root_size = 0, size = 0;
+  bool found = false;
+  for (size_t e = 0; e + 128 <= dir.size(); e += 128) {
+    int nlen = (int)le(dir, e + 0x40, 2);
+    int type = (unsigned char)dir[e + 0x42];
+    std::string name;
+    for (int k = 0; k + 2 < nlen && k < 64; k += 2) {
+      unsigned v = (unsigned)le(dir, e + (size_t)k, 2);
+      name += v < 128 ? (char)v : '?';
+    }
+    if (type == 5) { root_start = (uint32_t)le(dir, e + 0x74, 4); root_size = le(dir, e + 0x78, 4); }
+    if (type == 2 && fold(name) == fold(want)) { start = (uint32_t)le(dir, e + 0x74, 4); size = le(dir, e + 0x78, 4); found = true; }
+  }
+  if (!found) return false;
+  if (size < cutoff) {
+    std::string ministream, mfat_raw;
+    if (!chain(root_start, ministream) || !chain(mfat0, mfat_raw)) return false;
+    std::vector<uint32_t> mfat;
+    for (size_t k = 0; k + 4 <= mfat_raw.size(); k += 4) mfat.push_back((uint32_t)le(mfat_raw, k, 4));
+    out.clear();
+    for (uint32_t s = start, guard = 0; s < 0xFFFFFFFA && guard <= mfat.size(); guard++) {
+      size_t at = (size_t)s * msz;
+      if (at + msz > ministream.size()) return false;
+      out.append(ministream, at, msz);
+      if (s >= mfat.size()) return false;
+      s = mfat[s];
+    }
+    (void)root_size;
+  } else if (!chain(start, out)) {
+    return false;
+  }
+  if (out.size() < size) return false;
+  out.resize((size_t)size);
+  return true;
+}
+// Lee bytes de un registro y sus CONTINUE: las cadenas pueden partirse entre ellos.
+struct BiffReader {
+  std::vector<std::string> segs;
+  size_t seg = 0, pos = 0;
+  bool ok = true;
+  bool more() const { return seg < segs.size() && (pos < segs[seg].size() || seg + 1 < segs.size()); }
+  int u8() {
+    while (seg < segs.size() && pos >= segs[seg].size()) { seg++; pos = 0; }
+    if (seg >= segs.size()) { ok = false; return 0; }
+    return (unsigned char)segs[seg][pos++];
+  }
+  uint32_t un(int n) {
+    uint32_t v = 0;
+    for (int k = 0; k < n; k++) v |= (uint32_t)u8() << (8 * k);
+    return v;
+  }
+  void skip(size_t n) {
+    for (size_t k = 0; k < n && ok; k++) u8();
+  }
+  // cch caracteres; si el trozo se acaba a medias, el siguiente empieza con su propio byte de opciones.
+  std::string chars(size_t cch, bool high) {
+    std::string o;
+    for (size_t k = 0; k < cch && ok; k++) {
+      if (seg < segs.size() && pos >= segs[seg].size()) {
+        seg++;
+        pos = 0;
+        if (seg >= segs.size()) { ok = false; break; }
+        high = (u8() & 1) != 0;
+      }
+      unsigned v = high ? un(2) : (unsigned)u8();
+      if (v < 0x80) o += (char)v;
+      else if (v < 0x800) { o += (char)(0xC0 | (v >> 6)); o += (char)(0x80 | (v & 0x3F)); }
+      else { o += (char)(0xE0 | (v >> 12)); o += (char)(0x80 | ((v >> 6) & 0x3F)); o += (char)(0x80 | (v & 0x3F)); }
+    }
+    return o;
+  }
+  // XLUnicodeRichExtendedString (la del SST)
+  std::string rich() {
+    size_t cch = un(2);
+    int flags = u8();
+    size_t runs = (flags & 8) ? un(2) : 0, ext = (flags & 4) ? un(4) : 0;
+    std::string s = chars(cch, flags & 1);
+    skip(runs * 4 + ext);
+    return s;
+  }
+};
+inline double rk_value(uint32_t rk) {
+  double v;
+  if (rk & 2) v = (double)((int32_t)rk >> 2);
+  else {
+    uint64_t bits = (uint64_t)(rk & 0xFFFFFFFCu) << 32;
+    std::memcpy(&v, &bits, 8);
+  }
+  return (rk & 1) ? v / 100 : v;
+}
+inline bool read_book_xls(const std::string& raw, Book& bk, std::string& err) {
+  std::string w;
+  if (!cfb_stream(raw, "Workbook", w)) {
+    std::string old;
+    err = cfb_stream(raw, "Book", old) ? tx::ERR_XLS_OLD : tx::ERR_XLS;
+    return false;
+  }
+  struct Rec {
+    int type;
+    std::string data;
+    size_t at;
+  };
+  auto rec_at = [&](size_t at, Rec& r) {
+    if (at + 4 > w.size()) return false;
+    r.type = (int)le(w, at, 2);
+    size_t len = le(w, at + 2, 2);
+    if (at + 4 + len > w.size()) return false;
+    r.data = w.substr(at + 4, len);
+    r.at = at;
+    return true;
+  };
+  auto u16 = [](const std::string& s, size_t at) -> int { return at + 2 <= s.size() ? (int)le(s, at, 2) : 0; };
+  auto dbl = [](const std::string& s, size_t at) {
+    double v = 0;
+    if (at + 8 <= s.size()) std::memcpy(&v, s.data() + at, 8);
+    return v;
+  };
+  // Los datos globales: las hojas y las cadenas compartidas.
+  std::vector<std::pair<std::string, uint32_t>> sheets;
+  std::vector<std::string> sst;
+  size_t at = 0;
+  Rec r;
+  if (!rec_at(0, r) || r.type != 0x0809 || u16(r.data, 0) != 0x0600) { err = tx::ERR_XLS_OLD; return false; }
+  while (rec_at(at, r)) {
+    size_t next = at + 4 + r.data.size();
+    if (r.type == 0x000A) break;   // EOF de los globales
+    if (r.type == 0x0085 && r.data.size() >= 8) {
+      uint32_t pos = (uint32_t)le(r.data, 0, 4);
+      int dt = (unsigned char)r.data[5];
+      size_t cch = (unsigned char)r.data[6];
+      bool high = r.data[7] & 1;
+      BiffReader br;
+      br.segs = {r.data.substr(8)};
+      std::string name = br.chars(cch, high);
+      if (dt == 0) sheets.push_back({name, pos});
+    } else if (r.type == 0x00FC) {
+      BiffReader br;
+      br.segs.push_back(r.data);
+      Rec c;
+      while (rec_at(next, c) && c.type == 0x003C) {
+        br.segs.push_back(c.data);
+        next += 4 + c.data.size();
+      }
+      br.un(4);
+      uint32_t unique = br.un(4);
+      for (uint32_t k = 0; k < unique && br.ok && br.more(); k++) sst.push_back(br.rich());
+    }
+    at = next;
+  }
+  if (sheets.empty()) { err = tx::ERR_XLS; return false; }
+  bk.sheets.clear();
+  for (auto& [name, pos] : sheets) {
+    XSheet sh;
+    sh.name = name;
+    size_t p = pos;
+    if (!rec_at(p, r) || r.type != 0x0809) continue;
+    p += 4 + r.data.size();
+    auto put_num = [&](int row, int col, double v) { sh.cells[{row, col}].in = plain(v, 12); };
+    auto put_text = [&](int row, int col, const std::string& s) {
+      if (s.empty()) return;
+      double d;
+      sh.cells[{row, col}].in = (plain_num(s, d) || s == "TRUE" || s == "FALSE" || s[0] == '=' || s[0] == '\'') ? "'" + s : s;
+    };
+    int pending_row = -1, pending_col = -1;
+    while (rec_at(p, r)) {
+      p += 4 + r.data.size();
+      const std::string& x = r.data;
+      if (r.type == 0x000A) break;
+      int row = u16(x, 0), col = u16(x, 2);
+      switch (r.type) {
+        case 0x0203: put_num(row, col, dbl(x, 6)); break;                                     // NUMBER
+        case 0x027E: if (x.size() >= 10) put_num(row, col, rk_value((uint32_t)le(x, 6, 4))); break;   // RK
+        case 0x00BD: {                                                                         // MULRK
+          size_t n = (x.size() - 6) / 6;
+          for (size_t k = 0; k < n; k++) put_num(row, col + (int)k, rk_value((uint32_t)le(x, 4 + 6 * k + 2, 4)));
+          break;
+        }
+        case 0x00FD: {   // LABELSST
+          size_t k = x.size() >= 10 ? le(x, 6, 4) : 0;
+          if (k < sst.size()) put_text(row, col, sst[k]);
+          break;
+        }
+        case 0x0204: case 0x00D6: {   // LABEL, RSTRING
+          if (x.size() < 9) break;
+          BiffReader br;
+          br.segs = {x.substr(6)};
+          size_t cch = br.un(2);
+          int flags = br.u8();
+          put_text(row, col, br.chars(cch, flags & 1));
+          break;
+        }
+        case 0x0205: {   // BOOLERR
+          if (x.size() < 8) break;
+          if (x[7] == 0) sh.cells[{row, col}].in = x[6] ? "TRUE" : "FALSE";
+          else put_text(row, col, "#ERR");
+          break;
+        }
+        case 0x0006: {   // FORMULA: su resultado
+          if (x.size() < 14) break;
+          if ((unsigned char)x[12] == 0xFF && (unsigned char)x[13] == 0xFF) {
+            int t = (unsigned char)x[6];
+            if (t == 0) { pending_row = row; pending_col = col; }   // el texto viene en el STRING siguiente
+            else if (t == 1) sh.cells[{row, col}].in = x[8] ? "TRUE" : "FALSE";
+            else if (t == 2) put_text(row, col, "#ERR");
+          } else
+            put_num(row, col, dbl(x, 6));
+          break;
+        }
+        case 0x0207: {   // STRING (el resultado de texto de la fórmula anterior)
+          if (pending_row < 0) break;
+          BiffReader br;
+          br.segs = {x};
+          size_t cch = br.un(2);
+          int flags = br.u8();
+          put_text(pending_row, pending_col, br.chars(cch, flags & 1));
+          pending_row = -1;
+          break;
+        }
+        case 0x007D: {   // COLINFO: anchos
+          if (x.size() < 6) break;
+          int c0 = u16(x, 0), c1 = u16(x, 2), wd = u16(x, 4);
+          for (int c = c0; c <= c1 && c - c0 < 200; c++) sh.widths[c] = std::max(24, std::min(600, wd * 7 / 256 + 5));
+          break;
+        }
+        default: break;
+      }
+    }
+    bk.sheets.push_back(std::move(sh));
+  }
+  if (bk.sheets.empty()) { err = tx::ERR_XLS; return false; }
+  bk.changed();
+  return true;
+}
+
+// ---- CSV: separado por «;», «,» o tabuladores (el que más haya en la primera línea)
+inline char csv_sep(const std::string& raw) {
+  std::string first = raw.substr(0, raw.find('\n'));
+  int sc = (int)std::count(first.begin(), first.end(), ';'), cc = (int)std::count(first.begin(), first.end(), ','), tc = (int)std::count(first.begin(), first.end(), '\t');
+  return tc > sc && tc > cc ? '\t' : sc >= cc && sc > 0 ? ';' : cc > 0 ? ',' : ';';
+}
+inline bool read_book_csv(const std::string& raw0, Book& bk, const std::string& name, char& sep) {
+  std::string raw = raw0;
+  if (raw.compare(0, 3, "\xEF\xBB\xBF") == 0) raw = raw.substr(3);
+  // Sin BOM y sin ser UTF-8: el CSV de Excel en Windows (Windows-1252).
+  bool any = false;
+  if (!valid_utf8(raw, any)) raw = decode(raw, "1252");
+  sep = csv_sep(raw);
+  XSheet sh;
+  sh.name = name.empty() ? "Sheet1" : name;
+  int row = 0, col = 0;
+  std::string cur;
+  bool q = false;
+  auto put = [&]() {
+    if (!cur.empty()) {
+      std::string in;
+      // «09» o «007»: un código, no un número (como los de capítulos y partidas)
+      bool code = cur.size() > 1 && cur[0] == '0' && std::isdigit((unsigned char)cur[1]);
+      in = code ? "'" + cur : cell_input(cur);
+      if (!in.empty()) sh.cells[{row, col}].in = in;
+    }
+    cur.clear();
+  };
+  for (size_t i = 0; i < raw.size(); i++) {
+    char ch = raw[i];
+    if (q) {
+      if (ch == '"' && i + 1 < raw.size() && raw[i + 1] == '"') { cur += '"'; i++; }
+      else if (ch == '"') q = false;
+      else cur += ch;
+    } else if (ch == '"' && cur.empty()) {
+      q = true;
+    } else if (ch == sep) {
+      put();
+      col++;
+    } else if (ch == '\n') {
+      put();
+      row++;
+      col = 0;
+    } else if (ch != '\r') {
+      cur += ch;
+    }
+  }
+  put();
+  bk.sheets = {sh};
+  bk.changed();
+  return true;
+}
+inline std::string write_book_csv(const Book& bk, int s, char sep) {
+  std::string o;
+  if (s < 0 || s >= (int)bk.sheets.size()) return o;
+  const XSheet& sh = bk.sheets[(size_t)s];
+  int R = sh.rows(), C = sh.cols();
+  for (int r = 0; r < R; r++) {
+    for (int c = 0; c < C; c++) {
+      if (c) o += sep;
+      XVal v = bk.value(s, r, c);
+      std::string t = v.t == XV_NUM ? (sep == ';' ? gen_num(v.n) : plain(v.n, 12)) : show(v);
+      if (t.find(sep) != std::string::npos || t.find('"') != std::string::npos || t.find('\n') != std::string::npos) {
+        std::string e = "\"";
+        for (char ch : t) e += ch == '"' ? std::string("\"\"") : std::string(1, ch);
+        t = e + "\"";
+      }
+      o += t;
+    }
+    o += "\r\n";
+  }
+  return o;
+}
+// La suma de «Hoja!B2:B8» en un libro: lo que vale una línea de medición vinculada.
+inline bool link_sum(const Book& bk, const std::string& sheet, const std::string& range, double& out) {
+  int s = bk.sheet_index(sheet);
+  if (s < 0) return false;
+  XVal v = bk.eval_formula(s, "SUM(" + range + ")");
+  if (v.t != XV_NUM) return false;
+  out = v.n;
+  return true;
+}
+
 // ---- SQLite: la obra en un archivo .sqlite para compartirla. SQLite viene con
 // el sistema (libsqlite3 en macOS y Linux, winsqlite3.dll en Windows 10 y 11)
 // y se carga al usarlo: no hace falta nada más.
@@ -4586,7 +6299,9 @@ const char* const DB_SCHEMA =
     "CREATE TABLE apu_line(parent TEXT NOT NULL, seq INTEGER, child TEXT NOT NULL, crew REAL);"
     // Las certificaciones: cada una con su fecha y lo certificado de cada partida en el periodo.
     "CREATE TABLE certification(seq INTEGER PRIMARY KEY, day TEXT, name TEXT);"
-    "CREATE TABLE certification_line(seq INTEGER NOT NULL, parent TEXT NOT NULL, child TEXT NOT NULL, qty REAL);";
+    "CREATE TABLE certification_line(seq INTEGER NOT NULL, parent TEXT NOT NULL, child TEXT NOT NULL, qty REAL);"
+    // Las líneas de medición vinculadas a un rango de un Excel (seq: la de la tabla measurement).
+    "CREATE TABLE measurement_link(parent TEXT NOT NULL, child TEXT NOT NULL, seq INTEGER, file TEXT, sheet TEXT, cells TEXT);";
 // En la base, los vínculos y desfases con nombres fijos (no se traducen).
 inline const char* link_key(int t) {
   static const char* const k[4] = {"FS", "SS", "FF", "SF"};
@@ -4686,6 +6401,23 @@ inline bool save_db(const Budget& b, const std::string& path, std::string& err) 
         q.bind_text(st, 6, l.bim);
         for (int k = 0; k < 4; k++) q.bind_text(st, 7 + k, l.f[k]);
         q.bind_text(st, 11, l.formula);
+        put(st);
+      }
+    }
+  });
+  run("INSERT INTO measurement_link VALUES(?,?,?,?,?,?)", [&](void* st) {
+    for (auto& [key, me] : b.m) {
+      size_t sl = key.find('\\');
+      int seq = 0;
+      for (auto& l : me.lines) {
+        ++seq;
+        if (l.xrange.empty()) continue;
+        q.bind_text(st, 1, key.substr(0, sl));
+        q.bind_text(st, 2, key.substr(sl + 1));
+        q.bind_double(st, 3, seq);
+        q.bind_text(st, 4, l.xfile);
+        q.bind_text(st, 5, l.xsheet);
+        q.bind_text(st, 6, l.xrange);
         put(st);
       }
     }
@@ -4919,6 +6651,16 @@ inline bool load_db(const std::string& path, Budget& out, std::string& err) {
     l.formula = col(st, 9);
     b.m[Budget::mkey(col(st, 0), col(st, 1))].lines.push_back(l);
   });
+  // Los vínculos con Excel (las obras guardadas antes no los tienen).
+  optional("SELECT parent, child, seq, file, sheet, cells FROM measurement_link", [&](void* st) {
+    auto it = b.m.find(Budget::mkey(col(st, 0), col(st, 1)));
+    size_t i = (size_t)q.column_double(st, 2);
+    if (it == b.m.end() || i < 1 || i > it->second.lines.size()) return;
+    MLine& l = it->second.lines[i - 1];
+    l.xfile = col(st, 3);
+    l.xsheet = col(st, 4);
+    l.xrange = col(st, 5);
+  });
   // Las certificaciones (las obras guardadas antes no las tienen).
   optional("SELECT seq, day, name FROM certification ORDER BY seq", [&](void* st) {
     Cert c;
@@ -5092,6 +6834,69 @@ inline int probe(const std::string& path, const std::string& tmp) {
               std::fabs(fromxl.total(fromxl.root) - total) < 0.005 && std::fabs(fromp.total(fromp.root) - total) < 0.005;
   std::printf(same ? "probe ok\n" : "probe: los totales no cuadran\n");
   return same ? 0 : 1;
+}
+
+// DMS_BUDGET_BOOKPROBE=archivo: abre un libro (xlsx, xls o CSV) y compara lo que calculan
+// sus fórmulas aquí con lo que guardó Excel.
+inline int book_probe(const std::string& path) {
+  std::string raw, err;
+  if (!read_file(path, raw)) { std::printf("no se pudo leer %s\n", path.c_str()); return 1; }
+  Book bk;
+  std::string low = upper(path);
+  char sep = 0;
+  bool ok = ends_with(low, ".XLS") ? read_book_xls(raw, bk, err) : ends_with(low, ".CSV") ? read_book_csv(raw, bk, "csv", sep) : read_book_xlsx(raw, bk, err);
+  if (!ok) { std::printf("error: %s\n", err.c_str()); return 1; }
+  int forms = 0, same = 0, diff = 0, nocache = 0, shown = 0;
+  for (size_t s = 0; s < bk.sheets.size(); s++) {
+    auto& sh = bk.sheets[s];
+    std::printf("hoja «%s»: %d filas × %d columnas, %d celdas\n", sh.name.c_str(), sh.rows(), sh.cols(), (int)sh.cells.size());
+    for (auto& [k, c] : sh.cells) {
+      if (c.in.empty() || c.in[0] != '=') continue;
+      forms++;
+      XVal v = bk.value((int)s, k.first, k.second);
+      double cv;
+      if (c.cached.empty()) { nocache++; continue; }
+      bool match = plain_num(c.cached, cv) ? (v.t == XV_NUM && std::fabs(v.n - cv) <= 1e-6 * std::max(1.0, std::fabs(cv))) : show(v) == c.cached;
+      if (match) same++;
+      else {
+        diff++;
+        if (shown++ < 12) std::printf("  difiere %s!%s %s → %s (Excel %s)\n", sh.name.c_str(), cell_name(k.first, k.second).c_str(), c.in.c_str(), show(v).c_str(), c.cached.c_str());
+      }
+    }
+  }
+  std::printf("fórmulas %d · iguales %d · distintas %d · sin valor guardado %d\n", forms, same, diff, nocache);
+  // DMS_BUDGET_BOOKCMP=otro: el mismo libro en otro formato vale lo mismo, celda a celda.
+  if (const char* o = std::getenv("DMS_BUDGET_BOOKCMP")) {
+    std::string raw2;
+    Book b2;
+    std::string up = upper(o);
+    char sep2 = 0;
+    bool ok2 = read_file(o, raw2) && (ends_with(up, ".XLS") ? read_book_xls(raw2, b2, err) : ends_with(up, ".CSV") ? read_book_csv(raw2, b2, "csv", sep2) : read_book_xlsx(raw2, b2, err));
+    int cells = 0, bad = 0;
+    for (size_t s = 0; ok2 && s < bk.sheets.size() && s < b2.sheets.size(); s++)
+      for (auto& [k, c] : bk.sheets[s].cells) {
+        XVal a = bk.value((int)s, k.first, k.second), b = b2.value((int)s, k.first, k.second);
+        cells++;
+        auto nocr = [](std::string s) { s.erase(std::remove(s.begin(), s.end(), '\r'), s.end()); return s; };
+        bool eq = a.t == XV_NUM ? (b.t == XV_NUM && std::fabs(a.n - b.n) <= 1e-6 * std::max(1.0, std::fabs(a.n))) : nocr(show(a)) == nocr(show(b));
+        if (!eq && bad++ < 10) {
+          std::string sa = show(a), sb = show(b);
+          size_t d = 0;
+          while (d < sa.size() && d < sb.size() && sa[d] == sb[d]) d++;
+          std::printf("  %s: %d ≠ %d bytes, desde %d: «%s» ≠ «%s»\n", cell_name(k.first, k.second).c_str(), (int)sa.size(), (int)sb.size(), (int)d,
+                      sa.substr(d, 40).c_str(), sb.substr(d, 40).c_str());
+        }
+      }
+    std::printf("comparado con %s: %s, %d celdas, %d distintas\n", o, ok2 ? "leído" : err.c_str(), cells, bad);
+    if (!ok2 || bad) diff++;
+  }
+  std::string again = write_book_xlsx(bk);
+  Book bk2;
+  bool rt = read_book_xlsx(again, bk2, err) && bk2.sheets.size() == bk.sheets.size();
+  for (size_t s = 0; rt && s < bk.sheets.size(); s++) rt = bk2.sheets[s].cells.size() == bk.sheets[s].cells.size();
+  std::printf(rt ? "xlsx de vuelta igual\n" : "xlsx de vuelta: distinto\n");
+  std::printf(diff == 0 && rt ? "bookprobe ok\n" : "bookprobe: revisar\n");
+  return diff == 0 && rt ? 0 : 1;
 }
 
 inline int selftest(const std::string& tmp) {
@@ -5496,6 +7301,91 @@ inline int selftest(const std::string& tmp) {
     chk(has && rc.rows.back().st == RS_TEXT && pdf.compare(0, 8, "%PDF-1.4") == 0, "certificación: el informe");
     write_file(tmp + "/cert.pdf", pdf);
     write_file(tmp + "/cert.xlsx", report_xlsx(rc));
+  }
+  {
+    // Libros de Excel: fórmulas, en español también, guardar y abrir, CSV y la suma vinculada.
+    Book bk;
+    bk.sheets.push_back({"Mediciones", {}, {}});
+    auto put = [&](int r, int c, const std::string& t) { bk.sheets[0].cells[{r, c}].in = cell_input(t); bk.changed(); };
+    put(0, 0, "Zona");
+    put(0, 1, "Cuadros");
+    put(1, 1, "2");
+    put(2, 1, "3,5");
+    put(3, 1, "4");
+    put(1, 2, "10");
+    put(2, 2, "20");
+    put(3, 2, "30");
+    put(4, 1, "=SUMA(B2:B4)");
+    put(4, 2, "=SUMAPRODUCTO(B2:B4;C2:C4)");
+    put(5, 1, "=SI(B5>9;\"mucho\";\"poco\")");
+    put(5, 2, "=REDONDEAR(PROMEDIO(B2:B4);2)");
+    put(6, 1, "=B5/0");
+    put(6, 2, "=SUMAR.SI(B2:B4;\">3\";C2:C4)");
+    put(7, 1, "=CONTAR.SI(B2:B4;\">=2\")");
+    put(7, 2, "=SUMA(B2*1,5;2^3)");
+    put(8, 1, "15%");
+    put(8, 2, "'0123");
+    chk(bk.sheets[0].cells[{4, 1}].in == "=SUM(B2:B4)" && bk.sheets[0].cells[{2, 1}].in == "3.5", "libro: fórmula en español → la de Excel");
+    chk(close_to(bk.value(0, 4, 1).n, 9.5) && close_to(bk.value(0, 4, 2).n, 210), "libro: SUMA y SUMAPRODUCTO");
+    chk(bk.value(0, 5, 1).s == "mucho" && close_to(bk.value(0, 5, 2).n, 3.17), "libro: SI y REDONDEAR(PROMEDIO)");
+    chk(bk.value(0, 6, 1).t == XV_ERR && bk.value(0, 6, 1).s == "#DIV/0!", "libro: división por cero");
+    chk(close_to(bk.value(0, 6, 2).n, 50) && close_to(bk.value(0, 7, 1).n, 3), "libro: SUMAR.SI y CONTAR.SI");
+    chk(close_to(bk.value(0, 7, 2).n, 11), "libro: decimales con coma y potencia");
+    chk(close_to(bk.value(0, 8, 1).n, 0.15) && bk.value(0, 8, 2).t == XV_TEXT && bk.value(0, 8, 2).s == "0123", "libro: porcentaje y texto que parece número");
+    chk(local_formula("=ROUND(A1*1.5,2)") == (std::string(tx::DECIMAL) == "," ? "=ROUND(A1*1,5;2)" : "=ROUND(A1*1.5,2)") &&
+            cell_input(local_formula("=ROUND(A1*1.5,2)")) == "=ROUND(A1*1.5,2)",
+        "libro: la fórmula en el idioma de la app y de vuelta");
+    chk(shift_refs("=SUM(B2:B4)+$A$1+Hoja2!C3", 2, 1) == "=SUM(C4:C6)+$A$1+Hoja2!D5", "libro: mover las referencias al pegar");
+    // Una referencia circular no cuelga: da error.
+    put(9, 0, "=A11+1");
+    put(10, 0, "=A10+1");
+    chk(bk.value(0, 9, 0).t == XV_ERR, "libro: referencia circular");
+    bk.sheets[0].cells.erase({9, 0});
+    bk.sheets[0].cells.erase({10, 0});
+    // Una segunda hoja que suma la primera.
+    bk.sheets.push_back({"Notas", {}, {}});
+    bk.sheets[1].cells[{0, 0}].in = cell_input("=SUM(Mediciones!B2:B4)*2");
+    bk.changed();
+    chk(close_to(bk.value(1, 0, 0).n, 19), "libro: referencia a otra hoja");
+    // Guardar en xlsx y abrirlo otra vez: lo mismo.
+    std::string xl = write_book_xlsx(bk);
+    write_file(tmp + "/libro.xlsx", xl);
+    Book back;
+    std::string e;
+    chk(read_book_xlsx(xl, back, e) && back.sheets.size() == 2 && back.sheets[1].name == "Notas", "libro: xlsx de vuelta");
+    chk(back.sheets.size() == 2 && back.sheets[0].cells[{4, 2}].in == "=SUMPRODUCT(B2:B4,C2:C4)" && close_to(back.value(0, 4, 2).n, 210) &&
+            back.value(0, 0, 0).s == "Zona" && back.value(0, 8, 2).s == "0123" && close_to(back.value(1, 0, 0).n, 19),
+        "libro: fórmulas y textos de vuelta");
+    // Las sumas que se asocian a una medición.
+    double sum = 0;
+    chk(link_sum(back, "Mediciones", "B2:B4", sum) && close_to(sum, 9.5), "libro: la suma vinculada");
+    chk(!link_sum(back, "No existe", "B2:B4", sum), "libro: la hoja que no está");
+    // CSV con punto y coma y comas decimales.
+    Book cv;
+    char sep = 0;
+    chk(read_book_csv("Zona;Cuadros\nP1;2,5\nP2;\"1.000,25\"\n", cv, "obra", sep) && sep == ';' && cv.sheets.size() == 1 &&
+            close_to(cv.value(0, 2, 1).n, 1000.25) && cv.value(0, 1, 0).s == "P1",
+        "libro: CSV con punto y coma");
+    std::string out = write_book_csv(cv, 0, ';');
+    chk(out.find("Zona;Cuadros") == 0, "libro: CSV de vuelta");
+    // La medición vinculada se guarda con la obra.
+    {
+      MLine ml;
+      ml.comment = "Excel Mediciones!B2:B4";
+      ml.f[0] = "9.5";
+      ml.xfile = tmp + "/libro.xlsx";
+      ml.xsheet = "Mediciones";
+      ml.xrange = "B2:B4";
+      b.m[Budget::mkey("01#", "01.002")].lines.push_back(ml);
+      b.measured("01#", "01.002");
+      Budget lb;
+      std::string db = tmp + "/vinculo.sqlite";
+      chk(save_db(b, db, e) && load_db(db, lb, e), "vínculo: guardar y abrir la obra");
+      const Measure* me = lb.measure("01#", "01.002");
+      chk(me && !me->lines.empty() && me->lines.back().xfile == ml.xfile && me->lines.back().xsheet == "Mediciones" && me->lines.back().xrange == "B2:B4",
+          "vínculo: el archivo, la hoja y las celdas");
+      chk(me && me->lines.size() >= 2 && me->lines[0].xfile.empty(), "vínculo: las otras líneas siguen sin él");
+    }
   }
   if (!f) std::printf("selftest ok\n");
   return f ? 1 : 0;
@@ -6116,6 +8006,7 @@ class DocTabs : public Fl_Widget {
 public:
   std::vector<std::string> names;
   std::vector<bool> dirty;
+  std::vector<int> icons;   // el icono de cada pestaña (presupuesto o libro de Excel)
   int cur = 0, hover = -1;
   std::function<void(int)> on_pick, on_close;
   std::function<void()> on_new;
@@ -6160,7 +8051,8 @@ public:
           fl_rectf(hb.x, y() + 4, hb.w + 1, 2);
         }
       }
-      icon(I_BUDGET, hb.x + 8, y() + (h() - 16) / 2 + 2, 16, t.muted, t.accent);
+      int ic = i < icons.size() ? icons[i] : (int)I_BUDGET;
+      icon(ic, hb.x + 8, y() + (h() - 16) / 2 + 2, 16, ic == I_XLSX ? 0x16a34a00 : t.muted, t.accent);
       fl_font(on ? FL_HELVETICA_BOLD : FL_HELVETICA, 12);
       fl_color(on ? t.ink : t.ink2);
       std::string n = names[i] + (i < dirty.size() && dirty[i] ? "  •" : "");
@@ -8957,6 +10849,605 @@ public:
 
 }  // namespace pb
 
+// ---- la hoja de cálculo en pantalla: la barra de fórmulas, la cuadrícula con su
+// selección, la edición en la celda y las pestañas de las hojas.
+namespace pb {
+
+class SheetView : public Fl_Group {
+public:
+  // Lo que se ve de cada libro (se guarda al cambiar de pestaña).
+  struct State {
+    int sheet = 0, ar = 0, ac = 0, cr = 0, cc = 0, top = 0, left = 0;
+  };
+  Book* bk = nullptr;
+  State st;
+  Fl_Output* namebox;
+  Fl_Input* fx;
+  Fl_Input* ed;
+  Fl_Scrollbar *vs, *hs;
+  bool editing = false;
+  std::string clip_text;                             // lo último copiado (para pegar las fórmulas tal cual)
+  std::map<std::pair<int, int>, XCell> clip_cells;   // las celdas copiadas, desde su esquina
+  int clip_r = 0, clip_c = 0;
+  std::function<void()> before_edit, on_change, on_select, on_add_sheet;
+  std::function<void(int)> on_rename;
+  static const int RH = 22, HH = 22, RW = 50, CW = 96, FX = 34, TABS = 30, SB = 14;
+  struct TabHit {
+    int x, w;
+  };
+  std::vector<TabHit> tabs;
+  int plus_x = 0;
+
+  SheetView(int x, int y, int w, int h) : Fl_Group(x, y, w, h) {
+    namebox = new Fl_Output(0, 0, 10, 10);
+    namebox->box(FL_BORDER_BOX);
+    namebox->textsize(13);
+    namebox->clear_visible_focus();
+    fx = new Fl_Input(0, 0, 10, 10);
+    fx->box(FL_BORDER_BOX);
+    fx->textsize(13);
+    fx->when(FL_WHEN_ENTER_KEY_ALWAYS);
+    fx->callback([](Fl_Widget* w, void*) {
+      auto* s = (SheetView*)w->parent();
+      s->set_cell(s->st.cr, s->st.cc, s->fx->value());
+      s->move(1, 0, false);
+      s->take_focus();
+    });
+    ed = new Fl_Input(0, 0, 10, 10);
+    ed->box(FL_BORDER_BOX);
+    ed->textsize(13);
+    ed->when(FL_WHEN_CHANGED | FL_WHEN_ENTER_KEY_ALWAYS);
+    ed->callback([](Fl_Widget* w, void*) {
+      auto* s = (SheetView*)w->parent();
+      if (Fl::event() == FL_KEYBOARD && (Fl::event_key() == FL_Enter || Fl::event_key() == FL_KP_Enter)) {
+        s->commit();
+        s->move(Fl::event_state() & FL_SHIFT ? -1 : 1, 0, false);
+        s->take_focus();
+      } else
+        s->fx->value(s->ed->value());
+    });
+    ed->hide();
+    vs = new Fl_Scrollbar(0, 0, 10, 10);
+    vs->type(FL_VERTICAL);
+    vs->callback([](Fl_Widget* w, void*) {
+      auto* s = (SheetView*)w->parent();
+      s->commit();
+      s->st.top = ((Fl_Scrollbar*)w)->value();
+      s->redraw();
+    });
+    hs = new Fl_Scrollbar(0, 0, 10, 10);
+    hs->type(FL_HORIZONTAL);
+    hs->callback([](Fl_Widget* w, void*) {
+      auto* s = (SheetView*)w->parent();
+      s->commit();
+      s->st.left = ((Fl_Scrollbar*)w)->value();
+      s->redraw();
+    });
+    end();
+    resizable(nullptr);
+  }
+  XSheet* sheet() {
+    if (!bk || bk->sheets.empty()) return nullptr;
+    st.sheet = std::max(0, std::min(st.sheet, (int)bk->sheets.size() - 1));
+    return &bk->sheets[(size_t)st.sheet];
+  }
+  int colw(int c) {
+    XSheet* s = sheet();
+    if (s) {
+      auto it = s->widths.find(c);
+      if (it != s->widths.end()) return it->second;
+    }
+    return CW;
+  }
+  XRange sel() const {
+    XRange r;
+    r.s = st.sheet;
+    r.r0 = std::min(st.ar, st.cr);
+    r.r1 = std::max(st.ar, st.cr);
+    r.c0 = std::min(st.ac, st.cc);
+    r.c1 = std::max(st.ac, st.cc);
+    return r;
+  }
+  // La zona de la cuadrícula (sin cabeceras).
+  int gx() const { return x() + RW; }
+  int gy() const { return y() + FX + 8 + HH; }
+  int gw() const { return w() - RW - SB; }
+  int gh() const { return h() - FX - 8 - HH - TABS - SB; }
+  int vis_rows() const { return std::max(1, gh() / RH); }
+  int vis_cols() {
+    int wsum = 0, n = 0;
+    for (int c = st.left; wsum < gw() && n < 200; c++, n++) wsum += colw(c);
+    return std::max(1, n);
+  }
+  void layout() {
+    namebox->resize(x(), y(), 90, FX - 4);
+    fx->resize(x() + 120, y(), w() - 120, FX - 4);
+    int sy = y() + h() - TABS - SB;
+    vs->resize(x() + w() - SB, gy() - HH, SB, gh() + HH);
+    hs->resize(x() + RW, sy, w() - RW - SB, SB);
+    XSheet* s = sheet();
+    int rows = std::max(s ? s->rows() + 30 : 100, st.top + vis_rows() + 1), cols = std::max(s ? s->cols() + 8 : 26, st.left + vis_cols());
+    vs->value(st.top, vis_rows(), 0, std::max(rows, 100));
+    hs->value(st.left, vis_cols(), 0, std::max(cols, 26));
+    if (editing) place_editor();
+  }
+  void resize(int X, int Y, int W, int H) override {
+    Fl_Widget::resize(X, Y, W, H);
+    layout();
+  }
+  // Dónde se ve una celda (false si no se ve).
+  bool cell_box(int r, int c, int& X, int& Y, int& W, int& H) {
+    if (r < st.top || c < st.left || r >= st.top + vis_rows() + 1) return false;
+    int cx = gx();
+    for (int k = st.left; k < c; k++) {
+      cx += colw(k);
+      if (cx > gx() + gw()) return false;
+    }
+    X = cx;
+    Y = gy() + (r - st.top) * RH;
+    W = colw(c);
+    H = RH;
+    return X < gx() + gw() && Y < gy() + gh();
+  }
+  // La celda bajo el ratón: -1 en la cabecera.
+  void hit(int mx, int my, int& r, int& c) {
+    r = my < gy() ? -1 : st.top + (my - gy()) / RH;
+    c = -1;
+    if (mx >= gx()) {
+      int cx = gx();
+      for (int k = st.left; k < st.left + 300; k++) {
+        cx += colw(k);
+        if (mx < cx) { c = k; break; }
+      }
+    }
+  }
+  void sync_bar() {
+    namebox->value(range_name(sel()).c_str());
+    XSheet* s = sheet();
+    if (!editing) fx->value(cell_edit_text(s ? s->at(st.cr, st.cc) : nullptr).c_str());
+  }
+  void ensure_visible() {
+    if (st.cr < st.top) st.top = st.cr;
+    if (st.cr >= st.top + vis_rows()) st.top = st.cr - vis_rows() + 1;
+    if (st.cc < st.left) st.left = st.cc;
+    while (true) {
+      int wsum = 0;
+      for (int k = st.left; k <= st.cc; k++) wsum += colw(k);
+      if (wsum <= gw() || st.left >= st.cc) break;
+      st.left++;
+    }
+  }
+  void select(int r, int c, bool extend) {
+    commit();
+    st.cr = std::max(0, std::min(r, 1048575));
+    st.cc = std::max(0, std::min(c, 16383));
+    if (!extend) { st.ar = st.cr; st.ac = st.cc; }
+    ensure_visible();
+    sync_bar();
+    layout();
+    redraw();
+    if (on_select) on_select();
+  }
+  void move(int dr, int dc, bool extend) { select(st.cr + dr, st.cc + dc, extend); }
+  // Escribir en una celda (con deshacer y el aviso de cambio).
+  void set_cell(int r, int c, const std::string& typed) {
+    XSheet* s = sheet();
+    if (!s) return;
+    std::string in = cell_input(typed);
+    const XCell* old = s->at(r, c);
+    if ((old ? old->in : std::string()) == in) return;
+    if (before_edit) before_edit();
+    if (in.empty()) s->cells.erase({r, c});
+    else {
+      XCell& x = s->cells[{r, c}];
+      x.in = in;
+      x.cached.clear();
+    }
+    bk->changed();
+    sync_bar();
+    redraw();
+    if (on_change) on_change();
+  }
+  void clear_sel() {
+    XSheet* s = sheet();
+    if (!s) return;
+    XRange x = sel();
+    bool any = false;
+    for (auto& [k, c] : s->cells)
+      if (k.first >= x.r0 && k.first <= x.r1 && k.second >= x.c0 && k.second <= x.c1) any = true;
+    if (!any) return;
+    if (before_edit) before_edit();
+    for (auto it = s->cells.begin(); it != s->cells.end();) {
+      if (it->first.first >= x.r0 && it->first.first <= x.r1 && it->first.second >= x.c0 && it->first.second <= x.c1) it = s->cells.erase(it);
+      else ++it;
+    }
+    bk->changed();
+    sync_bar();
+    redraw();
+    if (on_change) on_change();
+  }
+  void place_editor() {
+    int X, Y, W, H;
+    if (!cell_box(st.cr, st.cc, X, Y, W, H)) { X = gx(); Y = gy(); W = colw(st.cc); H = RH; }
+    ed->resize(X, Y, std::max(W, 120), H);
+  }
+  void start_edit(const std::string& with, bool keep) {
+    XSheet* s = sheet();
+    if (!s) return;
+    editing = true;
+    ensure_visible();
+    place_editor();
+    ed->value(keep ? cell_edit_text(s->at(st.cr, st.cc)).c_str() : with.c_str());
+    ed->show();
+    ed->take_focus();
+    ed->insert_position(ed->size());
+    fx->value(ed->value());
+    redraw();
+  }
+  void commit() {
+    if (!editing) return;
+    editing = false;
+    ed->hide();
+    std::string v = ed->value();
+    set_cell(st.cr, st.cc, v);
+    redraw();
+  }
+  void cancel() {
+    if (!editing) return;
+    editing = false;
+    ed->hide();
+    sync_bar();
+    take_focus();
+    redraw();
+  }
+  // ---- copiar y pegar (como texto con tabuladores; las fórmulas copiadas aquí se mueven)
+  std::string sel_tsv() {
+    XRange x = sel();
+    XSheet* s = sheet();
+    std::string o;
+    int R = s ? s->rows() : 0, C = s ? s->cols() : 0;
+    for (int r = x.r0; r <= std::min(x.r1, std::max(x.r0, R - 1)); r++) {
+      for (int c = x.c0; c <= std::min(x.c1, std::max(x.c0, C - 1)); c++) {
+        if (c > x.c0) o += '\t';
+        o += pb::show(bk->value(st.sheet, r, c));
+      }
+      o += '\n';
+    }
+    return o;
+  }
+  void copy() {
+    XSheet* s = sheet();
+    if (!s) return;
+    XRange x = sel();
+    clip_cells.clear();
+    for (auto& [k, c] : s->cells)
+      if (k.first >= x.r0 && k.first <= x.r1 && k.second >= x.c0 && k.second <= x.c1) clip_cells[{k.first - x.r0, k.second - x.c0}] = c;
+    clip_r = x.r0;
+    clip_c = x.c0;
+    clip_text = sel_tsv();
+    Fl::copy(clip_text.c_str(), (int)clip_text.size(), 1);
+  }
+  void paste_text(const std::string& t) {
+    XSheet* s = sheet();
+    if (!s || t.empty()) return;
+    if (before_edit) before_edit();
+    if (t == clip_text && !clip_cells.empty()) {
+      for (auto& [k, c] : clip_cells) {
+        XCell n = c;
+        if (!n.in.empty() && n.in[0] == '=') n.in = "=" + shift_refs(n.in.substr(1), st.cr - clip_r, st.cc - clip_c);
+        s->cells[{st.cr + k.first, st.cc + k.second}] = n;
+      }
+    } else {
+      int r = 0, c = 0;
+      std::string cur;
+      auto put = [&]() {
+        std::string in = cell_input(cur);
+        if (in.empty()) s->cells.erase({st.cr + r, st.cc + c});
+        else s->cells[{st.cr + r, st.cc + c}].in = in;
+        cur.clear();
+      };
+      for (size_t i = 0; i < t.size(); i++) {
+        if (t[i] == '\t') { put(); c++; }
+        else if (t[i] == '\n') { put(); r++; c = 0; }
+        else if (t[i] != '\r') cur += t[i];
+      }
+      if (!cur.empty()) put();
+    }
+    bk->changed();
+    sync_bar();
+    redraw();
+    if (on_change) on_change();
+  }
+  int handle(int e) override {
+    if (!bk) return Fl_Group::handle(e);
+    int mx = Fl::event_x(), my = Fl::event_y();
+    switch (e) {
+      case FL_FOCUS: case FL_UNFOCUS: return 1;
+      case FL_PASTE: {
+        if (editing) break;
+        paste_text(Fl::event_text() ? Fl::event_text() : "");
+        return 1;
+      }
+      case FL_PUSH: {
+        if (Fl::event_inside(fx) || Fl::event_inside(vs) || Fl::event_inside(hs) || (editing && Fl::event_inside(ed))) break;
+        // las pestañas de las hojas
+        if (my >= y() + h() - TABS) {
+          for (size_t i = 0; i < tabs.size(); i++)
+            if (mx >= tabs[i].x && mx < tabs[i].x + tabs[i].w) {
+              commit();
+              if (Fl::event_clicks() && on_rename && (int)i == st.sheet) { on_rename((int)i); return 1; }
+              if ((int)i != st.sheet) {
+                st = State();
+                st.sheet = (int)i;
+                layout();
+                sync_bar();
+                redraw();
+                if (on_select) on_select();
+              }
+              return 1;
+            }
+          if (mx >= plus_x && mx < plus_x + 24 && on_add_sheet) { commit(); on_add_sheet(); }
+          return 1;
+        }
+        take_focus();
+        int r, c;
+        hit(mx, my, r, c);
+        if (my >= gy() - HH && my < gy() && c >= 0) {   // una columna entera
+          commit();
+          if (!(Fl::event_state() & FL_SHIFT)) st.ac = c;
+          st.ar = 1048575;   // el ancla abajo del todo, el cursor arriba: la columna entera
+          st.cr = 0;
+          st.cc = c;
+          sync_bar();
+          redraw();
+          if (on_select) on_select();
+          return 1;
+        }
+        if (mx < gx() && r >= 0) {   // una fila entera
+          commit();
+          if (!(Fl::event_state() & FL_SHIFT)) st.ar = r;
+          st.ac = 16383;   // la fila entera
+          st.cr = r;
+          st.cc = 0;
+          sync_bar();
+          redraw();
+          if (on_select) on_select();
+          return 1;
+        }
+        if (r < 0 || c < 0) return 1;
+        if (Fl::event_clicks() && r == st.cr && c == st.cc) { start_edit("", true); return 1; }
+        select(r, c, Fl::event_state() & FL_SHIFT);
+        return 1;
+      }
+      case FL_DRAG: {
+        int r, c;
+        hit(std::max(gx(), std::min(mx, gx() + gw() - 1)), std::max(gy(), std::min(my, gy() + gh() - 1)), r, c);
+        if (my > gy() + gh()) r++;
+        if (my < gy() && st.top > 0) r--;
+        if (r >= 0 && c >= 0 && (r != st.cr || c != st.cc)) select(r, c, true);
+        return 1;
+      }
+      case FL_MOUSEWHEEL: {
+        commit();
+        st.top = std::max(0, st.top + Fl::event_dy() * 3);
+        st.left = std::max(0, st.left + Fl::event_dx());
+        layout();
+        redraw();
+        return 1;
+      }
+      case FL_KEYBOARD: {
+        int k = Fl::event_key();
+        bool shift = Fl::event_state() & FL_SHIFT, cmd = Fl::event_state() & FL_COMMAND;
+        if (editing) {
+          if (k == FL_Escape) { cancel(); return 1; }
+          if (k == FL_Tab) { commit(); move(0, shift ? -1 : 1, false); take_focus(); return 1; }
+          if (k == FL_Up || k == FL_Down) { commit(); move(k == FL_Up ? -1 : 1, 0, false); take_focus(); return 1; }
+          return 0;
+        }
+        if (Fl::focus() == fx) return 0;
+        if (cmd && k == 'c') { copy(); return 1; }
+        if (cmd && k == 'x') { copy(); clear_sel(); return 1; }
+        if (cmd && k == 'v') {
+          Fl::paste(*this, 1);
+          return 1;
+        }
+        if (cmd && k == 'a') { st.ar = 0; st.ac = 0; XSheet* s = sheet(); st.cr = s ? std::max(0, s->rows() - 1) : 0; st.cc = s ? std::max(0, s->cols() - 1) : 0; sync_bar(); redraw(); if (on_select) on_select(); return 1; }
+        if (cmd) return 0;
+        switch (k) {
+          case FL_Up: move(-1, 0, shift); return 1;
+          case FL_Down: move(1, 0, shift); return 1;
+          case FL_Left: move(0, -1, shift); return 1;
+          case FL_Right: move(0, 1, shift); return 1;
+          case FL_Tab: move(0, shift ? -1 : 1, false); return 1;
+          case FL_Enter: case FL_KP_Enter: move(shift ? -1 : 1, 0, false); return 1;
+          case FL_Page_Down: move(vis_rows(), 0, shift); return 1;
+          case FL_Page_Up: move(-vis_rows(), 0, shift); return 1;
+          case FL_Home: select(st.cr, 0, shift); return 1;
+          case FL_Delete: case FL_BackSpace: clear_sel(); return 1;
+          case FL_F + 2: start_edit("", true); return 1;
+          default: break;
+        }
+        const char* t = Fl::event_text();
+        if (t && *t && (unsigned char)t[0] >= 32 && t[0] != 127) { start_edit(t, false); return 1; }
+        return 0;
+      }
+      default: break;
+    }
+    return Fl_Group::handle(e);
+  }
+  void draw() override {
+    const Theme& t = T();
+    layout();
+    fl_color(t.card);
+    fl_rectf(x(), y(), w(), h());
+    namebox->color(t.input);
+    namebox->textcolor(t.ink);
+    fx->color(t.input);
+    fx->textcolor(t.ink);
+    fx->cursor_color(t.ink);
+    ed->color(t.input);
+    ed->textcolor(t.ink);
+    ed->cursor_color(t.ink);
+    fl_font(FL_HELVETICA_BOLD_ITALIC, 14);
+    fl_color(t.muted);
+    fl_draw("fx", x() + 96, y(), 20, FX - 4, FL_ALIGN_CENTER);
+    XSheet* s = sheet();
+    if (!s) { draw_children(); return; }
+    XRange sr = sel();
+    int R = vis_rows() + 1, C = vis_cols() + 1;
+    int x0 = gx(), y0 = gy(), xe = gx() + gw(), ye = gy() + gh();
+    fl_push_clip(x(), y0 - HH, RW + gw(), gh() + HH);
+    // celdas
+    fl_color(t.card);
+    fl_rectf(x0, y0, gw(), gh());
+    Fl_Color selc = mix(t.card, t.accent, t.dark ? 0.28f : 0.14f);
+    int cx = x0;
+    std::vector<int> colx;
+    for (int c = st.left; c < st.left + C; c++) {
+      colx.push_back(cx);
+      cx += colw(c);
+    }
+    colx.push_back(cx);
+    for (int i = 0; i < C; i++) {
+      int c = st.left + i;
+      for (int j = 0; j < R; j++) {
+        int r = st.top + j;
+        int X = colx[(size_t)i], Y = y0 + j * RH, W = colx[(size_t)i + 1] - X;
+        bool in = r >= sr.r0 && r <= sr.r1 && c >= sr.c0 && c <= sr.c1;
+        if (in && !(r == st.cr && c == st.cc)) {
+          fl_color(selc);
+          fl_rectf(X, Y, W, RH);
+        }
+      }
+    }
+    fl_color(t.border);
+    for (int i = 0; i <= C; i++) fl_yxline(colx[(size_t)i] - 1, y0, ye);
+    for (int j = 0; j <= R; j++) fl_xyline(x0, y0 + j * RH - 1, xe);
+    // los valores (el texto que no cabe pasa a las celdas vacías de la derecha)
+    fl_font(FL_HELVETICA, 13);
+    for (int j = 0; j < R; j++) {
+      int r = st.top + j;
+      for (int i = 0; i < C; i++) {
+        int c = st.left + i;
+        const XCell* cell = s->at(r, c);
+        if (!cell || cell->in.empty()) continue;
+        XVal v = bk->value(st.sheet, r, c);
+        std::string txt = show_cell(v, cell);
+        if (txt.empty()) continue;
+        int X = colx[(size_t)i], Y = y0 + j * RH, W = colx[(size_t)i + 1] - X;
+        Fl_Align al = FL_ALIGN_LEFT;
+        Fl_Color col = t.ink;
+        if (v.t == XV_NUM || v.t == XV_BOOL) al = FL_ALIGN_RIGHT;
+        if (v.t == XV_BOOL) al = FL_ALIGN_CENTER;
+        if (v.t == XV_ERR) { al = FL_ALIGN_CENTER; col = 0xdc262600; }
+        if (v.t == XV_TEXT) {
+          int k = i + 1;
+          while (k < C && (int)fl_width(txt.c_str()) + 8 > W) {
+            const XCell* nx = s->at(r, st.left + k);
+            if (nx && !nx->in.empty()) break;
+            W += colx[(size_t)k + 1] - colx[(size_t)k];
+            k++;
+          }
+          // la parte de la línea de rejilla que tapa el texto
+          if (W > colx[(size_t)i + 1] - X) {
+            fl_color(r >= sr.r0 && r <= sr.r1 && c >= sr.c0 && c <= sr.c1 ? selc : t.card);
+            fl_rectf(colx[(size_t)i + 1] - 1, Y, W - (colx[(size_t)i + 1] - X), RH - 1);
+          }
+        }
+        if (v.t == XV_NUM && (int)fl_width(txt.c_str()) + 8 > W) txt = std::string((size_t)std::max(1, W / 9), '#');
+        fl_color(col);
+        fl_push_clip(X, Y, W - 1, RH - 1);
+        fl_draw(txt.c_str(), X + 4, Y, W - 8, RH - 1, al | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+        fl_pop_clip();
+      }
+    }
+    // el borde de la selección y la celda activa
+    {
+      int ax = -1, ay = -1, bx = -1, by = -1;
+      int r0 = std::max(sr.r0, st.top), r1 = std::min(sr.r1, st.top + R - 1), c0 = std::max(sr.c0, st.left), c1 = std::min(sr.c1, st.left + C - 1);
+      if (r0 <= r1 && c0 <= c1) {
+        ax = colx[(size_t)(c0 - st.left)];
+        bx = colx[(size_t)(c1 - st.left) + 1];
+        ay = y0 + (r0 - st.top) * RH;
+        by = y0 + (r1 - st.top + 1) * RH;
+        fl_color(t.accent);
+        fl_line_style(FL_SOLID, 2);
+        fl_rect(ax - 1, ay - 1, bx - ax + 1, by - ay + 1);
+        fl_line_style(0);
+        fl_rectf(bx - 4, by - 4, 6, 6);   // la esquina
+      }
+      int X, Y, W, H;
+      if (cell_box(st.cr, st.cc, X, Y, W, H)) {
+        fl_color(t.accent);
+        fl_rect(X - 1, Y - 1, W + 1, H + 1);
+      }
+    }
+    // cabeceras
+    fl_color(t.alt);
+    fl_rectf(x(), y0 - HH, RW + gw(), HH);
+    fl_rectf(x(), y0, RW, gh());
+    fl_font(FL_HELVETICA, 12);
+    for (int i = 0; i < C; i++) {
+      int c = st.left + i;
+      bool on = c >= sr.c0 && c <= sr.c1;
+      int X = colx[(size_t)i], W = colx[(size_t)i + 1] - X;
+      if (on) {
+        fl_color(mix(t.alt, t.accent, 0.22f));
+        fl_rectf(X, y0 - HH, W, HH);
+      }
+      fl_color(t.border);
+      fl_yxline(X + W - 1, y0 - HH, y0);
+      fl_color(on ? t.accent : t.muted);
+      fl_draw(col_name(c).c_str(), X, y0 - HH, W, HH, FL_ALIGN_CENTER);
+    }
+    for (int j = 0; j < R; j++) {
+      int r = st.top + j;
+      bool on = r >= sr.r0 && r <= sr.r1;
+      int Y = y0 + j * RH;
+      if (on) {
+        fl_color(mix(t.alt, t.accent, 0.22f));
+        fl_rectf(x(), Y, RW, RH);
+      }
+      fl_color(t.border);
+      fl_xyline(x(), Y + RH - 1, x() + RW);
+      fl_color(on ? t.accent : t.muted);
+      fl_draw(std::to_string(r + 1).c_str(), x(), Y, RW - 6, RH, FL_ALIGN_RIGHT | FL_ALIGN_INSIDE);
+    }
+    fl_color(t.border);
+    fl_xyline(x(), y0 - 1, xe);
+    fl_yxline(x0 - 1, y0 - HH, ye);
+    fl_pop_clip();
+    // las pestañas de las hojas
+    int ty = y() + h() - TABS;
+    fl_color(t.win);
+    fl_rectf(x(), ty, w(), TABS);
+    fl_color(t.border);
+    fl_xyline(x(), ty, x() + w());
+    tabs.clear();
+    int tx0 = x() + 8;
+    for (size_t i = 0; i < bk->sheets.size(); i++) {
+      bool on = (int)i == st.sheet;
+      fl_font(on ? FL_HELVETICA_BOLD : FL_HELVETICA, 12);
+      int tw = std::min(220, (int)fl_width(bk->sheets[i].name.c_str()) + 28);
+      tabs.push_back({tx0, tw});
+      if (on) {
+        fl_color(t.card);
+        fl_rectf(tx0, ty, tw, TABS - 4);
+        fl_color(t.accent);
+        fl_rectf(tx0, ty + TABS - 6, tw, 2);
+      }
+      fl_color(on ? t.accent : t.ink2);
+      fl_draw(fit(bk->sheets[i].name, tw - 12).c_str(), tx0, ty, tw, TABS - 4, FL_ALIGN_CENTER);
+      tx0 += tw + 2;
+    }
+    plus_x = tx0 + 6;
+    icon(I_PLUS, plus_x, ty + (TABS - 18) / 2 - 1, 18, t.ink2);
+    draw_children();
+  }
+};
+
+}  // namespace pb
+
 // ============================================================ la ventana
 enum Action {
   A_NEW, A_OPEN, A_SAVE, A_SAVEAS, A_IMPORT, A_EXPORT_BC3, A_EXPORT_XLSX, A_SAMPLE, A_UNDO, A_REDO,
@@ -8967,9 +11458,12 @@ enum Action {
   A_GANTT, A_SCHEDULE, A_CHAIN, A_CALENDAR, A_CRIT, A_ONLYCRIT, A_ZOOM_IN, A_ZOOM_OUT, A_BASELINE, A_CLEARBASE,
   A_STATUS, A_UPDATE, A_LEVEL, A_UNLEVEL, A_XML_EXPORT, A_XML_IMPORT,
   A_CERT, A_CERT_NEW, A_CERT_PREV, A_CERT_NEXT, A_CERT_EDIT, A_CERT_PROGRESS, A_CERT_REST, A_CERT_DEL, A_REP_CERT, A_REP_CERT_X,
-  A_AI, A_AI_NEW, A_AI_SUMMARY, A_AI_REVIEW, A_AI_EXPLAIN, A_AI_SAVE, A_AI_MEMO, A_AI_COPY, A_AI_STOP, A_AI_KEY, A_LICENSE
+  A_AI, A_AI_NEW, A_AI_SUMMARY, A_AI_REVIEW, A_AI_EXPLAIN, A_AI_SAVE, A_AI_MEMO, A_AI_COPY, A_AI_STOP, A_AI_KEY, A_LICENSE,
+  A_BOOK_OPEN, A_BOOK_NEW, A_BOOK_SAVE, A_BOOK_SAVEAS, A_BOOK_SUM, A_SHEET_ADD, A_SHEET_DEL, A_BOOK_LINK, A_LINK_REFRESH, A_MLINK
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI };
+// La pestaña de la cinta de los documentos y la de Vista.
+const int RT_DOCS = 8, RT_VIEW = 9;
 
 class Form1 : public FormDesign {
 public:
@@ -8996,6 +11490,26 @@ public:
     pb::Kind kind = pb::K_ITEM;
   };
   std::vector<std::unique_ptr<Doc>> docs;
+  // Los libros de Excel (y CSV) abiertos en pestañas, detrás de los presupuestos.
+  struct BookDoc {
+    pb::Book b;
+    std::string path, name;
+    int kind = 0;   // 0 xlsx, 1 xls (se guarda como xlsx), 2 csv
+    char sep = ';';
+    bool dirty = false;
+    pb::SheetView::State view;
+    std::vector<std::vector<pb::XSheet>> undo, redo;
+  };
+  std::vector<std::unique_ptr<BookDoc>> books;
+  int cur_book = -1, untitled_book = 0;   // el libro que se ve (-1: el presupuesto «cur»)
+  pb::SheetView* sheetv = nullptr;
+  // Lo último elegido en un libro: lo que «Asociar a la partida» suma.
+  struct LinkSrc {
+    bool ok = false;
+    std::string file, book, sheet, range;
+    double sum = 0;
+    int count = 0;
+  } link_src;
   int cur = -1, cmp_src = -1, bottom_tab = 0, right_tab = 0, bank_filter = 0, hit = -1, untitled = 0;
   pb::Clip clip;
   bool tree_folded = false, locked = false, asking_clip = false;
@@ -9062,6 +11576,7 @@ public:
   Form1() {
     if (const char* t = fl_getenv("DMS_BUDGET_SELFTEST")) std::exit(pb::selftest(fl_getenv("DMS_BUDGET_TMP") ? fl_getenv("DMS_BUDGET_TMP") : (*t == '/' ? t : "/tmp")));
     if (const char* p = fl_getenv("DMS_BUDGET_PROBE")) std::exit(pb::probe(p, fl_getenv("DMS_BUDGET_TMP") ? fl_getenv("DMS_BUDGET_TMP") : "/tmp"));
+    if (const char* p = fl_getenv("DMS_BUDGET_BOOKPROBE")) std::exit(pb::book_probe(p));
     if (fl_getenv("DMS_BUDGET_UITEST")) { set_fonts(); std::exit(ui_test()); }
     if (const char* d = fl_getenv("DMS_BUDGET_SHOT")) { set_fonts(); std::exit(shots(d)); }
   }
@@ -9223,6 +11738,15 @@ public:
     ribbon->on_action = [](int a) { if (self()) self()->act(a); };
     ribbon->on_tab = [](int t) {
       if (!self() || !self()->has_doc()) return;
+      // Documentos: el último libro abierto; las pestañas del presupuesto vuelven a él.
+      if (t == RT_DOCS) {
+        if (self()->cur_book < 0 && !self()->books.empty()) self()->show_book((int)self()->books.size() - 1);
+        return;
+      }
+      if (self()->cur_book >= 0) {
+        if (t == 0 || t == RT_VIEW) return;
+        self()->leave_to_budget();
+      }
       if (t == 4 && self()->mode != M_GANTT) self()->set_mode(M_GANTT);   // Programación
       else if (t == 6 && self()->mode != M_CERT) self()->set_mode(M_CERT);   // Certificación
       else if (t == 7 && self()->mode != M_AI) self()->set_mode(M_AI);       // IA
@@ -9234,8 +11758,13 @@ public:
     WorkHost->box(FL_FLAT_BOX);
     WorkHost->begin();
     doctabs = new pb::DocTabs(0, 0, 100, 34);
-    doctabs->on_pick = [](int i) { if (self()) self()->switch_doc(i); };
-    doctabs->on_close = [](int i) { if (self()) self()->close_doc(i); };
+    doctabs->on_pick = [](int i) { if (self()) self()->pick_tab(i); };
+    doctabs->on_close = [](int i) {
+      if (!self()) return;
+      int nd = (int)self()->docs.size();
+      if (i < nd) self()->close_doc(i);
+      else self()->close_book(i - nd);
+    };
     doctabs->on_new = [] { if (self()) self()->act(A_NEW); };
 
     pTree = panel(tx::P_TREE);
@@ -9388,6 +11917,13 @@ public:
     certgrid = new pb::Grid(0, 0, 10, 10);
     certgrid->on_edit = [](int r, int c, const std::string& v) { if (self()) self()->edit_cert(r, c, v); };
     pCert->end();
+    sheetv = new pb::SheetView(0, 0, 10, 10);
+    sheetv->hide();
+    sheetv->before_edit = [] { if (self()) self()->book_before(); };
+    sheetv->on_change = [] { if (self()) self()->book_changed(); };
+    sheetv->on_select = [] { if (self()) self()->book_selected(); };
+    sheetv->on_add_sheet = [] { if (self()) self()->act(A_SHEET_ADD); };
+    sheetv->on_rename = [](int i) { if (self()) self()->rename_sheet(i); };
     pAi = panel(tx::P_AI);
     pAi->begin();
     chatv = new pb::ChatView(0, 0, 10, 10);
@@ -9450,6 +11986,7 @@ public:
           {{pb::I_XLSX, A_EXPORT_XLSX, tx::B_XLSX, green}, {pb::I_EXPORT, A_EXPORT_BC3, tx::B_EXPORT, teal}}}},
         {tx::R_MEAS,
          {{{pb::I_MLINE, A_MLINE, tx::B_MLINE, green}, {pb::I_MSUB, A_MSUB, tx::B_MSUB, blue}, {pb::I_MDEL, A_MDEL, tx::B_MDEL, red}},
+          {{pb::I_XLSX, A_MLINK, tx::B_MLINK, green}, {pb::I_RECALC, A_LINK_REFRESH, tx::B_LINK_REFRESH, teal}},
           {{pb::I_UP, A_UP, tx::B_UP, gray}, {pb::I_DOWN, A_DOWN, tx::B_DOWN, gray}}}},
         {tx::R_RES,
          {{{pb::I_MATERIAL, A_MATERIAL, tx::B_MATERIAL, green}, {pb::I_LABOR, A_LABOR, tx::B_LABOR, orange}, {pb::I_EQUIP, A_EQUIP, tx::B_EQUIP, gold},
@@ -9481,6 +12018,11 @@ public:
            {pb::I_IDEA, A_AI_SAVE, tx::B_AI_SAVE, green}, {pb::I_WRITE, A_AI_MEMO, tx::B_AI_MEMO, violet}},
           {{pb::I_COPY, A_AI_COPY, tx::B_AI_COPY, blue}, {pb::I_CLOSE, A_AI_STOP, tx::B_AI_STOP, red}},
           {{pb::I_KEY, A_AI_KEY, tx::B_AI_KEY, gray}}}},
+        {tx::R_DOCS,
+         {{{pb::I_OPEN, A_BOOK_OPEN, tx::B_BOOK_OPEN, gold}, {pb::I_XLSX, A_BOOK_NEW, tx::B_BOOK_NEW, green}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_BOOK_SAVE, blue},
+           {pb::I_SAVEAS, A_BOOK_SAVEAS, tx::B_BOOK_SAVEAS, blue}},
+          {{pb::I_SUMMARY, A_BOOK_SUM, tx::B_BOOK_SUM, green}, {pb::I_PLUS, A_SHEET_ADD, tx::B_SHEET_ADD, blue}, {pb::I_DELETE, A_SHEET_DEL, tx::B_SHEET_DEL, red}},
+          {{pb::I_LINK, A_BOOK_LINK, tx::B_BOOK_LINK, violet}, {pb::I_RECALC, A_LINK_REFRESH, tx::B_LINK_REFRESH, teal}}}},
         {tx::R_VIEW,
          {{{pb::I_BUDGET, A_VIEW_BUDGET, tx::B_VIEW_BUDGET, blue}, {pb::I_BANK, A_BANK, tx::B_BANK, teal}, {pb::I_SUMMARY, A_SUMMARY, tx::B_SUMMARY, blue},
            {pb::I_GANTT, A_GANTT, tx::B_GANTT, blue},
@@ -9567,6 +12109,13 @@ public:
                           (Fl_Widget*)pGantt, (Fl_Widget*)pPlan, (Fl_Widget*)pCert, (Fl_Widget*)pAi}) p->hide();
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
     if (licscr && licscr->visible()) licscr->resize(0, 0, W, H);
+    if (cur_book >= 0) {   // un libro: la hoja ocupa todo
+      sheetv->show();
+      place(sheetv, x0, y0, W - 20, ch);
+      redraw();
+      return;
+    }
+    sheetv->hide();
     if (mode != M_COMPARE && tree_folded) {
       edgeL->show();
       place(edgeL, x0, y0, tw, ch);
@@ -9731,6 +12280,375 @@ public:
     refresh(true);
   }
 
+  // ---- los libros de Excel en pestañas
+  BookDoc& K() { return *books[(size_t)cur_book]; }
+  void pick_tab(int i) {
+    int nd = (int)docs.size();
+    if (i >= nd) { show_book(i - nd); return; }
+    if (cur_book >= 0) {
+      int keep = cur;
+      leave_to_budget();
+      if (i == keep) return;
+    }
+    switch_doc(i);
+    refresh_links(false, true);
+  }
+  void show_book(int k) {
+    if (k < 0 || k >= (int)books.size()) return;
+    commit_edits();
+    if (cur_book >= 0 && cur_book != k) { sheetv->commit(); K().view = sheetv->st; }
+    cur_book = k;
+    sheetv->bk = &K().b;
+    sheetv->st = K().view;
+    sheetv->editing = false;
+    sheetv->ed->hide();
+    ribbon->cur = RT_DOCS;
+    message.clear();
+    refresh(true);
+    sheetv->sync_bar();
+    book_selected();
+    if (live) sheetv->take_focus();
+  }
+  // Del libro al presupuesto: con los vínculos al día.
+  void leave_to_budget() {
+    if (cur_book < 0) return;
+    sheetv->commit();
+    K().view = sheetv->st;
+    cur_book = -1;
+    if (ribbon->cur == RT_DOCS) ribbon->cur = 1;
+    refresh(true);
+    refresh_links(false, true);
+  }
+  bool ask_save_book(int k) {
+    if (!live || !books[(size_t)k]->dirty) return true;
+    int r = fl_choice("%s", tx::BTN_CANCEL, tx::BTN_DISCARD, tx::BTN_SAVE, pb::fmt(tx::ASK_SAVE, {books[(size_t)k]->name}).c_str());
+    if (r == 0) return false;
+    if (r == 2) {
+      int keep = cur_book;
+      cur_book = k;
+      bool ok = save_book(false);
+      cur_book = keep;
+      return ok;
+    }
+    return true;
+  }
+  void close_book(int k) {
+    if (k < 0 || k >= (int)books.size() || !ask_save_book(k)) return;
+    if (cur_book == k) sheetv->commit();
+    books.erase(books.begin() + k);
+    if (cur_book == k) {
+      cur_book = -1;
+      sheetv->bk = nullptr;
+      if (ribbon->cur == RT_DOCS) ribbon->cur = 1;
+    } else if (cur_book > k) {
+      cur_book--;
+      sheetv->bk = &K().b;
+    }
+    refresh(true);
+  }
+  // Leer un libro del disco: xlsx, xls o CSV (por lo que trae, no solo por la extensión).
+  bool load_book(const std::string& path, BookDoc& d, std::string& err) {
+    std::string raw;
+    if (!pb::read_file(path, raw)) { err = pb::fmt(tx::ERR_READ, {path}); return false; }
+    std::string ext = pb::ext_of(path);
+    d.path = path;
+    d.name = pb::base_name(path);
+    if (pb::is_zip(raw)) { d.kind = ext == "xls" ? 1 : 0; return pb::read_book_xlsx(raw, d.b, err); }
+    if (raw.compare(0, 4, "\xD0\xCF\x11\xE0") == 0) { d.kind = 1; return pb::read_book_xls(raw, d.b, err); }
+    if (ext == "xlsx" || ext == "xlsm" || ext == "xls") { err = ext == "xls" ? tx::ERR_XLS : tx::ERR_XLSX; return false; }
+    d.kind = 2;
+    return pb::read_book_csv(raw, d.b, pb::strip_ext(d.name), d.sep);
+  }
+  bool open_book(const std::string& path) {
+    for (size_t k = 0; k < books.size(); k++)
+      if (books[k]->path == path) { show_book((int)k); return true; }
+    auto d = std::make_unique<BookDoc>();
+    std::string err;
+    if (!load_book(path, *d, err)) { fail(err); return false; }
+    books.push_back(std::move(d));
+    show_book((int)books.size() - 1);
+    message = pb::fmt(tx::MSG_BOOK_OPENED, {books.back()->name, std::to_string(books.back()->b.sheets.size())});
+    status();
+    return true;
+  }
+  void new_book() {
+    auto d = std::make_unique<BookDoc>();
+    d->name = pb::fmt(tx::BOOK_NEW_NAME, {std::to_string(++untitled_book)});
+    pb::XSheet s;
+    s.name = std::string(tx::SHEET_BASE) + "1";
+    d->b.sheets.push_back(s);
+    books.push_back(std::move(d));
+    show_book((int)books.size() - 1);
+  }
+  // Guardar: el xlsx y el CSV en su sitio; un .xls o un libro nuevo, como .xlsx donde se elija.
+  bool save_book(bool as) {
+    if (cur_book < 0) return false;
+    sheetv->commit();
+    BookDoc& d = K();
+    std::string path = d.path;
+    bool to_csv = d.kind == 2 && !as;
+    if (as || path.empty() || d.kind == 1) {
+      if (!live && !as) return false;
+      DlgSave.title(tx::DLG_BOOK_SAVE);
+      DlgSave.filter(tx::FILTER_XLSX);
+      DlgSave.filename((pb::strip_ext(d.name) + ".xlsx").c_str());
+      path = DlgSave.execute();
+      if (path.empty()) return false;
+      if (pb::ext_of(path) != "xlsx") path += ".xlsx";
+      to_csv = false;
+    }
+    return save_book_to(path, to_csv);
+  }
+  bool save_book_to(const std::string& path, bool csv) {
+    BookDoc& d = K();
+    std::string data = csv ? pb::write_book_csv(d.b, sheetv->st.sheet, d.sep) : pb::write_book_xlsx(d.b);
+    if (!pb::write_file(path, data)) { fail(tx::ERR_BOOK_SAVE); return false; }
+    // Los vínculos a este libro sin guardar («*nombre») pasan a su archivo.
+    std::string old = d.path.empty() ? "*" + d.name : d.path;
+    for (auto& doc : docs)
+      for (auto& [key, me] : doc->b.m)
+        for (auto& l : me.lines)
+          if (!l.xrange.empty() && l.xfile == old && old != path) { l.xfile = path; doc->dirty = true; }
+    d.path = path;
+    d.name = pb::base_name(path);
+    d.kind = csv ? 2 : 0;
+    d.dirty = false;
+    message = pb::fmt(tx::MSG_BOOK_SAVED, {d.name});
+    book_selected();
+    refresh(false);
+    return true;
+  }
+  void book_before() {
+    if (cur_book < 0) return;
+    K().undo.push_back(K().b.sheets);
+    if (K().undo.size() > 60) K().undo.erase(K().undo.begin());
+    K().redo.clear();
+  }
+  void book_changed() {
+    if (cur_book < 0) return;
+    K().dirty = true;
+    book_selected();
+    refresh(false);
+  }
+  void book_undo(bool redo_it) {
+    auto& from = redo_it ? K().redo : K().undo;
+    auto& to = redo_it ? K().undo : K().redo;
+    if (from.empty()) return;
+    sheetv->commit();
+    to.push_back(K().b.sheets);
+    K().b.sheets = from.back();
+    from.pop_back();
+    K().b.changed();
+    K().dirty = true;
+    sheetv->st.sheet = std::min(sheetv->st.sheet, (int)K().b.sheets.size() - 1);
+    message = redo_it ? tx::MSG_REDO : tx::MSG_UNDO;
+    sheetv->sync_bar();
+    book_selected();
+    refresh(false);
+  }
+  // Lo elegido en el libro: la suma que se puede asociar a una partida.
+  void book_selected() {
+    if (cur_book < 0) return;
+    BookDoc& d = K();
+    pb::XRange x = sheetv->sel();
+    link_src.ok = x.s >= 0 && x.s < (int)d.b.sheets.size();
+    if (!link_src.ok) return;
+    link_src.file = d.path.empty() ? "*" + d.name : d.path;
+    link_src.book = d.name;
+    link_src.sheet = d.b.sheets[(size_t)x.s].name;
+    // las filas o columnas enteras, solo hasta donde hay datos
+    const pb::XSheet& sh = d.b.sheets[(size_t)x.s];
+    if (x.r1 >= 1048575) x.r1 = std::max(x.r0, sh.rows() - 1);
+    if (x.c1 >= 16383) x.c1 = std::max(x.c0, sh.cols() - 1);
+    link_src.range = pb::range_name(x);
+    link_src.sum = d.b.range_sum(x, &link_src.count);
+    status();
+    ribbon->redraw();
+  }
+  void add_sheet() {
+    if (cur_book < 0) return;
+    sheetv->commit();
+    book_before();
+    pb::XSheet s;
+    s.name = K().b.unique_sheet_name(tx::SHEET_BASE);
+    K().b.sheets.push_back(s);
+    K().b.changed();
+    sheetv->st = pb::SheetView::State();
+    sheetv->st.sheet = (int)K().b.sheets.size() - 1;
+    book_changed();
+    sheetv->sync_bar();
+  }
+  void del_sheet() {
+    if (cur_book < 0 || K().b.sheets.size() < 2) return;
+    int s = sheetv->st.sheet;
+    if (live && fl_choice("%s", tx::BTN_CANCEL, tx::BTN_DELETE, nullptr, pb::fmt(tx::ASK_SHEET_DEL, {K().b.sheets[(size_t)s].name}).c_str()) != 1) return;
+    sheetv->commit();
+    book_before();
+    K().b.sheets.erase(K().b.sheets.begin() + s);
+    K().b.changed();
+    sheetv->st = pb::SheetView::State();
+    sheetv->st.sheet = std::max(0, s - 1);
+    book_changed();
+    sheetv->sync_bar();
+  }
+  bool rename_sheet_to(int i, const std::string& name0) {
+    std::string name = pb::trim(name0);
+    if (cur_book < 0 || i < 0 || i >= (int)K().b.sheets.size() || name.empty()) return false;
+    int other = K().b.sheet_index(name);
+    if (other >= 0 && other != i) { fail(tx::ERR_SHEET_NAME); return false; }
+    book_before();
+    K().b.sheets[(size_t)i].name = name;
+    K().b.changed();
+    book_changed();
+    return true;
+  }
+  void rename_sheet(int i) {
+    if (!live || cur_book < 0) return;
+    const char* v = fl_input("%s", K().b.sheets[(size_t)i].name.c_str(), tx::ASK_SHEET_NAME);
+    if (v) rename_sheet_to(i, v);
+  }
+  // Autosuma: =SUM de lo elegido debajo (o, con una sola celda, de los números de encima).
+  void autosum() {
+    if (cur_book < 0) return;
+    sheetv->commit();
+    pb::XSheet* s = sheetv->sheet();
+    if (!s) return;
+    pb::XRange x = sheetv->sel();
+    if (x.r1 >= 1048575 || x.c1 >= 16383) return;
+    if (x.r0 == x.r1 && x.c0 == x.c1) {
+      int r = x.r0 - 1;
+      while (r >= 0 && K().b.value(x.s, r, x.c0).t == pb::XV_NUM) r--;
+      if (r == x.r0 - 1) { fail(tx::ERR_SUM_NONE); return; }
+      sheetv->set_cell(x.r0, x.c0, "=SUM(" + pb::cell_name(r + 1, x.c0) + ":" + pb::cell_name(x.r0 - 1, x.c0) + ")");
+      return;
+    }
+    book_before();
+    if (x.r0 == x.r1) {   // una fila: la suma a la derecha
+      s->cells[{x.r0, x.c1 + 1}].in = "=SUM(" + pb::range_name(x) + ")";
+    } else {
+      for (int c = x.c0; c <= x.c1; c++) s->cells[{x.r1 + 1, c}].in = "=SUM(" + pb::cell_name(x.r0, c) + ":" + pb::cell_name(x.r1, c) + ")";
+    }
+    K().b.changed();
+    book_changed();
+    sheetv->sync_bar();
+  }
+  // ---- las mediciones vinculadas a un Excel
+  bool has_links() {
+    if (!has_doc()) return false;
+    for (auto& [key, me] : B().m)
+      for (auto& l : me.lines)
+        if (!l.xrange.empty()) return true;
+    return false;
+  }
+  // Una línea nueva en la medición de la partida elegida con la suma de lo elegido en el libro.
+  bool add_link_line() {
+    if (!link_src.ok) { fail(tx::ERR_LINK_NOSEL); return false; }
+    std::string it = sel_item(), ch = chap();
+    if (mode != M_BUDGET || it.empty()) { fail(pb::fmt(tx::ERR_LINK_ITEM, {D().name})); return false; }
+    if (link_src.count == 0) { fail(tx::ERR_LINK_NONUM); return false; }
+    before();
+    auto& me = B().m[pb::Budget::mkey(ch, it)];
+    pb::MLine nl;
+    nl.comment = pb::fmt(tx::LINK_COMMENT, {link_src.sheet, link_src.range, link_src.book});
+    nl.f[0] = pb::plain(link_src.sum, 6);
+    nl.xfile = link_src.file;
+    nl.xsheet = link_src.sheet;
+    nl.xrange = link_src.range;
+    me.lines.push_back(nl);
+    B().measured(ch, it);
+    bottom_tab = 0;
+    meas->cur_r = (int)me.lines.size() - 1;
+    after(pb::fmt(tx::MSG_LINKED, {link_src.sheet + "!" + link_src.range, pb::qty(link_src.sum)}));
+    return true;
+  }
+  // El libro de ejemplo (pruebas, capturas y manual): los cuadros eléctricos por planta.
+  static pb::Book sample_book() {
+    pb::Book b;
+    b.sheets.push_back({tx::XS_SHEET, {}, {{0, 170}, {1, 90}, {2, 90}, {3, 110}}});
+    auto& s = b.sheets[0].cells;
+    s[{0, 0}].in = tx::XS_TITLE;
+    auto head = pb::split(tx::XS_HEAD, '|'), rows = pb::split(tx::XS_ROWS, '|');
+    for (int c = 0; c < 4 && c < (int)head.size(); c++) s[{2, c}].in = head[(size_t)c];
+    const double n[] = {1, 6, 6, 4}, p[] = {1480, 385.5, 385.5, 412};
+    for (int r = 0; r < 4 && r < (int)rows.size(); r++) {
+      s[{3 + r, 0}].in = rows[(size_t)r];
+      s[{3 + r, 1}].in = pb::plain(n[r], 6);
+      s[{3 + r, 2}].in = pb::plain(p[r], 6);
+      s[{3 + r, 2}].dp = 2;
+      s[{3 + r, 3}].in = "=B" + std::to_string(4 + r) + "*C" + std::to_string(4 + r);
+      s[{3 + r, 3}].dp = 2;
+    }
+    s[{7, 0}].in = tx::XS_TOTAL;
+    s[{7, 1}].in = "=SUM(B4:B7)";
+    s[{7, 3}].in = "=SUM(D4:D7)";
+    s[{7, 3}].dp = 2;
+    b.sheets.push_back({tx::XS_SHEET2, {}, {{0, 320}}});
+    b.sheets[1].cells[{0, 0}].in = tx::XS_NOTE;
+    b.changed();
+    return b;
+  }
+  const pb::Book* open_book_for(const std::string& file) {
+    for (auto& b : books)
+      if ((!b->path.empty() && b->path == file) || (b->path.empty() && file == "*" + b->name)) return &b->b;
+    return nullptr;
+  }
+  // Pone al día las líneas vinculadas: con los libros abiertos y, con disk, leyendo los
+  // archivos (si no están donde se guardaron, se buscan junto a la obra). Devuelve cuántas cambiaron.
+  int refresh_links(bool disk, bool quiet) {
+    if (!has_doc()) return 0;
+    struct Change {
+      std::string key;
+      size_t i;
+      std::string v;
+    };
+    std::vector<Change> changes;
+    std::map<std::string, std::unique_ptr<BookDoc>> loaded;
+    int total = 0, missing = 0;
+    for (auto& [key, me] : B().m)
+      for (size_t i = 0; i < me.lines.size(); i++) {
+        const pb::MLine& l = me.lines[i];
+        if (l.xrange.empty()) continue;
+        total++;
+        const pb::Book* bk = open_book_for(l.xfile);
+        if (!bk && disk && !l.xfile.empty() && l.xfile[0] != '*') {
+          auto it = loaded.find(l.xfile);
+          if (it == loaded.end()) {
+            auto d = std::make_unique<BookDoc>();
+            std::string err, p = l.xfile;
+            bool ok = load_book(p, *d, err);
+            if (!ok && !D().path.empty()) {
+              std::string dir = D().path.substr(0, D().path.find_last_of("/\\") + 1);
+              ok = load_book(dir + pb::base_name(l.xfile), *d, err);
+            }
+            it = loaded.emplace(l.xfile, ok ? std::move(d) : nullptr).first;
+          }
+          if (it->second) bk = &it->second->b;
+        }
+        double v;
+        if (!bk || !pb::link_sum(*bk, l.xsheet, l.xrange, v)) { missing++; continue; }
+        std::string s = pb::plain(v, 6);
+        if (s != l.f[0]) changes.push_back({key, i, s});
+      }
+    std::string extra = missing ? pb::fmt(tx::LINKS_MISSING, {std::to_string(missing)}) : "";
+    if (!changes.empty()) {
+      before();
+      std::set<std::string> keys;
+      for (auto& c : changes) {
+        B().m[c.key].lines[c.i].f[0] = c.v;
+        keys.insert(c.key);
+      }
+      for (auto& k : keys) {
+        size_t sl = k.find('\\');
+        B().measured(k.substr(0, sl), k.substr(sl + 1));
+      }
+      after(pb::fmt(tx::MSG_LINKS, {std::to_string(total), std::to_string(changes.size())}) + extra);
+    } else if (!quiet) {
+      message = total ? pb::fmt(tx::MSG_LINKS, {std::to_string(total), "0"}) + extra : std::string(tx::MSG_LINKS_NONE);
+      status();
+    }
+    return (int)changes.size();
+  }
+
   // ---- cambios con deshacer
   void before() {
     commit_edits();
@@ -9802,13 +12720,21 @@ public:
     if (mode == M_AI) fill_ai();
     doctabs->names.clear();
     doctabs->dirty.clear();
+    doctabs->icons.clear();
     for (auto& x : docs) {
       doctabs->names.push_back(x->name);
       doctabs->dirty.push_back(x->dirty);
+      doctabs->icons.push_back(pb::I_BUDGET);
     }
-    doctabs->cur = cur;
+    for (auto& x : books) {
+      doctabs->names.push_back(x->name);
+      doctabs->dirty.push_back(x->dirty);
+      doctabs->icons.push_back(pb::I_XLSX);
+    }
+    doctabs->cur = cur_book >= 0 ? (int)docs.size() + cur_book : cur;
+    doctabs->redraw();
     const pb::Concept* r = B().get(B().root);
-    header->title = pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
+    header->title = cur_book >= 0 ? pb::fmt(tx::HEAD_BOOK, {app_name(), books[(size_t)cur_book]->name}) : pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
     copy_label(win_title().c_str());
     filling = false;
     lay();
@@ -9819,6 +12745,12 @@ public:
     double t = B().total(B().root), s = B().sale_total(B().root);
     std::string st = " " + pb::fmt(tx::ST_TOTALS, {pb::money(t, B().currency), pb::money(s, B().currency), pb::pct(t > 0 ? (s / t - 1) * 100 : 0)});
     if (mode == M_COMPARE) st = std::string(" ") + tx::ST_COMPARE;
+    if (cur_book >= 0) {
+      const pb::XRange x = sheetv->sel();
+      int n = 0;
+      double sum = sheetv->bk ? sheetv->bk->range_sum(x, &n) : 0;
+      st = " " + pb::fmt(tx::ST_BOOK, {link_src.sheet + "!" + pb::range_name(x), pb::gen_num(sum), n ? pb::gen_num(sum / n) : std::string("—"), std::to_string(n)});
+    }
     if (!message.empty()) st += "     ·     " + message;
     else if (license.state != pb::lic::L_PRO) st += std::string("     ·     ") + (license.state == pb::lic::L_EXPIRED ? tx::LIC_ST_EXPIRED : tx::LIC_ST_EDU);
     Status->text(st);
@@ -11281,7 +14213,7 @@ public:
   // El nombre de la app con su versión entre paréntesis: «Presupuestos de obra (1.0.166)».
   static std::string app_name() { return std::string(tx::APP) + " (" + tx::APP_VERSION + ")"; }
   std::string win_title() {
-    std::string t = (has_doc() ? D().name + " — " : std::string()) + app_name();
+    std::string t = (cur_book >= 0 ? books[(size_t)cur_book]->name + " — " : has_doc() ? D().name + " — " : std::string()) + app_name();
     if (license.state != pb::lic::L_PRO) t += std::string(" (") + tx::LIC_EDU + ")";
     return t;
   }
@@ -11644,7 +14576,23 @@ public:
 
   // ---- las acciones de la cinta y del menú
   bool can(int a) {
-    if (!has_doc()) return a == A_NEW || a == A_OPEN || a == A_SAMPLE || a == A_LICENSE;
+    if (!has_doc()) return a == A_NEW || a == A_OPEN || a == A_SAMPLE || a == A_LICENSE || a == A_BOOK_OPEN || a == A_BOOK_NEW;
+    switch (a) {
+      case A_BOOK_OPEN: case A_BOOK_NEW: return true;
+      case A_BOOK_SAVE: case A_BOOK_SAVEAS: case A_BOOK_SUM: case A_SHEET_ADD: return cur_book >= 0;
+      case A_SHEET_DEL: return cur_book >= 0 && books[(size_t)cur_book]->b.sheets.size() > 1;
+      case A_BOOK_LINK: return cur_book >= 0 && link_src.ok;
+      case A_LINK_REFRESH: return has_links();
+      default: break;
+    }
+    if (cur_book >= 0) {   // con un libro delante, solo lo que vale para él
+      switch (a) {
+        case A_NEW: case A_OPEN: case A_SAMPLE: case A_LOCK: case A_PIN: case A_PREFS: case A_THEME: case A_LICENSE: case A_SAVE: case A_SAVEAS: return true;
+        case A_UNDO: return !books[(size_t)cur_book]->undo.empty();
+        case A_REDO: return !books[(size_t)cur_book]->redo.empty();
+        default: return false;
+      }
+    }
     bool item = !sel_item().empty(), line = D().line >= 0 || !checked_lines().empty();
     switch (a) {
       case A_UNDO: return !D().undo.empty();
@@ -11654,6 +14602,7 @@ public:
       case A_PASTE: return mode == M_BUDGET && (!clip.empty() || (live && Fl::clipboard_contains(Fl::clipboard_plain_text)));
       case A_MATERIAL: case A_LABOR: case A_EQUIP: case A_SUB: return mode == M_BANK || item;
       case A_PCT: case A_TOOLS: case A_FROM_BANK: case A_MLINE: case A_MSUB: return mode == M_BUDGET && item;
+      case A_MLINK: return mode == M_BUDGET && item && link_src.ok;
       case A_MDEL: return mode == M_BUDGET && item && B().measure(chap(), sel_item());
       case A_COPYTO: return mode == M_COMPARE;
       case A_COMPARE: return docs.size() > 1 || mode == M_COMPARE;
@@ -11712,8 +14661,8 @@ public:
         if (!p.empty()) open_path(p);
         break;
       }
-      case A_SAVE: save(false); break;
-      case A_SAVEAS: save(true); break;
+      case A_SAVE: if (cur_book >= 0) save_book(false); else save(false); break;
+      case A_SAVEAS: if (cur_book >= 0) save_book(true); else save(true); break;
       case A_IMPORT: {
         DlgOpen.title(tx::DLG_IMPORT);
         DlgOpen.filter(tx::FILTER_IMPORT);
@@ -11738,8 +14687,24 @@ public:
         break;
       }
       case A_SAMPLE: open_sample(); break;
-      case A_UNDO: undo(false); break;
-      case A_REDO: undo(true); break;
+      case A_UNDO: if (cur_book >= 0) book_undo(false); else undo(false); break;
+      case A_REDO: if (cur_book >= 0) book_undo(true); else undo(true); break;
+      case A_BOOK_OPEN: {
+        DlgOpen.title(tx::DLG_BOOK_OPEN);
+        DlgOpen.filter(tx::FILTER_BOOK);
+        std::string p = DlgOpen.execute();
+        if (!p.empty()) open_book(p);
+        break;
+      }
+      case A_BOOK_NEW: new_book(); break;
+      case A_BOOK_SAVE: save_book(false); break;
+      case A_BOOK_SAVEAS: save_book(true); break;
+      case A_BOOK_SUM: autosum(); break;
+      case A_SHEET_ADD: add_sheet(); break;
+      case A_SHEET_DEL: del_sheet(); break;
+      case A_BOOK_LINK: leave_to_budget(); add_link_line(); break;
+      case A_MLINK: add_link_line(); break;
+      case A_LINK_REFRESH: if (cur_book >= 0) leave_to_budget(); refresh_links(true, false); break;
       case A_CHAPTER: new_chapter(false); break;
       case A_SUBCHAPTER: new_chapter(true); break;
       case A_ITEM: new_item(); break;
@@ -12483,6 +15448,8 @@ public:
       cur = i;
       if (!ask_save(i)) { refresh(true); return; }
     }
+    for (int k = 0; k < (int)books.size(); k++)
+      if (!ask_save_book(k)) return;
     hide();
   }
   int handle(int e) override {
@@ -12530,7 +15497,8 @@ public:
         {tx::MP_BANK, A_BANK}, {tx::MP_SUMMARY, A_SUMMARY}, {tx::MP_COMPARE, A_COMPARE}, {tx::MP_GANTT, A_GANTT}, {tx::MP_THEME, A_THEME}, {tx::MP_PANEL, A_PANEL}, {tx::MP_LOCK, A_LOCK}, {tx::MP_PIN, A_PIN},
         {tx::MP_SETTINGS, A_SETTINGS}, {tx::MP_PREFS, A_PREFS}, {tx::MP_CALC, A_CALC}, {tx::MP_REP_APU, A_REP_APU}, {tx::MP_REP_APU_X, A_REP_APU_X}, {tx::MP_REP_BUD, A_REP_BUD},
         {tx::MP_REP_BUD_X, A_REP_BUD_X}, {tx::MP_CERT, A_CERT}, {tx::MP_REP_CERT, A_REP_CERT}, {tx::MP_REP_CERT_X, A_REP_CERT_X},
-        {tx::MP_AI, A_AI}, {tx::MP_AI_KEY, A_AI_KEY}, {tx::MP_LICENSE, A_LICENSE}};
+        {tx::MP_AI, A_AI}, {tx::MP_AI_KEY, A_AI_KEY}, {tx::MP_LICENSE, A_LICENSE},
+        {tx::MP_BOOK_OPEN, A_BOOK_OPEN}, {tx::MP_BOOK_NEW, A_BOOK_NEW}};
     for (auto& [p, a] : map)
       if (item == p) {
         if (can(a)) act(a);
@@ -12801,6 +15769,32 @@ public:
       apply_license();
       message.clear();
     }
+    // Documentos: el libro de Excel en su pestaña y la medición vinculada.
+    {
+      std::string xl = dir + "/" + tx::XS_FILE;
+      pb::write_file(xl, pb::write_book_xlsx(sample_book()));
+      go({"03#", "03.01#"}, "03.01.002");
+      open_book(xl);
+      sheetv->select(3, 1, false);
+      sheetv->select(6, 1, true);
+      message.clear();
+      status();
+      render_to(dir + "/book.png");
+      pick_tab(0);
+      go({"03#", "03.01#"}, "03.01.002");
+      bottom_tab = 0;
+      right_tab = 0;
+      ribbon->cur = 2;
+      act(A_MLINK);
+      refresh(true);
+      render_to(dir + "/book-link.png");
+      undo(false);
+      close_book(0);
+      std::remove(xl.c_str());
+      ribbon->cur = 1;
+      message.clear();
+      refresh(true);
+    }
     // Bloqueada con PIN.
     if (pin_hash.empty()) set_pin("", "2468", "2468");
     lock();
@@ -12813,6 +15807,7 @@ public:
     std::string tmp = fl_getenv("DMS_BUDGET_TMP") ? fl_getenv("DMS_BUDGET_TMP") : "/tmp";
     size(1440, 900);
     start_hidden();
+    std::setvbuf(stdout, nullptr, _IONBF, 0);   // que se vea lo que falló aunque algo se rompa después
     int f = 0;
     auto chk = [&](bool ok, const char* what) {
       if (!ok) { std::printf("FAIL %s\n", what); f++; }
@@ -13380,6 +16375,123 @@ public:
       lic_pk = keep_pk;
       license_key = keep_key;
       apply_license();
+      message.clear();
+    }
+    // Documentos: un libro de Excel en su pestaña, editarlo y asociar unas celdas a la medición.
+    {
+      std::string xl = tmp + "/cuadros.xlsx";
+      pb::write_file(xl, pb::write_book_xlsx(sample_book()));
+      int nd = (int)docs.size();
+      chk(open_book(xl) && books.size() == 1 && cur_book == 0 && ribbon->cur == RT_DOCS, "libro: se abre en su pestaña");
+      render_to("");
+      chk(doctabs->names.size() == (size_t)nd + 1 && doctabs->cur == nd && doctabs->icons.back() == pb::I_XLSX && sheetv->visible() && !pMain->visible() && !pTree->visible(),
+          "libro: la pestaña, con su icono, y la hoja en lugar del presupuesto");
+      chk(win_title().find("cuadros.xlsx") != std::string::npos, "libro: su nombre a la vista");
+      pb::Book& bk = K().b;
+      chk(bk.sheets.size() == 2 && bk.sheets[0].name == tx::XS_SHEET && std::fabs(bk.value(0, 7, 1).n - 17) < 1e-9 && std::fabs(bk.value(0, 7, 3).n - 7754) < 0.006,
+          "libro: hojas y fórmulas calculadas");
+      // Elegir B4:B7: la suma en la barra de estado.
+      sheetv->select(3, 1, false);
+      sheetv->select(6, 1, true);
+      chk(link_src.ok && link_src.range == "B4:B7" && link_src.count == 4 && std::fabs(link_src.sum - 17) < 1e-9 && link_src.sheet == tx::XS_SHEET, "libro: lo elegido y su suma");
+      chk(std::string(Status->text()).find(pb::fmt(tx::ST_BOOK, {"B4:B7", pb::gen_num(17), pb::gen_num(4.25), "4"})) != std::string::npos, "libro: suma, promedio y recuento abajo");
+      // Escribir: un número, una fórmula en español, deshacer.
+      sheetv->set_cell(8, 1, "2,5");
+      chk(bk.sheets[0].cells[{8, 1}].in == "2.5" && K().dirty && D().name != K().name, "libro: escribir un número");
+      sheetv->set_cell(9, 1, "=SUMA(B4:B7)*2");
+      chk(bk.sheets[0].cells[{9, 1}].in == "=SUM(B4:B7)*2" && std::fabs(bk.value(0, 9, 1).n - 34) < 1e-9, "libro: una fórmula en español");
+      act(A_UNDO);
+      act(A_UNDO);
+      chk(!bk.sheets[0].at(8, 1) && !bk.sheets[0].at(9, 1), "libro: deshacer");
+      act(A_REDO);
+      chk(bk.sheets[0].at(8, 1) != nullptr, "libro: rehacer");
+      act(A_UNDO);
+      // Copiar y pegar una fórmula: las referencias se mueven.
+      sheetv->select(7, 3, false);
+      sheetv->copy();
+      sheetv->select(7, 2, false);
+      sheetv->paste_text(sheetv->clip_text);
+      chk(bk.sheets[0].at(7, 2) && bk.sheets[0].at(7, 2)->in == "=SUM(C4:C7)", "libro: pegar una fórmula mueve sus referencias");
+      act(A_UNDO);
+      // Autosuma bajo una columna.
+      sheetv->select(3, 2, false);
+      sheetv->select(6, 2, true);
+      act(A_BOOK_SUM);
+      chk(bk.sheets[0].at(7, 2) && bk.sheets[0].at(7, 2)->in == "=SUM(C4:C7)", "libro: autosuma");
+      act(A_UNDO);
+      // Hojas: una nueva, renombrarla, quitarla.
+      act(A_SHEET_ADD);
+      chk(bk.sheets.size() == 3 && sheetv->st.sheet == 2, "libro: hoja nueva");
+      chk(rename_sheet_to(2, "Resumen") && bk.sheets[2].name == "Resumen" && !rename_sheet_to(2, tx::XS_SHEET), "libro: renombrar la hoja");
+      act(A_SHEET_DEL);
+      chk(bk.sheets.size() == 2, "libro: quitar la hoja");
+      sheetv->st.sheet = 0;
+      render_to("");
+      // Asociar B4:B7 a «Cuadros de distribución» (03.01.002).
+      sheetv->select(3, 1, false);
+      sheetv->select(6, 1, true);
+      // la obra de ejemplo, la que tiene la electricidad
+      int sample = 0;
+      for (int k = 0; k < nd; k++)
+        if (docs[(size_t)k]->b.get("03.01.002")) { sample = k; break; }
+      pick_tab(sample);
+      chk(cur_book < 0 && pMain->visible() && !sheetv->visible(), "libro: volver al presupuesto");
+      auto* ch = find_tree(tree->root(), {"03#", "03.01#"});
+      if (ch) {
+        tree->select_only(ch, 0);
+        D().chap = ch->path;
+        D().line = -1;
+        refresh(false);
+      }
+      pick_line(1);
+      chk(sel_item() == "03.01.002" && can(A_MLINK), "vínculo: la partida elegida y el botón activo");
+      size_t nlines = B().measure("03.01#", "03.01.002") ? B().measure("03.01#", "03.01.002")->lines.size() : 0;
+      act(A_MLINK);
+      pb::Line l;
+      B().line_in("03.01#", "03.01.002", l);
+      const pb::Measure* me = B().measure("03.01#", "03.01.002");
+      chk(me && me->lines.size() == nlines + 1 && me->lines.back().xrange == "B4:B7" && me->lines.back().xfile == xl, "vínculo: una línea nueva con su libro y sus celdas");
+      chk(me && std::fabs(me->lines.back().partial - 17) < 1e-6 && l.measured, "vínculo: la cantidad sale de la suma");
+      double before_qty = l.qty;
+      render_to("");
+      // Cambiar el libro: al volver a la obra, la medición se pone al día.
+      pick_tab(nd);
+      sheetv->set_cell(6, 1, "9");
+      chk(std::fabs(K().b.range_sum({0, 3, 1, 6, 1}) - 22) < 1e-9, "vínculo: cambia el libro");
+      pick_tab(sample);
+      B().line_in("03.01#", "03.01.002", l);
+      chk(std::fabs(l.qty - before_qty - 5) < 1e-6 && message.find(pb::fmt(tx::MSG_LINKS, {"1", "1"})) == 0, "vínculo: al volver, la cantidad al día");
+      act(A_UNDO);
+      B().line_in("03.01#", "03.01.002", l);
+      chk(std::fabs(l.qty - before_qty) < 1e-6, "vínculo: deshacer la puesta al día");
+      // Guardar el libro y cerrarlo; «Actualizar vínculos» lo lee del disco.
+      pick_tab(nd);
+      chk(save_book(false) && !K().dirty, "libro: guardar");
+      close_book(0);
+      chk(books.empty() && cur_book < 0 && doctabs->names.size() == (size_t)nd, "libro: cerrar su pestaña");
+      act(A_LINK_REFRESH);
+      B().line_in("03.01#", "03.01.002", l);
+      chk(std::fabs(l.qty - before_qty - 5) < 1e-6, "vínculo: actualizar desde el archivo");
+      // Un libro nuevo sin guardar: el vínculo «*nombre» pasa al archivo al guardarlo.
+      act(A_BOOK_NEW);
+      chk(books.size() == 1 && K().b.sheets.size() == 1 && K().path.empty(), "libro nuevo");
+      sheetv->set_cell(0, 0, "12");
+      sheetv->select(0, 0, false);
+      act(A_BOOK_LINK);
+      me = B().measure("03.01#", "03.01.002");
+      chk(cur_book < 0 && me && me->lines.back().xfile == "*" + books[0]->name, "vínculo: con un libro sin guardar");
+      pick_tab(nd);
+      chk(save_book_to(tmp + "/nuevo.xlsx", false) && B().measure("03.01#", "03.01.002")->lines.back().xfile == tmp + "/nuevo.xlsx", "vínculo: al guardar el libro, su archivo");
+      close_book(0);
+      // CSV
+      pb::write_file(tmp + "/datos.csv", "Zona;Metros\nP1;12,5\nP2;7,5\n");
+      chk(open_book(tmp + "/datos.csv") && K().kind == 2 && K().sep == ';' && std::fabs(K().b.value(0, 1, 1).n - 12.5) < 1e-9, "libro: abrir un CSV");
+      close_book(0);
+      // Un archivo que no es un libro.
+      pb::write_file(tmp + "/roto.xlsx", "no es un zip");
+      message.clear();
+      chk(!open_book(tmp + "/roto.xlsx") && books.empty(), "libro: un xlsx roto no se abre");
+      render_to("");
       message.clear();
     }
     // Cerrar pestañas (sin preguntar en las pruebas).

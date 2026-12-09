@@ -10,7 +10,7 @@ export const budgetEs: Manual = {
   ui: {
     title: "Presupuestos de obra",
     subtitle:
-      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento, certificación, asistente IA y licencia, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
+      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento, certificación, asistente IA, documentos de Excel y licencia, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
     intro:
       "Cómo se usa la app de presupuestos de obra hecha con DMarlon Studio en C++: cada pestaña de la cinta, cada panel y cada formato de archivo, con ejemplos sobre la obra de muestra.",
     contents: "Contenido",
@@ -1126,6 +1126,117 @@ export const budgetEs: Manual = {
     },
     // ------------------------------------------------------------------ 12
     {
+      slug: "documentos-excel",
+      title: "Documentos: libros de Excel",
+      summary: "Abrir, editar y crear libros de Excel (xlsx, xls) y CSV en pestañas junto a la obra, y llevar la suma de unas celdas a la medición de una partida.",
+      sections: [
+        {
+          id: "abrir-libro",
+          title: "Abrir y crear libros",
+          blocks: [
+            {
+              type: "p",
+              text: "La pestaña **Documentos** de la cinta abre hojas de cálculo **en su propia pestaña**, junto a las obras: puede tener a la vez dos presupuestos y tres libros de Excel, y pasar de uno a otro con un clic. Los libros tienen el icono verde de hoja de cálculo.",
+            },
+            {
+              type: "table",
+              head: ["Botón", "Qué hace"],
+              rows: [
+                ["**Abrir documento**", "Abre un **.xlsx** o **.xlsm** (con sus hojas, fórmulas, anchos de columna y formatos de número), un **.xls** de Excel 97-2003 (con sus valores) o un **.csv** (con «;», «,» o tabulador, en UTF-8 o Windows-1252). También en **Archivo → Abrir documento (Excel, CSV)…**."],
+                ["**Nuevo libro**", "Un libro vacío con una hoja."],
+                ["**Guardar libro**", "Guarda el xlsx o el CSV en su sitio. Un .xls o un libro nuevo se guarda como **.xlsx** donde elija."],
+                ["**Guardar como**", "Lo guarda como .xlsx con otro nombre."],
+                ["**Autosuma**", "Escribe `=SUM(…)` debajo de lo elegido (o, con una sola celda, de los números que tiene encima)."],
+                ["**Nueva hoja / Eliminar hoja**", "Añade una hoja o quita la que está a la vista (con su confirmación). Doble clic en la pestaña de una hoja para cambiarle el nombre."],
+                ["**Asociar a la partida**", "Lleva la suma de lo elegido a la medición de la partida elegida en la obra (ver más abajo)."],
+                ["**Actualizar vínculos**", "Vuelve a leer las sumas de las mediciones vinculadas."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("book"),
+              alt: "Un libro de Excel abierto en su pestaña con cuatro celdas elegidas",
+              caption: "Un libro en su pestaña: la barra de fórmulas, la hoja y, abajo, sus hojas; en la barra de estado, la suma, el promedio y el recuento de lo elegido.",
+            },
+          ],
+        },
+        {
+          id: "editar-libro",
+          title: "Editar la hoja",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "Escriba en una celda para empezar a editarla; **Intro** baja, **Tab** va a la derecha y **Esc** cancela. **F2** o doble clic edita lo que ya tiene.",
+                "Arrastre o use **Mayús + flechas** para elegir un rango; haga clic en la letra de una columna o el número de una fila para elegirla entera. **⌘A / Ctrl+A** elige toda la hoja.",
+                "**⌘C / ⌘X / ⌘V** (Ctrl en Windows) copian, cortan y pegan, también desde y hacia Excel o LibreOffice (como texto con tabuladores). Las fórmulas pegadas mueven sus referencias, como en Excel; `$A$1` no se mueve.",
+                "**Supr** borra lo elegido. **⌘Z / ⌘⇧Z** deshacen y rehacen, en cada libro por separado.",
+                "Los números se escriben con la coma decimal del idioma (`2,5`), y `15%` vale 0,15. Un texto que empieza por `'` se queda como texto (`'0123`).",
+              ],
+            },
+            {
+              type: "p",
+              text: "Las fórmulas empiezan por `=` y se pueden escribir en español o en inglés, con «;» entre argumentos: `=SUMA(B4:B7)`, `=REDONDEAR(PROMEDIO(C4:C7);2)`, `=SI(B8>10;\"mucho\";\"poco\")`, `=SUMAR.SI(B4:B7;\">3\";D4:D7)`, `=Notas!A1` o `='Hoja 2'!B3`.",
+            },
+            {
+              type: "table",
+              head: ["Funciones", "En español"],
+              rows: [
+                ["SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, PRODUCT, SUMPRODUCT", "SUMA, PROMEDIO, MIN, MAX, CONTAR, CONTARA, PRODUCTO, SUMAPRODUCTO"],
+                ["SUMIF, COUNTIF", "SUMAR.SI, CONTAR.SI"],
+                ["ROUND, ROUNDUP, ROUNDDOWN, INT, ABS, SQRT, POWER", "REDONDEAR, REDONDEAR.MAS, REDONDEAR.MENOS, ENTERO, ABS, RAIZ, POTENCIA"],
+                ["IF, AND, OR, NOT, TRUE, FALSE", "SI, Y, O, NO, VERDADERO, FALSO"],
+                ["CONCATENATE y el operador &", "CONCATENAR"],
+              ],
+            },
+            {
+              type: "note",
+              tone: "info",
+              text: "Una función que la app no conoce conserva el valor que guardó Excel. Se respetan también las referencias a tablas de Excel (`Tabla1[[#Esta fila];[PRECIO]]`) y la opción «precisión de pantalla» de los libros que la usan: con los Excel de obras reales, cada fórmula da lo mismo que en Excel, al céntimo.",
+            },
+          ],
+        },
+        {
+          id: "vincular-medicion",
+          title: "Llevar unas celdas a la medición",
+          blocks: [
+            {
+              type: "p",
+              text: "Una medición puede salir de un Excel: por ejemplo, el instalador manda los cuadros eléctricos por planta y la partida **Cuadros de distribución** debe tener su suma.",
+            },
+            {
+              type: "ol",
+              items: [
+                "En la pestaña del libro, elija las celdas (por ejemplo **B4:B7**). La barra de estado enseña su suma.",
+                "Vuelva a la pestaña de la obra y elija la partida.",
+                "En **Mediciones**, pulse **Desde Excel** (o, desde el libro, **Documentos → Asociar a la partida**).",
+              ],
+            },
+            {
+              type: "p",
+              text: "Se añade una línea de medición con la descripción `Excel Mediciones!B4:B7 · cuadros-electricos.xlsx` y la suma en **Uds (N)**; la cantidad de la partida se recalcula.",
+            },
+            {
+              type: "img",
+              src: shot("book-link"),
+              alt: "La medición de Cuadros de distribución con una línea vinculada al Excel",
+              caption: "La línea vinculada (17 cuadros) junto a las líneas escritas a mano.",
+            },
+            {
+              type: "ul",
+              items: [
+                "Si cambia el libro abierto, al volver a la obra la línea se **pone al día sola** (la barra de estado dice cuántas cambiaron) y se puede deshacer.",
+                "Con el libro cerrado, **Actualizar vínculos** lo lee del disco; si la obra se movió de carpeta, lo busca junto a ella.",
+                "Con un libro nuevo sin guardar, el vínculo pasa a su archivo al guardarlo.",
+                "El vínculo (archivo, hoja y celdas) se guarda con la obra en el **.sqlite** (tabla `measurement_link`). En BC3 y Excel BIM30 la línea sale como una línea normal con su valor.",
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 13
+    {
       slug: "informes-vista",
       title: "Informes y vista",
       summary: "El resumen de la obra, el modo oscuro, el idioma, el bloqueo con PIN y las preferencias.",
@@ -1214,7 +1325,7 @@ export const budgetEs: Manual = {
         },
       ],
     },
-    // ------------------------------------------------------------------ 13
+    // ------------------------------------------------------------------ 14
     {
       slug: "atajos",
       title: "Atajos y preguntas frecuentes",
@@ -1243,6 +1354,7 @@ export const budgetEs: Manual = {
                 ["Alt+↑", "Subir un nivel (dentro de una partida)"],
                 ["Doble clic", "Entrar en una partida o capítulo"],
                 ["⌘ / Ctrl + rueda", "Zoom del Gantt"],
+                ["Intro, Tab, F2, Supr, flechas", "En la hoja de un libro: editar y moverse como en Excel"],
               ],
             },
           ],
@@ -1256,6 +1368,7 @@ export const budgetEs: Manual = {
               head: ["Pregunta", "Respuesta"],
               rows: [
                 ["¿Puedo usarla en mi empresa sin pagar?", "Para aprender o probarla, sí. Para el trabajo profesional (presupuestos para clientes, su empresa o como autónomo) necesita la licencia profesional: Ayuda → Licencia…."],
+                ["¿Puedo sumar celdas de un Excel en una medición?", "Sí: abra el Excel en **Documentos**, elija las celdas y pulse **Mediciones → Desde Excel** con la partida elegida. La línea se pone al día si cambia el libro."],
                 ["¿Cómo comparto una obra?", "Guárdela y envíe el archivo `.sqlite`; quien lo abra ve lo mismo, con la programación y el seguimiento. Para otro programa de presupuestos, exporte a BC3."],
                 ["¿El total importado es el mismo del archivo?", "Sí: la app recalcula desde los recursos con el mismo redondeo que el programa de origen, también los medios auxiliares en porcentaje, y el total sale al céntimo."],
                 ["¿Por qué no puedo pegar recursos en un capítulo?", "En un capítulo solo van capítulos y partidas: entre en una partida (doble clic) y pegue allí."],

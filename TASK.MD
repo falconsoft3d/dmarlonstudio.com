@@ -141,6 +141,7 @@ Hechos
 157. Presupuestos de obra: certificación de obra por periodos (anterior, actual y a origen, según el avance o todo lo pendiente), retención de garantía y líquido a percibir, e informe en PDF y Excel | ✅ |
 158. Presupuestos de obra: pestaña IA en la cinta con un chat integrado con Claude (streaming, sugerencias, explicar la partida, clave en el Llavero) | ✅ |
 165. Presupuestos de obra (C++): licencia (PolyForm Noncommercial; licencia profesional con clave firmada Ed25519; firmar claves desde un JSON en bim30.com) | ✅ |
+166. Presupuestos de obra (C++): documentos en pestañas: libros de Excel (xlsx, xls y CSV) para abrir, editar y crear, y sumar celdas y vincularlas a la medición de una partida | ✅ |
 
 
 Trabajando
@@ -151,7 +152,6 @@ Trabajando
 
 Pendiente
 =========
-166. Presupuestos de obra (C++): documentos en pestañas: Excel (xlsx y xls) para abrir, editar y crear, y sumar celdas y asociarlas a la cantidad de una partida | ⏳ |
 167. Presupuestos de obra (C++): imágenes en pestañas (abrir, ver con zoom, editar lo básico) | ⏳ |
 168. Presupuestos de obra (C++): PDF en pestañas (ver y anotar) | ⏳ |
 169. Presupuestos de obra (C++): Word .docx (abrir, editar y crear) | ⏳ |

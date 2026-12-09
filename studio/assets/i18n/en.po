@@ -4131,8 +4131,8 @@ msgstr "Open a document"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Abrir un presupuesto (SQLite o BC3)"
-msgstr "Open a budget (SQLite or BC3)"
+msgid "Abrir un presupuesto (.b30, BC3 o Excel)"
+msgstr "Open a budget (.b30, BC3 or Excel)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5031,8 +5031,8 @@ msgstr "Direct cost"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Cree un presupuesto nuevo, abra uno guardado (SQLite, BC3 o Excel) o pruebe con el ejemplo. También puede abrir un documento suelto."
-msgstr "Create a new budget, open a saved one (SQLite, BC3 or Excel) or try the sample. You can also open a single document."
+msgid "Cree un presupuesto nuevo, abra uno guardado (.b30, BC3 o Excel) o pruebe con el ejemplo. También puede abrir un documento suelto."
+msgstr "Create a new budget, open a saved one (.b30, BC3 or Excel) or try the sample. You can also open a single document."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6045,8 +6045,8 @@ msgstr "Save the image"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Guardar la obra (SQLite)"
-msgstr "Save the project (SQLite)"
+msgid "Guardar la obra (.b30)"
+msgstr "Save the project (.b30)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7220,11 +7220,6 @@ msgstr "Main Street 12 job"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Obra en SQLite|*.sqlite"
-msgstr "SQLite project|*.sqlite"
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
 msgid "Obra: {0} · Cliente: {1} · Moneda: {2} · Cálculo: {3}"
 msgstr "Project: {0} · Client: {1} · Currency: {2} · Calculation: {3}"
 
@@ -7608,6 +7603,11 @@ msgstr "Budget - {0}.pptx"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Presupuesto BIM30|*.b30"
+msgstr "BIM30 budget|*.b30"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Presupuesto en PowerPoint"
 msgstr "Budget in PowerPoint"
 
@@ -7663,8 +7663,8 @@ msgstr "Budget: {0} [SOURCE]"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Presupuestos (SQLite, BC3 o Excel)|*.sqlite;*.db;*.bc3;*.BC3;*.xlsx"
-msgstr "Budgets (SQLite, BC3 or Excel)|*.sqlite;*.db;*.bc3;*.BC3;*.xlsx"
+msgid "Presupuestos (BIM30 .b30, BC3 o Excel)|*.b30;*.B30;*.sqlite;*.db;*.bc3;*.BC3;*.xlsx"
+msgstr "Budgets (BIM30 .b30, BC3 or Excel)|*.b30;*.B30;*.sqlite;*.db;*.bc3;*.BC3;*.xlsx"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7695,8 +7695,8 @@ msgstr "Construction budgets in C++ with FLTK, in the style of an office suite: 
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Presupuestos de obra es una demo de DMarlon Studio hecha en C++ con FLTK, al estilo de una suite de oficina. Lleva capítulos, partidas y sus recursos (materiales, mano de obra, equipos y subcontratos), mediciones con fórmulas y enlaces BIM (IFC), márgenes y precio de venta, banco de precios, resumen, varios presupuestos en pestañas y una vista para copiar partidas de uno a otro arrastrando. Cada obra se guarda en un archivo SQLite para compartirla, e importa y exporta BC3 (FIEBDC-3)."
-msgstr "Construction Budgets is a DMarlon Studio demo made in C++ with FLTK, in the style of an office suite. It has chapters, items and their resources (materials, labor, equipment and subcontracts), measurements with formulas and BIM (IFC) links, margins and sale price, a price bank, a summary, several budgets in tabs and a view to copy items from one to another by dragging. Each project is saved in a SQLite file to share it, and it imports and exports BC3 (FIEBDC-3)."
+msgid "Presupuestos de obra es una demo de DMarlon Studio hecha en C++ con FLTK, al estilo de una suite de oficina. Lleva capítulos, partidas y sus recursos (materiales, mano de obra, equipos y subcontratos), mediciones con fórmulas y enlaces BIM (IFC), márgenes y precio de venta, banco de precios, resumen, varios presupuestos en pestañas y una vista para copiar partidas de uno a otro arrastrando. Cada obra se guarda en un archivo .b30 (por dentro, SQLite) para compartirla, e importa y exporta BC3 (FIEBDC-3)."
+msgstr "Construction Budgets is a DMarlon Studio demo made in C++ with FLTK, in the style of an office suite. It has chapters, items and their resources (materials, labor, equipment and subcontracts), measurements with formulas and BIM (IFC) links, margins and sale price, a price bank, a summary, several budgets in tabs and a view to copy items from one to another by dragging. Each project is saved in a .b30 file (SQLite inside) to share it, and it imports and exports BC3 (FIEBDC-3)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8491,8 +8491,8 @@ msgstr "A white 1280 × 720 PNG canvas."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Una obra guardada en SQLite o un BC3 o Excel de otro programa (⌘/Ctrl + O)."
-msgstr "A project saved in SQLite, or a BC3 or Excel file from another program (⌘/Ctrl + O)."
+msgid "Una obra guardada (.b30) o un BC3 o Excel de otro programa (⌘/Ctrl + O)."
+msgstr "A saved project (.b30), or a BC3 or Excel file from another program (⌘/Ctrl + O)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

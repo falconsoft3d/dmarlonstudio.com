@@ -10,7 +10,7 @@ export const budgetEn: Manual = {
   ui: {
     title: "Construction Budgets",
     subtitle:
-      "Full manual: budget, measurements, resources, construction scheduling, tracking, certification, AI assistant, documents (Excel, images and PDF) and license, with BC3, BIM30 Excel, Template 2000 and SQLite",
+      "Full manual: budget, measurements, resources, construction scheduling, tracking, certification, AI assistant, documents (Excel, images and PDF) and license, with BC3, BIM30 Excel, Template 2000 and the .b30 file",
     intro:
       "How to use the construction budget app made with DMarlon Studio in C++: every ribbon tab, every panel and every file format, with examples on the sample project.",
     contents: "Contents",
@@ -40,7 +40,7 @@ export const budgetEn: Manual = {
             },
             {
               type: "p",
-              text: "The project is saved in a single **SQLite** file (`.sqlite`) that can be shared, and it is imported and exported as **BC3** (FIEBDC-3), **BIM30 Excel**, **Template 2000** and **schedule XML**. Everything works in Spanish and English, in light or dark mode.",
+              text: "The project is saved in a single **BIM30** file (`.b30`, a SQLite database inside) that can be shared, and it is imported and exported as **BC3** (FIEBDC-3), **BIM30 Excel**, **Template 2000** and **schedule XML**. Everything works in Spanish and English, in light or dark mode.",
             },
             {
               type: "img",
@@ -113,10 +113,10 @@ export const budgetEn: Manual = {
             {
               type: "ol",
               items: [
-                "Open the app. With no budget open you see the **start screen**: **New budget**, **Open budget** (SQLite, BC3 or Excel), **Open the sample** or **Open a document** (Excel, Word, PowerPoint, PDF or an image). The sample is the **Las Acacias building**, a building with 12 homes, five chapters, measurements, BIM links and a construction schedule that is already being tracked.",
+                "Open the app. With no budget open you see the **start screen**: **New budget**, **Open budget** (.b30, BC3 or Excel), **Open the sample** or **Open a document** (Excel, Word, PowerPoint, PDF or an image). The sample is the **Las Acacias building**, a building with 12 homes, five chapters, measurements, BIM links and a construction schedule that is already being tracked.",
                 "Click a chapter in the tree: the table shows its lines. Double-click an item to go into it and see its breakdown.",
                 "Change a quantity or a price by typing in the table: everything is recalculated at once, up to the project total.",
-                "Save with **Home › Save** (⌘S / Ctrl+S): the project goes into a `.sqlite` file.",
+                "Save with **Home › Save** (⌘S / Ctrl+S): the project goes into a `.b30` file.",
               ],
             },
             {
@@ -553,16 +553,20 @@ export const budgetEn: Manual = {
     // ------------------------------------------------------------------ 6
     {
       slug: "files",
-      title: "Files: SQLite, BC3, Excel and Template 2000",
+      title: "Files: .b30, BC3, Excel and Template 2000",
       summary: "Save and share the project, and import and export the industry formats.",
       sections: [
         {
           id: "sqlite",
-          title: "The project in SQLite",
+          title: "The project in its .b30 file",
           blocks: [
             {
               type: "p",
-              text: "**Save** writes the whole project into a SQLite file (for example `p.sqlite`): concepts, breakdowns, measurements, texts, BIM links, margins and the construction schedule with its baseline and tracking. It is a single file, easy to send or to leave in a shared folder; **Open** loads it again as it was.",
+              text: "**Save** writes the whole project into a **.b30** file (for example `Building.b30`): concepts, breakdowns, measurements, texts, BIM links, margins and the construction schedule with its baseline and tracking. It is a single file, easy to send or to leave in a shared folder; **Open** loads it again as it was. Inside it is a SQLite database, so any SQLite tool can read it.",
+            },
+            {
+              type: "p",
+              text: "When you save a new project, the dialog suggests `.b30` and, if you type the name without an extension, adds it. **Open** lists `.b30` files next to BC3 and Excel, and still opens the `.sqlite` and `.db` files saved by earlier versions (saving keeps their name; **Save as** turns them into `.b30`). On macOS the installed app is associated with `.b30` files: a double-click in the Finder opens the budget in its tab.",
             },
           ],
         },
@@ -950,7 +954,7 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "Certifications are saved with the project in its **.sqlite** file (tables `certification` and `certification_line`), with the retention among the project data. If an item code changes, its certifications follow it. BC3 and BIM30 Excel do not carry certifications: to share them, send the `.sqlite` file or the reports.",
+              text: "Certifications are saved with the project in its **.b30** file (tables `certification` and `certification_line`), with the retention among the project data. If an item code changes, its certifications follow it. BC3 and BIM30 Excel do not carry certifications: to share them, send the `.sqlite` file or the reports.",
             },
           ],
         },
@@ -1321,7 +1325,7 @@ export const budgetEn: Manual = {
                 "If the open workbook changes, the line **updates itself** when you go back to the project (the status bar says how many changed), and this can be undone.",
                 "With the workbook closed, **Refresh links** reads it from disk; if the project was moved to another folder, it looks for the file next to the project.",
                 "With a new unsaved workbook, the link moves to its file when it is saved.",
-                "The link (file, sheet and cells) is saved with the project in the **.sqlite** file (table `measurement_link`). In BC3 and Excel BIM30 the line goes out as a normal line with its value.",
+                "The link (file, sheet and cells) is saved with the project in the **.b30** file (table `measurement_link`). In BC3 and Excel BIM30 the line goes out as a normal line with its value.",
               ],
             },
           ],
@@ -1567,7 +1571,7 @@ export const budgetEn: Manual = {
               type: "ul",
               items: [
                 "Double-click (or Enter) a thumbnail to open it in its tab; **Delete** removes it from the item (the file stays where it is). It can be undone.",
-                "The project stores the path of each file in the **.sqlite** file (table `concept_picture`) and in **BC3**: images in the `~G` record and PDFs, Word and PowerPoint files in the `~F` (documents) record, both read back too. If the project moves to another folder, the files are looked for next to it.",
+                "The project stores the path of each file in the **.b30** file (table `concept_picture`) and in **BC3**: images in the `~G` record and PDFs, Word and PowerPoint files in the `~F` (documents) record, both read back too. If the project moves to another folder, the files are looked for next to it.",
               ],
             },
           ],
@@ -1642,7 +1646,7 @@ export const budgetEn: Manual = {
                 "**Open folder** (in **Documents** and in the **File** menu) opens any folder in a tab without linking it. Files are read one by one without blocking the window; meanwhile, their column says «Reading…».",
                 "Right-click in the **Pictures and documents** tab: open, show in folder, remove from the item (the folder stays where it is) and link another folder or file.",
                 "If a folder or file is no longer there (moved, renamed or on a disconnected drive), its card says so in red; if the project moved to another folder, they are looked for next to it.",
-                "The project keeps the links in the **.sqlite** file and in **BC3** (in the `~F` record, like documents).",
+                "The project keeps the links in the **.b30** file and in **BC3** (in the `~F` record, like documents).",
                 "Files over 80 MB are not read inside, nor Excel 95 or older .xls files (the list says why).",
               ],
             },
@@ -1789,7 +1793,7 @@ export const budgetEn: Manual = {
               rows: [
                 ["Can I use it at my company without paying?", "To learn or try it out, yes. For professional work (budgets for clients, your company or as a freelancer) you need the professional license: Help → License…."],
                 ["Can I add up cells from an Excel file in a measurement?", "Yes: open the Excel file in **Documents**, select the cells and press **Measurements → From Excel** with the item selected. The line updates if the workbook changes."],
-                ["How do I share a project?", "Save it and send the `.sqlite` file; whoever opens it sees the same, with the schedule and the tracking. For another budgeting program, export to BC3."],
+                ["How do I share a project?", "Save it and send the `.b30` file; whoever opens it sees the same, with the schedule and the tracking. For another budgeting program, export to BC3."],
                 ["Is the imported total the same as the file's?", "Yes: the app recalculates from the resources with the same rounding as the source program, auxiliary means in percent included, and the total comes out to the cent."],
                 ["Why can't I paste resources into a chapter?", "Only chapters and items go in a chapter: go into an item (double-click) and paste there."],
                 ["Why does a task have negative float?", "It has a deadline or a constraint that is not met: check its activity tab."],

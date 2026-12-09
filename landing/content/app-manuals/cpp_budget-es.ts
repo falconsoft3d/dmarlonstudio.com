@@ -10,7 +10,7 @@ export const budgetEs: Manual = {
   ui: {
     title: "Presupuestos de obra",
     subtitle:
-      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento, certificación, asistente IA, documentos (Excel, imágenes y PDF) y licencia, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
+      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento, certificación, asistente IA, documentos (Excel, imágenes y PDF) y licencia, con BC3, Excel BIM30, Plantilla 2000 y el archivo .b30",
     intro:
       "Cómo se usa la app de presupuestos de obra hecha con DMarlon Studio en C++: cada pestaña de la cinta, cada panel y cada formato de archivo, con ejemplos sobre la obra de muestra.",
     contents: "Contenido",
@@ -40,7 +40,7 @@ export const budgetEs: Manual = {
             },
             {
               type: "p",
-              text: "La obra se guarda en un único archivo **SQLite** (`.sqlite`) que se puede compartir, y se importa y exporta en **BC3** (FIEBDC-3), **Excel BIM30**, **Plantilla 2000** y **XML de programación**. Todo funciona en español y en inglés, en modo claro u oscuro.",
+              text: "La obra se guarda en un único archivo **BIM30** (`.b30`, por dentro una base SQLite) que se puede compartir, y se importa y exporta en **BC3** (FIEBDC-3), **Excel BIM30**, **Plantilla 2000** y **XML de programación**. Todo funciona en español y en inglés, en modo claro u oscuro.",
             },
             {
               type: "img",
@@ -113,10 +113,10 @@ export const budgetEs: Manual = {
             {
               type: "ol",
               items: [
-                "Abra la app. Sin ningún presupuesto abierto ve la **pantalla de inicio**: **Nuevo presupuesto**, **Abrir presupuesto** (SQLite, BC3 o Excel), **Abrir el ejemplo** o **Abrir un documento** (Excel, Word, PowerPoint, PDF o una imagen). El ejemplo es el **Edificio Las Acacias**, un edificio de 12 viviendas con cinco capítulos, mediciones, enlaces BIM y una programación de obra ya seguida.",
+                "Abra la app. Sin ningún presupuesto abierto ve la **pantalla de inicio**: **Nuevo presupuesto**, **Abrir presupuesto** (.b30, BC3 o Excel), **Abrir el ejemplo** o **Abrir un documento** (Excel, Word, PowerPoint, PDF o una imagen). El ejemplo es el **Edificio Las Acacias**, un edificio de 12 viviendas con cinco capítulos, mediciones, enlaces BIM y una programación de obra ya seguida.",
                 "Pulse un capítulo en el árbol: la tabla muestra sus líneas. Haga doble clic en una partida para entrar en ella y ver su descompuesto.",
                 "Cambie una cantidad o un precio escribiendo en la tabla: todo se recalcula al momento, hasta el total de la obra.",
-                "Guarde con **Inicio › Guardar** (⌘S / Ctrl+S): la obra va a un archivo `.sqlite`.",
+                "Guarde con **Inicio › Guardar** (⌘S / Ctrl+S): la obra va a un archivo `.b30`.",
               ],
             },
             {
@@ -553,16 +553,20 @@ export const budgetEs: Manual = {
     // ------------------------------------------------------------------ 6
     {
       slug: "archivos",
-      title: "Archivos: SQLite, BC3, Excel y Plantilla 2000",
+      title: "Archivos: .b30, BC3, Excel y Plantilla 2000",
       summary: "Guardar y compartir la obra, e importar y exportar los formatos del sector.",
       sections: [
         {
           id: "sqlite",
-          title: "La obra en SQLite",
+          title: "La obra en su archivo .b30",
           blocks: [
             {
               type: "p",
-              text: "**Guardar** escribe toda la obra en un archivo SQLite (por ejemplo `p.sqlite`): conceptos, descompuestos, mediciones, textos, enlaces BIM, márgenes y la programación de obra con su línea base y su seguimiento. Es un solo archivo, fácil de enviar o de dejar en una carpeta compartida; **Abrir** lo vuelve a cargar tal cual.",
+              text: "**Guardar** escribe toda la obra en un archivo **.b30** (por ejemplo `Edificio.b30`): conceptos, descompuestos, mediciones, textos, enlaces BIM, márgenes y la programación de obra con su línea base y su seguimiento. Es un solo archivo, fácil de enviar o de dejar en una carpeta compartida; **Abrir** lo vuelve a cargar tal cual. Por dentro es una base de datos SQLite, así que se puede leer con cualquier herramienta de SQLite.",
+            },
+            {
+              type: "p",
+              text: "Al guardar una obra nueva, el diálogo propone `.b30` y, si escribe el nombre sin extensión, se la pone. **Abrir** muestra los `.b30` junto a los BC3 y Excel, y sigue abriendo los `.sqlite` y `.db` guardados con versiones anteriores (al guardarlos siguen con su nombre; **Guardar como** los pasa a `.b30`). En macOS, la app instalada se asocia a los `.b30`: un doble clic en el Finder abre el presupuesto en su pestaña.",
             },
           ],
         },
@@ -950,7 +954,7 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "Las certificaciones se guardan con la obra en su archivo **.sqlite** (tablas `certification` y `certification_line`), con la retención entre los datos de la obra. Si cambia el código de una partida, sus certificaciones la siguen. BC3 y Excel BIM30 no llevan certificaciones: para compartirlas, envíe el `.sqlite` o los informes.",
+              text: "Las certificaciones se guardan con la obra en su archivo **.b30** (tablas `certification` y `certification_line`), con la retención entre los datos de la obra. Si cambia el código de una partida, sus certificaciones la siguen. BC3 y Excel BIM30 no llevan certificaciones: para compartirlas, envíe el `.sqlite` o los informes.",
             },
           ],
         },
@@ -1321,7 +1325,7 @@ export const budgetEs: Manual = {
                 "Si cambia el libro abierto, al volver a la obra la línea se **pone al día sola** (la barra de estado dice cuántas cambiaron) y se puede deshacer.",
                 "Con el libro cerrado, **Actualizar vínculos** lo lee del disco; si la obra se movió de carpeta, lo busca junto a ella.",
                 "Con un libro nuevo sin guardar, el vínculo pasa a su archivo al guardarlo.",
-                "El vínculo (archivo, hoja y celdas) se guarda con la obra en el **.sqlite** (tabla `measurement_link`). En BC3 y Excel BIM30 la línea sale como una línea normal con su valor.",
+                "El vínculo (archivo, hoja y celdas) se guarda con la obra en el **.b30** (tabla `measurement_link`). En BC3 y Excel BIM30 la línea sale como una línea normal con su valor.",
               ],
             },
           ],
@@ -1567,7 +1571,7 @@ export const budgetEs: Manual = {
               type: "ul",
               items: [
                 "Doble clic (o Intro) en una miniatura la abre en su pestaña; **Supr** la quita de la partida (el archivo sigue en su sitio). Se puede deshacer.",
-                "La obra guarda la ruta de cada archivo en el **.sqlite** (tabla `concept_picture`) y en **BC3**: las imágenes en el registro `~G` y los PDF, los Word y los PowerPoint en el `~F` (documentos), que también se leen. Si la obra cambia de carpeta, los archivos se buscan junto a ella.",
+                "La obra guarda la ruta de cada archivo en el **.b30** (tabla `concept_picture`) y en **BC3**: las imágenes en el registro `~G` y los PDF, los Word y los PowerPoint en el `~F` (documentos), que también se leen. Si la obra cambia de carpeta, los archivos se buscan junto a ella.",
               ],
             },
           ],
@@ -1642,7 +1646,7 @@ export const budgetEs: Manual = {
                 "**Abrir carpeta** (en **Documentos** y en el menú **Archivo**) abre cualquier carpeta en una pestaña sin enlazarla. Los archivos se leen por dentro poco a poco, sin parar la ventana; mientras, su columna dice «Leyendo…».",
                 "El botón derecho en la pestaña **Imágenes y documentos**: abrir, mostrar en la carpeta, quitar de la partida (la carpeta sigue en su sitio) y enlazar otra carpeta u otro archivo.",
                 "Si una carpeta o un archivo ya no está (se movió, se renombró o está en un disco sin conectar), su tarjeta lo dice en rojo; si la obra cambió de carpeta, se buscan junto a ella.",
-                "La obra guarda los enlaces en el **.sqlite** y en el **BC3** (en el registro `~F`, como los documentos).",
+                "La obra guarda los enlaces en el **.b30** y en el **BC3** (en el registro `~F`, como los documentos).",
                 "No se leen por dentro los archivos de más de 80 MB ni los .xls de Excel 95 o anterior (la lista dice por qué).",
               ],
             },
@@ -1789,7 +1793,7 @@ export const budgetEs: Manual = {
               rows: [
                 ["¿Puedo usarla en mi empresa sin pagar?", "Para aprender o probarla, sí. Para el trabajo profesional (presupuestos para clientes, su empresa o como autónomo) necesita la licencia profesional: Ayuda → Licencia…."],
                 ["¿Puedo sumar celdas de un Excel en una medición?", "Sí: abra el Excel en **Documentos**, elija las celdas y pulse **Mediciones → Desde Excel** con la partida elegida. La línea se pone al día si cambia el libro."],
-                ["¿Cómo comparto una obra?", "Guárdela y envíe el archivo `.sqlite`; quien lo abra ve lo mismo, con la programación y el seguimiento. Para otro programa de presupuestos, exporte a BC3."],
+                ["¿Cómo comparto una obra?", "Guárdela y envíe el archivo `.b30`; quien lo abra ve lo mismo, con la programación y el seguimiento. Para otro programa de presupuestos, exporte a BC3."],
                 ["¿El total importado es el mismo del archivo?", "Sí: la app recalcula desde los recursos con el mismo redondeo que el programa de origen, también los medios auxiliares en porcentaje, y el total sale al céntimo."],
                 ["¿Por qué no puedo pegar recursos en un capítulo?", "En un capítulo solo van capítulos y partidas: entre en una partida (doble clic) y pegue allí."],
                 ["¿Por qué una tarea tiene holgura negativa?", "Tiene una fecha límite o una restricción que no se cumple: revise su ficha."],

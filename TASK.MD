@@ -156,6 +156,7 @@ Hechos
 178. Presupuestos de obra (C++): sin la barra oscura del buscador; candado e iniciales a la derecha de las pestañas de la cinta | ✅ |
 179. Presupuestos de obra (C++): clic derecho en el árbol (abrir, nuevo dentro y al mismo nivel, copiar, cortar, pegar, duplicar, subir, bajar, eliminar, expandir y contraer) | ✅ |
 180. Presupuestos de obra (C++): Nuevo pregunta qué crear (presupuesto, documento, hoja de cálculo, PDF, imagen o presentación) | ✅ |
+181. Presupuestos de obra (C++): la obra en archivos .b30 (guardar y abrir por defecto, doble clic en el Finder); arreglado el filtro de varios patrones del diálogo Abrir en macOS (destino C++) | ✅ |
 
 
 Trabajando

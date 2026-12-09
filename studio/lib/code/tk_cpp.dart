@@ -661,8 +661,24 @@ public:
       auto bar = line.find('|');
       if (bar == std::string::npos) continue;
       if (!filter_.empty()) filter_ += "\n";
-      std::string pats = line.substr(bar + 1);
-      for (auto& c : pats) if (c == ';' || c == ',') c = ' ';
+      // FLTK compara el nombre con un solo patrón: varios van como
+      // «*.{sqlite,db}» (o «{*.a,b*}»), nunca separados por espacios.
+      std::vector<std::string> list;
+      std::string cur;
+      for (char c : line.substr(bar + 1) + ";") {
+        if (c == ';' || c == ',' || c == ' ') {
+          if (!cur.empty()) list.push_back(cur);
+          cur.clear();
+        } else {
+          cur += c;
+        }
+      }
+      std::string pats;
+      bool exts = list.size() > 1;
+      for (auto& p : list) exts = exts && p.size() > 2 && p.compare(0, 2, "*.") == 0 && p.find_first_of("*?[{", 2) == std::string::npos;
+      for (size_t i = 0; i < list.size(); i++) pats += (i ? "," : "") + (exts ? list[i].substr(2) : list[i]);
+      if (exts) pats = "*.{" + pats + "}";
+      else if (list.size() > 1) pats = "{" + pats + "}";
       filter_ += line.substr(0, bar) + "\t" + pats;
     }
   }

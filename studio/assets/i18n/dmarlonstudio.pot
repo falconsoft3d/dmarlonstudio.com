@@ -4084,7 +4084,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Abrir un presupuesto (SQLite o BC3)"
+msgid "Abrir un presupuesto (.b30, BC3 o Excel)"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4958,7 +4958,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Cree un presupuesto nuevo, abra uno guardado (SQLite, BC3 o Excel) o pruebe con el ejemplo. También puede abrir un documento suelto."
+msgid "Cree un presupuesto nuevo, abra uno guardado (.b30, BC3 o Excel) o pruebe con el ejemplo. También puede abrir un documento suelto."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5930,7 +5930,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Guardar la obra (SQLite)"
+msgid "Guardar la obra (.b30)"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7063,11 +7063,6 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Obra en SQLite|*.sqlite"
-msgstr ""
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
 msgid "Obra: {0} · Cliente: {1} · Moneda: {2} · Cálculo: {3}"
 msgstr ""
 
@@ -7437,6 +7432,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Presupuesto BIM30|*.b30"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Presupuesto en PowerPoint"
 msgstr ""
 
@@ -7492,7 +7492,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Presupuestos (SQLite, BC3 o Excel)|*.sqlite;*.db;*.bc3;*.BC3;*.xlsx"
+msgid "Presupuestos (BIM30 .b30, BC3 o Excel)|*.b30;*.B30;*.sqlite;*.db;*.bc3;*.BC3;*.xlsx"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7524,7 +7524,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Presupuestos de obra es una demo de DMarlon Studio hecha en C++ con FLTK, al estilo de una suite de oficina. Lleva capítulos, partidas y sus recursos (materiales, mano de obra, equipos y subcontratos), mediciones con fórmulas y enlaces BIM (IFC), márgenes y precio de venta, banco de precios, resumen, varios presupuestos en pestañas y una vista para copiar partidas de uno a otro arrastrando. Cada obra se guarda en un archivo SQLite para compartirla, e importa y exporta BC3 (FIEBDC-3)."
+msgid "Presupuestos de obra es una demo de DMarlon Studio hecha en C++ con FLTK, al estilo de una suite de oficina. Lleva capítulos, partidas y sus recursos (materiales, mano de obra, equipos y subcontratos), mediciones con fórmulas y enlaces BIM (IFC), márgenes y precio de venta, banco de precios, resumen, varios presupuestos en pestañas y una vista para copiar partidas de uno a otro arrastrando. Cada obra se guarda en un archivo .b30 (por dentro, SQLite) para compartirla, e importa y exporta BC3 (FIEBDC-3)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -8291,7 +8291,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Una obra guardada en SQLite o un BC3 o Excel de otro programa (⌘/Ctrl + O)."
+msgid "Una obra guardada (.b30) o un BC3 o Excel de otro programa (⌘/Ctrl + O)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

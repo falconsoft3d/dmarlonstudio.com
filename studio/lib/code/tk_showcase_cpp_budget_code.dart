@@ -26150,7 +26150,9 @@ public:
   }
   bool save_to(const std::string& p0) {
     std::string p = p0, err;
-    if (pb::ext_of(p) != "sqlite" && pb::ext_of(p) != "db") p += ".sqlite";
+    // La obra se guarda como .b30 (por dentro, una base SQLite); un .sqlite o .db ya guardado sigue igual.
+    std::string e = pb::upper(pb::ext_of(p));
+    if (e != "B30" && e != "SQLITE" && e != "DB") p += ".b30";
     if (!pb::save_db(B(), p, err)) { fail(err); return false; }
     D().path = p;
     D().name = pb::strip_ext(pb::base_name(p));
@@ -26164,7 +26166,7 @@ public:
     if (!as && !D().path.empty()) return save_to(D().path);
     DlgSave.title(tx::DLG_SAVE);
     DlgSave.filter(tx::FILTER_DB);
-    DlgSave.filename(D().name + ".sqlite");
+    DlgSave.filename(D().name + ".b30");
     std::string p = DlgSave.execute();
     return !p.empty() && save_to(p);
   }
@@ -28888,10 +28890,17 @@ public:
     chk(close_to(B().margin_of("03.01.004"), 18) && B().currency == "EUR" && B().get(B().root)->name == "Las Acacias II", "margen para todas");
     // Guardar en SQLite, abrir de nuevo y exportar/importar BC3.
     double total = B().total(B().root), sale = B().sale_total(B().root);
-    chk(save_to(tmp + "/acacias"), "guardar en SQLite");
-    chk(D().path == tmp + "/acacias.sqlite" && !D().dirty && D().name == "acacias", "la pestaña toma el nombre");
+    chk(save_to(tmp + "/acacias"), "guardar la obra");
+    chk(D().path == tmp + "/acacias.b30" && !D().dirty && D().name == "acacias", "se guarda como .b30 y la pestaña toma el nombre");
+    {
+      std::string raw2, e2;
+      pb::Budget old;
+      chk(pb::is_sqlite(tmp + "/acacias.b30") && pb::read_file(tmp + "/acacias.b30", raw2) && pb::write_file(tmp + "/antigua.sqlite", raw2) &&
+              pb::load_db(tmp + "/antigua.sqlite", old, e2) && close_to(old.total(old.root), total),
+          ".b30: por dentro SQLite; un .sqlite de antes se sigue abriendo");
+    }
     chk(export_bc3(tmp + "/acacias.bc3") && export_xlsx(tmp + "/acacias.xlsx"), "exportar BC3 y Excel");
-    chk(open_path(tmp + "/acacias.sqlite") && docs.size() == 2 && close_to(B().total(B().root), total) && close_to(B().sale_total(B().root), sale), "abrir la base");
+    chk(open_path(tmp + "/acacias.b30") && docs.size() == 2 && close_to(B().total(B().root), total) && close_to(B().sale_total(B().root), sale), "abrir la base");
     chk(open_path(tmp + "/acacias.bc3") && docs.size() == 3 && close_to(B().total(B().root), total), "abrir el BC3 exportado");
     std::string csv;
     pb::Budget xb;

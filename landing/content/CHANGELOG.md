@@ -3,6 +3,12 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.181 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **la obra en su propio archivo, `.b30`**. **Guardar** propone `.b30` y lo añade si se escribe el nombre sin extensión; por dentro sigue siendo una base SQLite, así que cualquier herramienta de SQLite la lee. **Abrir** muestra los `.b30` junto a los BC3 y Excel, y sigue abriendo los `.sqlite` y `.db` de versiones anteriores (al guardarlos conservan su nombre; **Guardar como** los pasa a `.b30`). En macOS, la app se asocia a los `.b30`: un doble clic en el Finder abre el presupuesto en su pestaña.
+- **Arreglado en el destino C++ (FLTK)**: en macOS, el diálogo **Abrir** dejaba en gris todos los archivos cuando el filtro tenía varias extensiones (por ejemplo, los presupuestos `.sqlite`), porque FLTK recibía los patrones separados por espacios. Ahora van como `*.{b30,sqlite,bc3,xlsx}` y se pueden elegir; vale para todas las apps C++ que hace DMarlon Studio.
+- Su manual en PDF lo explica en «La obra en su archivo .b30»; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.180 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **Nuevo pregunta qué crear**. Desde la cinta, el menú **Archivo**, el **+** de las pestañas o ⌘/Ctrl + N sale un diálogo con seis tarjetas: **Presupuesto**, **Documento** (Word, .docx), **Hoja de cálculo** (un libro de Excel con una hoja), **PDF** (una página A4 en blanco para marcar y anotar), **Imagen** (un lienzo blanco de 1280 × 720 en PNG) y **Presentación** (un .pptx con su portada, con el mismo tema que la que sale de la obra). Cada uno se abre en su pestaña con su cinta, y al guardarlo pregunta dónde; Esc o **Cancelar** no crean nada. La tarjeta **Nuevo presupuesto** de la pantalla de inicio sigue creando la obra sin preguntar.

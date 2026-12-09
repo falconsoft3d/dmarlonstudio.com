@@ -547,6 +547,33 @@ def cpp_binary(d: Path, name: str):
 
 # Las demos que graban sonido con el micrófono.
 MIC_DEMOS = {"cpp_recorder"}
+# Demos con su propio tipo de archivo: macOS lo asocia a la app (doble clic en el
+# Finder la abre con él, y el icono del archivo es el de la app).
+DOC_TYPES = {"cpp_budget": ("b30", "com.bim30.budget", "Presupuesto BIM30")}
+
+
+def doc_types(seed: str, ico) -> dict:
+    t = DOC_TYPES.get(seed)
+    if not t:
+        return {}
+    ext, uti, desc = t
+    return {
+        "CFBundleDocumentTypes": [{
+            "CFBundleTypeName": desc,
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Owner",
+            "LSItemContentTypes": [uti],
+            "CFBundleTypeExtensions": [ext],
+            **({"CFBundleTypeIconFile": "app.icns"} if ico else {}),
+        }],
+        "UTExportedTypeDeclarations": [{
+            "UTTypeIdentifier": uti,
+            "UTTypeDescription": desc,
+            "UTTypeConformsTo": ["public.data", "public.database"],
+            **({"UTTypeIconFile": "app.icns"} if ico else {}),
+            "UTTypeTagSpecification": {"public.filename-extension": [ext]},
+        }],
+    }
 # Las demos que llevan al lado un programa en Go (scripts/demo-extra/<nombre>):
 # MyWhatsapp y su puente con WhatsApp (dispositivo vinculado por QR).
 GO_EXTRAS = {"cpp_mywa": "wabridge"}
@@ -653,6 +680,7 @@ def cpp_demo(src: dict, name: str, titles: dict, seed: str) -> Path:
                 "LSMinimumSystemVersion": os.environ.get("MACOSX_DEPLOYMENT_TARGET", "11.0"),
                 "NSHighResolutionCapable": True,
                 # Las que graban con el micrófono (macOS lo pide al usarlo).
+                **doc_types(seed, ico),
                 **({"NSMicrophoneUsageDescription":
                     "Para grabar el sonido del micrófono con el vídeo. / To record microphone sound with the video."}
                    if seed in MIC_DEMOS else {}),

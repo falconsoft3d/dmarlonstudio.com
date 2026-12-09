@@ -2364,6 +2364,25 @@ std::string blank_pdf() {
 // Una presentación nueva: el mismo tema y patrón que «desde la obra», con solo la portada.
 inline void new_pptx(Pptx& d) { pptx_make(d, nullptr); }
 `;
+const pbB30 = String.raw`// La obra se guarda como .b30: por dentro, la misma base SQLite de siempre.
+bool save_to(const std::string& p0) {
+  std::string p = p0, err;
+  std::string e = pb::upper(pb::ext_of(p));
+  if (e != "B30" && e != "SQLITE" && e != "DB") p += ".b30";   // un .sqlite de antes sigue igual
+  if (!pb::save_db(B(), p, err)) { fail(err); return false; }
+  ...
+}
+// Abrir no mira la extensión: si empieza por «SQLite format 3» es una obra guardada.
+if (pb::is_sqlite(p)) pb::load_db(p, b, err); else pb::parse_any(p, raw, b, err);
+
+// El diálogo del sistema compara el nombre con un solo patrón de FLTK: varios van
+// como «*.{b30,sqlite,bc3,xlsx}», no separados por espacios (así no se veía ninguno).
+if (exts) pats = "*.{" + pats + "}";
+
+# build_demos.py: en macOS, la .app declara el tipo .b30 y se queda con él;
+# un doble clic en el Finder llega a fl_open_callback, que abre la obra.
+DOC_TYPES = {"cpp_budget": ("b30", "com.bim30.budget", "Presupuesto BIM30")}
+`;
 const pbPdfNote = String.raw`// Guardar las notas: una actualización incremental al final del mismo archivo. Lo que
 // había no se toca; la página se reescribe con su /Annots y la nueva tabla apunta a /Prev.
 out = raw;                                        // el PDF tal cual
@@ -3759,6 +3778,11 @@ const es: Record<string, DemoMade> = {
         text: "Todas las entradas de Nuevo (la cinta, Archivo, ⌘N y el + de las pestañas) llegan a la misma acción, que ahora pregunta qué crear en un diálogo que reutiliza las tarjetas de la pantalla de inicio. Cada tipo tiene su creador: el presupuesto vacío, el docx, el libro con una hoja, un PDF de una página escrito a mano con su tabla de objetos clásica (para poder guardarle notas), un lienzo blanco de 1280 × 720 y una presentación con el mismo tema y patrón que la que sale de la obra, solo con la portada. En las pruebas no hay ventana: se elige el tipo y se comprueba cada pestaña nueva, y que el PDF y la presentación se leen de vuelta.",
         code: { file: "Form1.cpp", text: pbNewAsk },
       },
+      {
+        title: "24. El archivo .b30",
+        text: "La obra tiene su propia extensión, .b30, que por dentro sigue siendo una base SQLite: guardar la propone y la añade si falta, y abrir reconoce la obra por su cabecera, no por el nombre, así que los .sqlite de antes se siguen abriendo. Al probarlo salió un fallo del destino C++ de DMarlon Studio: con varios patrones en el filtro del diálogo de macOS, FLTK los recibía separados por espacios y no coincidía ningún archivo; ahora van como *.{b30,sqlite,…}, para todas las apps C++. En macOS, el empaquetado declara el tipo .b30 en el Info.plist de la .app, y el doble clic en el Finder llega a fl_open_callback.",
+        code: { file: "Form1.cpp", text: pbB30 },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -5130,6 +5154,11 @@ const en: Record<string, DemoMade> = {
         title: "23. New: choose what to create",
         text: "Every way into New (the ribbon, File, ⌘N and the tabs' +) reaches the same action, which now asks what to create in a dialog that reuses the start screen's cards. Each kind has its own creator: the empty budget, the docx, the workbook with one sheet, a one-page PDF written by hand with a classic object table (so notes can be saved on it), a white 1280 × 720 canvas and a presentation with the same theme and master as the one made from the project, with just the title slide. In the tests there is no window: the kind is picked and each new tab is checked, along with reading the PDF and the presentation back.",
         code: { file: "Form1.cpp", text: pbNewAsk },
+      },
+      {
+        title: "24. The .b30 file",
+        text: "The project has its own extension, .b30, which is still a SQLite database inside: saving suggests it and adds it when missing, and opening recognizes the project by its header, not its name, so older .sqlite files still open. Testing it turned up a bug in DMarlon Studio's C++ target: with several patterns in the macOS dialog filter, FLTK got them separated by spaces and no file matched; now they go as *.{b30,sqlite,…}, for every C++ app. On macOS, packaging declares the .b30 type in the .app's Info.plist, and a double-click in the Finder reaches fl_open_callback.",
+        code: { file: "Form1.cpp", text: pbB30 },
       },
     ],
   },

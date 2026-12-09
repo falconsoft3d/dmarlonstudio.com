@@ -3,6 +3,12 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.165 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **asistente IA**. Nueva pestaña **IA** en la cinta con un chat integrado con **Claude** (Opus 5.5, la API de mensajes de Anthropic) que conoce la obra abierta: los datos y el cierre, los capítulos y partidas con cantidades, precios e importes, la partida elegida con su descompuesto y lo certificado. La respuesta llega en directo (streaming) desde otro hilo; botones y sugerencias para **resumir la obra**, **revisar el presupuesto**, **explicar la partida**, **ideas de ahorro** y **redactar la memoria**; detener, copiar la respuesta y chat nuevo. La **clave API** va en el Llavero de macOS (en Windows, en un archivo solo para el usuario), nunca en la línea de órdenes de curl ni en `presupuestos.cfg`; el modelo se puede cambiar. Si el modelo declina, el servidor sigue con otro (fallbacks); los datos de la obra solo se vuelven a mandar cuando cambian.
+- En inglés, la pestaña y los informes «Presupuesto» se llaman «Budget» (antes salía «Construction Budget»).
+- Su manual en PDF trae el capítulo «Asistente IA», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.164 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **certificación de obra**. Nueva pestaña **Certificación** en la cinta con su vista: cada certificación guarda lo ejecutado en su periodo y la app calcula lo **anterior**, lo **actual** y lo **a origen** de cada partida, con su % e importes al precio del presupuesto; se escribe en Actual, A origen o % origen. **Según el avance** certifica con el % físico del seguimiento de la programación y **Todo lo pendiente** cierra la obra. El resumen sigue el cierre del presupuesto (estándar o APU) y añade la **retención de garantía** y el **líquido a percibir**; fecha, nombre y retención en «Fecha y retención». Informe **Certificación** en PDF y Excel, el Resumen muestra lo certificado a origen y todo se guarda en SQLite y se deshace.

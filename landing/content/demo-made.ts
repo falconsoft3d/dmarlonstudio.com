@@ -2076,6 +2076,24 @@ inline std::vector<TRow> cert_closing(const Budget& b, double base) {
   return r;
 }`;
 
+const pbAi = String.raw`// La petición a Claude: Opus 5.5 en streaming, el respaldo del servidor si declina
+// («fallbacks») y la caché del prompt. La clave va en el archivo de órdenes de curl.
+return "{\"model\":" + jstr(model) + ",\"max_tokens\":64000,\"stream\":true,\"output_config\":{\"effort\":\"medium\"},"
+       "\"fallbacks\":\"default\",\"cache_control\":{\"type\":\"ephemeral\"},\"system\":" + jstr(ai_system()) +
+       ",\"messages\":[" + m + "]}";
+
+// Cada línea «data:» del streaming: el texto se añade, un «fallback» lo descarta.
+if (type == "content_block_delta" && j["delta"]["type"].str() == "text_delta") out.push_back({EV_TEXT, j["delta"]["text"].str()});
+else if (type == "content_block_start" && j["content_block"]["type"].str() == "fallback") out.push_back({EV_RESTART, ""});
+
+// curl en otro hilo; cada trozo llega a la ventana con Fl::awake.
+std::thread([job] {
+  SseState st;
+  int code = curl_stream(job->cfg, [&](const std::string& part) { ... Fl::awake(ai_deliver, new AiEvent{job->id, EV_TEXT, text}); }, job->cancel);
+  auto fin = sse_finish(st, code);
+  Fl::awake(ai_deliver, new AiEvent{job->id, fin.first, fin.second});
+}).detach();`;
+
 const pbForward = String.raw`// Hacia delante.
 for (int j : order) {
   Act& a = s.rows[(size_t)j];
@@ -3251,7 +3269,7 @@ const es: Record<string, DemoMade> = {
       target: "Escritorio con FLTK 1.4: destino C++ del estudio, una app nativa para macOS (Apple Silicon e Intel) y Windows",
       components: [
         { name: "Form1", kind: "Ventana", text: "Presupuestos de obra: la cinta, los paneles y los presupuestos abiertos en pestañas." },
-        { name: "Menu1", kind: "Menu", text: "Archivo (nuevo, abrir, guardar, importar y exportar BC3, Excel, Plantilla 2000 y XML), Edición (deshacer, copiar, pegar, duplicar, eliminar, buscar), Ver, Informes (cálculo APU y los informes en PDF y Excel) y Ayuda." },
+        { name: "Menu1", kind: "Menu", text: "Archivo (nuevo, abrir, guardar, importar y exportar BC3, Excel, Plantilla 2000 y XML), Edición (deshacer, copiar, pegar, duplicar, eliminar, buscar), Ver (también el asistente IA y su clave), Informes (cálculo APU y los informes en PDF y Excel) y Ayuda." },
         { name: "DlgOpen, DlgSave", kind: "OpenDialog, SaveDialog", text: "Abrir una obra (SQLite, BC3 o Excel) y guardarla en SQLite." },
         { name: "TopBar, Search", kind: "Frame, Entry", text: "La barra oscura de arriba con el buscador de toda la obra (Intro: el siguiente resultado)." },
         { name: "RibbonHost", kind: "Frame", text: "Donde el código pone la cinta con sus pestañas y botones dibujados." },
@@ -3265,6 +3283,7 @@ const es: Record<string, DemoMade> = {
         "Programación por el método del camino crítico (pasada hacia delante y hacia atrás) con vínculos FC, CC, FF y CF, calendario laboral y valor ganado",
         "El portapapeles del sistema (Fl::copy y Fl::paste) para copiar entre presupuestos, ventanas y bases de precios de la web",
         "PDF 1.4 escrito a mano (Helvetica en WinAnsi, varias páginas) para los informes APU y de presupuesto en formato estándar",
+        "La API de mensajes de Anthropic (Claude Opus 5.5) en streaming con curl en otro hilo, la clave en el Llavero de macOS y Fl::awake para pasar el texto a la ventana",
         "Fl_Table_Row, Fl_Tree y dibujo propio con fl_* para la cinta, los iconos, el Gantt, el histograma y la curva S, en modo claro y oscuro",
       ],
     },
@@ -3314,6 +3333,11 @@ const es: Record<string, DemoMade> = {
         title: "9. La certificación de obra",
         text: "Cada certificación guarda solo la cantidad de su periodo por partida, con la clave «capítulo\\partida» (la misma partida puede ir en dos capítulos). Lo anterior es la suma de las certificaciones previas, lo actual lo que se escribe y lo a origen la suma de los dos; todo se valora al precio del presupuesto y se cierra igual que él, con la retención de garantía y el líquido a percibir. Según el avance toma el % físico del seguimiento de la programación; el informe usa las mismas filas que el APU, en PDF o Excel.",
         code: { file: "Form1.cpp", text: pbCert },
+      },
+      {
+        title: "10. El asistente IA",
+        text: "La pestaña IA habla con la API de mensajes de Anthropic con curl, que ya trae macOS y Windows: la clave va en un archivo de órdenes que solo lee el usuario (y guardada en el Llavero), nunca en la línea de órdenes. La respuesta llega en streaming (SSE) en otro hilo y cada trozo pasa a la ventana con Fl::awake. Las instrucciones no cambian en toda la conversación y los datos de la obra van en el mensaje del usuario solo cuando cambian, así la caché del prompt se aprovecha. El chat se dibuja a mano: burbujas, viñetas y una caja donde Intro envía.",
+        code: { file: "Form1.cpp", text: pbAi },
       },
     ],
   },
@@ -4552,7 +4576,7 @@ const en: Record<string, DemoMade> = {
       target: "Desktop with FLTK 1.4: the studio's C++ target, a native app for macOS (Apple Silicon and Intel) and Windows",
       components: [
         { name: "Form1", kind: "Window", text: "Construction Budgets: the ribbon, the panels and the open budgets in tabs." },
-        { name: "Menu1", kind: "Menu", text: "File (new, open, save, import and export BC3, Excel, Template 2000 and XML), Edit (undo, copy, paste, duplicate, delete, find), View, Reports (APU calculation and the PDF and Excel reports) and Help." },
+        { name: "Menu1", kind: "Menu", text: "File (new, open, save, import and export BC3, Excel, Template 2000 and XML), Edit (undo, copy, paste, duplicate, delete, find), View (also the AI assistant and its key), Reports (APU calculation and the PDF and Excel reports) and Help." },
         { name: "DlgOpen, DlgSave", kind: "OpenDialog, SaveDialog", text: "Open a project (SQLite, BC3 or Excel) and save it in SQLite." },
         { name: "TopBar, Search", kind: "Frame, Entry", text: "The dark top bar with the search box for the whole project (Enter: next result)." },
         { name: "RibbonHost", kind: "Frame", text: "Where the code puts the ribbon with its drawn tabs and buttons." },
@@ -4566,6 +4590,7 @@ const en: Record<string, DemoMade> = {
         "Scheduling with the critical path method (forward and backward pass) with FS, SS, FF and SF links, a working calendar and earned value",
         "The system clipboard (Fl::copy and Fl::paste) to copy between budgets, windows and web price databases",
         "PDF 1.4 written by hand (Helvetica in WinAnsi, several pages) for the APU and budget reports in standard format",
+        "Anthropic's Messages API (Claude Opus 5.5) streamed with curl on another thread, the key in the macOS Keychain and Fl::awake to pass the text to the window",
         "Fl_Table_Row, Fl_Tree and custom drawing with fl_* for the ribbon, the icons, the Gantt chart, the histogram and the S-curve, in light and dark mode",
       ],
     },
@@ -4615,6 +4640,11 @@ const en: Record<string, DemoMade> = {
         title: "9. Work certification",
         text: "Each certification only stores the quantity of its period per item, keyed «chapter\\item» (the same item can sit in two chapters). The previous amount is the sum of the earlier certifications, the current one is what you type and the amount to date is both added; everything is valued at the budget price and closed like the budget, with the retention and the net amount payable. From progress takes the physical % of the schedule tracking; the report uses the same rows as the APU one, as PDF or Excel.",
         code: { file: "Form1.cpp", text: pbCert },
+      },
+      {
+        title: "10. The AI assistant",
+        text: "The AI tab talks to Anthropic's Messages API with curl, which macOS and Windows already ship: the key goes in a config file only the user can read (and is saved in the Keychain), never on the command line. The answer is streamed (SSE) on another thread and each part reaches the window through Fl::awake. The instructions never change during the conversation and the project data goes in the user's message only when it changes, so the prompt cache is reused. The chat is drawn by hand: bubbles, bullets and a box where Enter sends.",
+        code: { file: "Form1.cpp", text: pbAi },
       },
     ],
   },

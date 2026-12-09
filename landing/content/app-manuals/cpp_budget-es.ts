@@ -10,7 +10,7 @@ export const budgetEs: Manual = {
   ui: {
     title: "Presupuestos de obra",
     subtitle:
-      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento y certificación, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
+      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento, certificación y asistente IA, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
     intro:
       "Cómo se usa la app de presupuestos de obra hecha con DMarlon Studio en C++: cada pestaña de la cinta, cada panel y cada formato de archivo, con ejemplos sobre la obra de muestra.",
     contents: "Contenido",
@@ -908,6 +908,119 @@ export const budgetEs: Manual = {
     },
     // ------------------------------------------------------------------ 10
     {
+      slug: "asistente-ia",
+      title: "Asistente IA",
+      summary: "Un chat con Claude sobre la obra abierta: resumir, revisar, explicar partidas, ideas de ahorro y redactar la memoria.",
+      sections: [
+        {
+          id: "que-hace-ia",
+          title: "Qué hace",
+          blocks: [
+            {
+              type: "p",
+              text: "La pestaña **IA** de la cinta abre un chat con **Claude**, la IA de Anthropic, que conoce la obra abierta: sus datos, el cierre del presupuesto, los capítulos y partidas con sus cantidades, precios e importes, la partida elegida con su descompuesto y lo certificado. Pregúntele por un precio, pídale que revise el presupuesto, que explique una partida o que redacte un texto para el cliente. La respuesta aparece mientras se escribe.",
+            },
+            {
+              type: "img",
+              src: shot("ai-empty"),
+              alt: "El asistente IA vacío, con sus sugerencias",
+              caption: "El chat al abrirlo: la caja para escribir y cuatro sugerencias para empezar.",
+            },
+          ],
+        },
+        {
+          id: "clave-api",
+          title: "La clave API",
+          blocks: [
+            {
+              type: "p",
+              text: "El asistente usa la API de Anthropic con **su propia clave**: créela en la consola de Anthropic (platform.claude.com) y escríbala en **Clave API** (pestaña IA o menú Ver). El uso se cobra en esa cuenta, según lo que se pregunte.",
+            },
+            {
+              type: "ul",
+              items: [
+                "En macOS, la clave se guarda en el **Llavero**; en Windows, en un archivo de la carpeta de configuración que solo puede leer el usuario. Nunca va en `presupuestos.cfg` ni en la obra.",
+                "Si no hay clave guardada, la app usa la variable de entorno `ANTHROPIC_API_KEY`, si existe.",
+                "**Modelo**: por defecto `claude-opus-5-5`; se puede poner otro modelo de Claude.",
+                "**Borrar la clave guardada** la quita del Llavero o del archivo.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "preguntar-ia",
+          title: "Preguntar",
+          blocks: [
+            {
+              type: "p",
+              text: "Escriba en la caja de abajo y pulse **Intro** (Mayús+Intro hace una línea nueva) o el botón de la flecha. Los botones de la cinta hacen las preguntas más habituales:",
+            },
+            {
+              type: "table",
+              head: ["Botón", "Qué pide"],
+              rows: [
+                ["**Resumir la obra**", "Qué es, cuánto cuesta, qué capítulos pesan más y qué llama la atención."],
+                ["**Revisar el presupuesto**", "Partidas sin precio o sin medición, precios fuera de mercado, capítulos vacíos y errores probables, con su código."],
+                ["**Explicar la partida**", "La partida elegida en la tabla: qué incluye su descompuesto, de dónde sale su precio y qué revisar."],
+                ["**Ideas de ahorro**", "Formas concretas de bajar el coste sin perder calidad, con el ahorro aproximado."],
+                ["**Redactar la memoria**", "Una memoria breve del presupuesto para el cliente."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("ai"),
+              alt: "Una respuesta del asistente IA sobre la obra",
+              caption: "«Resumir la obra»: la IA cita los capítulos y las partidas con sus importes.",
+            },
+          ],
+        },
+        {
+          id: "respuestas-ia",
+          title: "Las respuestas",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "La respuesta llega por partes y se ve mientras se escribe. **Detener** (o Esc) la corta.",
+                "**Copiar la respuesta** copia la última en texto limpio, para pegarla en un correo o en el texto de una partida.",
+                "**Nuevo chat** empieza de cero. Cada obra abierta tiene su chat; el chat no se guarda con la obra.",
+                "Si la respuesta es muy larga y se corta, la app lo dice debajo; pida que continúe.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "privacidad-ia",
+          title: "Qué se envía",
+          blocks: [
+            {
+              type: "p",
+              text: "A la API de Anthropic van sus preguntas, las respuestas anteriores del mismo chat y un resumen de la obra en texto: los datos y el cierre, los capítulos y partidas con cantidades, precios e importes, la partida elegida con su descompuesto y lo certificado. El resumen solo se vuelve a mandar cuando la obra cambia. No se envían archivos.",
+            },
+          ],
+        },
+        {
+          id: "errores-ia",
+          title: "Si algo falla",
+          blocks: [
+            {
+              type: "table",
+              head: ["Mensaje", "Qué hacer"],
+              rows: [
+                ["Falta la clave API", "Póngala en **Clave API**."],
+                ["La clave API no es válida", "Revísela o cree otra en la consola de Anthropic."],
+                ["Demasiadas peticiones o sin saldo", "Espere un poco o revise el plan de la cuenta."],
+                ["La API está saturada", "Pruebe de nuevo en unos segundos."],
+                ["No se pudo hablar con la API", "Revise la conexión a internet."],
+                ["La IA no quiso contestar", "Reformule la pregunta."],
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 11
+    {
       slug: "informes-vista",
       title: "Informes y vista",
       summary: "El resumen de la obra, el modo oscuro, el idioma, el bloqueo con PIN y las preferencias.",
@@ -996,7 +1109,7 @@ export const budgetEs: Manual = {
         },
       ],
     },
-    // ------------------------------------------------------------------ 11
+    // ------------------------------------------------------------------ 12
     {
       slug: "atajos",
       title: "Atajos y preguntas frecuentes",
@@ -1041,7 +1154,7 @@ export const budgetEs: Manual = {
                 ["¿El total importado es el mismo del archivo?", "Sí: la app recalcula desde los recursos con el mismo redondeo que el programa de origen, también los medios auxiliares en porcentaje, y el total sale al céntimo."],
                 ["¿Por qué no puedo pegar recursos en un capítulo?", "En un capítulo solo van capítulos y partidas: entre en una partida (doble clic) y pegue allí."],
                 ["¿Por qué una tarea tiene holgura negativa?", "Tiene una fecha límite o una restricción que no se cumple: revise su ficha."],
-                ["¿Dónde se guardan las preferencias?", "El modo claro u oscuro, los paneles plegados, el idioma, el cálculo por defecto y el PIN cifrado con PBKDF2-SHA256 (nunca el PIN) se guardan en `presupuestos.cfg`, en la carpeta de configuración del usuario; la obra, siempre en su archivo."],
+                ["¿Dónde se guardan las preferencias?", "El modo claro u oscuro, los paneles plegados, el idioma, el cálculo por defecto y el PIN cifrado con PBKDF2-SHA256 (nunca el PIN) se guardan en `presupuestos.cfg`, en la carpeta de configuración del usuario, con el modelo de la IA si se cambió; la clave API de la IA va en el Llavero de macOS (en Windows, en su propio archivo solo para el usuario); la obra, siempre en su archivo."],
               ],
             },
           ],

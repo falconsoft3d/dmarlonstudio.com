@@ -4100,6 +4100,21 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Asistente IA"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Asistente IA: clave API"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Asistente IA: clave API (ya guardada)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Avance físico (%)"
 msgstr ""
 
@@ -4187,6 +4202,11 @@ msgctxt "obra"
 msgid ""
 "Borrar\n"
 "línea base"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Borrar la clave guardada"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4323,7 +4343,17 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Capítulos y partidas (código, resumen: cantidad unidad × precio = importe):"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Cerrar el presupuesto"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Certificaciones: {0}; certificado a origen {1} ({2} % del presupuesto)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4397,6 +4427,60 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Chat\n"
+"IA"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Chat nuevo"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cierre del presupuesto:"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Claude"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Claude ve los capítulos, las partidas, los precios y el cierre de la obra abierta, y la partida elegida con su descompuesto. Pregunte lo que quiera o empiece por una sugerencia."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Clave\n"
+"API"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Clave API borrada"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Clave API de Anthropic"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Clave API de la IA…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Clave API guardada"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Comentario"
 msgstr ""
 
@@ -4450,6 +4534,13 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Copiar"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Copiar la\n"
+"respuesta"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4605,6 +4696,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Demasiadas peticiones o sin saldo en la cuenta de Anthropic: espere un poco o revise su plan."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Dentro de {0}: la flecha del título (o Alt+↑) sube un nivel"
 msgstr ""
 
@@ -4636,6 +4732,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Deshecho"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Detener"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Detenido"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4848,12 +4954,27 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Eres el asistente de la app «Presupuestos de obra» (DMarlon Studio, inspirada en BIM30). Ayudas a quien hace el presupuesto de una obra: explicas partidas, descompuestos y precios; revisas el presupuesto y señalas errores probables; propones ahorros; redactas textos (memorias, descripciones, cartas) y respondes dudas de mediciones, APU, programación de obra y certificación.\n"
+"\n"
+"Los mensajes del usuario pueden traer, entre <obra> y </obra>, los datos actuales de la obra abierta; valen los más recientes. Básate en ellos y cita códigos e importes de ahí. No inventes precios ni partidas que no estén: si das una cifra estimada o de mercado, dilo y explica de dónde sale. Si falta un dato, pídelo.\n"
+"\n"
+"Contesta en el idioma del usuario y en texto llano: párrafos cortos y listas con «- ». Sin tablas, sin encabezados con # y sin bloques de código. Sé concreto y breve."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Error de SQLite: {0}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Escriba su identificador IFC en «Enlace BIM»"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba su pregunta… (Intro envía; Mayús+Intro, nueva línea)"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4889,6 +5010,18 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Expandir"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Explica la partida {0} {1}: qué incluye su descompuesto, de dónde sale su precio y qué revisarías."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Explicar la\n"
+"partida"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4970,6 +5103,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "FF"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Falta la clave API de Anthropic: póngala en «Clave API» (pestaña IA)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5144,6 +5282,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "IA"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "IFC"
 msgstr ""
 
@@ -5165,6 +5308,18 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "IVA sobre la utilidad ({0} %)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Ideas de\n"
+"ahorro"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ideas para ahorrar"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5287,7 +5442,32 @@ msgid "LA OBRA"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La API de Anthropic contestó con un error ({0})."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La API de Anthropic está saturada: pruebe de nuevo en unos segundos."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La IA contestó"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La IA no quiso contestar a esto. Reformule la pregunta."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
 msgid "La cinta, el árbol, las tablas, el visor BIM y el resumen los crea el código de Form1.cpp"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La clave API no es válida o se revocó: revísela en «Clave API»."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5298,6 +5478,33 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "La obra no tiene partidas que programar."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"La obra «{0}» suma {1} de ejecución material y {2} en total, con gastos generales, beneficio industrial e IVA.\n"
+"\n"
+"Lo que más pesa:\n"
+"- {3}\n"
+"- {4}\n"
+"- {5}\n"
+"\n"
+"Lo que revisaría:\n"
+"- La partida {6} es la más cara de la obra: conviene contrastar su precio con otra base de precios.\n"
+"- Compruebe que las mediciones de las {7} partidas están cerradas antes de enviar el presupuesto.\n"
+"\n"
+"¿Quiere que proponga ideas de ahorro en el capítulo más caro?"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La respuesta de la IA llegó vacía o no se entendió."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La respuesta se cortó por larga"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5565,6 +5772,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No se encontró curl para hablar con la IA."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No se encontró «{0}»"
 msgstr ""
 
@@ -5576,6 +5788,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "No se pudo escribir el archivo {0}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se pudo guardar la clave API"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se pudo hablar con la API de Anthropic: revise la conexión a internet."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5646,6 +5868,13 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Nuevo\n"
+"chat"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Nuevo presupuesto"
 msgstr ""
 
@@ -5672,6 +5901,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Obra en SQLite|*.sqlite"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Obra: {0} · Cliente: {1} · Moneda: {2} · Cálculo: {3}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5748,12 +5982,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Para empezar, ponga su clave API de Anthropic en «Clave API» (pestaña IA)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Parcial"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Partida"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Partida elegida {0} {1} ({2}), precio unitario {3}; su descompuesto:"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5789,6 +6033,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Pegar"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Pensando"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5873,6 +6122,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Preferencias…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Preguntando a la IA…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Pregunte a la IA sobre esta obra"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6033,6 +6292,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Propón ideas concretas para bajar el coste de esta obra sin perder calidad, con el ahorro aproximado de cada una."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Página {0} de {1}"
 msgstr ""
 
@@ -6071,6 +6335,23 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Recursos y precios"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Redacta la memoria"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Redacta una memoria breve del presupuesto para el cliente: el alcance de la obra, los capítulos principales y el importe total."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Redactar\n"
+"la memoria"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6127,12 +6408,27 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Respuesta copiada al portapapeles"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Restricción"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Resultado {0} de {1} (Intro: el siguiente)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Resume esta obra: qué es, cuánto cuesta, qué capítulos pesan más y qué te llama la atención."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Resume la obra"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6152,12 +6448,36 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Resumir\n"
+"la obra"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Retención de garantía (%)"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Retención de garantía ({0} %)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Revisa el presupuesto"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Revisa el presupuesto: partidas sin precio o sin medición, precios que parezcan fuera de mercado, capítulos vacíos y errores probables. Di el código de cada cosa."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Revisar el\n"
+"presupuesto"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6315,6 +6635,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Texto de la partida:"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Tipo"
 msgstr ""
 
@@ -6388,6 +6713,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Usado en (conceptos)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Usted"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6529,6 +6859,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "rendimiento {0}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "sep"
 msgstr ""
 
@@ -6660,6 +6995,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Última certificación eliminada"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "… y {0} líneas más"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_capture.dart

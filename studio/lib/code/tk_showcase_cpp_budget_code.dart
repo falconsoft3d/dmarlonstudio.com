@@ -3,6 +3,7 @@ part of 'tk_examples.dart';
 // El código en C++ de Presupuestos de obra (tk_showcase_cpp_budget.dart): va
 // tal cual en Form1.cpp, después de los textos (namespace tx).
 const _budgetIncludes = r'''#include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -17,6 +18,7 @@ const _budgetIncludes = r'''#include <algorithm>
 #include <set>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Button.H>
@@ -25,6 +27,7 @@ const _budgetIncludes = r'''#include <algorithm>
 #include <FL/Fl_Double_Window.H>
 #include <FL/Fl_Image_Surface.H>
 #include <FL/Fl_Input.H>
+#include <FL/Fl_Multiline_Input.H>
 #include <FL/Fl_PNG_Image.H>
 #include <FL/Fl_RGB_Image.H>
 #include <FL/Fl_Table_Row.H>
@@ -41,6 +44,11 @@ const _budgetIncludes = r'''#include <algorithm>
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #endif
 ''';
 
@@ -5225,7 +5233,7 @@ enum Icon {
   I_DUP, I_COPY, I_PASTE, I_DELETE, I_UP, I_DOWN, I_MARGIN, I_RECALC, I_MATERIAL, I_LABOR, I_EQUIP, I_SUB, I_PCT,
   I_BANK, I_ADJUST, I_MLINE, I_MSUB, I_MDEL, I_BUDGET, I_SUMMARY, I_EXPAND, I_COLLAPSE, I_PANEL, I_THEME, I_SETTINGS,
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
-  I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_COUNT
+  I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -5427,6 +5435,36 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       fl_color(c2); RF(7, 5.8, 10, 2.6, 0.5);
       pen(c); L(7, 11, 17, 11); L(7, 13.5, 17, 13.5);
       pen(c2, 2); L(11, 17.5, 17, 17.5);
+      break;
+    // La IA: dos destellos (una estrella de cuatro puntas grande y otra pequeña).
+    case I_AI: {
+      auto star = [&](double cx, double cy, double r, double in, Fl_Color col) {
+        fl_color(col);
+        fl_begin_polygon();
+        for (int i = 0; i < 8; i++) {
+          double a = i * 0.7853981633974483 - 1.5707963267948966, rr = i % 2 ? in : r;
+          fl_vertex(x0 + (cx + rr * std::cos(a)) * k, y0 + (cy + rr * std::sin(a)) * k);
+        }
+        fl_end_polygon();
+      };
+      star(10.5, 13, 8.5, 2.4, c);
+      star(18.5, 5.5, 4, 1.2, c2);
+      break;
+    }
+    // El chat: un globo de diálogo con sus líneas.
+    case I_CHAT:
+      pen(c); R(3.5, 4, 17, 12.5, 3); L(7.5, 16.5, 6.5, 20.5); L(6.5, 20.5, 11.5, 16.5);
+      pen(c2); L(7.5, 8.5, 16.5, 8.5); L(7.5, 12, 13.5, 12);
+      break;
+    // Una idea: la bombilla.
+    case I_IDEA:
+      pen(c); CIRC(12, 10, 6); L(9.5, 16, 9.5, 18.5); L(14.5, 16, 14.5, 18.5);
+      pen(c2); L(9.5, 18.5, 14.5, 18.5); L(10.5, 21, 13.5, 21); L(12, 7, 12, 11);
+      break;
+    // Redactar: una hoja y un lápiz.
+    case I_WRITE:
+      pen(c); doc(4, 2.5, 13, 18); L(7, 8, 13, 8); L(7, 11.5, 11, 11.5);
+      pen(c2, 2); L(12, 19, 20.5, 10.5); L(20.5, 10.5, 22, 12); L(22, 12, 13.5, 20.5); L(13.5, 20.5, 11.5, 21); L(11.5, 21, 12, 19);
       break;
     // La certificación: una hoja con su marca de visto bueno.
     case I_CERT:
@@ -7484,6 +7522,876 @@ public:
 };
 }  // namespace pb
 
+// ============================================================ la IA: un chat con Claude sobre la obra
+// La app habla con la API de mensajes de Anthropic por HTTP con curl (el de
+// macOS y el de Windows 10 y posteriores), en otro hilo y en streaming (SSE):
+// el texto aparece mientras llega. La clave va en un archivo de órdenes de
+// curl que solo lee el usuario, nunca en la línea de órdenes.
+namespace pb {
+
+// ---- JSON: lo justo para leer los eventos de la API
+struct Json {
+  enum Type { NUL, BOOL, NUM, STR, ARR, OBJ } t = NUL;
+  bool b = false;
+  double n = 0;
+  std::string s;
+  std::vector<Json> a;
+  std::vector<std::pair<std::string, Json>> o;
+  const Json& operator[](const char* k) const {
+    static const Json none;
+    if (t == OBJ)
+      for (auto& p : o)
+        if (p.first == k) return p.second;
+    return none;
+  }
+  const Json& operator[](size_t i) const {
+    static const Json none;
+    return t == ARR && i < a.size() ? a[i] : none;
+  }
+  std::string str() const { return t == STR ? s : ""; }
+};
+struct JsonIn {
+  const std::string& s;
+  size_t i = 0;
+  bool ok = true;
+  explicit JsonIn(const std::string& x) : s(x) {}
+  void ws() {
+    while (i < s.size() && (s[i] == ' ' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t')) i++;
+  }
+  static void utf8(std::string& o, unsigned c) {
+    if (c < 0x80) o += (char)c;
+    else if (c < 0x800) { o += (char)(0xC0 | (c >> 6)); o += (char)(0x80 | (c & 0x3F)); }
+    else if (c < 0x10000) { o += (char)(0xE0 | (c >> 12)); o += (char)(0x80 | ((c >> 6) & 0x3F)); o += (char)(0x80 | (c & 0x3F)); }
+    else { o += (char)(0xF0 | (c >> 18)); o += (char)(0x80 | ((c >> 12) & 0x3F)); o += (char)(0x80 | ((c >> 6) & 0x3F)); o += (char)(0x80 | (c & 0x3F)); }
+  }
+  unsigned hex4() {
+    if (i + 4 > s.size()) { ok = false; return 0; }
+    unsigned v = (unsigned)std::strtoul(s.substr(i, 4).c_str(), nullptr, 16);
+    i += 4;
+    return v;
+  }
+  std::string string() {
+    std::string o;
+    i++;   // la comilla
+    while (i < s.size() && s[i] != '"') {
+      char c = s[i++];
+      if (c != '\\') { o += c; continue; }
+      if (i >= s.size()) break;
+      char e = s[i++];
+      switch (e) {
+        case 'n': o += '\n'; break;
+        case 't': o += '\t'; break;
+        case 'r': o += '\r'; break;
+        case 'b': o += '\b'; break;
+        case 'f': o += '\f'; break;
+        case 'u': {
+          unsigned c1 = hex4();
+          if (c1 >= 0xD800 && c1 < 0xDC00 && i + 6 <= s.size() && s[i] == '\\' && s[i + 1] == 'u') {
+            i += 2;
+            unsigned c2 = hex4();
+            c1 = 0x10000 + ((c1 - 0xD800) << 10) + (c2 - 0xDC00);
+          }
+          utf8(o, c1);
+          break;
+        }
+        default: o += e;
+      }
+    }
+    if (i >= s.size()) ok = false;
+    i++;
+    return o;
+  }
+  Json value(int depth = 0) {
+    Json j;
+    ws();
+    if (i >= s.size() || depth > 60) { ok = false; return j; }
+    char c = s[i];
+    if (c == '{') {
+      j.t = Json::OBJ;
+      i++;
+      ws();
+      if (i < s.size() && s[i] == '}') { i++; return j; }
+      while (ok && i < s.size()) {
+        ws();
+        if (i >= s.size() || s[i] != '"') { ok = false; break; }
+        std::string k = string();
+        ws();
+        if (i >= s.size() || s[i] != ':') { ok = false; break; }
+        i++;
+        j.o.push_back({k, value(depth + 1)});
+        ws();
+        if (i < s.size() && s[i] == ',') { i++; continue; }
+        if (i < s.size() && s[i] == '}') { i++; break; }
+        ok = false;
+      }
+    } else if (c == '[') {
+      j.t = Json::ARR;
+      i++;
+      ws();
+      if (i < s.size() && s[i] == ']') { i++; return j; }
+      while (ok && i < s.size()) {
+        j.a.push_back(value(depth + 1));
+        ws();
+        if (i < s.size() && s[i] == ',') { i++; continue; }
+        if (i < s.size() && s[i] == ']') { i++; break; }
+        ok = false;
+      }
+    } else if (c == '"') {
+      j.t = Json::STR;
+      j.s = string();
+    } else if (s.compare(i, 4, "true") == 0) { j.t = Json::BOOL; j.b = true; i += 4; }
+    else if (s.compare(i, 5, "false") == 0) { j.t = Json::BOOL; i += 5; }
+    else if (s.compare(i, 4, "null") == 0) { i += 4; }
+    else {
+      char* end = nullptr;
+      j.n = std::strtod(s.c_str() + i, &end);
+      if (end == s.c_str() + i) { ok = false; return j; }
+      j.t = Json::NUM;
+      i = (size_t)(end - s.c_str());
+    }
+    return j;
+  }
+};
+inline Json parse_json(const std::string& s, bool* ok = nullptr) {
+  JsonIn in(s);
+  Json j = in.value();
+  in.ws();
+  if (ok) *ok = in.ok && in.i >= s.size();
+  return j;
+}
+// Un texto como cadena JSON.
+inline std::string jstr(const std::string& s) {
+  std::string o = "\"";
+  for (unsigned char c : s) {
+    switch (c) {
+      case '"': o += "\\\""; break;
+      case '\\': o += "\\\\"; break;
+      case '\n': o += "\\n"; break;
+      case '\r': o += "\\r"; break;
+      case '\t': o += "\\t"; break;
+      default:
+        if (c < 0x20) {
+          char b[8];
+          std::snprintf(b, sizeof b, "\\u%04x", c);
+          o += b;
+        } else o += (char)c;
+    }
+  }
+  return o + "\"";
+}
+
+// ---- la conversación
+enum AiState { AI_OK, AI_ERROR, AI_STOPPED, AI_CUT };
+struct ChatMsg {
+  bool user = false;
+  std::string text;   // lo que se ve
+  std::string api;    // lo que se manda (con los datos de la obra, si cambiaron)
+  int state = AI_OK;
+};
+const char* const AI_MODEL = "claude-opus-5-5";
+
+// Las instrucciones, fijas durante toda la conversación (los datos de la obra
+// van en los mensajes del usuario, así la caché del prompt se aprovecha).
+inline std::string ai_system() { return tx::AI_SYSTEM; }
+
+// El cuerpo de la petición: Opus 5.5 en streaming, esfuerzo medio, la
+// respuesta de respaldo del servidor si el modelo declina («fallbacks») y la
+// caché automática del prompt. Solo van los turnos que se completaron.
+inline std::string ai_body(const std::string& model, const std::vector<ChatMsg>& chat) {
+  std::string m;
+  for (size_t i = 0; i < chat.size(); i++) {
+    const ChatMsg& u = chat[i];
+    if (!u.user) continue;
+    bool last = i + 1 == chat.size();
+    bool answered = i + 1 < chat.size() && !chat[i + 1].user && (chat[i + 1].state == AI_OK || chat[i + 1].state == AI_CUT) &&
+                    !trim(chat[i + 1].text).empty();
+    if (!last && !answered) continue;   // un turno que falló o se detuvo no se manda
+    m += (m.empty() ? "" : ",") + std::string("{\"role\":\"user\",\"content\":") + jstr(u.api.empty() ? u.text : u.api) + "}";
+    if (answered) m += ",{\"role\":\"assistant\",\"content\":" + jstr(chat[i + 1].text) + "}";
+  }
+  return "{\"model\":" + jstr(model.empty() ? AI_MODEL : model) +
+         ",\"max_tokens\":64000,\"stream\":true,\"output_config\":{\"effort\":\"medium\"},\"fallbacks\":\"default\","
+         "\"cache_control\":{\"type\":\"ephemeral\"},\"system\":" +
+         jstr(ai_system()) + ",\"messages\":[" + m + "]}";
+}
+
+// ---- lo que la IA ve de la obra: datos, cierre, capítulos y partidas, la
+// partida elegida con su descompuesto y las certificaciones.
+inline const char* ai_kind(Kind k) {
+  switch (k) {
+    case K_MATERIAL: return tx::KN_MATERIAL;
+    case K_LABOR: return tx::KN_LABOR;
+    case K_EQUIP: return tx::KN_EQUIP;
+    case K_SUB: return tx::KN_SUB;
+    case K_PCT: return tx::KN_PCT;
+    case K_ITEM: return tx::KN_ITEM;
+    case K_CHAPTER: return tx::KN_CHAPTER;
+    default: return tx::KN_OTHER;
+  }
+}
+inline std::string ai_code(std::string c) {
+  while (!c.empty() && c.back() == '#') c.pop_back();
+  return c;
+}
+inline std::string ai_context(const Budget& b, const std::string& focus, size_t max_lines = 700) {
+  std::string o;
+  const Concept* r = b.get(b.root);
+  o += fmt(tx::AI_C_HEAD, {r ? r->name : "", b.owner, b.currency, b.calc == 1 ? tx::CALC_APU : tx::CALC_STD}) + "\n";
+  double pem = b.total(b.root);
+  o += std::string(tx::AI_C_CLOSING) + "\n";
+  for (auto& t : b.closing(pem)) o += "  " + t.label + ": " + number(t.v) + "\n";
+  o += std::string(tx::AI_C_TREE) + "\n";
+  size_t lines = 0, skipped = 0;
+  std::function<void(const std::string&, double, int)> walk = [&](const std::string& code, double mult, int depth) {
+    if (depth > 12) return;
+    for (auto& l : b.lines(code)) {
+      if (!is_group(l.kind) && l.kind != K_ITEM) continue;
+      if (lines >= max_lines) { skipped++; continue; }
+      const Concept* x = b.get(l.code);
+      std::string pad((size_t)depth * 2 + 2, ' ');
+      double amount = mult * l.amount;
+      if (is_group(l.kind)) {
+        o += pad + ai_code(l.code) + "  " + (x ? x->name : "") + "  = " + number(amount) +
+             (pem > 0 ? "  (" + number(amount / pem * 100, 1) + " %)" : "") + "\n";
+        lines++;
+        walk(l.code, mult * l.qty, depth + 1);
+      } else {
+        o += pad + ai_code(l.code) + "  " + (x ? x->name : "") + ": " + qty(mult * l.qty) + " " + (x ? x->unit : "") + " × " +
+             number(l.price) + " = " + number(amount) + (b.calc == 1 && x && x->rend > 0 ? "  [" + fmt(tx::AI_C_REND, {qty(x->rend)}) + "]" : "") + "\n";
+        lines++;
+      }
+    }
+  };
+  walk(b.root, 1, 0);
+  if (skipped) o += "  " + fmt(tx::AI_C_MORE, {std::to_string(skipped)}) + "\n";
+  if (const Concept* f = focus.empty() ? nullptr : b.get(focus)) {
+    o += fmt(tx::AI_C_FOCUS, {ai_code(focus), f->name, f->unit, number(b.unit(focus))}) + "\n";
+    for (auto& l : b.lines(focus)) {
+      const Concept* y = b.get(l.code);
+      o += "  " + ai_code(l.code) + "  [" + ai_kind(l.kind) + "] " + (y ? y->name : "") + ": " +
+           (l.kind == K_PCT ? qty(l.qty) + " %" : qty(l.qty) + " " + (y ? y->unit : "") + " × " + number(l.price)) + " = " + number(l.amount) + "\n";
+    }
+    if (!f->text.empty()) o += std::string(tx::AI_C_TEXT) + " " + f->text.substr(0, 1500) + "\n";
+  }
+  if (!b.certs.empty()) {
+    auto rows = cert_rows(b, b.certs.size() - 1);
+    CertTotals t = cert_totals(rows);
+    o += fmt(tx::AI_C_CERT, {std::to_string(b.certs.size()), number(t.origin), number(t.budget > 0 ? t.origin / t.budget * 100 : 0, 1)}) + "\n";
+  }
+  return o;
+}
+// El mensaje que se manda: los datos de la obra (si cambiaron desde el último) y la pregunta.
+inline std::string ai_user_text(const std::string& ctx, const std::string& last_ctx, const std::string& question) {
+  if (ctx == last_ctx) return question;
+  return "<obra>\n" + ctx + "</obra>\n\n" + question;
+}
+
+// ---- los eventos del streaming (SSE) y la respuesta entera
+enum AiEv { EV_TEXT, EV_RESTART, EV_DONE, EV_ERROR, EV_CUT };
+struct SseState {
+  std::string buf, last, err, err_type, stop;
+  int deltas = 0;
+};
+inline void sse_line(SseState& st, const std::string& line0, std::vector<std::pair<int, std::string>>& out) {
+  std::string line = trim(line0);
+  if (line.empty()) return;
+  st.last = line;
+  std::string payload;
+  if (starts_with(line, "data:")) payload = trim(line.substr(5));
+  else if (line[0] == '{') payload = line;   // un error HTTP: el cuerpo es un JSON sin «data:»
+  else return;
+  bool ok = false;
+  Json j = parse_json(payload, &ok);
+  if (!ok) return;
+  std::string type = j["type"].str();
+  if (type == "content_block_delta" && j["delta"]["type"].str() == "text_delta") {
+    out.push_back({EV_TEXT, j["delta"]["text"].str()});
+    st.deltas++;
+  } else if (type == "content_block_start" && j["content_block"]["type"].str() == "fallback") {
+    // El modelo declinó y sigue otro: lo escrito hasta aquí se descarta.
+    out.push_back({EV_RESTART, ""});
+  } else if (type == "message_delta") {
+    std::string s = j["delta"]["stop_reason"].str();
+    if (!s.empty()) st.stop = s;
+  } else if (type == "error") {
+    st.err = j["error"]["message"].str();
+    st.err_type = j["error"]["type"].str();
+    if (st.err.empty()) st.err = tx::ERR_AI_ANSWER;
+  }
+}
+inline void sse_feed(SseState& st, const std::string& chunk, std::vector<std::pair<int, std::string>>& out) {
+  st.buf += chunk;
+  size_t p;
+  while ((p = st.buf.find('\n')) != std::string::npos) {
+    sse_line(st, st.buf.substr(0, p), out);
+    st.buf.erase(0, p + 1);
+  }
+}
+// Al terminar curl: el evento final (fin, cortada o el error en palabras).
+inline std::pair<int, std::string> sse_finish(SseState& st, int exit_code) {
+  std::vector<std::pair<int, std::string>> rest;
+  if (!st.buf.empty()) { sse_line(st, st.buf, rest); st.buf.clear(); }
+  int http = 0;
+  if (!st.last.empty() && st.last.size() <= 3 && std::all_of(st.last.begin(), st.last.end(), [](char c) { return c >= '0' && c <= '9'; }))
+    http = std::atoi(st.last.c_str());
+  if (exit_code < 0) return {EV_ERROR, tx::ERR_NO_CURL_AI};
+  if (http == 401 || st.err_type == "authentication_error") return {EV_ERROR, tx::ERR_AI_KEY};
+  if (http == 429 || st.err_type == "rate_limit_error") return {EV_ERROR, tx::ERR_AI_LIMIT};
+  if (http == 529 || st.err_type == "overloaded_error") return {EV_ERROR, tx::ERR_AI_BUSY};
+  if (!st.err.empty()) return {EV_ERROR, st.err};
+  if (st.stop == "refusal") return {EV_ERROR, tx::ERR_AI_REFUSAL};
+  if (exit_code != 0 && st.deltas == 0) return {EV_ERROR, tx::ERR_AI_NETWORK};
+  if (http >= 400) return {EV_ERROR, fmt(tx::ERR_AI_HTTP, {std::to_string(http)})};
+  if (st.deltas == 0) return {EV_ERROR, tx::ERR_AI_ANSWER};
+  if (st.stop == "max_tokens") return {EV_CUT, ""};
+  return {EV_DONE, ""};
+}
+// Un texto como si llegara por streaming (las pruebas y las capturas, sin red).
+inline std::string sse_of(const std::string& text) {
+  std::string o = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_local\",\"type\":\"message\"}}\n\n";
+  o += "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n";
+  for (size_t i = 0; i < text.size();) {
+    size_t n = std::min<size_t>(text.size() - i, 24);
+    while (i + n < text.size() && ((unsigned char)text[i + n] & 0xC0) == 0x80) n++;   // sin partir un carácter
+    o += "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":" +
+         jstr(text.substr(i, n)) + "}}\n\n";
+    i += n;
+  }
+  o += "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":12}}\n\n";
+  o += "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n200\n";
+  return o;
+}
+
+// ---- la clave: en el Llavero de macOS; en Windows y Linux, en un archivo
+// de la carpeta de configuración que solo lee el usuario.
+inline std::string sh_quote(const std::string& s) {
+  std::string q = "'";
+  for (char c : s) q += c == '\'' ? std::string("'\\''") : std::string(1, c);
+  return q + "'";
+}
+inline bool write_private(const std::string& path, const std::string& data) {
+#ifdef _WIN32
+  return write_file(path, data);
+#else
+  int fd = ::open(path.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0600);
+  if (fd < 0) return false;
+  ::fchmod(fd, 0600);
+  bool ok = ::write(fd, data.data(), data.size()) == (ssize_t)data.size();
+  ::close(fd);
+  return ok;
+#endif
+}
+inline std::string ai_key_get(const std::string& dir, bool keychain) {
+  std::string v;
+#ifdef __APPLE__
+  if (keychain) {
+    FILE* p = popen("/usr/bin/security find-generic-password -a anthropic -s dmarlon-presupuestos -w 2>/dev/null", "r");
+    if (p) {
+      char buf[512];
+      size_t n;
+      while ((n = std::fread(buf, 1, sizeof buf, p)) > 0) v.append(buf, n);
+      pclose(p);
+    }
+    return trim(v);
+  }
+#else
+  (void)keychain;
+#endif
+  read_file(dir + "/anthropic.key", v);
+  return trim(v);
+}
+inline bool ai_key_set(const std::string& dir, bool keychain, const std::string& value) {
+  fl_make_path(dir.c_str());
+#ifdef __APPLE__
+  if (keychain) {
+    std::string cmd = value.empty() ? std::string("/usr/bin/security delete-generic-password -a anthropic -s dmarlon-presupuestos >/dev/null 2>&1")
+                                    : "/usr/bin/security add-generic-password -U -a anthropic -s dmarlon-presupuestos -w " + sh_quote(value) + " >/dev/null 2>&1";
+    int r = std::system(cmd.c_str());
+    return value.empty() || r == 0;
+  }
+#else
+  (void)keychain;
+#endif
+  if (value.empty()) { std::remove((dir + "/anthropic.key").c_str()); return true; }
+  return write_private(dir + "/anthropic.key", value);
+}
+
+// ---- curl en otro hilo: los trozos llegan a la ventana con Fl::awake
+struct AiEvent {
+  int job = 0, kind = EV_TEXT;
+  std::string text;
+};
+inline std::function<void(const AiEvent&)>& ai_sink() {
+  static std::function<void(const AiEvent&)> f;
+  return f;
+}
+inline void ai_deliver(void* p) {
+  AiEvent* e = (AiEvent*)p;
+  if (ai_sink()) ai_sink()(*e);
+  delete e;
+}
+struct AiJob {
+  int id = 0;
+  std::string cfg, data;
+  std::atomic<bool> cancel{false};
+};
+inline std::atomic<int>& ai_counter() {
+  static std::atomic<int> n{0};
+  return n;
+}
+inline std::string ai_url() {
+  const char* o = fl_getenv("DMS_BUDGET_AI_URL");
+  return std::string(o ? o : "https://api.anthropic.com") + "/v1/messages";
+}
+inline std::string curl_q(const std::string& s) {
+  std::string o = "\"";
+  for (char c : s) {
+    if (c == '"' || c == '\\') o += '\\';
+    if (c == '\n' || c == '\r') continue;
+    o += c;
+  }
+  return o + "\"";
+}
+#ifdef _WIN32
+inline std::wstring ai_wide(const std::string& s) {
+  unsigned n = fl_utf8towc(s.c_str(), (unsigned)s.size(), nullptr, 0);
+  std::wstring w(n, L'\0');
+  fl_utf8towc(s.c_str(), (unsigned)s.size(), &w[0], n + 1);
+  return w;
+}
+#endif
+// Corre curl con su archivo de órdenes; [chunk] recibe cada trozo de la salida
+// según llega. Devuelve el código de salida de curl (-1: no se pudo lanzar).
+inline int curl_stream(const std::string& cfg, const std::function<void(const std::string&)>& chunk, const std::atomic<bool>& cancel) {
+#ifdef _WIN32
+  SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
+  HANDLE rd = nullptr, wr = nullptr;
+  if (!CreatePipe(&rd, &wr, &sa, 0)) return -1;
+  SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
+  STARTUPINFOW si{};
+  si.cb = sizeof(si);
+  si.dwFlags = STARTF_USESTDHANDLES;
+  si.hStdOutput = wr;
+  si.hStdError = nullptr;
+  si.hStdInput = nullptr;
+  PROCESS_INFORMATION pi{};
+  std::wstring cmd = L"curl.exe -K \"" + ai_wide(cfg) + L"\"";
+  BOOL ok = CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
+  CloseHandle(wr);
+  if (!ok) { CloseHandle(rd); return -1; }
+  char buf[4096];
+  DWORD n = 0;
+  while (ReadFile(rd, buf, sizeof buf, &n, nullptr) && n > 0) {
+    if (cancel) { TerminateProcess(pi.hProcess, 1); break; }
+    chunk(std::string(buf, n));
+  }
+  CloseHandle(rd);
+  WaitForSingleObject(pi.hProcess, INFINITE);
+  DWORD code = 1;
+  GetExitCodeProcess(pi.hProcess, &code);
+  CloseHandle(pi.hProcess);
+  CloseHandle(pi.hThread);
+  return (int)code;
+#else
+  int fds[2];
+  if (pipe(fds) != 0) return -1;
+  const char* bin = access("/usr/bin/curl", X_OK) == 0 ? "/usr/bin/curl" : "curl";
+  pid_t pid = fork();
+  if (pid < 0) { ::close(fds[0]); ::close(fds[1]); return -1; }
+  if (pid == 0) {
+    dup2(fds[1], 1);
+    int devnull = ::open("/dev/null", O_WRONLY);
+    if (devnull >= 0) dup2(devnull, 2);
+    ::close(fds[0]);
+    ::close(fds[1]);
+    execlp(bin, "curl", "-K", cfg.c_str(), (char*)nullptr);
+    _exit(127);
+  }
+  ::close(fds[1]);
+  char buf[4096];
+  ssize_t n;
+  while ((n = ::read(fds[0], buf, sizeof buf)) > 0) {
+    if (cancel) { kill(pid, SIGTERM); break; }
+    chunk(std::string(buf, (size_t)n));
+  }
+  ::close(fds[0]);
+  int st = 0;
+  waitpid(pid, &st, 0);
+  if (WIFEXITED(st) && WEXITSTATUS(st) == 127) return -1;
+  return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
+#endif
+}
+// Lanza la petición en otro hilo; devuelve el trabajo (para detenerlo).
+inline std::shared_ptr<AiJob> ai_start(const std::string& dir, const std::string& key, const std::string& body) {
+  auto job = std::make_shared<AiJob>();
+  job->id = ++ai_counter();
+  fl_make_path(dir.c_str());
+  std::string stamp = std::to_string((long long)std::time(nullptr)) + "-" + std::to_string(job->id);
+  job->cfg = dir + "/ai-" + stamp + ".cfg";
+  job->data = dir + "/ai-" + stamp + ".json";
+  std::string c = "url = " + curl_q(ai_url()) + "\n";
+  for (const std::string& h : {std::string("Content-Type: application/json"), "x-api-key: " + key, std::string("anthropic-version: 2026-10-21"),
+                               std::string("anthropic-beta: server-side-fallback-2026-07-01")})
+    c += "header = " + curl_q(h) + "\n";
+  c += "silent\nno-buffer\nmax-time = 900\nconnect-timeout = 20\nrequest = \"POST\"\n";
+  c += "data-binary = " + curl_q("@" + job->data) + "\n";
+  c += "write-out = \"\\n%{http_code}\\n\"\n";
+  if (!write_private(job->data, body) || !write_private(job->cfg, c)) {
+    std::remove(job->cfg.c_str());
+    std::remove(job->data.c_str());
+    Fl::awake(ai_deliver, new AiEvent{job->id, EV_ERROR, tx::ERR_AI_NETWORK});
+    return job;
+  }
+  std::thread([job] {
+    SseState st;
+    int code = curl_stream(
+        job->cfg,
+        [&](const std::string& part) {
+          std::vector<std::pair<int, std::string>> evs;
+          sse_feed(st, part, evs);
+          std::string text;
+          for (auto& [k, t] : evs) {
+            if (k == EV_RESTART) {
+              if (!text.empty()) Fl::awake(ai_deliver, new AiEvent{job->id, EV_TEXT, text});
+              text.clear();
+              Fl::awake(ai_deliver, new AiEvent{job->id, EV_RESTART, ""});
+            } else text += t;
+          }
+          if (!text.empty() && !job->cancel) Fl::awake(ai_deliver, new AiEvent{job->id, EV_TEXT, text});
+        },
+        job->cancel);
+    std::remove(job->cfg.c_str());
+    std::remove(job->data.c_str());
+    if (job->cancel) return;
+    auto fin = sse_finish(st, code);
+    Fl::awake(ai_deliver, new AiEvent{job->id, fin.first, fin.second});
+  }).detach();
+  return job;
+}
+
+// ---- el texto de la IA, en limpio: sin Markdown, con viñetas
+inline std::vector<std::pair<std::string, bool>> ai_lines(const std::string& text) {
+  std::vector<std::pair<std::string, bool>> out;   // (línea, negrita)
+  for (std::string l : split(text, '\n')) {
+    if (!l.empty() && l.back() == '\r') l.pop_back();
+    bool bold = false;
+    size_t h = 0;
+    while (h < l.size() && l[h] == '#') h++;
+    if (h > 0 && h < l.size() && l[h] == ' ') { l = l.substr(h + 1); bold = true; }
+    size_t ind = 0;
+    while (ind < l.size() && l[ind] == ' ') ind++;
+    if (ind + 1 < l.size() && (l[ind] == '-' || l[ind] == '*') && l[ind + 1] == ' ') l = l.substr(0, ind) + "• " + l.substr(ind + 2);
+    std::string o;
+    for (size_t i = 0; i < l.size(); i++) {
+      if ((l[i] == '*' || l[i] == '_') && i + 1 < l.size() && l[i + 1] == l[i]) { i++; continue; }
+      if (l[i] == '`') continue;
+      o += l[i];
+    }
+    if (trim(o) == "---") o.clear();
+    if (o.size() > 1 && o.front() == '*' && o.back() == '*') o = o.substr(1, o.size() - 2);
+    out.push_back({o, bold});
+  }
+  return out;
+}
+
+// ---- la vista del chat: los mensajes en burbujas y la caja para escribir
+class ChatInput : public Fl_Multiline_Input {
+public:
+  std::string hint;
+  std::function<void()> on_enter;
+  ChatInput(int x, int y, int w, int h) : Fl_Multiline_Input(x, y, w, h) {}
+  int handle(int e) override {
+    if (e == FL_KEYBOARD && (Fl::event_key() == FL_Enter || Fl::event_key() == FL_KP_Enter) && !Fl::event_state(FL_SHIFT)) {
+      if (on_enter) on_enter();
+      return 1;
+    }
+    int r = Fl_Multiline_Input::handle(e);
+    if (e == FL_FOCUS || e == FL_UNFOCUS) parent()->redraw();
+    return r;
+  }
+  void draw() override {
+    Fl_Multiline_Input::draw();
+    if (size() == 0 && Fl::focus() != this && !hint.empty()) {
+      fl_font(FL_HELVETICA, textsize());
+      fl_color(T().muted);
+      fl_draw(fit(hint, w() - 12).c_str(), x() + 4, y() + 4 + textsize());
+    }
+  }
+};
+class ChatView : public Fl_Group {
+public:
+  const std::vector<ChatMsg>* msgs = nullptr;
+  bool busy = false, has_key = true;
+  std::string empty_title, empty_text, no_key, thinking, stopped, cut, you, ai, model;
+  std::vector<std::pair<std::string, int>> chips;   // sugerencias (texto, acción)
+  std::function<void(const std::string&)> on_send;
+  std::function<void(int)> on_chip;
+  std::function<void()> on_stop;
+  ChatInput* input;
+  int scroll = 0, content = 0, phase = 0;
+  bool stick = true;
+  std::vector<std::pair<int, int>> chip_hits;   // x, ancho (la fila de sugerencias)
+  int chip_y = 0;
+  ChatView(int x, int y, int w, int h) : Fl_Group(x, y, w, h) {
+    input = new ChatInput(x, y, w, 40);
+    input->box(FL_FLAT_BOX);
+    input->textsize(14);
+    input->wrap(1);
+    input->on_enter = [this] { send(); };
+    end();
+    resizable(nullptr);
+  }
+  ~ChatView() override { Fl::remove_timeout(tick, this); }
+  static void tick(void* p) {
+    ChatView* v = (ChatView*)p;
+    v->phase++;
+    v->redraw();
+    if (v->busy) Fl::repeat_timeout(0.4, tick, p);
+  }
+  void set_busy(bool b) {
+    if (b && !busy) Fl::add_timeout(0.4, tick, this);
+    if (!b) Fl::remove_timeout(tick, this);
+    busy = b;
+    redraw();
+  }
+  void send() {
+    std::string q = trim(input->value());
+    if (q.empty() || busy) return;
+    input->value("");
+    stick = true;
+    if (on_send) on_send(q);
+  }
+  int composer_h() const { return 96; }
+  int list_h() const { return h() - composer_h(); }
+  void resize(int X, int Y, int W, int H) override {
+    Fl_Widget::resize(X, Y, W, H);
+    place();
+  }
+  void place() {
+    int cw = std::min(w() - 48, 860), cx = x() + (w() - cw) / 2, cy = y() + h() - composer_h() + 14;
+    input->resize(cx + 12, cy + 8, cw - 64, composer_h() - 40);
+  }
+  int bubble_w() const { return std::min(w() - 120, 760); }
+  // Las líneas de un mensaje partidas al ancho [W].
+  struct Wrapped {
+    std::string s;
+    bool bold;
+  };
+  std::vector<Wrapped> wrap(const std::string& text, bool user, int W) const {
+    std::vector<Wrapped> out;
+    auto src = user ? std::vector<std::pair<std::string, bool>>() : ai_lines(text);
+    if (user)
+      for (auto& l : split(text, '\n')) src.push_back({l, false});
+    for (auto& [line, bold] : src) {
+      fl_font(bold ? FL_HELVETICA_BOLD : FL_HELVETICA, 14);
+      if (line.empty()) { out.push_back({"", false}); continue; }
+      size_t ind = 0;
+      while (ind < line.size() && line[ind] == ' ') ind++;
+      std::string pad = starts_with(line.substr(ind), "• ") ? std::string(ind, ' ') + "   " : std::string(ind, ' ');
+      std::string cur;
+      std::istringstream ws(line);
+      std::string word;
+      std::string lead = line.substr(0, ind);
+      cur = lead;
+      while (ws >> word) {
+        std::string tryl = cur.empty() || cur == lead ? cur + word : cur + " " + word;
+        if ((int)fl_width(tryl.c_str()) > W && cur != lead && !cur.empty()) {
+          out.push_back({cur, bold});
+          cur = pad + word;
+        } else cur = tryl;
+      }
+      out.push_back({cur, bold});
+    }
+    while (!out.empty() && out.back().s.empty()) out.pop_back();
+    return out;
+  }
+  int layout_height() {
+    int y0 = 18, W = bubble_w() - 28;
+    if (!msgs) return 0;
+    for (auto& m : *msgs) {
+      int n = (int)wrap(m.text.empty() ? " " : m.text, m.user, W).size();
+      y0 += 26 + n * 20 + 14 + 12;
+    }
+    return y0 + 30;
+  }
+  void draw_empty(int X, int Y, int W, int H) {
+    const Theme& t = T();
+    int cy = Y + std::max(40, H / 2 - 120);
+    icon(I_AI, X + W / 2 - 24, cy, 48, t.accent, 0x7c3aed00);
+    fl_font(FL_HELVETICA_BOLD, 20);
+    fl_color(t.ink);
+    fl_draw(empty_title.c_str(), X, cy + 60, W, 30, FL_ALIGN_CENTER);
+    fl_font(FL_HELVETICA, 14);
+    fl_color(t.muted);
+    fl_draw(empty_text.c_str(), X + W / 2 - 300, cy + 94, 600, 44, FL_ALIGN_CENTER | FL_ALIGN_WRAP);
+    int y = cy + 150;
+    if (!has_key) {
+      fl_color(0xd9770600);
+      fl_draw(no_key.c_str(), X + W / 2 - 300, y, 600, 24, FL_ALIGN_CENTER | FL_ALIGN_WRAP);
+      y += 34;
+    }
+    // Las sugerencias, como píldoras centradas.
+    fl_font(FL_HELVETICA, 13);
+    int total = 0;
+    for (auto& c : chips) total += (int)fl_width(c.first.c_str()) + 28 + 10;
+    int cx = X + (W - total + 10) / 2;
+    chip_hits.clear();
+    chip_y = y;
+    for (auto& c : chips) {
+      int cw = (int)fl_width(c.first.c_str()) + 28;
+      bool hot = Fl::belowmouse() == this && Fl::event_inside(cx, y, cw, 32);
+      fl_color(hot ? t.sel : mix(t.card, t.border, 0.25f));
+      fl_rounded_rectf(cx, y, cw, 32, 16);
+      fl_color(hot ? t.accent : t.border);
+      fl_rounded_rect(cx, y, cw, 32, 16);
+      fl_color(hot ? t.accent : t.ink2);
+      fl_draw(c.first.c_str(), cx, y, cw, 32, FL_ALIGN_CENTER);
+      chip_hits.push_back({cx, cw});
+      cx += cw + 10;
+    }
+  }
+  void draw() override {
+    const Theme& t = T();
+    place();
+    int X = x(), Y = y(), W = w(), LH = list_h();
+    fl_push_clip(X, Y, W, h());
+    fl_color(t.card);
+    fl_rectf(X, Y, W, h());
+    fl_push_clip(X, Y, W, LH);
+    if (!msgs || msgs->empty()) draw_empty(X, Y, W, LH);
+    else {
+      content = layout_height();
+      int maxs = std::max(0, content - LH);
+      if (stick) scroll = maxs;
+      scroll = std::max(0, std::min(scroll, maxs));
+      int bw = bubble_w(), y = Y + 18 - scroll;
+      int left = X + (W - std::min(W - 48, 860)) / 2 + 8;
+      int right = X + W - (W - std::min(W - 48, 860)) / 2 - 8;
+      for (size_t i = 0; i < msgs->size(); i++) {
+        const ChatMsg& m = (*msgs)[i];
+        bool last = i + 1 == msgs->size();
+        std::string body = m.text;
+        if (!m.user && body.empty() && busy && last) body = thinking + std::string((size_t)(phase % 4), '.');
+        auto ls = wrap(body.empty() ? " " : body, m.user, bw - 28);
+        int tw = 0;
+        for (auto& l : ls) {
+          fl_font(l.bold ? FL_HELVETICA_BOLD : FL_HELVETICA, 14);
+          tw = std::max(tw, (int)fl_width(l.s.c_str()));
+        }
+        int bh = (int)ls.size() * 20 + 14, bx, bwid = std::min(bw, std::max(tw + 28, 90));
+        // Quién habla.
+        fl_font(FL_HELVETICA_BOLD, 12);
+        fl_color(t.muted);
+        if (m.user) {
+          bx = right - bwid;
+          fl_draw(you.c_str(), right - 200, y, 200, 20, FL_ALIGN_RIGHT);
+        } else {
+          bx = left + 30;
+          icon(I_AI, left, y + 1, 22, t.accent, 0x7c3aed00);
+          std::string who = ai + (model.empty() ? "" : "  ·  " + model);
+          fl_draw(who.c_str(), bx, y, 400, 20, FL_ALIGN_LEFT);
+        }
+        y += 24;
+        Fl_Color bg = m.user ? t.accent : m.state == AI_ERROR ? (t.dark ? 0x3b1d1d00 : 0xfdecec00) : mix(t.card, t.border, t.dark ? 0.45f : 0.3f);
+        fl_color(bg);
+        fl_rounded_rectf(bx, y, bwid, bh, 10);
+        int ly = y + 7 + 15;
+        for (auto& l : ls) {
+          fl_font(l.bold ? FL_HELVETICA_BOLD : FL_HELVETICA, 14);
+          fl_color(m.user ? FL_WHITE : m.state == AI_ERROR ? 0xdc262600 : t.ink);
+          fl_draw(l.s.c_str(), bx + 14, ly);
+          ly += 20;
+        }
+        if (!m.user && busy && last && !m.text.empty() && phase % 2 == 0) {
+          fl_color(t.accent);
+          fl_rectf(bx + 14 + (int)fl_width(ls.back().s.c_str()) + 3, ly - 20 - 12, 7, 15);
+        }
+        y += bh + 4;
+        std::string note = m.state == AI_STOPPED ? stopped : m.state == AI_CUT ? cut : "";
+        if (!note.empty()) {
+          fl_font(FL_HELVETICA, 12);
+          fl_color(t.muted);
+          fl_draw(note.c_str(), bx + 4, y + 12);
+        }
+        y += 22;
+      }
+      // La barra de desplazamiento, fina.
+      if (content > LH) {
+        int th = std::max(30, LH * LH / content), ty = Y + (LH - th) * scroll / std::max(1, content - LH);
+        fl_color(mix(t.card, t.muted, 0.35f));
+        fl_rounded_rectf(X + W - 8, ty, 5, th, 2);
+      }
+    }
+    fl_pop_clip();
+    // La caja para escribir.
+    int cw = std::min(W - 48, 860), cx = X + (W - cw) / 2, cy = Y + h() - composer_h() + 14;
+    fl_color(t.input);
+    fl_rounded_rectf(cx, cy, cw, composer_h() - 26, 12);
+    fl_color(Fl::focus() == input ? t.accent : t.border);
+    fl_rounded_rect(cx, cy, cw, composer_h() - 26, 12);
+    input->color(t.input);
+    input->textcolor(t.ink);
+    input->cursor_color(t.ink);
+    input->selection_color(t.sel);
+    draw_child(*input);
+    // Enviar (una flecha) o detener (un cuadrado) mientras contesta.
+    int bx = cx + cw - 46, by = cy + (composer_h() - 26 - 34) / 2;
+    bool can_send = busy || input->size() > 0;
+    fl_color(can_send ? t.accent : mix(t.card, t.border, 0.8f));
+    fl_pie(bx, by, 34, 34, 0, 360);
+    fl_color(FL_WHITE);
+    if (busy) fl_rectf(bx + 12, by + 12, 10, 10);
+    else {
+      fl_line_style(FL_SOLID | FL_CAP_ROUND, 2);
+      fl_line(bx + 17, by + 25, bx + 17, by + 10);
+      fl_line(bx + 11, by + 16, bx + 17, by + 10, bx + 23, by + 16);
+      fl_line_style(0);
+    }
+    fl_pop_clip();
+  }
+  int handle(int e) override {
+    int cw = std::min(w() - 48, 860), cx = x() + (w() - cw) / 2, cy = y() + h() - composer_h() + 14;
+    int bx = cx + cw - 46, by = cy + (composer_h() - 26 - 34) / 2;
+    switch (e) {
+      case FL_PUSH:
+        if (Fl::event_inside(bx, by, 34, 34)) {
+          if (busy) { if (on_stop) on_stop(); }
+          else send();
+          return 1;
+        }
+        if ((!msgs || msgs->empty()) && Fl::event_y() >= chip_y && Fl::event_y() < chip_y + 32)
+          for (size_t i = 0; i < chip_hits.size() && i < chips.size(); i++)
+            if (Fl::event_x() >= chip_hits[i].first && Fl::event_x() < chip_hits[i].first + chip_hits[i].second) {
+              if (on_chip && !busy) on_chip(chips[i].second);
+              return 1;
+            }
+        if (Fl::event_inside(cx, cy, cw, composer_h() - 26)) { input->take_focus(); return Fl_Group::handle(e); }
+        break;
+      case FL_MOUSEWHEEL:
+        if (Fl::event_y() < y() + list_h() && content > list_h()) {
+          scroll += Fl::event_dy() * 40;
+          scroll = std::max(0, std::min(scroll, content - list_h()));
+          stick = scroll >= content - list_h();
+          redraw();
+          return 1;
+        }
+        break;
+      case FL_MOVE: case FL_ENTER: case FL_LEAVE:
+        if (!msgs || msgs->empty()) redraw();
+        Fl_Group::handle(e);
+        return 1;
+      case FL_KEYBOARD:
+        if (Fl::event_key() == FL_Escape && busy && on_stop) { on_stop(); return 1; }
+        break;
+    }
+    int r = Fl_Group::handle(e);
+    if (e == FL_KEYBOARD || e == FL_KEYUP) redraw();
+    return r;
+  }
+};
+
+}  // namespace pb
+
 // ============================================================ la ventana
 enum Action {
   A_NEW, A_OPEN, A_SAVE, A_SAVEAS, A_IMPORT, A_EXPORT_BC3, A_EXPORT_XLSX, A_SAMPLE, A_UNDO, A_REDO,
@@ -7493,9 +8401,10 @@ enum Action {
   A_LOCK, A_PIN, A_PREFS, A_EXPORT_P2000, A_CALC, A_TOOLS, A_REP_APU, A_REP_APU_X, A_REP_BUD, A_REP_BUD_X,
   A_GANTT, A_SCHEDULE, A_CHAIN, A_CALENDAR, A_CRIT, A_ONLYCRIT, A_ZOOM_IN, A_ZOOM_OUT, A_BASELINE, A_CLEARBASE,
   A_STATUS, A_UPDATE, A_LEVEL, A_UNLEVEL, A_XML_EXPORT, A_XML_IMPORT,
-  A_CERT, A_CERT_NEW, A_CERT_PREV, A_CERT_NEXT, A_CERT_EDIT, A_CERT_PROGRESS, A_CERT_REST, A_CERT_DEL, A_REP_CERT, A_REP_CERT_X
+  A_CERT, A_CERT_NEW, A_CERT_PREV, A_CERT_NEXT, A_CERT_EDIT, A_CERT_PROGRESS, A_CERT_REST, A_CERT_DEL, A_REP_CERT, A_REP_CERT_X,
+  A_AI, A_AI_NEW, A_AI_SUMMARY, A_AI_REVIEW, A_AI_EXPLAIN, A_AI_SAVE, A_AI_MEMO, A_AI_COPY, A_AI_STOP, A_AI_KEY
 };
-enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT };
+enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI };
 
 class Form1 : public FormDesign {
 public:
@@ -7509,6 +8418,10 @@ public:
     std::set<std::string> closed;    // capítulos cerrados en el árbol
     std::set<std::string> opened;    // partidas abiertas en el árbol (cerradas al empezar)
     int cert = -1;                   // la certificación que se ve (-1: la última)
+    // El chat con la IA (solo mientras la obra está abierta; no se guarda).
+    std::vector<pb::ChatMsg> chat;
+    std::string ai_ctx, ai_ctx_next;          // los datos de la obra que ya vio la IA, y los que van en camino
+    std::shared_ptr<pb::AiJob> ai_job;        // la petición en curso
   };
   // Una fila de la vista comparativa.
   struct Node {
@@ -7554,7 +8467,12 @@ public:
   pb::Summary* summary = nullptr;
   pb::Ghost* ghost = nullptr;
   // La programación.
-  pb::Panel *pGantt = nullptr, *pPlan = nullptr, *pCert = nullptr;
+  pb::Panel *pGantt = nullptr, *pPlan = nullptr, *pCert = nullptr, *pAi = nullptr;
+  pb::ChatView* chatv = nullptr;
+  std::string ai_model = pb::AI_MODEL;   // el modelo de Claude (presupuestos.cfg: ai_model=)
+  std::string ai_mock;                   // pruebas y capturas: la respuesta, sin red
+  std::string ai_key_cache;
+  bool ai_key_read = false;
   pb::Grid* certgrid = nullptr;
   std::vector<pb::CertRow> crows;
   pb::Grid *ggrid = nullptr, *ficha = nullptr, *resgrid = nullptr;
@@ -7627,10 +8545,12 @@ public:
 #endif
   }
   // El archivo de configuración: una clave por línea (clave=valor).
-  //   lang=es|en, calc=standard|apu, dark=0|1, panel=0|1, tree=0|1 y pin=pbkdf2$vueltas$sal$resumen
+  //   lang=es|en, calc=standard|apu, dark=0|1, panel=0|1, tree=0|1, pin=pbkdf2$vueltas$sal$resumen
+  //   y ai_model= (si no es el de siempre). La clave de la IA no va aquí: va en el Llavero.
   std::string config_text() const {
     return std::string("lang=") + lang_pref + "\ncalc=" + (default_calc == 1 ? "apu" : "standard") + "\ndark=" + (dark ? "1" : "0") +
-           "\npanel=" + (show_panel ? "1" : "0") + "\ntree=" + (tree_folded ? "0" : "1") + "\n" + (pin_hash.empty() ? "" : "pin=" + pin_hash + "\n");
+           "\npanel=" + (show_panel ? "1" : "0") + "\ntree=" + (tree_folded ? "0" : "1") + "\n" + (pin_hash.empty() ? "" : "pin=" + pin_hash + "\n") +
+           (ai_model == pb::AI_MODEL ? "" : "ai_model=" + ai_model + "\n");
   }
   void parse_config(const std::string& s) {
     std::map<std::string, std::string> kv;
@@ -7643,6 +8563,7 @@ public:
     tree_folded = kv["tree"] == "0";
     default_calc = kv["calc"] == "apu" ? 1 : 0;
     pin_hash = kv["pin"];
+    if (!kv["ai_model"].empty()) ai_model = kv["ai_model"];
     // El idioma lo decide al abrir el menú Idioma / Language (el archivo «lang» de las demos):
     // aquí queda el de la app abierta.
     lang_pref = tx::LANG_CODE;
@@ -7733,7 +8654,8 @@ public:
       if (!self() || !self()->has_doc()) return;
       if (t == 4 && self()->mode != M_GANTT) self()->set_mode(M_GANTT);   // Programación
       else if (t == 6 && self()->mode != M_CERT) self()->set_mode(M_CERT);   // Certificación
-      else if ((t == 1 || t == 2) && (self()->mode == M_GANTT || self()->mode == M_CERT)) self()->set_mode(M_BUDGET);
+      else if (t == 7 && self()->mode != M_AI) self()->set_mode(M_AI);       // IA
+      else if ((t == 1 || t == 2) && (self()->mode == M_GANTT || self()->mode == M_CERT || self()->mode == M_AI)) self()->set_mode(M_BUDGET);
     };
     ribbon->enabled = [](int a) { return self() ? self()->can(a) : false; };
     ribbon->checked = [](int a) { return self() ? self()->checked(a) : false; };
@@ -7895,7 +8817,26 @@ public:
     certgrid = new pb::Grid(0, 0, 10, 10);
     certgrid->on_edit = [](int r, int c, const std::string& v) { if (self()) self()->edit_cert(r, c, v); };
     pCert->end();
+    pAi = panel(tx::P_AI);
+    pAi->begin();
+    chatv = new pb::ChatView(0, 0, 10, 10);
+    chatv->empty_title = tx::AI_EMPTY_TITLE;
+    chatv->empty_text = tx::AI_EMPTY_TEXT;
+    chatv->no_key = tx::AI_NO_KEY;
+    chatv->thinking = tx::AI_THINKING;
+    chatv->stopped = tx::AI_STOPPED;
+    chatv->cut = tx::AI_CUT;
+    chatv->you = tx::AI_YOU;
+    chatv->ai = tx::AI_NAME;
+    chatv->input->hint = tx::AI_HINT;
+    chatv->chips = {{tx::CHIP_SUMMARY, A_AI_SUMMARY}, {tx::CHIP_REVIEW, A_AI_REVIEW}, {tx::CHIP_SAVE, A_AI_SAVE}, {tx::CHIP_MEMO, A_AI_MEMO}};
+    chatv->on_send = [](const std::string& q) { if (self()) self()->ai_ask(q); };
+    chatv->on_chip = [](int a) { if (self() && self()->can(a)) self()->act(a); };
+    chatv->on_stop = [] { if (self()) self()->ai_stop(); };
+    pAi->end();
     WorkHost->end();
+    pb::ai_sink() = [](const pb::AiEvent& e) { if (self()) self()->ai_event(e); };
+    if (live) Fl::lock();   // la IA contesta desde otro hilo (Fl::awake)
     WorkHost->resizable(nullptr);
 
     ghost = new pb::Ghost();
@@ -7954,6 +8895,12 @@ public:
           {{pb::I_UP, A_CERT_PREV, tx::B_CERT_PREV, gray}, {pb::I_DOWN, A_CERT_NEXT, tx::B_CERT_NEXT, gray}},
           {{pb::I_PROGRESS, A_CERT_PROGRESS, tx::B_CERT_PROGRESS, teal}, {pb::I_ITEM, A_CERT_REST, tx::B_CERT_REST, violet}, {pb::I_DELETE, A_CERT_DEL, tx::B_CERT_DEL, red}},
           {{pb::I_PRINT, A_REP_CERT, tx::B_REP_CERT, red}, {pb::I_XLSX, A_REP_CERT_X, tx::B_REP_CERT_X, green}}}},
+        {tx::R_AI,
+         {{{pb::I_CHAT, A_AI, tx::B_AI_CHAT, violet}, {pb::I_PLUS, A_AI_NEW, tx::B_AI_NEW, blue}},
+          {{pb::I_SUMMARY, A_AI_SUMMARY, tx::B_AI_SUMMARY, blue}, {pb::I_SEARCH, A_AI_REVIEW, tx::B_AI_REVIEW, teal}, {pb::I_ITEM, A_AI_EXPLAIN, tx::B_AI_EXPLAIN, gold},
+           {pb::I_IDEA, A_AI_SAVE, tx::B_AI_SAVE, green}, {pb::I_WRITE, A_AI_MEMO, tx::B_AI_MEMO, violet}},
+          {{pb::I_COPY, A_AI_COPY, tx::B_AI_COPY, blue}, {pb::I_CLOSE, A_AI_STOP, tx::B_AI_STOP, red}},
+          {{pb::I_KEY, A_AI_KEY, tx::B_AI_KEY, gray}}}},
         {tx::R_VIEW,
          {{{pb::I_BUDGET, A_VIEW_BUDGET, tx::B_VIEW_BUDGET, blue}, {pb::I_BANK, A_BANK, tx::B_BANK, teal}, {pb::I_SUMMARY, A_SUMMARY, tx::B_SUMMARY, blue},
            {pb::I_GANTT, A_GANTT, tx::B_GANTT, blue},
@@ -8037,7 +8984,7 @@ public:
     edgeL->hide();
     edgeR->hide();
     for (Fl_Widget* p : {(Fl_Widget*)pTree, (Fl_Widget*)pMain, (Fl_Widget*)pRight, (Fl_Widget*)pBottom, (Fl_Widget*)pBank, (Fl_Widget*)pSum, (Fl_Widget*)pCmpA, (Fl_Widget*)pCmpB,
-                          (Fl_Widget*)pGantt, (Fl_Widget*)pPlan, (Fl_Widget*)pCert}) p->hide();
+                          (Fl_Widget*)pGantt, (Fl_Widget*)pPlan, (Fl_Widget*)pCert, (Fl_Widget*)pAi}) p->hide();
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
     if (mode != M_COMPARE && tree_folded) {
       edgeL->show();
@@ -8110,6 +9057,10 @@ public:
         place(reschart, x1 + 2 + lw, iy, rest - lw - 3, ih);
       } else { scurve->show(); place(scurve, x1 + 1, iy, rest - 2, ih); }
       ptabs->cur = plan_tab;
+    } else if (mode == M_AI) {
+      pAi->show();
+      place(pAi, x1, y0, rest, ch);
+      place(chatv, x1 + 1, y0 + 40, rest - 2, ch - 46);
     } else if (mode == M_CERT) {
       pCert->show();
       place(pCert, x1, y0, rest, ch);
@@ -8186,6 +9137,7 @@ public:
   }
   void close_doc(int i) {
     if (i < 0 || i >= (int)docs.size() || !ask_save(i)) return;
+    if (docs[(size_t)i]->ai_job) docs[(size_t)i]->ai_job->cancel = true;
     docs.erase(docs.begin() + i);
     if (cmp_src == i) cmp_src = -1;
     else if (cmp_src > i) cmp_src--;
@@ -8266,6 +9218,7 @@ public:
     if (mode == M_COMPARE) fill_compare();
     if (mode == M_GANTT) fill_gantt();
     if (mode == M_CERT) fill_cert();
+    if (mode == M_AI) fill_ai();
     doctabs->names.clear();
     doctabs->dirty.clear();
     for (auto& x : docs) {
@@ -9611,6 +10564,170 @@ public:
     int k = D().cert;
     return k < 0 || k >= (int)B().certs.size() ? (int)B().certs.size() - 1 : k;
   }
+  // ---- la IA: un chat con Claude sobre la obra abierta
+  bool ai_keychain() const { return live && !fl_getenv("DMS_BUDGET_CONFIG"); }
+  std::string ai_key() {
+    if (!ai_key_read) {
+      ai_key_cache = pb::ai_key_get(config_dir(), ai_keychain());
+      ai_key_read = true;
+    }
+    if (!ai_key_cache.empty()) return ai_key_cache;
+    const char* env = fl_getenv("ANTHROPIC_API_KEY");
+    return env && live ? pb::trim(env) : "";
+  }
+  const pb::ChatMsg* ai_last() {
+    if (!has_doc() || D().ai_job) return nullptr;
+    for (auto it = D().chat.rbegin(); it != D().chat.rend(); ++it)
+      if (!it->user) return it->state == pb::AI_ERROR || pb::trim(it->text).empty() ? nullptr : &*it;
+    return nullptr;
+  }
+  void fill_ai() {
+    chatv->msgs = &D().chat;
+    chatv->has_key = !ai_mock.empty() || !ai_key().empty();
+    chatv->model = ai_model;
+    chatv->set_busy((bool)D().ai_job);
+    pAi->right = std::string(tx::AI_NAME) + "  ·  " + ai_model;
+    pAi->redraw();
+  }
+  void ai_ask(const std::string& q) {
+    if (!has_doc() || D().ai_job || pb::trim(q).empty()) return;
+    commit_edits();
+    Doc& d = D();
+    std::string ctx = pb::ai_context(B(), sel_item());
+    pb::ChatMsg u;
+    u.user = true;
+    u.text = q;
+    u.api = pb::ai_user_text(ctx, d.ai_ctx, q);
+    d.chat.push_back(u);
+    d.chat.push_back(pb::ChatMsg());
+    ribbon->cur = 7;
+    mode = M_AI;
+    std::string key = ai_mock.empty() ? ai_key() : "mock";
+    if (key.empty()) {
+      d.chat.back().state = pb::AI_ERROR;
+      d.chat.back().text = tx::ERR_AI_NO_KEY;
+      refresh(false);
+      return;
+    }
+    d.ai_ctx_next = ctx;
+    std::vector<pb::ChatMsg> sent(d.chat.begin(), d.chat.end() - 1);
+    std::string body = pb::ai_body(ai_model, sent);
+    if (!ai_mock.empty()) {
+      // Sin red: la respuesta pasa por el mismo lector de eventos que la de verdad.
+      d.ai_job = std::make_shared<pb::AiJob>();
+      d.ai_job->id = ++pb::ai_counter();
+      int id = d.ai_job->id;
+      pb::SseState st;
+      std::vector<std::pair<int, std::string>> evs;
+      pb::sse_feed(st, pb::sse_of(ai_mock), evs);
+      for (auto& [k, t] : evs) ai_event({id, k, t});
+      auto fin = pb::sse_finish(st, 0);
+      ai_event({id, fin.first, fin.second});
+      return;
+    }
+    d.ai_job = pb::ai_start(config_dir(), key, body);
+    message = tx::MSG_AI_ASKING;
+    refresh(false);
+  }
+  void ai_event(const pb::AiEvent& e) {
+    Doc* d = nullptr;
+    for (auto& x : docs)
+      if (x->ai_job && x->ai_job->id == e.job) d = x.get();
+    if (!d || d->chat.empty()) return;
+    pb::ChatMsg& m = d->chat.back();
+    switch (e.kind) {
+      case pb::EV_TEXT: m.text += e.text; break;
+      case pb::EV_RESTART: m.text.clear(); break;
+      case pb::EV_DONE: case pb::EV_CUT:
+        m.state = e.kind == pb::EV_CUT ? pb::AI_CUT : pb::AI_OK;
+        d->ai_ctx = d->ai_ctx_next;
+        d->ai_job.reset();
+        message = tx::MSG_AI_DONE;
+        break;
+      case pb::EV_ERROR:
+        m.state = pb::AI_ERROR;
+        m.text = e.text;
+        d->ai_job.reset();
+        if (e.text == std::string(tx::ERR_AI_KEY)) { ai_key_cache.clear(); ai_key_read = false; }
+        message = e.text;
+        break;
+    }
+    if (has_doc() && d == &D() && mode == M_AI) {
+      if (e.kind == pb::EV_TEXT || e.kind == pb::EV_RESTART) chatv->redraw();
+      else { fill_ai(); status(); ribbon->redraw(); }
+    }
+  }
+  void ai_stop() {
+    if (!has_doc() || !D().ai_job) return;
+    D().ai_job->cancel = true;
+    D().ai_job.reset();
+    if (!D().chat.empty()) D().chat.back().state = pb::AI_STOPPED;
+    message = tx::AI_STOPPED;
+    refresh(false);
+  }
+  // La última respuesta, en limpio, al portapapeles.
+  void ai_copy() {
+    const pb::ChatMsg* m = ai_last();
+    if (!m) return;
+    std::string s;
+    for (auto& [l, b] : pb::ai_lines(m->text)) s += l + "\n";
+    s = pb::trim(s);
+    if (live) Fl::copy(s.c_str(), (int)s.size(), 1);
+    message = tx::MSG_AI_COPIED;
+    status();
+  }
+  // La clave API y el modelo.
+  bool set_ai(const std::string& key, const std::string& model, bool forget) {
+    bool ok = true;
+    if (forget) {
+      ok = pb::ai_key_set(config_dir(), ai_keychain(), "");
+      message = tx::MSG_AI_KEY_DELETED;
+    } else if (!pb::trim(key).empty()) {
+      ok = pb::ai_key_set(config_dir(), ai_keychain(), pb::trim(key));
+      message = ok ? tx::MSG_AI_KEY_SAVED : tx::ERR_AI_KEY_SAVE;
+    }
+    ai_key_cache.clear();
+    ai_key_read = false;
+    std::string m = pb::trim(model);
+    ai_model = m.empty() ? pb::AI_MODEL : m;
+    save_config();
+    if (mode == M_AI) fill_ai();
+    status();
+    return ok;
+  }
+  void ai_settings() {
+    std::vector<Field> f = {{tx::AI_F_KEY, "", 3}, {tx::AI_F_MODEL, ai_model}, {tx::AI_F_FORGET, "0", 1}};
+    if (form(ai_key().empty() ? tx::AI_F_TITLE : tx::AI_F_TITLE_SET, f)) set_ai(f[0].value, f[1].value, f[2].value == "1");
+  }
+  // Las capturas: una respuesta hecha con los números de la obra (sin red).
+  std::string ai_shot_answer() {
+    const pb::Budget& b = B();
+    double pem = b.total(b.root);
+    auto cl = b.closing(pem);
+    std::vector<std::pair<double, std::string>> chs, its;
+    int n_items = 0;
+    std::function<void(const std::string&, double)> walk = [&](const std::string& code, double mult) {
+      for (auto& l : b.lines(code)) {
+        const pb::Concept* x = b.get(l.code);
+        if (pb::is_group(l.kind)) {
+          if (code == b.root) chs.push_back({mult * l.amount, pb::ai_code(l.code) + " " + (x ? x->name : "")});
+          walk(l.code, mult * l.qty);
+        } else if (l.kind == pb::K_ITEM) {
+          n_items++;
+          its.push_back({mult * l.amount, pb::ai_code(l.code) + " " + (x ? x->name : "")});
+        }
+      }
+    };
+    walk(b.root, 1);
+    std::sort(chs.rbegin(), chs.rend());
+    std::sort(its.rbegin(), its.rend());
+    auto line = [&](size_t i) {
+      return i < chs.size() ? chs[i].second + ": " + pb::money(chs[i].first, b.currency) + " (" + pb::number(pem > 0 ? chs[i].first / pem * 100 : 0, 1) + " %)" : std::string();
+    };
+    const pb::Concept* r = b.get(b.root);
+    return pb::fmt(tx::AI_SHOT_ANSWER, {r ? r->name : "", pb::money(pem, b.currency), pb::money(cl.empty() ? pem : cl.back().v, b.currency), line(0), line(1), line(2),
+                                         its.empty() ? "" : its[0].second, std::to_string(n_items)});
+  }
   void fill_cert() {
     const pb::Budget& b = B();
     int k = cert_k();
@@ -9896,6 +11013,11 @@ public:
       case A_CERT_NEXT: return cert_k() >= 0 && cert_k() + 1 < (int)B().certs.size();
       case A_CERT_EDIT: case A_CERT_PROGRESS: case A_CERT_REST: case A_REP_CERT: case A_REP_CERT_X: return cert_k() >= 0;
       case A_CERT_DEL: return !B().certs.empty();
+      case A_AI_SUMMARY: case A_AI_REVIEW: case A_AI_SAVE: case A_AI_MEMO: return !D().ai_job;
+      case A_AI_EXPLAIN: return !D().ai_job && !sel_item().empty();
+      case A_AI_NEW: return !D().ai_job && !D().chat.empty();
+      case A_AI_STOP: return (bool)D().ai_job;
+      case A_AI_COPY: return ai_last() != nullptr;
       case A_UNLEVEL: {
         for (auto& [k, t] : B().plan.t)
           if (t.lvl) return true;
@@ -9918,6 +11040,7 @@ public:
       case A_THEME: return dark;
       case A_CALC: return has_doc() && B().calc == 1;
       case A_CERT: return mode == M_CERT;
+      case A_AI: return mode == M_AI;
       default: return false;
     }
   }
@@ -10028,6 +11151,27 @@ public:
         D().cert = (int)B().certs.size() - 1;
         after(tx::MSG_CERT_DELETED);
         break;
+      case A_AI: ribbon->cur = 7; set_mode(mode == M_AI ? M_BUDGET : M_AI); break;
+      case A_AI_NEW:
+        D().chat.clear();
+        D().ai_ctx.clear();
+        message = tx::MSG_AI_NEW;
+        ribbon->cur = 7;
+        set_mode(M_AI);
+        break;
+      case A_AI_SUMMARY: ai_ask(tx::Q_AI_SUMMARY); break;
+      case A_AI_REVIEW: ai_ask(tx::Q_AI_REVIEW); break;
+      case A_AI_SAVE: ai_ask(tx::Q_AI_SAVE); break;
+      case A_AI_MEMO: ai_ask(tx::Q_AI_MEMO); break;
+      case A_AI_EXPLAIN: {
+        std::string it = sel_item();
+        const pb::Concept* x = B().get(it);
+        ai_ask(pb::fmt(tx::Q_AI_EXPLAIN, {pb::ai_code(it), x ? x->name : ""}));
+        break;
+      }
+      case A_AI_STOP: ai_stop(); break;
+      case A_AI_COPY: ai_copy(); break;
+      case A_AI_KEY: ai_settings(); break;
       case A_REP_CERT: case A_REP_CERT_X: {
         bool pdf = a == A_REP_CERT;
         DlgSave.title(tx::DLG_REP_CERT);
@@ -10730,7 +11874,8 @@ public:
         {tx::MP_COPY, A_COPY}, {tx::MP_PASTE, A_PASTE}, {tx::MP_DUP, A_DUP}, {tx::MP_DELETE, A_DELETE}, {tx::MP_BUDGET, A_VIEW_BUDGET},
         {tx::MP_BANK, A_BANK}, {tx::MP_SUMMARY, A_SUMMARY}, {tx::MP_COMPARE, A_COMPARE}, {tx::MP_GANTT, A_GANTT}, {tx::MP_THEME, A_THEME}, {tx::MP_PANEL, A_PANEL}, {tx::MP_LOCK, A_LOCK}, {tx::MP_PIN, A_PIN},
         {tx::MP_SETTINGS, A_SETTINGS}, {tx::MP_PREFS, A_PREFS}, {tx::MP_CALC, A_CALC}, {tx::MP_REP_APU, A_REP_APU}, {tx::MP_REP_APU_X, A_REP_APU_X}, {tx::MP_REP_BUD, A_REP_BUD},
-        {tx::MP_REP_BUD_X, A_REP_BUD_X}, {tx::MP_CERT, A_CERT}, {tx::MP_REP_CERT, A_REP_CERT}, {tx::MP_REP_CERT_X, A_REP_CERT_X}};
+        {tx::MP_REP_BUD_X, A_REP_BUD_X}, {tx::MP_CERT, A_CERT}, {tx::MP_REP_CERT, A_REP_CERT}, {tx::MP_REP_CERT_X, A_REP_CERT_X},
+        {tx::MP_AI, A_AI}, {tx::MP_AI_KEY, A_AI_KEY}};
     for (auto& [p, a] : map)
       if (item == p) {
         if (can(a)) act(a);
@@ -10929,6 +12074,21 @@ public:
       render_to(dir + "/cert.png");
       pb::write_file(dir + "/cert-report.pdf", pb::report_pdf(pb::report_cert(B(), 1)));
       while (D().undo.size() > nu) undo(false);
+      ribbon->cur = 1;
+      set_mode(M_BUDGET);
+    }
+    // El asistente IA: vacío, con sus sugerencias, y con una respuesta (hecha con los números de la obra, sin red).
+    {
+      ai_mock = "-";
+      ribbon->cur = 7;
+      message.clear();
+      set_mode(M_AI);
+      render_to(dir + "/ai-empty.png");
+      ai_mock = ai_shot_answer();
+      ai_ask(tx::Q_AI_SUMMARY);
+      render_to(dir + "/ai.png");
+      act(A_AI_NEW);
+      ai_mock.clear();
       ribbon->cur = 1;
       set_mode(M_BUDGET);
     }
@@ -11409,6 +12569,102 @@ public:
       chk(B().certs.empty(), "certificación: deshacer");
       set_mode(M_BUDGET);
       ribbon->cur = 1;
+    }
+    // La IA: JSON, los eventos del streaming, el cuerpo de la petición y el chat (sin red).
+    {
+      bool ok = false;
+      pb::Json j = pb::parse_json("{\"a\":[1,2.5,\"x\\u00e9\\ud83d\\ude00\"],\"b\":{\"c\":true,\"d\":null}}", &ok);
+      chk(ok && j["a"][1].n == 2.5 && j["a"][2].str() == "x\xc3\xa9\xf0\x9f\x98\x80" && j["b"]["c"].b, "IA: leer JSON");
+      chk(pb::jstr("a\"b\\\n\x01") == "\"a\\\"b\\\\\\n\\u0001\"", "IA: escribir JSON");
+      std::vector<std::pair<int, std::string>> ev;
+      pb::SseState s1;
+      pb::sse_feed(s1, pb::sse_of("Hola mundo, \xc2\xbfqu\xc3\xa9 tal? Una respuesta algo m\xc3\xa1s larga que un trozo."), ev);
+      std::string got;
+      for (auto& [k, t] : ev)
+        if (k == pb::EV_TEXT) got += t;
+      chk(got == "Hola mundo, \xc2\xbfqu\xc3\xa9 tal? Una respuesta algo m\xc3\xa1s larga que un trozo." && ev.size() > 2 && pb::sse_finish(s1, 0).first == pb::EV_DONE, "IA: streaming");
+      pb::SseState s2;
+      ev.clear();
+      pb::sse_feed(s2, "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"A\"}}\n"
+                       "data: {\"type\":\"content_block_start\",\"content_block\":{\"type\":\"fallback\"}}\n"
+                       "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"B\"}}\n", ev);
+      chk(ev.size() == 3 && ev[1].first == pb::EV_RESTART && ev[2].second == "B", "IA: el respaldo descarta lo anterior");
+      pb::SseState s3;
+      pb::sse_feed(s3, "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"A\"}}\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"refusal\"}}\n\n200\n", ev);
+      chk(pb::sse_finish(s3, 0).second == std::string(tx::ERR_AI_REFUSAL), "IA: declina");
+      pb::SseState s4;
+      pb::sse_feed(s4, "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}\n401\n", ev);
+      chk(pb::sse_finish(s4, 0).second == std::string(tx::ERR_AI_KEY), "IA: clave mala");
+      pb::SseState s5;
+      chk(pb::sse_finish(s5, 6).second == std::string(tx::ERR_AI_NETWORK) && pb::sse_finish(s5, -1).second == std::string(tx::ERR_NO_CURL_AI), "IA: sin red ni curl");
+      pb::SseState s6;
+      pb::sse_feed(s6, "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n200\n", ev);
+      chk(pb::sse_finish(s6, 0).second == std::string(tx::ERR_AI_BUSY), "IA: saturada");
+      pb::SseState s7;
+      pb::sse_feed(s7, "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"A\"}}\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}\n200", ev);
+      chk(pb::sse_finish(s7, 0).first == pb::EV_CUT, "IA: respuesta cortada");
+      auto ls = pb::ai_lines("## T\xc3\xadtulo\n**negrita** y `x`\n- uno\n  * dos");
+      chk(ls.size() == 4 && ls[0].second && ls[0].first == "T\xc3\xadtulo" && ls[1].first == "negrita y x" && ls[2].first == "\xe2\x80\xa2 uno" && ls[3].first == "  \xe2\x80\xa2 dos",
+          "IA: el texto en limpio");
+      // Lo que ve la IA: el cierre, los capítulos y la partida elegida con su descompuesto.
+      set_mode(M_BUDGET);
+      go({"02#"}, "02.002");
+      const pb::Concept* fx = B().get("02.002");
+      std::string ctx = pb::ai_context(B(), sel_item());
+      chk(sel_item() == "02.002" && ctx.find(pb::number(B().total(B().root))) != std::string::npos &&
+              ctx.find(pb::fmt(tx::AI_C_FOCUS, {"02.002", fx->name, fx->unit, pb::number(B().unit("02.002"))})) != std::string::npos &&
+              ctx.find("03.01.002") != std::string::npos,
+          "IA: los datos de la obra");
+      chk(can(A_AI_EXPLAIN) && can(A_AI_SUMMARY) && !can(A_AI_NEW) && !can(A_AI_STOP) && !can(A_AI_COPY), "IA: botones al empezar");
+      ai_mock = "Primera **respuesta**\n- con una lista";
+      act(A_AI_EXPLAIN);
+      chk(mode == M_AI && ribbon->cur == 7 && D().chat.size() == 2 && D().chat[1].text == ai_mock && D().chat[1].state == pb::AI_OK && !D().ai_job &&
+              D().chat[0].api.compare(0, 7, "<obra>\n") == 0 && D().chat[0].text.find("02.002") != std::string::npos,
+          "IA: preguntar por la partida");
+      ai_mock = "Segunda";
+      ai_ask("\xc2\xbfY el cap\xc3\xadtulo 03?");
+      chk(D().chat.size() == 4 && D().chat[2].api == D().chat[2].text && D().chat[3].text == "Segunda", "IA: los datos solo van si cambian");
+      D().chat.push_back({true, "x", "x"});
+      D().chat.push_back({false, "fallo", "", pb::AI_ERROR});
+      pb::Json b = pb::parse_json(pb::ai_body(ai_model, D().chat), &ok);
+      chk(ok && b["model"].str() == "claude-opus-5-5" && b["stream"].b && b["fallbacks"].str() == "default" && b["output_config"]["effort"].str() == "medium" &&
+              b["max_tokens"].n == 64000 && b["system"].str() == tx::AI_SYSTEM && b["messages"].a.size() == 4 && b["messages"][1]["role"].str() == "assistant" &&
+              b["messages"][3]["content"].str() == "Segunda" && b["cache_control"]["type"].str() == "ephemeral",
+          "IA: el cuerpo de la petición (sin los turnos que fallaron)");
+      D().chat.resize(4);
+      chk(can(A_AI_COPY) && can(A_AI_NEW), "IA: copiar y chat nuevo");
+      act(A_AI_COPY);
+      chk(message == tx::MSG_AI_COPIED, "IA: copiar la respuesta");
+      render_to("");
+      act(A_AI_NEW);
+      chk(D().chat.empty() && D().ai_ctx.empty() && mode == M_AI, "IA: chat nuevo");
+      // La clave (en las pruebas, en un archivo de la carpeta de configuración, solo para el usuario).
+      if (fl_getenv("DMS_BUDGET_CONFIG")) {
+        chk(set_ai("sk-ant-prueba", "", false) && ai_key() == "sk-ant-prueba" && ai_model == pb::AI_MODEL, "IA: guardar la clave");
+#ifndef _WIN32
+        struct stat sb;
+        chk(stat((config_dir() + "/anthropic.key").c_str(), &sb) == 0 && (sb.st_mode & 0777) == 0600, "IA: la clave solo la lee el usuario");
+#endif
+        std::string cfg;
+        pb::read_file(config_path(), cfg);
+        chk(cfg.find("sk-ant") == std::string::npos, "IA: la clave no va en presupuestos.cfg");
+        // DMS_BUDGET_AI_URL: un servidor local que contesta en streaming (curl de verdad, en otro hilo).
+        if (fl_getenv("DMS_BUDGET_AI_URL")) {
+          Fl::lock();
+          ai_mock.clear();
+          ai_ask("Hola");
+          for (int i = 0; i < 300 && D().ai_job; i++) Fl::wait(0.05);
+          chk(D().chat.size() == 2 && D().chat[1].state == pb::AI_OK && D().chat[1].text == "Hola desde el servidor de prueba, con \xc3\xb1 y acentos.", "IA: streaming con curl");
+          act(A_AI_NEW);
+        }
+        chk(set_ai("", "", true) && ai_key().empty(), "IA: borrar la clave");
+        ai_mock.clear();
+        ai_ask("Hola");
+        chk(D().chat.size() == 2 && D().chat[1].state == pb::AI_ERROR && D().chat[1].text == tx::ERR_AI_NO_KEY && !D().ai_job, "IA: sin clave");
+        act(A_AI_NEW);
+      }
+      ribbon->cur = 1;
+      set_mode(M_BUDGET);
     }
     // Cerrar pestañas (sin preguntar en las pruebas).
     size_t n = docs.size();

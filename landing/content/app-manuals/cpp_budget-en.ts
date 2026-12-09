@@ -10,7 +10,7 @@ export const budgetEn: Manual = {
   ui: {
     title: "Construction Budgets",
     subtitle:
-      "Full manual: budget, measurements, resources, construction scheduling, tracking and certification, with BC3, BIM30 Excel, Template 2000 and SQLite",
+      "Full manual: budget, measurements, resources, construction scheduling, tracking, certification and AI assistant, with BC3, BIM30 Excel, Template 2000 and SQLite",
     intro:
       "How to use the construction budget app made with DMarlon Studio in C++: every ribbon tab, every panel and every file format, with examples on the sample project.",
     contents: "Contents",
@@ -908,6 +908,119 @@ export const budgetEn: Manual = {
     },
     // ------------------------------------------------------------------ 10
     {
+      slug: "ai-assistant",
+      title: "AI assistant",
+      summary: "A chat with Claude about the open project: summarize, review, explain items, ways to save and write the report.",
+      sections: [
+        {
+          id: "what-ai-does",
+          title: "What it does",
+          blocks: [
+            {
+              type: "p",
+              text: "The **AI** tab of the ribbon opens a chat with **Claude**, Anthropic's AI, which knows the open project: its data, the budget closing, the chapters and items with their quantities, prices and amounts, the selected item with its breakdown and what has been certified. Ask it about a price, ask it to review the budget, explain an item or write a text for the client. The answer appears as it is written.",
+            },
+            {
+              type: "img",
+              src: shot("ai-empty"),
+              alt: "The empty AI assistant, with its suggestions",
+              caption: "The chat when it opens: the box to type in and four suggestions to start with.",
+            },
+          ],
+        },
+        {
+          id: "api-key",
+          title: "The API key",
+          blocks: [
+            {
+              type: "p",
+              text: "The assistant uses the Anthropic API with **your own key**: create it in the Anthropic console (platform.claude.com) and enter it in **API key** (AI tab or View menu). Usage is billed to that account, according to what you ask.",
+            },
+            {
+              type: "ul",
+              items: [
+                "On macOS the key is saved in the **Keychain**; on Windows, in a file in the settings folder that only the user can read. It never goes in `presupuestos.cfg` or in the project.",
+                "If no key is saved, the app uses the `ANTHROPIC_API_KEY` environment variable, if it exists.",
+                "**Model**: `claude-opus-5-5` by default; you can enter another Claude model.",
+                "**Delete the saved key** removes it from the Keychain or the file.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "asking-ai",
+          title: "Asking",
+          blocks: [
+            {
+              type: "p",
+              text: "Type in the box at the bottom and press **Enter** (Shift+Enter makes a new line) or the arrow button. The ribbon buttons ask the most common questions:",
+            },
+            {
+              type: "table",
+              head: ["Button", "What it asks"],
+              rows: [
+                ["**Summarize the project**", "What it is, what it costs, which chapters weigh the most and what stands out."],
+                ["**Review the budget**", "Items with no price or no quantity, prices out of line with the market, empty chapters and likely mistakes, with their code."],
+                ["**Explain the item**", "The item selected in the table: what its breakdown includes, where its price comes from and what to check."],
+                ["**Ways to save**", "Concrete ways to lower the cost without losing quality, with the approximate saving."],
+                ["**Write the report**", "A short report of the budget for the client."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("ai"),
+              alt: "An answer from the AI assistant about the project",
+              caption: "«Summarize the project»: the AI quotes the chapters and items with their amounts.",
+            },
+          ],
+        },
+        {
+          id: "ai-answers",
+          title: "The answers",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "The answer arrives in parts and shows as it is written. **Stop** (or Esc) cuts it short.",
+                "**Copy the answer** copies the last one as clean text, to paste into an email or an item's text.",
+                "**New chat** starts over. Each open project has its own chat; the chat is not saved with the project.",
+                "If an answer is very long and gets cut off, the app says so below it; ask it to continue.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "ai-privacy",
+          title: "What is sent",
+          blocks: [
+            {
+              type: "p",
+              text: "The Anthropic API receives your questions, the earlier answers of the same chat and a text summary of the project: the data and closing, the chapters and items with quantities, prices and amounts, the selected item with its breakdown and what has been certified. The summary is only sent again when the project changes. No files are sent.",
+            },
+          ],
+        },
+        {
+          id: "ai-errors",
+          title: "If something fails",
+          blocks: [
+            {
+              type: "table",
+              head: ["Message", "What to do"],
+              rows: [
+                ["The API key is missing", "Enter it in **API key**."],
+                ["The API key is not valid", "Check it or create another one in the Anthropic console."],
+                ["Too many requests or no credit", "Wait a moment or check the account's plan."],
+                ["The API is overloaded", "Try again in a few seconds."],
+                ["Could not reach the API", "Check the internet connection."],
+                ["The AI declined to answer", "Rephrase the question."],
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 11
+    {
       slug: "reports-view",
       title: "Reports and view",
       summary: "The project summary, dark mode, language, the PIN lock and preferences.",
@@ -996,7 +1109,7 @@ export const budgetEn: Manual = {
         },
       ],
     },
-    // ------------------------------------------------------------------ 11
+    // ------------------------------------------------------------------ 12
     {
       slug: "shortcuts",
       title: "Shortcuts and FAQ",
@@ -1041,7 +1154,7 @@ export const budgetEn: Manual = {
                 ["Is the imported total the same as the file's?", "Yes: the app recalculates from the resources with the same rounding as the source program, auxiliary means in percent included, and the total comes out to the cent."],
                 ["Why can't I paste resources into a chapter?", "Only chapters and items go in a chapter: go into an item (double-click) and paste there."],
                 ["Why does a task have negative float?", "It has a deadline or a constraint that is not met: check its activity tab."],
-                ["Where are the preferences kept?", "Light or dark mode, the folded panels, the language, the default calculation and the PIN encrypted with PBKDF2-SHA256 (never the PIN itself) are kept in `presupuestos.cfg`, in the user's configuration folder; the project, always in its own file."],
+                ["Where are the preferences kept?", "Light or dark mode, the folded panels, the language, the default calculation and the PIN encrypted with PBKDF2-SHA256 (never the PIN itself) are kept in `presupuestos.cfg`, in the user's configuration folder, with the AI model if it was changed; the AI API key goes in the macOS Keychain (on Windows, in its own file only the user can read); the project, always in its own file."],
               ],
             },
           ],

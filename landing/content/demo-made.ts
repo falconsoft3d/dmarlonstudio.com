@@ -2076,6 +2076,25 @@ inline std::vector<TRow> cert_closing(const Budget& b, double base) {
   return r;
 }`;
 
+const pbLic = String.raw`// La licencia profesional: una clave «BIM30-<datos>.<firma>» firmada con Ed25519.
+// La app solo lleva la clave pública: comprueba la firma sin conexión (SHA-512 y la
+// aritmética de TweetNaCl, sin librerías) y nadie puede fabricar una clave nueva.
+inline License parse(std::string key, const std::string& pk_hex = PUBLIC_KEY, const std::string& today = today_iso()) {
+  ...
+  std::string data, sig;
+  if (!b64url(k.substr(6, dot - 6), data) || !b64url(k.substr(dot + 1), sig)) return l;
+  if (pk_hex.size() != 64 || !ed25519_verify(sig, data, from_hex(pk_hex))) return l;
+  // «BIM30-1|id|titular|empresa|puestos|caduca|emitida»
+  ...
+  l.state = (!l.expires.empty() && l.expires < today) ? L_EXPIRED : L_PRO;
+  return l;
+}
+
+// Sin licencia profesional, el pie de cada página de los informes en PDF lleva la marca.
+std::string left = pdf_fit(to_ansi(r.title + "  ·  " + tx::APP +
+    (lic::report_mark().empty() ? "" : "  ·  " + lic::report_mark())), false, 7.5, TW * 0.7);
+`;
+
 const pbAi = String.raw`// La petición a Claude: Opus 5.5 en streaming, el respaldo del servidor si declina
 // («fallbacks») y la caché del prompt. La clave va en el archivo de órdenes de curl.
 return "{\"model\":" + jstr(model) + ",\"max_tokens\":64000,\"stream\":true,\"output_config\":{\"effort\":\"medium\"},"
@@ -3338,6 +3357,11 @@ const es: Record<string, DemoMade> = {
         title: "10. El asistente IA",
         text: "La pestaña IA habla con la API de mensajes de Anthropic con curl, que ya trae macOS y Windows: la clave va en un archivo de órdenes que solo lee el usuario (y guardada en el Llavero), nunca en la línea de órdenes. La respuesta llega en streaming (SSE) en otro hilo y cada trozo pasa a la ventana con Fl::awake. Las instrucciones no cambian en toda la conversación y los datos de la obra van en el mensaje del usuario solo cuando cambian, así la caché del prompt se aprovecha. El chat se dibuja a mano: burbujas, viñetas y una caja donde Intro envía.",
         code: { file: "Form1.cpp", text: pbAi },
+      },
+      {
+        title: "11. La licencia",
+        text: "El código es público con la licencia PolyForm Noncommercial: gratis para aprender y para fines no comerciales. El uso profesional se activa con una clave que lleva los datos del titular firmados con Ed25519; la app trae solo la clave pública y comprueba la firma en el equipo, sin conexión, con SHA-512 y Ed25519 escritos en C++ sin librerías y probados con los vectores del RFC 8032. Las claves se firman con un script de Node (una a una o todas las de un JSON) y la privada nunca sale del equipo de quien las vende. Sin licencia profesional, los PDF llevan «Licencia educativa · uso no comercial» al pie.",
+        code: { file: "Form1.cpp", text: pbLic },
       },
     ],
   },
@@ -4645,6 +4669,11 @@ const en: Record<string, DemoMade> = {
         title: "10. The AI assistant",
         text: "The AI tab talks to Anthropic's Messages API with curl, which macOS and Windows already ship: the key goes in a config file only the user can read (and is saved in the Keychain), never on the command line. The answer is streamed (SSE) on another thread and each part reaches the window through Fl::awake. The instructions never change during the conversation and the project data goes in the user's message only when it changes, so the prompt cache is reused. The chat is drawn by hand: bubbles, bullets and a box where Enter sends.",
         code: { file: "Form1.cpp", text: pbAi },
+      },
+      {
+        title: "11. The license",
+        text: "The code is public under the PolyForm Noncommercial license: free for learning and non-commercial purposes. Professional use is activated with a key that carries the licensee's details signed with Ed25519; the app only ships the public key and checks the signature on the computer, offline, with SHA-512 and Ed25519 written in C++ with no libraries and tested against the RFC 8032 vectors. Keys are signed with a Node script (one by one or every one in a JSON file) and the private key never leaves the seller's computer. Without a professional license, PDFs carry «Educational license · non-commercial use» in the footer.",
+        code: { file: "Form1.cpp", text: pbLic },
       },
     ],
   },

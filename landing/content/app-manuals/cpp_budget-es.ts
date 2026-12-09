@@ -10,7 +10,7 @@ export const budgetEs: Manual = {
   ui: {
     title: "Presupuestos de obra",
     subtitle:
-      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento, certificación y asistente IA, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
+      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento, certificación, asistente IA y licencia, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
     intro:
       "Cómo se usa la app de presupuestos de obra hecha con DMarlon Studio en C++: cada pestaña de la cinta, cada panel y cada formato de archivo, con ejemplos sobre la obra de muestra.",
     contents: "Contenido",
@@ -1021,6 +1021,111 @@ export const budgetEs: Manual = {
     },
     // ------------------------------------------------------------------ 11
     {
+      slug: "licencia",
+      title: "Licencia",
+      summary: "Gratis para aprender y para uso no comercial; el uso profesional necesita una licencia de BIM30 que se activa con una clave.",
+      sections: [
+        {
+          id: "dos-licencias",
+          title: "Educativa y profesional",
+          blocks: [
+            {
+              type: "p",
+              text: "El código de la app es público, pero su uso tiene dos licencias. Las dos tienen **todas las funciones**: lo que cambia es para qué se puede usar.",
+            },
+            {
+              type: "table",
+              head: ["Licencia", "Para quién", "Coste"],
+              rows: [
+                ["**Educativa**", "Aprender, enseñar, investigar y uso personal sin fines comerciales: estudiantes, profesores, centros educativos, entidades sin ánimo de lucro y administraciones públicas.", "Gratis, sin clave"],
+                ["**Profesional**", "Trabajo con fines comerciales: presupuestos, mediciones, certificaciones o programación de obra para clientes, para su empresa o como autónomo.", "De pago, con una clave a su nombre"],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("license"),
+              alt: "La ventana Licencia con la licencia educativa",
+              caption: "Ayuda → Licencia…: sin clave, la app está en licencia educativa.",
+            },
+          ],
+        },
+        {
+          id: "activar-licencia",
+          title: "Activar la licencia profesional",
+          blocks: [
+            {
+              type: "ol",
+              items: [
+                "Compre la licencia en **bim30.com/licencia** (botón **Comprar una licencia profesional** de la ventana). Recibirá una **clave** que empieza por `BIM30-`.",
+                "Abra **Ayuda → Licencia…**.",
+                "Pegue la clave en **Clave de la licencia profesional** (da igual si lleva saltos de línea o espacios) y pulse **Activar** o Intro.",
+              ],
+            },
+            {
+              type: "img",
+              src: shot("license-pro"),
+              alt: "La ventana Licencia con una licencia profesional activada",
+              caption: "Con la licencia activada: titular, empresa, puestos, hasta cuándo vale y su número.",
+            },
+            {
+              type: "ul",
+              items: [
+                "La clave lleva sus datos **firmados** (Ed25519): la app comprueba la firma en el equipo, **sin conexión**, y no envía ningún dato.",
+                "Se guarda en `presupuestos.cfg` (línea `license=`), con el resto de las preferencias. No es un secreto: no sirve para otra cosa que mostrar sus datos.",
+                "**Puestos** es en cuántos equipos puede usarla a la vez; copie la misma clave en cada uno.",
+                "**Quitar la licencia** la borra de este equipo (por ejemplo, para pasarla a otro). **Cambiar a otra clave** sustituye la de ahora, por ejemplo al renovarla.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "marca-educativa",
+          title: "Qué cambia sin licencia profesional",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "El pie de los informes en PDF dice **«Licencia educativa · uso no comercial»**.",
+                "El título de la ventana y la barra de estado indican la licencia educativa.",
+                "Nada más: todas las funciones, formatos e informes son los mismos.",
+              ],
+            },
+            {
+              type: "note",
+              tone: "info",
+              text: "Si la licencia profesional caduca, la app vuelve a la educativa (con la marca en los PDF) hasta que active la clave renovada. Sus obras no cambian.",
+            },
+          ],
+        },
+        {
+          id: "codigo-licencia",
+          title: "El código fuente",
+          blocks: [
+            {
+              type: "p",
+              text: "El código se publica con la licencia **PolyForm Noncommercial 1.0.0**: puede leerlo, cambiarlo y compartirlo para cualquier fin no comercial, siempre con la licencia y su aviso de copyright. El texto completo va en `LICENSE.md`, dentro de la descarga (en macOS, en Contenido/Resources de la app).",
+            },
+          ],
+        },
+        {
+          id: "errores-licencia",
+          title: "Si la clave no se activa",
+          blocks: [
+            {
+              type: "table",
+              head: ["Mensaje", "Qué hacer"],
+              rows: [
+                ["Pegue la clave que recibió…", "La caja estaba vacía: pegue la clave completa."],
+                ["La clave no es válida", "Falta un trozo o se cambió algún carácter: cópiela de nuevo entera, de `BIM30-` hasta el final."],
+                ["La clave es buena pero caducó", "Renueve la licencia y active la clave nueva."],
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 12
+    {
       slug: "informes-vista",
       title: "Informes y vista",
       summary: "El resumen de la obra, el modo oscuro, el idioma, el bloqueo con PIN y las preferencias.",
@@ -1109,7 +1214,7 @@ export const budgetEs: Manual = {
         },
       ],
     },
-    // ------------------------------------------------------------------ 12
+    // ------------------------------------------------------------------ 13
     {
       slug: "atajos",
       title: "Atajos y preguntas frecuentes",
@@ -1150,6 +1255,7 @@ export const budgetEs: Manual = {
               type: "table",
               head: ["Pregunta", "Respuesta"],
               rows: [
+                ["¿Puedo usarla en mi empresa sin pagar?", "Para aprender o probarla, sí. Para el trabajo profesional (presupuestos para clientes, su empresa o como autónomo) necesita la licencia profesional: Ayuda → Licencia…."],
                 ["¿Cómo comparto una obra?", "Guárdela y envíe el archivo `.sqlite`; quien lo abra ve lo mismo, con la programación y el seguimiento. Para otro programa de presupuestos, exporte a BC3."],
                 ["¿El total importado es el mismo del archivo?", "Sí: la app recalcula desde los recursos con el mismo redondeo que el programa de origen, también los medios auxiliares en porcentaje, y el total sale al céntimo."],
                 ["¿Por qué no puedo pegar recursos en un capítulo?", "En un capítulo solo van capítulos y partidas: entre en una partida (doble clic) y pegue allí."],

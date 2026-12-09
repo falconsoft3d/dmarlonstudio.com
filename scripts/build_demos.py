@@ -553,6 +553,19 @@ GO_EXTRAS = {"cpp_mywa": "wabridge"}
 # Las demos que llevan datos al lado (scripts/demo-extra/<carpeta>/*.json, en la
 # carpeta «paquetes»): MiniLang y sus cursos grandes (los paquetes de idiomas).
 DATA_EXTRAS = {"cpp_minilang": "minilang"}
+# Las demos con licencia propia: su LICENSE.md va dentro de la descarga.
+LICENSES = {"cpp_budget"}
+
+
+def license_extra(seed: str, dest: Path) -> bool:
+    """Copia la licencia de la demo (demo-extra/licenses/<semilla>) a «dest»."""
+    import shutil as sh
+    if seed not in LICENSES:
+        return False
+    src = Path(__file__).resolve().parent / "demo-extra" / "licenses" / seed
+    for f in sorted(src.glob("*.md")):
+        sh.copy(f, dest / f.name)
+    return True
 
 
 def data_extra(seed: str, dest: Path) -> int:
@@ -625,6 +638,7 @@ def cpp_demo(src: dict, name: str, titles: dict, seed: str) -> Path:
             sh.copy(bins[lang], app / "Contents" / "MacOS" / files[lang])
         go_extra(seed, app / "Contents" / "MacOS", archs)
         data_extra(seed, app / "Contents" / "Resources")
+        license_extra(seed, app / "Contents" / "Resources")
         if ico:
             sh.copy(ico, app / "Contents" / "Resources" / "app.icns")
         with open(app / "Contents" / "Info.plist", "wb") as f:
@@ -657,6 +671,7 @@ def cpp_demo(src: dict, name: str, titles: dict, seed: str) -> Path:
         sh.copy(dll, folder)
     go_extra(seed, folder, [])
     data_extra(seed, folder)
+    license_extra(seed, folder)
     return folder
 
 

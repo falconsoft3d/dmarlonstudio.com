@@ -79,6 +79,7 @@ TkExample tkCppBudget(String Function(String) t) {
   item('MP_AI_KEY', o(markTrc('obra', 'Clave API de la IA…')), o(markTrc('obra', 'Ver')));
   lines.add(o(markTrc('obra', 'Ayuda')));
   item('MP_ABOUT', o(markTrc('obra', 'Acerca de Presupuestos de obra')), o(markTrc('obra', 'Ayuda')));
+  item('MP_LICENSE', o(markTrc('obra', 'Licencia…')), o(markTrc('obra', 'Ayuda')));
   final texts = <String, String>{
     'THOUSANDS': t(markTr('.')),
     'DECIMAL': t(markTr(',')),
@@ -713,6 +714,38 @@ TkExample tkCppBudget(String Function(String) t) {
     'AI_C_TEXT': o(markTrc('obra', 'Texto de la partida:')),
     'AI_C_CERT': o(markTrc('obra', 'Certificaciones: {0}; certificado a origen {1} ({2} % del presupuesto).')),
     'AI_SHOT_ANSWER': o(markTrc('obra', 'La obra «{0}» suma {1} de ejecución material y {2} en total, con gastos generales, beneficio industrial e IVA.\n\nLo que más pesa:\n- {3}\n- {4}\n- {5}\n\nLo que revisaría:\n- La partida {6} es la más cara de la obra: conviene contrastar su precio con otra base de precios.\n- Compruebe que las mediciones de las {7} partidas están cerradas antes de enviar el presupuesto.\n\n¿Quiere que proponga ideas de ahorro en el capítulo más caro?')),
+    'LIC_TITLE': o(markTrc('obra', 'Licencia')),
+    'LIC_PRODUCT': o(markTrc('obra', 'Presupuestos de obra · BIM30 · código fuente público')),
+    'LIC_EDU': o(markTrc('obra', 'Licencia educativa')),
+    'LIC_PRO': o(markTrc('obra', 'Licencia profesional')),
+    'LIC_EXPIRED': o(markTrc('obra', 'Licencia profesional caducada')),
+    'LIC_EDU_TEXT': o(markTrc('obra', 'Gratis para aprender, enseñar e investigar, y para uso personal sin fines comerciales: estudiantes, profesores, centros educativos, entidades sin ánimo de lucro y administraciones públicas.\n\nPara el trabajo profesional (presupuestos, mediciones, certificaciones o programación de obra para clientes, para su empresa o como autónomo) necesita una licencia profesional. Mientras no la active, los informes en PDF llevan al pie «Licencia educativa · uso no comercial».')),
+    'LIC_HOLDER': o(markTrc('obra', 'Titular')),
+    'LIC_COMPANY': o(markTrc('obra', 'Empresa')),
+    'LIC_SEATS': o(markTrc('obra', 'Puestos')),
+    'LIC_VALID': o(markTrc('obra', 'Válida hasta')),
+    'LIC_PERPETUAL': o(markTrc('obra', 'Sin caducidad')),
+    'LIC_ID': o(markTrc('obra', 'Número de licencia')),
+    'LIC_EXPIRED_TEXT': o(markTrc('obra', 'La licencia ha caducado: mientras la renueva, la app sigue en modo educativo y los informes llevan la marca de uso no comercial.')),
+    'LIC_KEY': o(markTrc('obra', 'Clave de la licencia profesional')),
+    'LIC_KEY_OTHER': o(markTrc('obra', 'Cambiar a otra clave')),
+    'LIC_ACTIVATE': o(markTrc('obra', 'Activar')),
+    'LIC_BUY': o(markTrc('obra', 'Comprar una licencia profesional')),
+    'LIC_REMOVE': o(markTrc('obra', 'Quitar la licencia')),
+    'LIC_CLOSE': o(markTrc('obra', 'Cerrar')),
+    'LIC_TERMS': o(markTrc('obra', 'El código fuente es público con la licencia PolyForm Noncommercial 1.0.0: puede leerlo, cambiarlo y compartirlo para cualquier fin no comercial. El uso comercial necesita la licencia profesional de BIM30. La clave se comprueba en este equipo, sin conexión: no se envía ningún dato.')),
+    'LIC_MARK': o(markTrc('obra', 'Licencia educativa · uso no comercial')),
+    'LIC_ST_EDU': o(markTrc('obra', 'Licencia educativa (uso no comercial)')),
+    'LIC_ST_EXPIRED': o(markTrc('obra', 'Licencia profesional caducada')),
+    'LIC_OK': o(markTrc('obra', 'Licencia profesional activada: {0}.')),
+    'LIC_ERR_EMPTY': o(markTrc('obra', 'Pegue la clave que recibió al comprar la licencia (empieza por BIM30-).')),
+    'LIC_ERR_BAD': o(markTrc('obra', 'La clave no es válida: compruebe que la ha copiado entera, de BIM30- hasta el final.')),
+    'LIC_ERR_OLD': o(markTrc('obra', 'La clave es buena pero caducó el {0}: hace falta renovarla.')),
+    'LIC_REMOVED': o(markTrc('obra', 'Licencia quitada: la app vuelve a la licencia educativa.')),
+    'LIC_BUY_URL': o(markTrc('obra', 'https://bim30.com/licencia')),
+    'LIC_ABOUT': o(markTrc('obra', '\n\nLicencia: gratis para aprender y para uso no comercial (PolyForm Noncommercial 1.0.0); el uso profesional necesita una licencia de BIM30 (Ayuda → Licencia…).')),
+    // La versión del estudio (version.dart): la app la muestra entre paréntesis.
+    'APP_VERSION': appVersion,
   };
   final consts = [
     for (final MapEntry(:key, :value) in texts.entries)

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import '../i18n/tr.dart';
+import '../version.dart';
 import 'tk_codegen.dart';
 import 'tk_flutter.dart';
 import 'tk_flutter_db.dart';

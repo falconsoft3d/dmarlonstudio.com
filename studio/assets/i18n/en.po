@@ -3908,6 +3908,17 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"\n"
+"\n"
+"Licencia: gratis para aprender y para uso no comercial (PolyForm Noncommercial 1.0.0); el uso profesional necesita una licencia de BIM30 (Ayuda → Licencia…)."
+msgstr ""
+"\n"
+"\n"
+"License: free for learning and non-commercial use (PolyForm Noncommercial 1.0.0); professional use needs a BIM30 license (Help → License…)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "%"
 msgstr "%"
 
@@ -4052,6 +4063,11 @@ msgstr "About Construction Budgets"
 msgctxt "obra"
 msgid "Acercar"
 msgstr "Zoom in"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Activar"
+msgstr "Activate"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4341,6 +4357,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cambiar a otra clave"
+msgstr "Switch to another key"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Cambiar el PIN"
 msgstr "Change the PIN"
 
@@ -4403,6 +4424,11 @@ msgstr "Chapter: its dates come from its items."
 msgctxt "obra"
 msgid "Capítulos y partidas (código, resumen: cantidad unidad × precio = importe):"
 msgstr "Chapters and items (code, summary: quantity unit × price = amount):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cerrar"
+msgstr "Close"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4547,6 +4573,11 @@ msgstr "API key saved"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Clave de la licencia profesional"
+msgstr "Professional license key"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Comentario"
 msgstr "Comment"
 
@@ -4583,6 +4614,11 @@ msgstr ""
 msgctxt "obra"
 msgid "Comparar presupuestos"
 msgstr "Compare budgets"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Comprar una licencia profesional"
+msgstr "Buy a professional license"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4921,6 +4957,11 @@ msgstr "The file has no FIEBDC-3 concepts (~C records)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "El código fuente es público con la licencia PolyForm Noncommercial 1.0.0: puede leerlo, cambiarlo y compartirlo para cualquier fin no comercial. El uso comercial necesita la licencia profesional de BIM30. La clave se comprueba en este equipo, sin conexión: no se envía ningún dato."
+msgstr "The source code is public under the PolyForm Noncommercial 1.0.0 license: you may read, change and share it for any non-commercial purpose. Commercial use needs a BIM30 professional license. The key is checked on this computer, offline: no data is sent."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "El código no puede quedar vacío."
 msgstr "The code cannot be empty."
 
@@ -4996,6 +5037,11 @@ msgid ""
 msgstr ""
 "Delete\n"
 "line"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Empresa"
+msgstr "Company"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5302,6 +5348,17 @@ msgstr "Overheads and profit ({0} %)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Gratis para aprender, enseñar e investigar, y para uso personal sin fines comerciales: estudiantes, profesores, centros educativos, entidades sin ánimo de lucro y administraciones públicas.\n"
+"\n"
+"Para el trabajo profesional (presupuestos, mediciones, certificaciones o programación de obra para clientes, para su empresa o como autónomo) necesita una licencia profesional. Mientras no la active, los informes en PDF llevan al pie «Licencia educativa · uso no comercial»."
+msgstr ""
+"Free for learning, teaching and research, and for personal non-commercial use: students, teachers, schools, non-profits and public administrations.\n"
+"\n"
+"For professional work (budgets, measurements, certifications or construction schedules for clients, for your company or as a freelancer) you need a professional license. Until you activate one, PDF reports carry the footer «Educational license · non-commercial use»."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Guardado en {0}"
 msgstr "Saved to {0}"
 
@@ -5585,8 +5642,23 @@ msgstr "The API key is not valid or was revoked: check it in «API key»."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "La clave es buena pero caducó el {0}: hace falta renovarla."
+msgstr "The key is genuine but expired on {0}: it needs renewing."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La clave no es válida: compruebe que la ha copiado entera, de BIM30- hasta el final."
+msgstr "The key is not valid: check that you copied all of it, from BIM30- to the end."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "La fórmula «{0}» no es válida: use a, b, c y d (unidades, largo, ancho y alto), números, + - * / ^ y paréntesis."
 msgstr "The formula “{0}” is not valid: use a, b, c and d (units, length, width and height), numbers, + - * / ^ and brackets."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La licencia ha caducado: mientras la renueva, la app sigue en modo educativo y los informes llevan la marca de uso no comercial."
+msgstr "The license has expired: until you renew it, the app is back in educational mode and reports carry the non-commercial mark."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5646,6 +5718,51 @@ msgstr "The items have no labor or equipment."
 msgctxt "obra"
 msgid "Libro de Excel|*.xlsx"
 msgstr "Excel workbook|*.xlsx"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Licencia"
+msgstr "License"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Licencia educativa"
+msgstr "Educational license"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Licencia educativa (uso no comercial)"
+msgstr "Educational license (non-commercial use)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Licencia educativa · uso no comercial"
+msgstr "Educational license · non-commercial use"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Licencia profesional"
+msgstr "Professional license"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Licencia profesional activada: {0}."
+msgstr "Professional license activated: {0}."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Licencia profesional caducada"
+msgstr "Professional license expired"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Licencia quitada: la app vuelve a la licencia educativa."
+msgstr "License removed: the app is back on the educational license."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Licencia…"
+msgstr "License…"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6024,6 +6141,11 @@ msgstr "No. {0} of {1}  ·  {2}  ·  {3}  ·  to date {4} ({5} %)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Número de licencia"
+msgstr "License number"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "OBRA"
 msgstr "PROJ"
 
@@ -6175,6 +6297,11 @@ msgstr "Items without breakdown"
 msgctxt "obra"
 msgid "Pegar"
 msgstr "Paste"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Pegue la clave que recibió al comprar la licencia (empieza por BIM30-)."
+msgstr "Paste the key you received when you bought the license (it starts with BIM30-)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6381,6 +6508,11 @@ msgstr "Construction Budgets is a DMarlon Studio demo made in C++ with FLTK, in 
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Presupuestos de obra · BIM30 · código fuente público"
+msgstr "Construction Budgets · BIM30 · public source code"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Programa cambiado: fin el {0}"
 msgstr "Schedule changed: finishes on {0}"
 
@@ -6446,6 +6578,11 @@ msgstr "Suggest concrete ways to lower the cost of this project without losing q
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Puestos"
+msgstr "Seats"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Página {0} de {1}"
 msgstr "Page {0} of {1}"
 
@@ -6457,6 +6594,11 @@ msgid ""
 msgstr ""
 "Clear\n"
 "leveling"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Quitar la licencia"
+msgstr "Remove the license"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6694,6 +6836,11 @@ msgstr "Next"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Sin caducidad"
+msgstr "No expiry"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Sin elementos IFC vinculados"
 msgstr "No linked IFC elements"
 
@@ -6821,6 +6968,11 @@ msgstr "Calculation type"
 msgctxt "obra"
 msgid "Tipo de cálculo de las obras nuevas"
 msgstr "Calculation type for new projects"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Titular"
+msgstr "Licensee"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6957,6 +7109,11 @@ msgstr "View"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Válida hasta"
+msgstr "Valid until"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Ya hay un concepto con el código {0}."
 msgstr "There is already a concept with the code {0}."
 
@@ -6999,6 +7156,11 @@ msgstr "en"
 msgctxt "obra"
 msgid "feb"
 msgstr "Feb"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "https://bim30.com/licencia"
+msgstr "https://bim30.com/en/license"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

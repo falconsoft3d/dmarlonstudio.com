@@ -140,6 +140,7 @@ Hechos
 159. Presupuestos de obra: configuración local (idioma, cálculo por defecto Estándar o APU, PIN de bloqueo cifrado con PBKDF2-SHA256) y ventana Preferencias | ✅ |
 157. Presupuestos de obra: certificación de obra por periodos (anterior, actual y a origen, según el avance o todo lo pendiente), retención de garantía y líquido a percibir, e informe en PDF y Excel | ✅ |
 158. Presupuestos de obra: pestaña IA en la cinta con un chat integrado con Claude (streaming, sugerencias, explicar la partida, clave en el Llavero) | ✅ |
+165. Presupuestos de obra (C++): licencia (PolyForm Noncommercial; licencia profesional con clave firmada Ed25519; firmar claves desde un JSON en bim30.com) | ✅ |
 
 
 Trabajando
@@ -150,6 +151,12 @@ Trabajando
 
 Pendiente
 =========
+166. Presupuestos de obra (C++): documentos en pestañas: Excel (xlsx y xls) para abrir, editar y crear, y sumar celdas y asociarlas a la cantidad de una partida | ⏳ |
+167. Presupuestos de obra (C++): imágenes en pestañas (abrir, ver con zoom, editar lo básico) | ⏳ |
+168. Presupuestos de obra (C++): PDF en pestañas (ver y anotar) | ⏳ |
+169. Presupuestos de obra (C++): Word .docx (abrir, editar y crear) | ⏳ |
+170. Presupuestos de obra (C++): PowerPoint .pptx/.ppsx (ver y editar el texto) y .ppt/.pps (solo lectura) | ⏳ |
+171. Presupuestos de obra (C++): el asistente IA con servidores MCP (conectar herramientas externas al chat) | ⏳ |
 126. MyWhatsapp IA: auto-contexto (la IA resume qué pide el cliente y rellena «Qué quiere decir») | ⏳ |
 127. MyWhatsapp IA: base de conocimiento local (precios, stock, FAQ, PDF) que la IA consulta antes de responder | ⏳ |
 128. MyWhatsapp IA: las tres respuestas con estilos distintos (directa, comercial, técnica) y traducción de lo que propone la IA al idioma del cliente | ⏳ |

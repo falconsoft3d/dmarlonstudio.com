@@ -3,6 +3,13 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.166 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **licencia**. El código sigue público, con la licencia **PolyForm Noncommercial 1.0.0**: gratis para aprender, enseñar, investigar y uso no comercial. El uso profesional necesita una **licencia profesional de BIM30**, que se activa en **Ayuda → Licencia…** pegando una clave `BIM30-…` con el titular, la empresa, los puestos y la caducidad **firmados con Ed25519**: la app lleva solo la clave pública y comprueba la firma sin conexión (SHA-512 y Ed25519 en C++ sin librerías, probados con los vectores de FIPS 180 y RFC 8032). Sin licencia profesional, el pie de los informes en PDF dice «Licencia educativa · uso no comercial» y el título y la barra de estado lo indican; todas las funciones son las mismas. La clave se guarda en `presupuestos.cfg` (`license=`); se puede quitar o cambiar por otra.
+- La descarga para macOS y Windows lleva `LICENSE.md` (en español e inglés, con el texto de la licencia) y el código, su aviso de copyright.
+- bim30.com: página de la licencia (educativa y profesional) y un script para firmar las claves, una a una o todas las de un archivo JSON (`npm run licencias`), con la clave privada fuera del repositorio.
+- Su manual en PDF trae el capítulo «Licencia», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.165 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **asistente IA**. Nueva pestaña **IA** en la cinta con un chat integrado con **Claude** (Opus 5.5, la API de mensajes de Anthropic) que conoce la obra abierta: los datos y el cierre, los capítulos y partidas con cantidades, precios e importes, la partida elegida con su descompuesto y lo certificado. La respuesta llega en directo (streaming) desde otro hilo; botones y sugerencias para **resumir la obra**, **revisar el presupuesto**, **explicar la partida**, **ideas de ahorro** y **redactar la memoria**; detener, copiar la respuesta y chat nuevo. La **clave API** va en el Llavero de macOS (en Windows, en un archivo solo para el usuario), nunca en la línea de órdenes de curl ni en `presupuestos.cfg`; el modelo se puede cambiar. Si el modelo declina, el servidor sigue con otro (fallbacks); los datos de la obra solo se vuelven a mandar cuando cambian.

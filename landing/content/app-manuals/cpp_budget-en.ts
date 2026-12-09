@@ -10,7 +10,7 @@ export const budgetEn: Manual = {
   ui: {
     title: "Construction Budgets",
     subtitle:
-      "Full manual: budget, measurements, resources, construction scheduling, tracking, certification and AI assistant, with BC3, BIM30 Excel, Template 2000 and SQLite",
+      "Full manual: budget, measurements, resources, construction scheduling, tracking, certification, AI assistant and license, with BC3, BIM30 Excel, Template 2000 and SQLite",
     intro:
       "How to use the construction budget app made with DMarlon Studio in C++: every ribbon tab, every panel and every file format, with examples on the sample project.",
     contents: "Contents",
@@ -1021,6 +1021,111 @@ export const budgetEn: Manual = {
     },
     // ------------------------------------------------------------------ 11
     {
+      slug: "license",
+      title: "License",
+      summary: "Free for learning and non-commercial use; professional use needs a BIM30 license, activated with a key.",
+      sections: [
+        {
+          id: "two-licenses",
+          title: "Educational and professional",
+          blocks: [
+            {
+              type: "p",
+              text: "The app's source code is public, but using it comes under two licenses. Both have **every feature**: what changes is what you may use it for.",
+            },
+            {
+              type: "table",
+              head: ["License", "For whom", "Cost"],
+              rows: [
+                ["**Educational**", "Learning, teaching, research and personal non-commercial use: students, teachers, schools, non-profits and public administrations.", "Free, no key"],
+                ["**Professional**", "Commercial work: budgets, measurements, certifications or construction schedules for clients, for your company or as a freelancer.", "Paid, with a key in your name"],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("license"),
+              alt: "The License window with the educational license",
+              caption: "Help → License…: without a key, the app runs under the educational license.",
+            },
+          ],
+        },
+        {
+          id: "activate-license",
+          title: "Activating the professional license",
+          blocks: [
+            {
+              type: "ol",
+              items: [
+                "Buy the license at **bim30.com/en/license** (the **Buy a professional license** button in the window). You get a **key** that starts with `BIM30-`.",
+                "Open **Help → License…**.",
+                "Paste the key into **Professional license key** (line breaks or spaces do not matter) and press **Activate** or Enter.",
+              ],
+            },
+            {
+              type: "img",
+              src: shot("license-pro"),
+              alt: "The License window with a professional license activated",
+              caption: "With the license activated: licensee, company, seats, valid until and its number.",
+            },
+            {
+              type: "ul",
+              items: [
+                "The key carries your details **signed** (Ed25519): the app checks the signature on the computer, **offline**, and sends no data.",
+                "It is saved in `presupuestos.cfg` (the `license=` line), with the other preferences. It is not a secret: all it does is show your details.",
+                "**Seats** is how many computers may use it at the same time; copy the same key on each one.",
+                "**Remove the license** deletes it from this computer (to move it to another one, for example). **Switch to another key** replaces the current one, for example when you renew.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "educational-mark",
+          title: "What changes without a professional license",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "The footer of PDF reports says **«Educational license · non-commercial use»**.",
+                "The window title and the status bar show the educational license.",
+                "Nothing else: every feature, format and report is the same.",
+              ],
+            },
+            {
+              type: "note",
+              tone: "info",
+              text: "If the professional license expires, the app goes back to the educational one (with the mark on PDFs) until you activate the renewed key. Your projects do not change.",
+            },
+          ],
+        },
+        {
+          id: "source-license",
+          title: "The source code",
+          blocks: [
+            {
+              type: "p",
+              text: "The code is published under the **PolyForm Noncommercial 1.0.0** license: you may read, change and share it for any non-commercial purpose, always with the license and its copyright notice. The full text is in `LICENSE.md`, inside the download (on macOS, in the app's Contents/Resources).",
+            },
+          ],
+        },
+        {
+          id: "license-errors",
+          title: "If the key does not activate",
+          blocks: [
+            {
+              type: "table",
+              head: ["Message", "What to do"],
+              rows: [
+                ["Paste the key you received…", "The box was empty: paste the whole key."],
+                ["The key is not valid", "A piece is missing or a character changed: copy it again in full, from `BIM30-` to the end."],
+                ["The key is genuine but expired", "Renew the license and activate the new key."],
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 12
+    {
       slug: "reports-view",
       title: "Reports and view",
       summary: "The project summary, dark mode, language, the PIN lock and preferences.",
@@ -1109,7 +1214,7 @@ export const budgetEn: Manual = {
         },
       ],
     },
-    // ------------------------------------------------------------------ 12
+    // ------------------------------------------------------------------ 13
     {
       slug: "shortcuts",
       title: "Shortcuts and FAQ",
@@ -1150,6 +1255,7 @@ export const budgetEn: Manual = {
               type: "table",
               head: ["Question", "Answer"],
               rows: [
+                ["Can I use it at my company without paying?", "To learn or try it out, yes. For professional work (budgets for clients, your company or as a freelancer) you need the professional license: Help → License…."],
                 ["How do I share a project?", "Save it and send the `.sqlite` file; whoever opens it sees the same, with the schedule and the tracking. For another budgeting program, export to BC3."],
                 ["Is the imported total the same as the file's?", "Yes: the app recalculates from the resources with the same rounding as the source program, auxiliary means in percent included, and the total comes out to the cent."],
                 ["Why can't I paste resources into a chapter?", "Only chapters and items go in a chapter: go into an item (double-click) and paste there."],

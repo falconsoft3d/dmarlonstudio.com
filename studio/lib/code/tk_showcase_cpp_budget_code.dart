@@ -9,6 +9,7 @@ const _budgetIncludes = r'''#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cctype>
 #include <cstring>
 #include <ctime>
 #include <fstream>
@@ -53,6 +54,11 @@ const _budgetIncludes = r'''#include <algorithm>
 ''';
 
 const _budgetCode = r'''
+// Presupuestos de obra (BIM30). Required Notice: Copyright (c) 2026 Marlon Falcón Hernández (https://bim30.com)
+// Licencia: PolyForm Noncommercial 1.0.0 <https://polyformproject.org/licenses/noncommercial/1.0.0>.
+// Libre para aprender y para cualquier fin no comercial; el uso profesional o comercial
+// necesita una licencia profesional de BIM30 (https://bim30.com/licencia).
+
 // ============================================================ el modelo
 namespace pb {
 
@@ -400,6 +406,384 @@ inline std::string random_salt() {
   }
   return r;
 }
+
+// ---- la licencia: uso educativo libre, uso profesional con una clave firmada
+// La clave lleva los datos del titular firmados con Ed25519; la app solo tiene
+// la clave pública, así que comprueba la firma sin conexión y nadie puede
+// fabricar una clave nueva sin la clave privada de quien vende las licencias.
+namespace lic {
+
+// SHA-512 (FIPS 180-4)
+static const uint64_t SHA_K[80] = {
+    0x428a2f98d728ae22ULL, 0x7137449123ef65cdULL, 0xb5c0fbcfec4d3b2fULL, 0xe9b5dba58189dbbcULL, 0x3956c25bf348b538ULL, 0x59f111f1b605d019ULL,
+    0x923f82a4af194f9bULL, 0xab1c5ed5da6d8118ULL, 0xd807aa98a3030242ULL, 0x12835b0145706fbeULL, 0x243185be4ee4b28cULL, 0x550c7dc3d5ffb4e2ULL,
+    0x72be5d74f27b896fULL, 0x80deb1fe3b1696b1ULL, 0x9bdc06a725c71235ULL, 0xc19bf174cf692694ULL, 0xe49b69c19ef14ad2ULL, 0xefbe4786384f25e3ULL,
+    0x0fc19dc68b8cd5b5ULL, 0x240ca1cc77ac9c65ULL, 0x2de92c6f592b0275ULL, 0x4a7484aa6ea6e483ULL, 0x5cb0a9dcbd41fbd4ULL, 0x76f988da831153b5ULL,
+    0x983e5152ee66dfabULL, 0xa831c66d2db43210ULL, 0xb00327c898fb213fULL, 0xbf597fc7beef0ee4ULL, 0xc6e00bf33da88fc2ULL, 0xd5a79147930aa725ULL,
+    0x06ca6351e003826fULL, 0x142929670a0e6e70ULL, 0x27b70a8546d22ffcULL, 0x2e1b21385c26c926ULL, 0x4d2c6dfc5ac42aedULL, 0x53380d139d95b3dfULL,
+    0x650a73548baf63deULL, 0x766a0abb3c77b2a8ULL, 0x81c2c92e47edaee6ULL, 0x92722c851482353bULL, 0xa2bfe8a14cf10364ULL, 0xa81a664bbc423001ULL,
+    0xc24b8b70d0f89791ULL, 0xc76c51a30654be30ULL, 0xd192e819d6ef5218ULL, 0xd69906245565a910ULL, 0xf40e35855771202aULL, 0x106aa07032bbd1b8ULL,
+    0x19a4c116b8d2d0c8ULL, 0x1e376c085141ab53ULL, 0x2748774cdf8eeb99ULL, 0x34b0bcb5e19b48a8ULL, 0x391c0cb3c5c95a63ULL, 0x4ed8aa4ae3418acbULL,
+    0x5b9cca4f7763e373ULL, 0x682e6ff3d6b2b8a3ULL, 0x748f82ee5defb2fcULL, 0x78a5636f43172f60ULL, 0x84c87814a1f0ab72ULL, 0x8cc702081a6439ecULL,
+    0x90befffa23631e28ULL, 0xa4506cebde82bde9ULL, 0xbef9a3f7b2c67915ULL, 0xc67178f2e372532bULL, 0xca273eceea26619cULL, 0xd186b8c721c0c207ULL,
+    0xeada7dd6cde0eb1eULL, 0xf57d4f7fee6ed178ULL, 0x06f067aa72176fbaULL, 0x0a637dc5a2c898a6ULL, 0x113f9804bef90daeULL, 0x1b710b35131c471bULL,
+    0x28db77f523047d84ULL, 0x32caab7b40c72493ULL, 0x3c9ebe0a15c9bebcULL, 0x431d67c49c100d4cULL, 0x4cc5d4becb3e42b6ULL, 0x597f299cfc657e2aULL,
+    0x5fcb6fab3ad6faecULL, 0x6c44198c4a475817ULL};
+
+inline uint64_t ror64(uint64_t x, int n) { return (x >> n) | (x << (64 - n)); }
+
+inline std::string sha512(const std::string& msg) {
+  uint64_t h[8] = {0x6a09e667f3bcc908ULL, 0xbb67ae8584caa73bULL, 0x3c6ef372fe94f82bULL, 0xa54ff53a5f1d36f1ULL,
+                   0x510e527fade682d1ULL, 0x9b05688c2b3e6c1fULL, 0x1f83d9abfb41bd6bULL, 0x5be0cd19137e2179ULL};
+  std::string m = msg;
+  uint64_t bits = (uint64_t)msg.size() * 8;
+  m += (char)0x80;
+  while (m.size() % 128 != 112) m += (char)0;
+  for (int i = 0; i < 8; i++) m += (char)0;   // los 64 bits altos de la longitud
+  for (int i = 7; i >= 0; i--) m += (char)((bits >> (8 * i)) & 0xff);
+  for (size_t off = 0; off < m.size(); off += 128) {
+    uint64_t w[80];
+    for (int i = 0; i < 16; i++) {
+      w[i] = 0;
+      for (int j = 0; j < 8; j++) w[i] = (w[i] << 8) | (unsigned char)m[off + i * 8 + j];
+    }
+    for (int i = 16; i < 80; i++) {
+      uint64_t s0 = ror64(w[i - 15], 1) ^ ror64(w[i - 15], 8) ^ (w[i - 15] >> 7);
+      uint64_t s1 = ror64(w[i - 2], 19) ^ ror64(w[i - 2], 61) ^ (w[i - 2] >> 6);
+      w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+    }
+    uint64_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+    for (int i = 0; i < 80; i++) {
+      uint64_t S1 = ror64(e, 14) ^ ror64(e, 18) ^ ror64(e, 41);
+      uint64_t ch = (e & f) ^ (~e & g);
+      uint64_t t1 = hh + S1 + ch + SHA_K[i] + w[i];
+      uint64_t S0 = ror64(a, 28) ^ ror64(a, 34) ^ ror64(a, 39);
+      uint64_t mj = (a & b) ^ (a & c) ^ (b & c);
+      uint64_t t2 = S0 + mj;
+      hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
+    }
+    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+  }
+  std::string out;
+  for (int i = 0; i < 8; i++)
+    for (int j = 7; j >= 0; j--) out += (char)((h[i] >> (8 * j)) & 0xff);
+  return out;
+}
+
+// Ed25519: solo la comprobación de la firma (RFC 8032), con la aritmética de
+// TweetNaCl: un número del cuerpo son 16 trozos de 16 bits.
+typedef int64_t gf[16];
+static const gf GF0 = {0}, GF1 = {1};
+static const gf ED_D = {0x78a3, 0x1359, 0x4dca, 0x75eb, 0xd8ab, 0x4141, 0x0a4d, 0x0070, 0xe898, 0x7779, 0x4079, 0x8cc7, 0xfe73, 0x2b6f, 0x6cee, 0x5203};
+static const gf ED_D2 = {0xf159, 0x26b2, 0x9b94, 0xebd6, 0xb156, 0x8283, 0x149a, 0x00e0, 0xd130, 0xeef3, 0x80f2, 0x198e, 0xfce7, 0x56df, 0xd9dc, 0x2406};
+static const gf ED_X = {0xd51a, 0x8f25, 0x2d60, 0xc956, 0xa7b2, 0x9525, 0xc760, 0x692c, 0xdc5c, 0xfdd6, 0xe231, 0xc0a4, 0x53fe, 0xcd6e, 0x36d3, 0x2169};
+static const gf ED_Y = {0x6658, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666};
+static const gf ED_I = {0xa0b0, 0x4a0e, 0x1b27, 0xc4ee, 0xe478, 0xad2f, 0x1806, 0x2f43, 0xd7a7, 0x3dfb, 0x0099, 0x2b4d, 0xdf0b, 0x4fc1, 0x2480, 0x2b83};
+static const int64_t ED_L[32] = {0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58, 0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9, 0xde, 0x14,
+                                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x10};
+
+inline void fset(gf r, const gf a) { for (int i = 0; i < 16; i++) r[i] = a[i]; }
+inline void car(gf o) {
+  for (int i = 0; i < 16; i++) {
+    o[i] += 65536;
+    int64_t c = o[i] >> 16;
+    o[(i + 1) * (i < 15)] += c - 1 + 37 * (c - 1) * (i == 15);
+    o[i] -= c * 65536;
+  }
+}
+inline void sel(gf p, gf q, int b) {
+  int64_t c = ~((int64_t)b - 1);
+  for (int i = 0; i < 16; i++) {
+    int64_t t = c & (p[i] ^ q[i]);
+    p[i] ^= t;
+    q[i] ^= t;
+  }
+}
+inline void pack25519(unsigned char* o, const gf n) {
+  gf m, t;
+  fset(t, n);
+  car(t); car(t); car(t);
+  for (int j = 0; j < 2; j++) {
+    m[0] = t[0] - 0xffed;
+    for (int i = 1; i < 15; i++) {
+      m[i] = t[i] - 0xffff - ((m[i - 1] >> 16) & 1);
+      m[i - 1] &= 0xffff;
+    }
+    m[15] = t[15] - 0x7fff - ((m[14] >> 16) & 1);
+    int b = (int)((m[15] >> 16) & 1);
+    m[14] &= 0xffff;
+    sel(t, m, 1 - b);
+  }
+  for (int i = 0; i < 16; i++) {
+    o[2 * i] = (unsigned char)(t[i] & 0xff);
+    o[2 * i + 1] = (unsigned char)((t[i] >> 8) & 0xff);
+  }
+}
+inline bool neq(const gf a, const gf b) {
+  unsigned char c[32], d[32];
+  pack25519(c, a);
+  pack25519(d, b);
+  return std::memcmp(c, d, 32) != 0;
+}
+inline int par(const gf a) {
+  unsigned char d[32];
+  pack25519(d, a);
+  return d[0] & 1;
+}
+inline void unpack25519(gf o, const unsigned char* n) {
+  for (int i = 0; i < 16; i++) o[i] = n[2 * i] + ((int64_t)n[2 * i + 1] << 8);
+  o[15] &= 0x7fff;
+}
+inline void fA(gf o, const gf a, const gf b) { for (int i = 0; i < 16; i++) o[i] = a[i] + b[i]; }
+inline void fZ(gf o, const gf a, const gf b) { for (int i = 0; i < 16; i++) o[i] = a[i] - b[i]; }
+inline void fM(gf o, const gf a, const gf b) {
+  int64_t t[31] = {0};
+  for (int i = 0; i < 16; i++)
+    for (int j = 0; j < 16; j++) t[i + j] += a[i] * b[j];
+  for (int i = 0; i < 15; i++) t[i] += 38 * t[i + 16];
+  for (int i = 0; i < 16; i++) o[i] = t[i];
+  car(o);
+  car(o);
+}
+inline void fS(gf o, const gf a) { fM(o, a, a); }
+inline void inv25519(gf o, const gf in) {
+  gf c;
+  fset(c, in);
+  for (int a = 253; a >= 0; a--) {
+    fS(c, c);
+    if (a != 2 && a != 4) fM(c, c, in);
+  }
+  fset(o, c);
+}
+inline void pow2523(gf o, const gf in) {
+  gf c;
+  fset(c, in);
+  for (int a = 250; a >= 0; a--) {
+    fS(c, c);
+    if (a != 1) fM(c, c, in);
+  }
+  fset(o, c);
+}
+inline void padd(gf p[4], gf q[4]) {
+  gf a, b, c, d, t, e, f, g, h;
+  fZ(a, p[1], p[0]);
+  fZ(t, q[1], q[0]);
+  fM(a, a, t);
+  fA(b, p[0], p[1]);
+  fA(t, q[0], q[1]);
+  fM(b, b, t);
+  fM(c, p[3], q[3]);
+  fM(c, c, ED_D2);
+  fM(d, p[2], q[2]);
+  fA(d, d, d);
+  fZ(e, b, a);
+  fZ(f, d, c);
+  fA(g, d, c);
+  fA(h, b, a);
+  fM(p[0], e, f);
+  fM(p[1], h, g);
+  fM(p[2], g, f);
+  fM(p[3], e, h);
+}
+inline void cswap(gf p[4], gf q[4], int b) {
+  for (int i = 0; i < 4; i++) sel(p[i], q[i], b);
+}
+inline void ppack(unsigned char* r, gf p[4]) {
+  gf tx, ty, zi;
+  inv25519(zi, p[2]);
+  fM(tx, p[0], zi);
+  fM(ty, p[1], zi);
+  pack25519(r, ty);
+  r[31] ^= (unsigned char)(par(tx) << 7);
+}
+inline void scalarmult(gf p[4], gf q[4], const unsigned char* s) {
+  fset(p[0], GF0);
+  fset(p[1], GF1);
+  fset(p[2], GF1);
+  fset(p[3], GF0);
+  for (int i = 255; i >= 0; --i) {
+    int b = (s[i / 8] >> (i & 7)) & 1;
+    cswap(p, q, b);
+    padd(q, p);
+    padd(p, p);
+    cswap(p, q, b);
+  }
+}
+inline void scalarbase(gf p[4], const unsigned char* s) {
+  gf q[4];
+  fset(q[0], ED_X);
+  fset(q[1], ED_Y);
+  fset(q[2], GF1);
+  fM(q[3], ED_X, ED_Y);
+  scalarmult(p, q, s);
+}
+inline void modL(unsigned char* r, int64_t x[64]) {
+  int64_t carry;
+  for (int i = 63; i >= 32; --i) {
+    carry = 0;
+    int j;
+    for (j = i - 32; j < i - 12; ++j) {
+      x[j] += carry - 16 * x[i] * ED_L[j - (i - 32)];
+      carry = (x[j] + 128) >> 8;
+      x[j] -= carry * 256;
+    }
+    x[j] += carry;
+    x[i] = 0;
+  }
+  carry = 0;
+  for (int j = 0; j < 32; j++) {
+    x[j] += carry - (x[31] >> 4) * ED_L[j];
+    carry = x[j] >> 8;
+    x[j] &= 255;
+  }
+  for (int j = 0; j < 32; j++) x[j] -= carry * ED_L[j];
+  for (int i = 0; i < 32; i++) {
+    x[i + 1] += x[i] >> 8;
+    r[i] = (unsigned char)(x[i] & 255);
+  }
+}
+inline bool unpackneg(gf r[4], const unsigned char p[32]) {
+  gf t, chk, num, den, den2, den4, den6;
+  fset(r[2], GF1);
+  unpack25519(r[1], p);
+  fS(num, r[1]);
+  fM(den, num, ED_D);
+  fZ(num, num, r[2]);
+  fA(den, r[2], den);
+  fS(den2, den);
+  fS(den4, den2);
+  fM(den6, den4, den2);
+  fM(t, den6, num);
+  fM(t, t, den);
+  pow2523(t, t);
+  fM(t, t, num);
+  fM(t, t, den);
+  fM(t, t, den);
+  fM(r[0], t, den);
+  fS(chk, r[0]);
+  fM(chk, chk, den);
+  if (neq(chk, num)) fM(r[0], r[0], ED_I);
+  fS(chk, r[0]);
+  fM(chk, chk, den);
+  if (neq(chk, num)) return false;
+  if (par(r[0]) == (p[31] >> 7)) fZ(r[0], GF0, r[0]);
+  fM(r[3], r[0], r[1]);
+  return true;
+}
+// true si sig (64 bytes) es la firma de msg con la clave pública pk (32 bytes).
+inline bool ed25519_verify(const std::string& sig, const std::string& msg, const std::string& pk) {
+  if (sig.size() != 64 || pk.size() != 32) return false;
+  const unsigned char* s = (const unsigned char*)sig.data();
+  // S tiene que ser menor que L (si no, la misma firma tendría otras formas)
+  for (int i = 31; i >= 0; i--) {
+    if (s[32 + i] < ED_L[i]) break;
+    if (s[32 + i] > ED_L[i] || i == 0) return false;
+  }
+  gf p[4], q[4];
+  if (!unpackneg(q, (const unsigned char*)pk.data())) return false;
+  std::string h = sha512(sig.substr(0, 32) + pk + msg);
+  int64_t x[64];
+  for (int i = 0; i < 64; i++) x[i] = (unsigned char)h[i];
+  unsigned char hr[32];
+  modL(hr, x);
+  scalarmult(p, q, hr);
+  scalarbase(q, s + 32);
+  padd(p, q);
+  unsigned char t[32];
+  ppack(t, p);
+  return std::memcmp(t, s, 32) == 0;
+}
+
+inline std::string from_hex(const std::string& h) {
+  std::string out;
+  for (size_t i = 0; i + 1 < h.size(); i += 2) out += (char)std::stoi(h.substr(i, 2), nullptr, 16);
+  return out;
+}
+// base64url sin relleno (también acepta + / y =); false si hay algo raro
+inline bool b64url(const std::string& in, std::string& out) {
+  out.clear();
+  int val = 0, bits = 0;
+  for (char ch : in) {
+    int v;
+    if (ch >= 'A' && ch <= 'Z') v = ch - 'A';
+    else if (ch >= 'a' && ch <= 'z') v = ch - 'a' + 26;
+    else if (ch >= '0' && ch <= '9') v = ch - '0' + 52;
+    else if (ch == '-' || ch == '+') v = 62;
+    else if (ch == '_' || ch == '/') v = 63;
+    else if (ch == '=') break;
+    else return false;
+    val = (val << 6) | v;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out += (char)((val >> bits) & 0xff);
+    }
+  }
+  return true;
+}
+
+// La clave pública de las licencias de BIM30 (la privada no está en el código).
+const char* const PUBLIC_KEY = "7528dfd4d15b458b6b60b60b353c509d929e5e4f60a903401b053ad402d0e011";
+
+enum State { L_EDU, L_PRO, L_EXPIRED, L_BAD };
+struct License {
+  State state = L_EDU;
+  std::string id, holder, company, expires, issued;   // expires vacío: sin caducidad
+  int seats = 1;
+};
+inline std::string today_iso() {
+  std::time_t t = std::time(nullptr);
+  std::tm tm{};
+#ifdef _WIN32
+  localtime_s(&tm, &t);
+#else
+  localtime_r(&t, &tm);
+#endif
+  char b[16];
+  std::strftime(b, sizeof b, "%Y-%m-%d", &tm);
+  return b;
+}
+// Lee una clave «BIM30-<datos>.<firma>»: los datos son
+// «BIM30-1|id|titular|empresa|puestos|caduca|emitida» en UTF-8.
+inline License parse(std::string key, const std::string& pk_hex = PUBLIC_KEY, const std::string& today = today_iso()) {
+  License l;
+  std::string k;
+  for (char c : key)
+    if (!std::isspace((unsigned char)c)) k += c;
+  if (k.empty()) return l;
+  l.state = L_BAD;
+  if (k.compare(0, 6, "BIM30-") != 0) return l;
+  size_t dot = k.find('.', 6);
+  if (dot == std::string::npos) return l;
+  std::string data, sig;
+  if (!b64url(k.substr(6, dot - 6), data) || !b64url(k.substr(dot + 1), sig)) return l;
+  if (pk_hex.size() != 64 || !ed25519_verify(sig, data, from_hex(pk_hex))) return l;
+  std::vector<std::string> f;
+  size_t a = 0;
+  for (;;) {
+    size_t b = data.find('|', a);
+    f.push_back(data.substr(a, b == std::string::npos ? std::string::npos : b - a));
+    if (b == std::string::npos) break;
+    a = b + 1;
+  }
+  if (f.size() < 7 || f[0] != "BIM30-1") return l;
+  l.id = f[1];
+  l.holder = f[2];
+  l.company = f[3];
+  l.seats = std::max(1, std::atoi(f[4].c_str()));
+  l.expires = f[5];
+  l.issued = f[6];
+  l.state = (!l.expires.empty() && l.expires < today) ? L_EXPIRED : L_PRO;
+  return l;
+}
+
+// Lo que va al pie de los informes con la licencia educativa (vacío con la profesional).
+inline std::string& report_mark() {
+  static std::string s;
+  return s;
+}
+
+}  // namespace lic
 // ---- juegos de caracteres: FIEBDC-3 usa 850 (por defecto), 437 o ANSI (Windows-1252)
 const char* const CP850[128] = {
     "\xc3\x87", "\xc3\xbc", "\xc3\xa9", "\xc3\xa2", "\xc3\xa4", "\xc3\xa0", "\xc3\xa5", "\xc3\xa7",
@@ -4084,7 +4468,7 @@ inline std::string report_pdf(const Report& r) {
     std::string foot;
     {
       std::string s = to_ansi(fmt(tx::RP_PAGE, {std::to_string(p + 1), std::to_string(n)}));
-      std::string left = pdf_fit(to_ansi(r.title + "  ·  " + tx::APP), false, 7.5, TW * 0.7);
+      std::string left = pdf_fit(to_ansi(r.title + "  ·  " + tx::APP + (lic::report_mark().empty() ? "" : "  ·  " + lic::report_mark())), false, 7.5, TW * 0.7);
       foot = "0.58 0.64 0.72 RG 0.5 w " + f(M) + " " + f(M + 10) + " m " + f(M + TW) + " " + f(M + 10) + " l S\n" + "0.39 0.45 0.55 rg BT /F1 7.5 Tf " + f(M) + " " +
              f(M) + " Td " + pdf_str(left) + " Tj ET\n" + "0.39 0.45 0.55 rg BT /F1 7.5 Tf " + f(M + TW - pdf_width(s, false, 7.5)) + " " + f(M) + " Td " +
              pdf_str(s) + " Tj ET\n";
@@ -4729,6 +5113,30 @@ inline int selftest(const std::string& tmp) {
   chk(hex(sha256("abc")) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256");
   chk(hex(sha256(std::string(1000, 'a'))) == "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3", "SHA-256 de varios bloques");
   chk(hex(pbkdf2_sha256("password", "salt", 1)) == "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b", "PBKDF2 (1 vuelta)");
+  // SHA-512 y Ed25519 (las claves de licencia), con los vectores de FIPS 180 y RFC 8032 y firmas hechas con Node.
+  chk(hex(lic::sha512("abc")) == "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f", "SHA-512");
+  chk(hex(lic::sha512(std::string(200, 'a'))) == "4b11459c33f52a22ee8236782714c150a3b2c60994e9acee17fe68947a3e6789f31e7668394592da7bef827cddca88c4e6f86e4df7ed1ae6cba71f3e98faee9f", "SHA-512 de varios bloques");
+  chk(lic::ed25519_verify(lic::from_hex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"), "",
+                          lic::from_hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")), "Ed25519 (RFC 8032, prueba 1)");
+  {
+    std::string pk = lic::from_hex("c59359ad370ab810c4554138b13837cf641df3ba0b1e71d778fc55c01f2cefd5");
+    chk(lic::ed25519_verify(lic::from_hex("075d304d4e63b6bded253e7cc0af14a3d4571a2a16d3b855d8ef1bf68867544ee141731e9ab92a6e2e44531626ce96b20ea6d1e2fe620000548dad437d6b9d03"), lic::from_hex(""), pk), "Ed25519: firma de Node 0");
+    chk(lic::ed25519_verify(lic::from_hex("1b2ff88bc6621b7f5a7e1a1d73a911229f9db19a8c278f59ff979e20694ef7bd31b3a0c02c47b9258057a2d64e84dad7f0c324c68f1b6368d9fe5fbda508c90d"), lic::from_hex("61"), pk), "Ed25519: firma de Node 1");
+    chk(lic::ed25519_verify(lic::from_hex("f70c258a1ae41e57b8dacf8f39aa6ffb2c849bde89c63ebd58a8ca0cd94e075edfb3f3fa44b239389417ffd6036cb697000618ad4e3050efa30044778fffb607"), lic::from_hex("507265737570756573746f73206465206f62726120e2809420c3b1"), pk), "Ed25519: firma de Node 2");
+    chk(lic::ed25519_verify(lic::from_hex("84256baf4ee1b8cb70c36a8a37ce077d0e61ef556acbc09065c7aefda675d17f28c1dcd5483662e8578fa3c4369cf7db012b4ee64c8ece80864b4ada8747820a"), lic::from_hex("787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"), pk), "Ed25519: firma de Node 3");
+    std::string s = lic::from_hex("f70c258a1ae41e57b8dacf8f39aa6ffb2c849bde89c63ebd58a8ca0cd94e075edfb3f3fa44b239389417ffd6036cb697000618ad4e3050efa30044778fffb607"), m = lic::from_hex("507265737570756573746f73206465206f62726120e2809420c3b1");
+    std::string s2 = s, m2 = m, s3 = s;
+    s2[5] ^= 1; m2[0] ^= 1; s3[40] ^= 4;
+    chk(!lic::ed25519_verify(s2, m, pk) && !lic::ed25519_verify(s, m2, pk) && !lic::ed25519_verify(s3, m, pk), "Ed25519: firmas cambiadas");
+    lic::License a = lic::parse("BIM30-QklNMzAtMXxULTF8QW5hIFDDqXJlenxPYnJhcyBQw6lyZXogUy5MLnwzfDIwOTktMTItMzF8MjAyNi0xMi0wOQ.y1BV5LEmPxZtxGS050k7Fz0iPfOYByYTd-kMdRXGZbcRWXpFT1W48KyB6qMnReTIizoJq-1jyhFn9r0wxfvqDQ", "c59359ad370ab810c4554138b13837cf641df3ba0b1e71d778fc55c01f2cefd5", "2026-12-09");
+    chk(a.state == lic::L_PRO && a.holder == "Ana Pérez" && a.company == "Obras Pérez S.L." && a.seats == 3 && a.expires == "2099-12-31" && a.id == "T-1", "licencia: clave profesional");
+    chk(lic::parse("BIM30-QklNMzAtMXxULTJ8THVpcyBHw7NtZXp8fDF8fDIwMjYtMTItMDk.Rsx_-vL4zmW5j-AAxtCM24N94w7BcPFXauh4dp-D8PXInBWJmH_X0NVIXStH2JxbBeX_bCVsFYEC2txBzTlrDg", "c59359ad370ab810c4554138b13837cf641df3ba0b1e71d778fc55c01f2cefd5", "2026-12-09").expires.empty(), "licencia: sin caducidad");
+    chk(lic::parse("BIM30-QklNMzAtMXxULTN8Q2FkdWNhZGF8WHwxfDIwMjAtMDEtMDF8MjAxOS0wMS0wMQ.QbviYeMwGuKBauNnIeUlbYNH8js5nOMr8MzGByuNUNTOViwz_m5x0e41eTlTKHn4yLv1-eVuXdgJdAdi75ITBg", "c59359ad370ab810c4554138b13837cf641df3ba0b1e71d778fc55c01f2cefd5", "2026-12-09").state == lic::L_EXPIRED, "licencia: caducada");
+    chk(lic::parse("BIM30-QklNMzAtMXxULTF8QW5hIFDDqXJlenxPYnJhcyBQw6lyZXogUy5MLnwzfDIwOTktMTItMzF8MjAyNi0xMi0wOQ.y1BV5LEmPxZtxGS050k7Fz0iPfOYByYTd-kMdRXGZbcRWXpFT1W48KyB6qMnReTIizoJq-1jyhFn9r0wxfvqDQ").state == lic::L_BAD, "licencia: firmada con otra clave");
+    std::string k = "BIM30-QklNMzAtMXxULTF8QW5hIFDDqXJlenxPYnJhcyBQw6lyZXogUy5MLnwzfDIwOTktMTItMzF8MjAyNi0xMi0wOQ.y1BV5LEmPxZtxGS050k7Fz0iPfOYByYTd-kMdRXGZbcRWXpFT1W48KyB6qMnReTIizoJq-1jyhFn9r0wxfvqDQ";
+    k[20] = k[20] == 'A' ? 'B' : 'A';
+    chk(lic::parse(k, "c59359ad370ab810c4554138b13837cf641df3ba0b1e71d778fc55c01f2cefd5").state == lic::L_BAD && lic::parse("hola", "c59359ad370ab810c4554138b13837cf641df3ba0b1e71d778fc55c01f2cefd5").state == lic::L_BAD && lic::parse("  ").state == lic::L_EDU, "licencia: claves que no valen");
+  }
   chk(hex(pbkdf2_sha256("password", "salt", 2)) == "ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43", "PBKDF2 (2 vueltas)");
   chk(hex(pbkdf2_sha256("password", "salt", 4096)) == "c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a", "PBKDF2 (4096 vueltas)");
   chk(random_salt().size() == 16 && random_salt() != random_salt(), "sal al azar");
@@ -8392,6 +8800,163 @@ public:
 
 }  // namespace pb
 
+// ---- la ventana de la licencia: qué licencia tiene, activar una clave, comprar
+// Va encima de toda la ventana (como el bloqueo) para poder sacarla en las capturas.
+namespace pb {
+class LicenseSheet : public Fl_Group {
+public:
+  lic::License l;
+  std::string msg;
+  bool msg_ok = false;
+  Fl_Input* key;
+  Fl_Button *activate, *buy, *remove, *close;
+  std::function<void(const std::string&)> on_activate;
+  std::function<void()> on_buy, on_remove, on_close;
+  static const int CW = 640, CH = 520;
+  static Fl_Button* flat(const char* label) {
+    auto* b = new Fl_Button(0, 0, 10, 10, label);
+    b->box(FL_FLAT_BOX);
+    b->labelsize(13);
+    b->clear_visible_focus();
+    return b;
+  }
+  LicenseSheet(int x, int y, int w, int h) : Fl_Group(x, y, w, h) {
+    key = new Fl_Input(0, 0, 10, 10);
+    key->box(FL_BORDER_BOX);
+    key->textsize(13);
+    key->when(FL_WHEN_ENTER_KEY_ALWAYS);
+    key->callback([](Fl_Widget* w, void*) { ((LicenseSheet*)w->parent())->try_key(); });
+    activate = flat(tx::LIC_ACTIVATE);
+    activate->labelfont(FL_HELVETICA_BOLD);
+    activate->callback([](Fl_Widget* w, void*) { ((LicenseSheet*)w->parent())->try_key(); });
+    buy = flat(tx::LIC_BUY);
+    buy->callback([](Fl_Widget* w, void*) { auto* s = (LicenseSheet*)w->parent(); if (s->on_buy) s->on_buy(); });
+    remove = flat(tx::LIC_REMOVE);
+    remove->callback([](Fl_Widget* w, void*) { auto* s = (LicenseSheet*)w->parent(); if (s->on_remove) s->on_remove(); });
+    close = flat(tx::LIC_CLOSE);
+    close->labelfont(FL_HELVETICA_BOLD);
+    close->callback([](Fl_Widget* w, void*) { auto* s = (LicenseSheet*)w->parent(); if (s->on_close) s->on_close(); });
+    end();
+    resizable(nullptr);
+  }
+  void try_key() {
+    std::string v = key->value();
+    if (on_activate) on_activate(v);
+  }
+  int left() const { return x() + (w() - CW) / 2; }
+  int top() const { return y() + std::max(10, (h() - CH) / 2); }
+  void layout() {
+    int L = left(), Y = top();
+    key->resize(L + 32, Y + 318, CW - 64 - 132, 36);
+    activate->resize(L + CW - 32 - 122, Y + 318, 122, 36);
+    buy->resize(L + 32, Y + CH - 62, 250, 38);
+    remove->resize(L + 292, Y + CH - 62, 170, 38);
+    close->resize(L + CW - 32 - 130, Y + CH - 62, 130, 38);
+    if (l.state == lic::L_PRO) remove->show();
+    else remove->hide();
+  }
+  void resize(int X, int Y, int W, int H) override {
+    Fl_Widget::resize(X, Y, W, H);
+    layout();
+  }
+  int handle(int e) override {
+    if (e == FL_KEYBOARD && Fl::event_key() == FL_Escape) {
+      if (on_close) on_close();
+      return 1;
+    }
+    // Nada pasa por debajo mientras está abierta.
+    int r = Fl_Group::handle(e);
+    if (e == FL_PUSH || e == FL_RELEASE || e == FL_DRAG || e == FL_MOUSEWHEEL || e == FL_MOVE || e == FL_SHORTCUT || e == FL_KEYBOARD) return 1;
+    return r;
+  }
+  // Una fila «etiqueta  valor» de los datos de la licencia.
+  void row(int X, int& Y, const char* label, const std::string& v) {
+    const Theme& t = T();
+    fl_font(FL_HELVETICA, 13);
+    fl_color(t.muted);
+    fl_draw(label, X, Y, 150, 22, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    fl_font(FL_HELVETICA_BOLD, 13);
+    fl_color(t.ink);
+    fl_draw(fit(v, CW - 64 - 160).c_str(), X + 160, Y, CW - 64 - 160, 22, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    Y += 24;
+  }
+  void draw() override {
+    const Theme& t = T();
+    layout();
+    fl_color(mix(t.win, t.head, t.dark ? 0.35f : 0.62f));
+    fl_rectf(x(), y(), w(), h());
+    int L = left(), Y = top();
+    fl_color(t.card);
+    fl_rectf(L, Y, CW, CH);
+    fl_color(t.border);
+    fl_rect(L, Y, CW, CH);
+    // La cabecera.
+    icon(I_KEY, L + 30, Y + 26, 30, t.accent);
+    fl_font(FL_HELVETICA_BOLD, 20);
+    fl_color(t.ink);
+    fl_draw(tx::LIC_TITLE, L + 74, Y + 22, CW - 100, 26, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    fl_font(FL_HELVETICA, 12);
+    fl_color(t.muted);
+    fl_draw(tx::LIC_PRODUCT, L + 74, Y + 48, CW - 100, 18, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    fl_color(t.border);
+    fl_xyline(L + 1, Y + 84, L + CW - 2);
+    // El estado: una píldora de color y lo que permite.
+    Fl_Color pill = l.state == lic::L_PRO ? 0x16a34a00 : l.state == lic::L_EXPIRED ? 0xd9770600 : t.accent;
+    const char* name = l.state == lic::L_PRO ? tx::LIC_PRO : l.state == lic::L_EXPIRED ? tx::LIC_EXPIRED : tx::LIC_EDU;
+    fl_font(FL_HELVETICA_BOLD, 13);
+    int pw = (int)fl_width(name) + 28;
+    fl_color(pill);
+    fl_rectf(L + 32, Y + 104, pw, 28);
+    fl_color(FL_WHITE);
+    fl_draw(name, L + 32, Y + 104, pw, 28, FL_ALIGN_CENTER);
+    int ty = Y + 146;
+    if (l.state == lic::L_PRO || l.state == lic::L_EXPIRED) {
+      row(L + 32, ty, tx::LIC_HOLDER, l.holder);
+      if (!l.company.empty()) row(L + 32, ty, tx::LIC_COMPANY, l.company);
+      row(L + 32, ty, tx::LIC_SEATS, std::to_string(l.seats));
+      row(L + 32, ty, tx::LIC_VALID, l.expires.empty() ? std::string(tx::LIC_PERPETUAL) : l.expires);
+      row(L + 32, ty, tx::LIC_ID, l.id);
+      if (l.state == lic::L_EXPIRED) {
+        fl_font(FL_HELVETICA, 12);
+        fl_color(0xd9770600);
+        fl_draw(tx::LIC_EXPIRED_TEXT, L + 32, ty + 2, CW - 64, 34, FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_WRAP | FL_ALIGN_INSIDE);
+      }
+    } else {
+      fl_font(FL_HELVETICA, 13);
+      fl_color(t.ink2);
+      fl_draw(tx::LIC_EDU_TEXT, L + 32, ty, CW - 64, 140, FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_WRAP | FL_ALIGN_INSIDE);
+    }
+    // La clave.
+    fl_font(FL_HELVETICA_BOLD, 12);
+    fl_color(t.ink2);
+    fl_draw(l.state == lic::L_PRO ? tx::LIC_KEY_OTHER : tx::LIC_KEY, L + 32, Y + 294, CW - 64, 20, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    key->color(t.input);
+    key->textcolor(t.ink);
+    key->cursor_color(t.ink);
+    activate->color(t.accent);
+    activate->labelcolor(FL_WHITE);
+    buy->color(l.state == lic::L_PRO ? t.hover : t.accent);
+    buy->labelcolor(l.state == lic::L_PRO ? t.ink : FL_WHITE);
+    buy->labelfont(l.state == lic::L_PRO ? FL_HELVETICA : FL_HELVETICA_BOLD);
+    remove->color(t.hover);
+    remove->labelcolor(t.ink);
+    close->color(t.hover);
+    close->labelcolor(t.ink);
+    draw_children();
+    if (!msg.empty()) {
+      fl_font(FL_HELVETICA, 12);
+      fl_color(msg_ok ? 0x16a34a00 : 0xdc262600);
+      fl_draw(msg.c_str(), L + 32, Y + 358, CW - 64, 34, FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_WRAP | FL_ALIGN_INSIDE);
+    }
+    // Las condiciones, en pequeño.
+    fl_font(FL_HELVETICA, 11);
+    fl_color(t.muted);
+    fl_draw(tx::LIC_TERMS, L + 32, Y + 396, CW - 64, 56, FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_WRAP | FL_ALIGN_INSIDE);
+  }
+};
+
+}  // namespace pb
+
 // ============================================================ la ventana
 enum Action {
   A_NEW, A_OPEN, A_SAVE, A_SAVEAS, A_IMPORT, A_EXPORT_BC3, A_EXPORT_XLSX, A_SAMPLE, A_UNDO, A_REDO,
@@ -8402,7 +8967,7 @@ enum Action {
   A_GANTT, A_SCHEDULE, A_CHAIN, A_CALENDAR, A_CRIT, A_ONLYCRIT, A_ZOOM_IN, A_ZOOM_OUT, A_BASELINE, A_CLEARBASE,
   A_STATUS, A_UPDATE, A_LEVEL, A_UNLEVEL, A_XML_EXPORT, A_XML_IMPORT,
   A_CERT, A_CERT_NEW, A_CERT_PREV, A_CERT_NEXT, A_CERT_EDIT, A_CERT_PROGRESS, A_CERT_REST, A_CERT_DEL, A_REP_CERT, A_REP_CERT_X,
-  A_AI, A_AI_NEW, A_AI_SUMMARY, A_AI_REVIEW, A_AI_EXPLAIN, A_AI_SAVE, A_AI_MEMO, A_AI_COPY, A_AI_STOP, A_AI_KEY
+  A_AI, A_AI_NEW, A_AI_SUMMARY, A_AI_REVIEW, A_AI_EXPLAIN, A_AI_SAVE, A_AI_MEMO, A_AI_COPY, A_AI_STOP, A_AI_KEY, A_LICENSE
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI };
 
@@ -8439,6 +9004,10 @@ public:
   int default_calc = 0;                    // el tipo de cálculo de las obras nuevas: 0 estándar, 1 APU
   int pin_fails = 0;
   pb::LockScreen* lockscr = nullptr;
+  pb::LicenseSheet* licscr = nullptr;
+  // La licencia: la clave guardada (presupuestos.cfg: license=), lo que dice y la clave pública que la comprueba.
+  std::string license_key, lic_pk = pb::lic::PUBLIC_KEY;
+  pb::lic::License license;
   pb::Edge* edgeL = nullptr;
   pb::Edge* edgeR = nullptr;
   bool live = true, dark = false, show_panel = true, text_snap = false, filling = false;
@@ -8546,11 +9115,12 @@ public:
   }
   // El archivo de configuración: una clave por línea (clave=valor).
   //   lang=es|en, calc=standard|apu, dark=0|1, panel=0|1, tree=0|1, pin=pbkdf2$vueltas$sal$resumen
-  //   y ai_model= (si no es el de siempre). La clave de la IA no va aquí: va en el Llavero.
+  //   ai_model= (si no es el de siempre) y license= (la clave de la licencia profesional, firmada).
+  //   La clave de la IA no va aquí: va en el Llavero.
   std::string config_text() const {
     return std::string("lang=") + lang_pref + "\ncalc=" + (default_calc == 1 ? "apu" : "standard") + "\ndark=" + (dark ? "1" : "0") +
            "\npanel=" + (show_panel ? "1" : "0") + "\ntree=" + (tree_folded ? "0" : "1") + "\n" + (pin_hash.empty() ? "" : "pin=" + pin_hash + "\n") +
-           (ai_model == pb::AI_MODEL ? "" : "ai_model=" + ai_model + "\n");
+           (ai_model == pb::AI_MODEL ? "" : "ai_model=" + ai_model + "\n") + (license_key.empty() ? "" : "license=" + license_key + "\n");
   }
   void parse_config(const std::string& s) {
     std::map<std::string, std::string> kv;
@@ -8564,6 +9134,7 @@ public:
     default_calc = kv["calc"] == "apu" ? 1 : 0;
     pin_hash = kv["pin"];
     if (!kv["ai_model"].empty()) ai_model = kv["ai_model"];
+    license_key = kv["license"];
     // El idioma lo decide al abrir el menú Idioma / Language (el archivo «lang» de las demos):
     // aquí queda el de la app abierta.
     lang_pref = tx::LANG_CODE;
@@ -8849,6 +9420,15 @@ public:
     lockscr->button = tx::LOCK_BUTTON;
     lockscr->on_try = [](const std::string& v) { if (self()) self()->unlock(v); };
     lockscr->hide();
+    // La licencia, debajo del bloqueo.
+    licscr = new pb::LicenseSheet(0, 0, w(), h());
+    insert(*licscr, find(lockscr));
+    licscr->on_activate = [](const std::string& k) { if (self()) self()->activate_license(k); };
+    licscr->on_remove = [] { if (self()) self()->remove_license(); };
+    licscr->on_buy = [] { if (self()) self()->buy_license(); };
+    licscr->on_close = [] { if (self()) self()->hide_license(); };
+    licscr->hide();
+    apply_license();
     size_range(1100, 700);
     apply_theme();
   }
@@ -8986,6 +9566,7 @@ public:
     for (Fl_Widget* p : {(Fl_Widget*)pTree, (Fl_Widget*)pMain, (Fl_Widget*)pRight, (Fl_Widget*)pBottom, (Fl_Widget*)pBank, (Fl_Widget*)pSum, (Fl_Widget*)pCmpA, (Fl_Widget*)pCmpB,
                           (Fl_Widget*)pGantt, (Fl_Widget*)pPlan, (Fl_Widget*)pCert, (Fl_Widget*)pAi}) p->hide();
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
+    if (licscr && licscr->visible()) licscr->resize(0, 0, W, H);
     if (mode != M_COMPARE && tree_folded) {
       edgeL->show();
       place(edgeL, x0, y0, tw, ch);
@@ -9227,8 +9808,8 @@ public:
     }
     doctabs->cur = cur;
     const pb::Concept* r = B().get(B().root);
-    header->title = pb::fmt(tx::HEAD_TITLE, {tx::APP, r ? r->name : D().name});
-    copy_label((D().name + " — " + tx::APP).c_str());
+    header->title = pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
+    copy_label(win_title().c_str());
     filling = false;
     lay();
     status();
@@ -9239,6 +9820,7 @@ public:
     std::string st = " " + pb::fmt(tx::ST_TOTALS, {pb::money(t, B().currency), pb::money(s, B().currency), pb::pct(t > 0 ? (s / t - 1) * 100 : 0)});
     if (mode == M_COMPARE) st = std::string(" ") + tx::ST_COMPARE;
     if (!message.empty()) st += "     ·     " + message;
+    else if (license.state != pb::lic::L_PRO) st += std::string("     ·     ") + (license.state == pb::lic::L_EXPIRED ? tx::LIC_ST_EXPIRED : tx::LIC_ST_EDU);
     Status->text(st);
   }
 
@@ -10695,6 +11277,74 @@ public:
     status();
     return ok;
   }
+  // ---- la licencia: educativa sin clave; profesional con una clave firmada
+  // El nombre de la app con su versión entre paréntesis: «Presupuestos de obra (1.0.166)».
+  static std::string app_name() { return std::string(tx::APP) + " (" + tx::APP_VERSION + ")"; }
+  std::string win_title() {
+    std::string t = (has_doc() ? D().name + " — " : std::string()) + app_name();
+    if (license.state != pb::lic::L_PRO) t += std::string(" (") + tx::LIC_EDU + ")";
+    return t;
+  }
+  void apply_license() {
+    license = pb::lic::parse(license_key, lic_pk);
+    pb::lic::report_mark() = license.state == pb::lic::L_PRO ? "" : tx::LIC_MARK;
+    if (licscr) licscr->l = license;
+  }
+  void lic_msg(const std::string& m, bool ok) {
+    licscr->msg = m;
+    licscr->msg_ok = ok;
+    licscr->l = license;
+    licscr->layout();
+    licscr->redraw();
+  }
+  void lic_changed() {
+    save_config();
+    apply_license();
+    copy_label(win_title().c_str());
+    status();
+  }
+  bool activate_license(const std::string& key) {
+    std::string k;
+    for (char c : key)
+      if (!std::isspace((unsigned char)c)) k += c;
+    if (k.empty()) { lic_msg(tx::LIC_ERR_EMPTY, false); return false; }
+    pb::lic::License l = pb::lic::parse(k, lic_pk);
+    if (l.state == pb::lic::L_EXPIRED) { lic_msg(pb::fmt(tx::LIC_ERR_OLD, {l.expires}), false); return false; }
+    if (l.state != pb::lic::L_PRO) { lic_msg(tx::LIC_ERR_BAD, false); return false; }
+    license_key = k;
+    lic_changed();
+    licscr->key->value("");
+    std::string who = l.holder + (l.company.empty() ? "" : " · " + l.company);
+    message = pb::fmt(tx::LIC_OK, {who});
+    status();
+    lic_msg(message, true);
+    return true;
+  }
+  void remove_license() {
+    license_key.clear();
+    lic_changed();
+    message = tx::LIC_REMOVED;
+    status();
+    lic_msg(message, true);
+  }
+  void show_license() {
+    licscr->l = license;
+    licscr->msg.clear();
+    licscr->key->value("");
+    Menu1->deactivate();
+    licscr->resize(0, 0, w(), h());
+    licscr->show();
+    licscr->key->take_focus();
+    redraw();
+  }
+  void hide_license() {
+    licscr->hide();
+    if (!locked) Menu1->activate();
+    redraw();
+  }
+  void buy_license() {
+    if (live) fl_open_uri(tx::LIC_BUY_URL);
+  }
   void ai_settings() {
     std::vector<Field> f = {{tx::AI_F_KEY, "", 3}, {tx::AI_F_MODEL, ai_model}, {tx::AI_F_FORGET, "0", 1}};
     if (form(ai_key().empty() ? tx::AI_F_TITLE : tx::AI_F_TITLE_SET, f)) set_ai(f[0].value, f[1].value, f[2].value == "1");
@@ -10994,7 +11644,7 @@ public:
 
   // ---- las acciones de la cinta y del menú
   bool can(int a) {
-    if (!has_doc()) return a == A_NEW || a == A_OPEN || a == A_SAMPLE;
+    if (!has_doc()) return a == A_NEW || a == A_OPEN || a == A_SAMPLE || a == A_LICENSE;
     bool item = !sel_item().empty(), line = D().line >= 0 || !checked_lines().empty();
     switch (a) {
       case A_UNDO: return !D().undo.empty();
@@ -11172,6 +11822,7 @@ public:
       case A_AI_STOP: ai_stop(); break;
       case A_AI_COPY: ai_copy(); break;
       case A_AI_KEY: ai_settings(); break;
+      case A_LICENSE: show_license(); break;
       case A_REP_CERT: case A_REP_CERT_X: {
         bool pdf = a == A_REP_CERT;
         DlgSave.title(tx::DLG_REP_CERT);
@@ -11843,6 +12494,10 @@ public:
       return 1;
     }
     if (locked) return e == FL_SHORTCUT ? 1 : FormDesign::handle(e);   // bloqueada: los atajos no llegan a nada
+    if (licscr && licscr->visible()) {   // la licencia abierta: Esc la cierra; los atajos no llegan al presupuesto
+      if (e == FL_SHORTCUT && Fl::event_key() == FL_Escape) { hide_license(); return 1; }
+      return e == FL_SHORTCUT ? 1 : FormDesign::handle(e);
+    }
     if (e == FL_SHORTCUT && (Fl::event_state() & FL_COMMAND) && Fl::event_key() == 'l') { act(A_LOCK); return 1; }
     if (e == FL_SHORTCUT && Fl::event_key() == FL_Up && (Fl::event_state() & FL_ALT) && mode == M_BUDGET) { go_up(); return 1; }
     if (e == FL_SHORTCUT && (Fl::event_state() & FL_COMMAND)) {
@@ -11875,7 +12530,7 @@ public:
         {tx::MP_BANK, A_BANK}, {tx::MP_SUMMARY, A_SUMMARY}, {tx::MP_COMPARE, A_COMPARE}, {tx::MP_GANTT, A_GANTT}, {tx::MP_THEME, A_THEME}, {tx::MP_PANEL, A_PANEL}, {tx::MP_LOCK, A_LOCK}, {tx::MP_PIN, A_PIN},
         {tx::MP_SETTINGS, A_SETTINGS}, {tx::MP_PREFS, A_PREFS}, {tx::MP_CALC, A_CALC}, {tx::MP_REP_APU, A_REP_APU}, {tx::MP_REP_APU_X, A_REP_APU_X}, {tx::MP_REP_BUD, A_REP_BUD},
         {tx::MP_REP_BUD_X, A_REP_BUD_X}, {tx::MP_CERT, A_CERT}, {tx::MP_REP_CERT, A_REP_CERT}, {tx::MP_REP_CERT_X, A_REP_CERT_X},
-        {tx::MP_AI, A_AI}, {tx::MP_AI_KEY, A_AI_KEY}};
+        {tx::MP_AI, A_AI}, {tx::MP_AI_KEY, A_AI_KEY}, {tx::MP_LICENSE, A_LICENSE}};
     for (auto& [p, a] : map)
       if (item == p) {
         if (can(a)) act(a);
@@ -11884,7 +12539,7 @@ public:
     if (item == tx::MP_CLOSE) close_doc(cur);
     else if (item == tx::MP_QUIT) quit();
     else if (item == tx::MP_FIND) Search->take_focus();
-    else if (item == tx::MP_ABOUT) fl_message("%s", tx::ABOUT_TEXT);
+    else if (item == tx::MP_ABOUT) fl_message("%s\n\n%s%s", app_name().c_str(), tx::ABOUT_TEXT, tx::LIC_ABOUT);
   }
 
   // ---- capturas y pruebas, sin ventana
@@ -12129,6 +12784,22 @@ public:
         set_mode(M_BUDGET);
         close_doc(cur);
       }
+    }
+    // La licencia: la educativa y una profesional (firmada con la clave de las pruebas).
+    {
+      std::string keep_pk = lic_pk, keep_key = license_key;
+      message.clear();
+      show_license();
+      render_to(dir + "/license.png");
+      lic_pk = "c59359ad370ab810c4554138b13837cf641df3ba0b1e71d778fc55c01f2cefd5";
+      activate_license("BIM30-QklNMzAtMXxULTF8QW5hIFDDqXJlenxPYnJhcyBQw6lyZXogUy5MLnwzfDIwOTktMTItMzF8MjAyNi0xMi0wOQ.y1BV5LEmPxZtxGS050k7Fz0iPfOYByYTd-kMdRXGZbcRWXpFT1W48KyB6qMnReTIizoJq-1jyhFn9r0wxfvqDQ");
+      licscr->msg.clear();
+      render_to(dir + "/license-pro.png");
+      hide_license();
+      lic_pk = keep_pk;
+      license_key = keep_key;
+      apply_license();
+      message.clear();
     }
     // Bloqueada con PIN.
     if (pin_hash.empty()) set_pin("", "2468", "2468");
@@ -12665,6 +13336,51 @@ public:
       }
       ribbon->cur = 1;
       set_mode(M_BUDGET);
+    }
+    // La licencia: educativa sin clave; una clave firmada (aquí, con la clave de las pruebas) la hace profesional.
+    {
+      std::string keep_pk = lic_pk, keep_key = license_key;
+      auto has = [](const std::string& s, const std::string& w) { return s.find(w) != std::string::npos; };
+      license_key.clear();
+      apply_license();
+      message.clear();
+      status();
+      chk(license.state == pb::lic::L_EDU && pb::lic::report_mark() == tx::LIC_MARK && has(win_title(), tx::LIC_EDU) && has(Status->text(), tx::LIC_ST_EDU),
+          "licencia: educativa sin clave");
+      chk(has(win_title(), std::string("(") + tx::APP_VERSION + ")") && std::string(tx::APP_VERSION).find('.') != std::string::npos, "la versión entre paréntesis en el título");
+      pb::Report rp;
+      rp.title = "Prueba";
+      rp.heads = {"A"};
+      rp.w = {10};
+      rp.right = {false};
+      chk(has(pb::report_pdf(rp), pb::to_ansi(tx::LIC_MARK)), "licencia: la marca en el pie del PDF");
+      show_license();
+      chk(licscr->visible() && !Menu1->active() && !licscr->remove->visible(), "licencia: se abre");
+      render_to("");
+      chk(!activate_license("  ") && licscr->msg == tx::LIC_ERR_EMPTY, "licencia: sin clave");
+      chk(!activate_license("BIM30-hola.adios") && licscr->msg == tx::LIC_ERR_BAD, "licencia: clave falsa");
+      chk(!activate_license("BIM30-QklNMzAtMXxULTF8QW5hIFDDqXJlenxPYnJhcyBQw6lyZXogUy5MLnwzfDIwOTktMTItMzF8MjAyNi0xMi0wOQ.y1BV5LEmPxZtxGS050k7Fz0iPfOYByYTd-kMdRXGZbcRWXpFT1W48KyB6qMnReTIizoJq-1jyhFn9r0wxfvqDQ") && licscr->msg == tx::LIC_ERR_BAD, "licencia: firmada con otra clave");
+      lic_pk = "c59359ad370ab810c4554138b13837cf641df3ba0b1e71d778fc55c01f2cefd5";
+      chk(!activate_license("BIM30-QklNMzAtMXxULTN8Q2FkdWNhZGF8WHwxfDIwMjAtMDEtMDF8MjAxOS0wMS0wMQ.QbviYeMwGuKBauNnIeUlbYNH8js5nOMr8MzGByuNUNTOViwz_m5x0e41eTlTKHn4yLv1-eVuXdgJdAdi75ITBg") && has(licscr->msg, "2020-01-01") && license.state == pb::lic::L_EDU, "licencia: caducada");
+      std::string k = "BIM30-QklNMzAtMXxULTF8QW5hIFDDqXJlenxPYnJhcyBQw6lyZXogUy5MLnwzfDIwOTktMTItMzF8MjAyNi0xMi0wOQ.y1BV5LEmPxZtxGS050k7Fz0iPfOYByYTd-kMdRXGZbcRWXpFT1W48KyB6qMnReTIizoJq-1jyhFn9r0wxfvqDQ";
+      k.insert(40, "\n  ");
+      chk(activate_license(" " + k + " ") && license.state == pb::lic::L_PRO && license.holder == "Ana Pérez" && licscr->msg_ok && licscr->remove->visible(),
+          "licencia: activada");
+      chk(pb::lic::report_mark().empty() && !has(win_title(), tx::LIC_EDU) && has(config_text(), "license=BIM30-QklNMzAtMXxULTF8QW5hIFDDqXJlenxPYnJhcyBQw6lyZXogUy5MLnwzfDIwOTktMTItMzF8MjAyNi0xMi0wOQ.y1BV5LEmPxZtxGS050k7Fz0iPfOYByYTd-kMdRXGZbcRWXpFT1W48KyB6qMnReTIizoJq-1jyhFn9r0wxfvqDQ\n") && !has(pb::report_pdf(rp), pb::to_ansi(tx::LIC_MARK)),
+          "licencia: profesional sin marca y guardada");
+      render_to("");
+      license_key.clear();
+      parse_config(config_text() + "license=BIM30-QklNMzAtMXxULTF8QW5hIFDDqXJlenxPYnJhcyBQw6lyZXogUy5MLnwzfDIwOTktMTItMzF8MjAyNi0xMi0wOQ.y1BV5LEmPxZtxGS050k7Fz0iPfOYByYTd-kMdRXGZbcRWXpFT1W48KyB6qMnReTIizoJq-1jyhFn9r0wxfvqDQ\n");
+      apply_license();
+      chk(license.state == pb::lic::L_PRO && license.seats == 3, "licencia: se lee del archivo de configuración");
+      remove_license();
+      chk(license.state == pb::lic::L_EDU && !has(config_text(), "license=") && pb::lic::report_mark() == tx::LIC_MARK, "licencia: quitada");
+      hide_license();
+      chk(!licscr->visible() && Menu1->active(), "licencia: se cierra");
+      lic_pk = keep_pk;
+      license_key = keep_key;
+      apply_license();
+      message.clear();
     }
     // Cerrar pestañas (sin preguntar en las pruebas).
     size_t n = docs.size();

@@ -1972,6 +1972,95 @@ const cpOverlay = `bool pick(const cp::Img& full, int mode, const std::vector<cp
   return o.ok;
 }`;
 
+// ---- Presupuestos de obra (C++): fragmentos de Form1.cpp
+const pbRibbon = String.raw`ribbon->tabs = {
+    {tx::R_HOME,
+     {{{pb::I_NEW, A_NEW, tx::B_NEW, blue}, {pb::I_OPEN, A_OPEN, tx::B_OPEN, gold}, {pb::I_SAVE, A_SAVE, tx::B_SAVE, blue}},
+      {{pb::I_IMPORT, A_IMPORT, tx::B_IMPORT, teal}, {pb::I_EXPORT, A_EXPORT_BC3, tx::B_EXPORT, teal}, {pb::I_XLSX, A_EXPORT_XLSX, tx::B_XLSX, green}},
+      {{pb::I_UNDO, A_UNDO, tx::B_UNDO, gray}, {pb::I_REDO, A_REDO, tx::B_REDO, gray}},
+      {{pb::I_SAMPLE, A_SAMPLE, tx::B_SAMPLE, orange}}}},
+    {tx::R_BUDGET,
+     {{{pb::I_CHAPTER, A_CHAPTER, tx::B_CHAPTER, gold}, {pb::I_SUBCHAPTER, A_SUBCHAPTER, tx::B_SUBCHAPTER, gold}, {pb::I_ITEM, A_ITEM, tx::B_ITEM, blue}},
+      {{pb::I_DUP, A_DUP, tx::B_DUP, blue}, {pb::I_COPY, A_COPY, tx::B_COPY, blue}, {pb::I_PASTE, A_PASTE, tx::B_PASTE, blue}, {pb::I_DELETE, A_DELETE, tx::B_DELETE, red}},
+      …`;
+
+const pbGlyph = String.raw`switch (k) {
+  case K_CHAPTER:   // cuatro cuadros verdes
+    fl_rectf(x, y, 6, 6); fl_rectf(x + 8, y, 6, 6); fl_rectf(x, y + 8, 6, 6); fl_rectf(x + 8, y + 8, 6, 6);
+    break;
+  case K_ITEM:      // una lista amarilla
+    for (int r = 0; r < 3; r++) { fl_rectf(x, y + r * 5, 4, 4); fl_rectf(x + 5, y + r * 5, 9, 4); }
+    break;
+  case K_MATERIAL:  // una «m» marrón
+    fl_font(FL_TIMES_BOLD_ITALIC, 17);
+    fl_draw("m", x - 1, y + 12);
+    break;
+  …`;
+
+const pbPct = String.raw`if (l.kind == K_PCT) {
+  // El código antes del % es la máscara: se aplica a las líneas anteriores
+  // que empiezan así, porcentajes incluidos.
+  std::string mask = k.code.substr(0, k.code.find('%'));
+  double base = 0;
+  for (auto& p : out)
+    if (p.code.compare(0, mask.size(), mask) == 0) base += p.amount;
+  l.price = base;
+  l.amount = round2(base * l.qty);
+}
+
+// Al leer el BC3: un % con rendimiento 0 lleva el porcentaje en su precio.
+for (auto& ch : x.kids)
+  if (ch.qty == 0) {
+    const Concept* p = b.get(ch.code);
+    if (p && p->kind == K_PCT && p->price != 0 && p->kids.empty()) ch.qty = p->price / 100;
+  }`;
+
+const pbSqlite = String.raw`bool load() {
+  void* lib = nullptr;
+#ifdef _WIN32
+  for (const char* n : {"winsqlite3.dll", "sqlite3.dll"})
+    if (!lib) lib = (void*)LoadLibraryA(n);
+#else
+  for (const char* n : {"/usr/lib/libsqlite3.dylib", "libsqlite3.dylib", "libsqlite3.so.0", "libsqlite3.so"})
+    if (!lib) lib = dlopen(n, RTLD_NOW);
+#endif
+  if (!lib) return false;
+  get(lib, open_v2, "sqlite3_open_v2");
+  get(lib, prepare_v2, "sqlite3_prepare_v2");
+  get(lib, step, "sqlite3_step");
+  …
+}`;
+
+const pbYield = String.raw`// La duración por rendimiento: el recurso que más tarda marca la partida.
+inline double yield_days(const Budget& b, const std::string& item, double qty, double crew, double& hours) {
+  hours = 0;
+  double days = 0, h = b.plan.hours > 0 ? b.plan.hours : 8;
+  if (crew <= 0) crew = b.plan.crew > 0 ? b.plan.crew : 1;
+  for (auto& [code, hr] : work_hours(b, item, qty)) {
+    hours = std::max(hours, hr);
+    days = std::max(days, std::ceil(hr / (h * crew) - 1e-9));
+  }
+  return std::max(1.0, days);
+}`;
+
+const pbForward = String.raw`// Hacia delante.
+for (int j : order) {
+  Act& a = s.rows[(size_t)j];
+  int es = 0;
+  for (int e : in[(size_t)j]) {
+    if (dead[(size_t)e]) continue;
+    Edge& g = edges[(size_t)e];
+    const Act& i = s.rows[(size_t)g.from];
+    int base = (g.type == L_FC || g.type == L_FF) ? i.ef : i.es;
+    int target;
+    if (g.unit == U_PCT) target = base + (int)std::lround(g.lag / 100.0 * i.len);
+    else if (g.unit == U_DT) target = cal.index(cal.date(base) + (int)std::lround(g.lag));
+    else target = base + (int)std::lround(g.lag);
+    int need = (g.type == L_FC || g.type == L_CC) ? target : target - (int)a.len;
+    es = std::max(es, need);
+  }
+  …`;
+
 const es: Record<string, DemoMade> = {
   pascal_docker: {
     intro:
@@ -3118,6 +3207,69 @@ const es: Record<string, DemoMade> = {
         title: "6. La caja verde",
         text: "El icono se dibuja en código: tres caras de una caja (la tapa clara, los lados más oscuros) y una cinta, con 16 muestras por píxel para los bordes suaves; un punto azul mientras sincroniza y rojo si algo falló. El mismo dibujo va a la barra de menús de macOS (una NSImage para Retina), a la bandeja de Windows (un HICON) y a la ventana.",
         code: { file: "Form1.cpp", text: dsBox },
+      },
+    ],
+  },
+  cpp_budget: {
+    intro:
+      "Se hizo en DMarlon Studio con el destino C++ (FLTK): el Diseñador pone la ventana, el menú, el buscador de la barra de arriba, los diálogos de abrir y guardar, el sitio de la cinta y del área de trabajo y la barra de estado; el código de Form1.cpp crea la cinta, el árbol, las tablas, el visor BIM, el Gantt y los gráficos, lee y escribe BC3, Excel y XML, y guarda la obra en SQLite.",
+    tech: {
+      language: "C++17",
+      target: "Escritorio con FLTK 1.4: destino C++ del estudio, una app nativa para macOS (Apple Silicon e Intel) y Windows",
+      components: [
+        { name: "Form1", kind: "Ventana", text: "Presupuestos de obra: la cinta, los paneles y los presupuestos abiertos en pestañas." },
+        { name: "Menu1", kind: "Menu", text: "Archivo (nuevo, abrir, guardar, importar y exportar BC3, Excel, Plantilla 2000 y XML), Edición (deshacer, copiar, pegar, duplicar, eliminar, buscar), Ver y Ayuda." },
+        { name: "DlgOpen, DlgSave", kind: "OpenDialog, SaveDialog", text: "Abrir una obra (SQLite, BC3 o Excel) y guardarla en SQLite." },
+        { name: "TopBar, Search", kind: "Frame, Entry", text: "La barra oscura de arriba con el buscador de toda la obra (Intro: el siguiente resultado)." },
+        { name: "RibbonHost", kind: "Frame", text: "Donde el código pone la cinta con sus pestañas y botones dibujados." },
+        { name: "WorkHost", kind: "Frame", text: "Donde van el árbol, la tabla o el Gantt, el visor BIM y el panel de abajo." },
+        { name: "Status", kind: "StatusBar", text: "Coste, venta y margen de la obra y el último aviso." },
+      ],
+      apis: [
+        "FIEBDC-3 (BC3) leído y escrito a mano: ~V, ~K, ~C, ~D, ~M, ~T, ~X y ~L, en los juegos 850, 437, ANSI y UTF-8",
+        "Excel (.xlsx) escrito y leído a mano: un ZIP con deflate propio y el XML de SpreadsheetML, con tablas y fórmulas (Excel BIM30 y Plantilla 2000)",
+        "SQLite cargado en tiempo de ejecución (dlopen en macOS y Linux, LoadLibrary con winsqlite3.dll en Windows), sin enlazarlo",
+        "Programación por el método del camino crítico (pasada hacia delante y hacia atrás) con vínculos FC, CC, FF y CF, calendario laboral y valor ganado",
+        "El portapapeles del sistema (Fl::copy y Fl::paste) para copiar entre presupuestos, ventanas y bases de precios de la web",
+        "Fl_Table_Row, Fl_Tree y dibujo propio con fl_* para la cinta, los iconos, el Gantt, el histograma y la curva S, en modo claro y oscuro",
+      ],
+    },
+    steps: [
+      {
+        title: "1. La ventana en el Diseñador",
+        text: "Un proyecto con destino C++ (FLTK): el Menu, los diálogos de abrir y guardar, la barra oscura de arriba (Frame) con el buscador (Entry), un Frame para la cinta, otro para el área de trabajo y la barra de estado. Lo demás lo crea el código, porque una cinta y un Gantt no son componentes del Diseñador.",
+        shot: "design",
+      },
+      {
+        title: "2. El código que genera el estudio",
+        text: "La clase FormDesign (pestaña «C++ generado») trae los widgets y los métodos virtuales form_create, form_close, Search_enter y Menu1_click; Form1 los sobrescribe, monta la cinta dentro de RibbonHost y los paneles dentro de WorkHost.",
+        shot: "generated",
+      },
+      {
+        title: "3. La cinta, como datos",
+        text: "Cada pestaña de la cinta es una lista de grupos y cada botón, su icono, su acción, su texto y su color. Los iconos se dibujan con fl_* (no hay imágenes), así que se ven bien a cualquier escala y en modo oscuro; un botón se apaga solo cuando su acción no se puede hacer.",
+        shot: "code",
+        code: { file: "Form1.cpp", text: pbRibbon },
+      },
+      {
+        title: "4. Los iconos del árbol",
+        text: "El árbol es un Fl_Tree con sus propios elementos: cada uno dibuja el icono de su naturaleza (cuatro cuadros verdes para el capítulo, una lista amarilla para la partida, una «m» para el material, una persona para la mano de obra…), el código, el nombre y el importe.",
+        code: { file: "Form1.cpp", text: pbGlyph },
+      },
+      {
+        title: "5. Precios al céntimo",
+        text: "Cada línea se redondea al céntimo como en el programa de origen, y los porcentajes (medios auxiliares, costes indirectos) se aplican a las líneas anteriores que empiezan por su máscara. Un % con rendimiento 0 en el BC3 lleva el porcentaje en su precio: con esa regla, las obras reales cuadran al céntimo.",
+        code: { file: "Form1.cpp", text: pbPct },
+      },
+      {
+        title: "6. SQLite sin enlazarlo",
+        text: "La obra se guarda en SQLite, pero la app no lo enlaza: busca la biblioteca del sistema al arrancar (la de macOS, o winsqlite3.dll de Windows) y toma sus funciones con dlsym o GetProcAddress. Así el ejecutable no depende de nada más que de FLTK.",
+        code: { file: "Form1.cpp", text: pbSqlite },
+      },
+      {
+        title: "7. La programación de obra",
+        text: "La duración de cada partida sale de las horas de su descompuesto. Luego, un orden topológico de los vínculos (rompiendo los ciclos) y la pasada hacia delante, con los cuatro tipos de vínculo y los desfases en días laborables, naturales o porcentaje; la pasada hacia atrás da las holguras y el camino crítico.",
+        code: { file: "Form1.cpp", text: pbYield + "\n\n" + pbForward },
       },
     ],
   },
@@ -4345,6 +4497,69 @@ const en: Record<string, DemoMade> = {
         title: "6. The green box",
         text: "The icon is drawn in code: three faces of a box (the light lid, the darker sides) and a tape, with 16 samples per pixel for smooth edges; a blue dot while syncing and a red one if something failed. The same drawing goes to the macOS menu bar (an NSImage for Retina), to the Windows tray (an HICON) and to the window.",
         code: { file: "Form1.cpp", text: dsBox },
+      },
+    ],
+  },
+  cpp_budget: {
+    intro:
+      "It was made in DMarlon Studio with the C++ (FLTK) target: the Designer provides the window, the menu, the search box in the top bar, the open and save dialogs, the place for the ribbon and the work area, and the status bar; the code in Form1.cpp creates the ribbon, the tree, the tables, the BIM viewer, the Gantt chart and the charts, reads and writes BC3, Excel and XML, and saves the project in SQLite.",
+    tech: {
+      language: "C++17",
+      target: "Desktop with FLTK 1.4: the studio's C++ target, a native app for macOS (Apple Silicon and Intel) and Windows",
+      components: [
+        { name: "Form1", kind: "Window", text: "Construction Budgets: the ribbon, the panels and the open budgets in tabs." },
+        { name: "Menu1", kind: "Menu", text: "File (new, open, save, import and export BC3, Excel, Template 2000 and XML), Edit (undo, copy, paste, duplicate, delete, find), View and Help." },
+        { name: "DlgOpen, DlgSave", kind: "OpenDialog, SaveDialog", text: "Open a project (SQLite, BC3 or Excel) and save it in SQLite." },
+        { name: "TopBar, Search", kind: "Frame, Entry", text: "The dark top bar with the search box for the whole project (Enter: next result)." },
+        { name: "RibbonHost", kind: "Frame", text: "Where the code puts the ribbon with its drawn tabs and buttons." },
+        { name: "WorkHost", kind: "Frame", text: "Where the tree, the table or the Gantt chart, the BIM viewer and the bottom panel go." },
+        { name: "Status", kind: "StatusBar", text: "Cost, sale and margin of the project and the last message." },
+      ],
+      apis: [
+        "FIEBDC-3 (BC3) read and written by hand: ~V, ~K, ~C, ~D, ~M, ~T, ~X and ~L, in the 850, 437, ANSI and UTF-8 character sets",
+        "Excel (.xlsx) written and read by hand: a ZIP with its own deflate and the SpreadsheetML XML, with tables and formulas (BIM30 Excel and Template 2000)",
+        "SQLite loaded at run time (dlopen on macOS and Linux, LoadLibrary with winsqlite3.dll on Windows), without linking it",
+        "Scheduling with the critical path method (forward and backward pass) with FS, SS, FF and SF links, a working calendar and earned value",
+        "The system clipboard (Fl::copy and Fl::paste) to copy between budgets, windows and web price databases",
+        "Fl_Table_Row, Fl_Tree and custom drawing with fl_* for the ribbon, the icons, the Gantt chart, the histogram and the S-curve, in light and dark mode",
+      ],
+    },
+    steps: [
+      {
+        title: "1. The window in the Designer",
+        text: "A project with the C++ (FLTK) target: the Menu, the open and save dialogs, the dark top bar (Frame) with the search box (Entry), a Frame for the ribbon, another for the work area and the status bar. The rest is created by the code, because a ribbon and a Gantt chart are not Designer components.",
+        shot: "design",
+      },
+      {
+        title: "2. The code the studio generates",
+        text: "The FormDesign class (“Generated C++” tab) brings the widgets and the virtual methods form_create, form_close, Search_enter and Menu1_click; Form1 overrides them, builds the ribbon inside RibbonHost and the panels inside WorkHost.",
+        shot: "generated",
+      },
+      {
+        title: "3. The ribbon, as data",
+        text: "Each ribbon tab is a list of groups and each button is its icon, action, text and color. The icons are drawn with fl_* (there are no images), so they look right at any scale and in dark mode; a button greys out on its own when its action cannot be done.",
+        shot: "code",
+        code: { file: "Form1.cpp", text: pbRibbon },
+      },
+      {
+        title: "4. The tree icons",
+        text: "The tree is an Fl_Tree with its own items: each one draws the icon of its nature (four green squares for a chapter, a yellow list for an item, an “m” for a material, a person for labor…), the code, the name and the amount.",
+        code: { file: "Form1.cpp", text: pbGlyph },
+      },
+      {
+        title: "5. Prices to the cent",
+        text: "Each line is rounded to the cent as in the source program, and percentages (auxiliary means, indirect costs) apply to the previous lines that start with their mask. A % with yield 0 in the BC3 carries the percentage in its price: with that rule, real projects match to the cent.",
+        code: { file: "Form1.cpp", text: pbPct },
+      },
+      {
+        title: "6. SQLite without linking it",
+        text: "The project is saved in SQLite, but the app does not link it: it looks for the system library at startup (the macOS one, or Windows' winsqlite3.dll) and takes its functions with dlsym or GetProcAddress. So the executable depends on nothing but FLTK.",
+        code: { file: "Form1.cpp", text: pbSqlite },
+      },
+      {
+        title: "7. Construction scheduling",
+        text: "The duration of each item comes from the hours in its breakdown. Then a topological order of the links (breaking loops) and the forward pass, with the four link types and lags in working days, calendar days or percent; the backward pass gives the float and the critical path.",
+        code: { file: "Form1.cpp", text: pbYield + "\n\n" + pbForward },
       },
     ],
   },

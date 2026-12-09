@@ -4,7 +4,7 @@ import { BlockView } from "@/components/manual/rich";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { contentOf } from "@/content";
-import { chapterAlternates, chapterPath, manualOf, type Chapter } from "@/content/manual";
+import { chapterAlternates, chapterPath, manualOf, type Chapter, type Manual } from "@/content/manual";
 import { DOCS, PATHS, type Lang } from "@/lib/i18n";
 import { VERSION } from "@/lib/version";
 
@@ -204,8 +204,8 @@ export function ManualChapter({ lang, index }: { lang: Lang; index: number }) {
 }
 
 /** El manual entero en una página para imprimir a PDF (A4). */
-export function ManualPrint({ lang }: { lang: Lang }) {
-  const m = manualOf(lang);
+export function ManualPrint({ lang, manual }: { lang: Lang; manual?: Manual }) {
+  const m = manual ?? manualOf(lang);
   const date = new Date().toISOString().slice(0, 10);
   return (
     <main className="manual-print mx-auto max-w-[180mm] text-[10.5pt]">

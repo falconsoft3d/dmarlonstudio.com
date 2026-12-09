@@ -1,0 +1,769 @@
+import type { Manual } from "@/content/manual/types";
+
+// Las tres capturas de los pasos de la página de la demo se reutilizan.
+const STEP: Record<string, number> = { window: 1, gantt: 2, "gantt-scurve": 3 };
+const shot = (name: string) =>
+  STEP[name] ? `/demos/es/cpp_budget-${STEP[name]}.jpg` : `/demos/es/cpp_budget-m-${name}.jpg`;
+
+/** Manual completo de Presupuestos de obra (C++), en español. La traducción está en cpp_budget-en.ts. */
+export const budgetEs: Manual = {
+  ui: {
+    title: "Presupuestos de obra",
+    subtitle:
+      "Manual completo: presupuesto, mediciones, recursos, programación de obra y seguimiento, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
+    intro:
+      "Cómo se usa la app de presupuestos de obra hecha con DMarlon Studio en C++: cada pestaña de la cinta, cada panel y cada formato de archivo, con ejemplos sobre la obra de muestra.",
+    contents: "Contenido",
+    chapter: "Capítulo",
+    previous: "Anterior",
+    next: "Siguiente",
+    onThisPage: "En esta página",
+    downloadPdf: "Descargar el manual en PDF",
+    allChapters: "Todos los capítulos",
+    version: "Versión",
+    printTitle: "Manual de la aplicación",
+  },
+  chapters: [
+    // ------------------------------------------------------------------ 1
+    {
+      slug: "introduccion",
+      title: "Introducción",
+      summary: "Qué es la app, cómo es su ventana y cómo empezar con la obra de ejemplo.",
+      sections: [
+        {
+          id: "que-es",
+          title: "Qué es",
+          blocks: [
+            {
+              type: "p",
+              text: "**Presupuestos de obra** es una aplicación de escritorio para macOS y Windows, escrita en C++ con FLTK, que lleva el presupuesto de una obra de construcción de principio a fin: capítulos, partidas y sus recursos (materiales, mano de obra, equipos y subcontratos), mediciones con enlaces BIM, márgenes y precio de venta, un banco de precios, la programación de obra con diagrama de Gantt y el seguimiento con línea base, fecha de estado y valor ganado.",
+            },
+            {
+              type: "p",
+              text: "La obra se guarda en un único archivo **SQLite** (`.sqlite`) que se puede compartir, y se importa y exporta en **BC3** (FIEBDC-3), **Excel BIM30**, **Plantilla 2000** y **XML de programación**. Todo funciona en español y en inglés, en modo claro u oscuro.",
+            },
+            {
+              type: "img",
+              src: shot("window"),
+              alt: "La ventana de Presupuestos de obra con la obra de ejemplo",
+              caption: "La ventana principal: la cinta arriba, el árbol a la izquierda, la tabla de partidas en el centro, el visor BIM a la derecha y las mediciones abajo.",
+            },
+          ],
+        },
+        {
+          id: "ventana",
+          title: "La ventana",
+          blocks: [
+            {
+              type: "table",
+              head: ["Parte", "Para qué sirve"],
+              rows: [
+                ["**Barra de título**", "El nombre de la obra, el buscador de toda la obra (código, partida o recurso; **Intro** salta al siguiente resultado), el candado y el usuario."],
+                ["**Cinta**", "Las pestañas **Inicio**, **Presupuesto**, **Mediciones**, **Recursos y precios**, **Programación**, **Informes** y **Vista**, con sus botones agrupados."],
+                ["**Pestañas de presupuestos**", "Cada presupuesto abierto en su pestaña; el **+** abre uno nuevo. Un punto (•) marca los cambios sin guardar."],
+                ["**Árbol de presupuesto (WBS)**", "Capítulos, partidas y recursos con su importe. Arriba, un filtro para buscar capítulos y partidas; los botones expanden, contraen o pliegan el panel."],
+                ["**Presupuesto y partidas**", "Las líneas del capítulo o de la partida elegida: concepto, código, nombre, unidad, cantidad, coste, importe, margen, precio e importe de venta."],
+                ["**Visor BIM**", "El edificio con los elementos IFC vinculados a la partida resaltados, y la pestaña **Costes** con el desglose."],
+                ["**Panel de abajo**", "**Mediciones**, **Descomposición**, **Propiedades BIM** y **Texto** de la partida elegida."],
+                ["**Barra de estado**", "Coste, venta y margen de toda la obra, y el último aviso."],
+              ],
+            },
+            {
+              type: "p",
+              text: "Los paneles se pliegan hacia los bordes con el botón de su esquina y se agrandan arrastrando la separación. Así queda más sitio para la tabla en pantallas pequeñas.",
+            },
+            {
+              type: "img",
+              src: shot("folded"),
+              alt: "Los paneles laterales plegados a los bordes",
+              caption: "Con el árbol y el visor BIM plegados, la tabla ocupa todo el ancho.",
+            },
+          ],
+        },
+        {
+          id: "empezar",
+          title: "Primeros pasos",
+          blocks: [
+            {
+              type: "ol",
+              items: [
+                "Abra la app. La primera vez ve una obra vacía; en **Inicio › Abrir el ejemplo** (o **Archivo › Abrir el ejemplo**) se carga el **Edificio Las Acacias**, un edificio de 12 viviendas con cinco capítulos, mediciones, enlaces BIM y una programación de obra ya seguida.",
+                "Pulse un capítulo en el árbol: la tabla muestra sus líneas. Haga doble clic en una partida para entrar en ella y ver su descompuesto.",
+                "Cambie una cantidad o un precio escribiendo en la tabla: todo se recalcula al momento, hasta el total de la obra.",
+                "Guarde con **Inicio › Guardar** (⌘S / Ctrl+S): la obra va a un archivo `.sqlite`.",
+              ],
+            },
+            {
+              type: "note",
+              text: "Todo lo que cambia se puede deshacer con **Deshacer** (⌘Z / Ctrl+Z) y rehacer con **Rehacer** (⇧⌘Z / Ctrl+Y).",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 2
+    {
+      slug: "presupuesto",
+      title: "El presupuesto",
+      summary: "Capítulos, partidas y recursos: crear, ordenar, entrar en una partida y calcular precios.",
+      sections: [
+        {
+          id: "estructura",
+          title: "Capítulos, partidas y recursos",
+          blocks: [
+            {
+              type: "p",
+              text: "Un presupuesto es un árbol. La **obra** contiene **capítulos**; un capítulo contiene subcapítulos y **partidas**; una partida se descompone en **recursos** con su rendimiento (cantidad por unidad de partida). El icono de cada línea dice qué es:",
+            },
+            {
+              type: "table",
+              head: ["Icono", "Naturaleza", "Qué es"],
+              rows: [
+                ["Cuatro cuadros verdes", "**Capítulo**", "Agrupa partidas y subcapítulos; su importe es la suma de lo que contiene."],
+                ["Lista amarilla", "**Partida**", "Una unidad de obra con su unidad (m², m³, ud…), su cantidad medida y su precio."],
+                ["«m» marrón", "**Material**", "Un material con su precio por unidad."],
+                ["Persona naranja", "**Mano de obra**", "Horas de un oficio (oficial, peón…)."],
+                ["Engranaje verde azulado", "**Equipo**", "Maquinaria por horas o por días."],
+                ["«S» morada", "**Subcontrato**", "Un trabajo contratado a otra empresa."],
+                ["«%»", "**Medios auxiliares**", "Un porcentaje sobre la suma de las líneas anteriores de la partida."],
+              ],
+            },
+            {
+              type: "p",
+              text: "En la tabla, la columna **Concepto** muestra la naturaleza con una etiqueta de color, para reconocer cada línea de un vistazo.",
+            },
+          ],
+        },
+        {
+          id: "crear",
+          title: "Crear y ordenar",
+          blocks: [
+            {
+              type: "p",
+              text: "En la pestaña **Presupuesto** de la cinta:",
+            },
+            {
+              type: "table",
+              head: ["Botón", "Qué hace"],
+              rows: [
+                ["**Nuevo capítulo** / **Subcapítulo**", "Añade un capítulo al nivel del elegido o uno dentro de él."],
+                ["**Nueva partida**", "Añade una partida al capítulo y deja el nombre listo para escribir."],
+                ["**Duplicar**", "Copia la línea con otro código (⌘D / Ctrl+D)."],
+                ["**Copiar** / **Pegar**", "Copia líneas y las pega en este presupuesto o en otro (capítulo 5)."],
+                ["**Eliminar**", "Quita las líneas marcadas (pide confirmación)."],
+                ["**Subir** / **Bajar**", "Cambia el orden dentro del capítulo."],
+                ["**Recalcular**", "Vuelve a calcular todos los precios desde los recursos."],
+                ["**Margen y precios**", "Abre los datos de la obra con los márgenes (capítulo 4)."],
+              ],
+            },
+            {
+              type: "p",
+              text: "Marque varias líneas con la casilla de la izquierda para borrarlas, copiarlas o moverlas a la vez. El código, el nombre, la unidad, la cantidad y el precio se escriben directamente en la tabla.",
+            },
+          ],
+        },
+        {
+          id: "entrar",
+          title: "Entrar en una partida",
+          blocks: [
+            {
+              type: "p",
+              text: "Haga **doble clic** en una partida (o en un capítulo) para entrar en ella: la tabla pasa a mostrar su descompuesto, y el título enseña el camino (obra › capítulo › partida). La flecha del título, o **Alt+↑**, sube un nivel. El árbol abre la partida y marca la línea elegida.",
+            },
+            {
+              type: "img",
+              src: shot("inside"),
+              alt: "Dentro de una partida: su descompuesto en la tabla",
+              caption: "Dentro de la partida: materiales, mano de obra y medios auxiliares, con su rendimiento y su importe.",
+            },
+            {
+              type: "p",
+              text: "El precio de la partida es la suma de sus recursos: **rendimiento × precio** de cada uno, y los porcentajes sobre las líneas anteriores. Si una partida no tiene descompuesto, su precio se escribe a mano.",
+            },
+          ],
+        },
+        {
+          id: "descompuesto",
+          title: "El descompuesto en el panel de abajo",
+          blocks: [
+            {
+              type: "p",
+              text: "Sin entrar en la partida, la pestaña **Descomposición** del panel de abajo enseña sus recursos con el tipo, el rendimiento, el precio, el importe y el **% del coste** de cada uno.",
+            },
+            {
+              type: "img",
+              src: shot("decomposition"),
+              alt: "La pestaña Descomposición del panel inferior",
+              caption: "El descompuesto de la partida elegida, sin salir del capítulo.",
+            },
+          ],
+        },
+        {
+          id: "precios",
+          title: "Coste, margen y venta",
+          blocks: [
+            {
+              type: "p",
+              text: "Cada línea lleva su **coste** (lo que cuesta hacerla) y su **margen**: el **precio** de venta es el coste más el margen y el **importe de venta**, el precio por la cantidad. Una partida sin margen propio usa el de la obra. Los totales se redondean al céntimo como en el documento de origen.",
+            },
+            {
+              type: "code",
+              code: "Importe       = Cantidad × Coste\nPrecio venta  = Coste × (1 + Margen)\nImporte venta = Cantidad × Precio venta",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 3
+    {
+      slug: "mediciones",
+      title: "Mediciones y BIM",
+      summary: "Líneas de medición con unidades, largo, ancho, alto y fórmulas, y su vínculo con el modelo IFC.",
+      sections: [
+        {
+          id: "lineas",
+          title: "Líneas de medición",
+          blocks: [
+            {
+              type: "p",
+              text: "Elija una partida y abra la pestaña **Mediciones** del panel de abajo. Cada línea lleva un espacio o descripción, **Uds (N)**, **Largo (X)**, **Ancho (Y)**, **Alto (Z)**, una **Fórmula** opcional y su **Parcial**. La suma de los parciales es la cantidad de la partida.",
+            },
+            {
+              type: "p",
+              text: "En la pestaña **Mediciones** de la cinta: **Añadir línea**, **Subtotal** (parcial o acumulado) y **Eliminar línea**.",
+            },
+            {
+              type: "note",
+              text: "En la fórmula, `a`, `b`, `c` y `d` son las unidades, el largo, el ancho y el alto. Por ejemplo `a*b*c*0.5` para medio volumen, o `(b+c)*2*d` para el perímetro por la altura. Se admiten `+ - * / ^` y paréntesis.",
+            },
+          ],
+        },
+        {
+          id: "bim",
+          title: "Vínculos BIM",
+          blocks: [
+            {
+              type: "p",
+              text: "La columna **Enlace BIM** de cada línea de medición guarda el identificador IFC del elemento medido. El **Visor BIM** de la derecha resalta en el edificio los elementos vinculados de la partida elegida, y la pestaña **Propiedades BIM** muestra su código, naturaleza, unidad, identificadores, elementos vinculados, margen, coste unitario y dónde se usa.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 4
+    {
+      slug: "recursos",
+      title: "Recursos, banco de precios y márgenes",
+      summary: "Añadir materiales, mano de obra, equipos y subcontratos, cambiar precios en toda la obra y fijar márgenes.",
+      sections: [
+        {
+          id: "anadir",
+          title: "Añadir recursos a una partida",
+          blocks: [
+            {
+              type: "p",
+              text: "Dentro de una partida, la pestaña **Recursos y precios** añade un **Material**, **Mano de obra**, un **Equipo**, un **Subcontrato** o **Medios aux. %**. **Del banco de precios** abre la lista de los recursos que ya tiene la obra para añadir uno sin repetirlo.",
+            },
+          ],
+        },
+        {
+          id: "banco",
+          title: "El banco de precios",
+          blocks: [
+            {
+              type: "p",
+              text: "**Banco de precios** (en la cinta o en **Ver**) lista todos los recursos de la obra, filtrados por **Todos**, **Materiales**, **Mano de obra**, **Equipos**, **Subcontratos** u **Otros**, con en cuántas partidas se usan, la cantidad en obra y el importe en obra. Cambie un precio aquí y cambia en todas las partidas que lo usan.",
+            },
+            {
+              type: "img",
+              src: shot("bank"),
+              alt: "El banco de precios",
+              caption: "El banco de precios: un precio cambiado aquí cambia en toda la obra.",
+            },
+            {
+              type: "p",
+              text: "**Ajustar precios** sube o baja un porcentaje a la vez los precios de un tipo de recurso (por ejemplo, todos los materiales un 3 %).",
+            },
+          ],
+        },
+        {
+          id: "datos",
+          title: "Datos de la obra y márgenes",
+          blocks: [
+            {
+              type: "p",
+              text: "**Datos de la obra** (en **Vista** o en **Ver › Datos de la obra…**) guarda el nombre, el propietario, la moneda, el **margen por defecto**, los **costes indirectos**, los **gastos generales**, el **beneficio industrial** y el **IVA**. La casilla **Aplicar este margen a todas las partidas** quita los márgenes propios de cada partida.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 5
+    {
+      slug: "copiar",
+      title: "Varios presupuestos: copiar, pegar y comparar",
+      summary: "Trabajar con varios presupuestos abiertos y pasar capítulos y partidas de uno a otro.",
+      sections: [
+        {
+          id: "pestanas",
+          title: "Varios presupuestos abiertos",
+          blocks: [
+            {
+              type: "p",
+              text: "Cada presupuesto abierto tiene su pestaña bajo la cinta. El **+** crea uno nuevo; la **×** lo cierra (si hay cambios sin guardar, lo pregunta).",
+            },
+          ],
+        },
+        {
+          id: "copiar-pegar",
+          title: "Copiar y pegar entre presupuestos",
+          blocks: [
+            {
+              type: "ol",
+              items: [
+                "Marque las líneas (capítulos, partidas o recursos) y pulse **Copiar** (⌘C / Ctrl+C).",
+                "Vaya a la pestaña del otro presupuesto, elija el capítulo (o entre en la partida, para recursos) y pulse **Pegar** (⌘V / Ctrl+V).",
+              ],
+            },
+            {
+              type: "p",
+              text: "Se copian con todo lo que llevan dentro: subcapítulos, descompuestos, mediciones, enlaces BIM y textos. Si un código ya existe en el destino con otro contenido, el pegado recibe un código nuevo para no pisar nada.",
+            },
+            {
+              type: "note",
+              text: "La copia también va al portapapeles del sistema: se puede pegar en otra ventana de la app, incluso en otro equipo con la misma app. En un capítulo solo van capítulos y partidas; los recursos se pegan dentro de una partida.",
+            },
+          ],
+        },
+        {
+          id: "pegar-bc3",
+          title: "Pegar un BC3 de una base de precios",
+          blocks: [
+            {
+              type: "p",
+              text: "Las bases de precios de la web que ofrecen **Copiar BC3** (por ejemplo, la de bim20.com) copian la partida con su descompuesto en formato FIEBDC-3. Elija un capítulo en la app y pulse **Pegar** (⌘V / Ctrl+V): entra la partida con su mano de obra, sus equipos, sus materiales, sus medios auxiliares y su texto, con el precio de la base. Si se copia un BC3 entero, se pegan sus capítulos.",
+            },
+            {
+              type: "note",
+              text: "También vale para un BC3 abierto en un editor de texto: seleccione sus registros (~C, ~D, ~T…), cópielos y péguelos.",
+            },
+          ],
+        },
+        {
+          id: "comparar",
+          title: "Comparar presupuestos",
+          blocks: [
+            {
+              type: "p",
+              text: "**Comparar presupuestos** pone dos presupuestos lado a lado: el **origen** a la izquierda y el **destino** a la derecha. Marque capítulos o partidas del origen y arrástrelos al destino, o use **Copiar** para pasarlos al capítulo elegido del destino.",
+            },
+            {
+              type: "img",
+              src: shot("compare"),
+              alt: "Comparar dos presupuestos",
+              caption: "Dos presupuestos lado a lado: se arrastran capítulos y partidas completos, con sus mediciones y enlaces BIM.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 6
+    {
+      slug: "archivos",
+      title: "Archivos: SQLite, BC3, Excel y Plantilla 2000",
+      summary: "Guardar y compartir la obra, e importar y exportar los formatos del sector.",
+      sections: [
+        {
+          id: "sqlite",
+          title: "La obra en SQLite",
+          blocks: [
+            {
+              type: "p",
+              text: "**Guardar** escribe toda la obra en un archivo SQLite (por ejemplo `p.sqlite`): conceptos, descompuestos, mediciones, textos, enlaces BIM, márgenes y la programación de obra con su línea base y su seguimiento. Es un solo archivo, fácil de enviar o de dejar en una carpeta compartida; **Abrir** lo vuelve a cargar tal cual.",
+            },
+          ],
+        },
+        {
+          id: "formatos",
+          title: "Formatos que lee y escribe",
+          blocks: [
+            {
+              type: "table",
+              head: ["Formato", "Importar", "Exportar", "Qué lleva"],
+              rows: [
+                ["**BC3 (FIEBDC-3)**", "Sí", "Sí (⌘E / Ctrl+E)", "Conceptos, descompuestos con rendimientos y porcentajes, mediciones, textos; juegos de caracteres 850, 437 y ANSI."],
+                ["**Excel BIM30**", "Sí", "Sí", "Una hoja con Código, Nat, Ud, Resumen, CanPres, Pres, ImpPres, márgenes y venta, y las líneas de medición."],
+                ["**Plantilla 2000**", "Sí", "Sí", "La tabla PARTIDA, NAT, UNIDAD, DESCRIPCIÓN, MEDICIÓN, PRECIO e IMPORTE, con fórmulas."],
+                ["**XML de programación**", "Sí", "Sí", "Las tareas, duraciones, vínculos, restricciones, avance y línea base (capítulo 8)."],
+              ],
+            },
+            {
+              type: "p",
+              text: "**Importar BC3/Excel** mete el archivo dentro del capítulo elegido; **Abrir** también abre un BC3 o un Excel como presupuesto nuevo. La app reconoce sola si un Excel es BIM30 o Plantilla 2000 por su fila de títulos.",
+            },
+            {
+              type: "p",
+              text: "También se abren bases de precios BC3 enteras, con decenas de miles de conceptos (recursos que cuelgan directamente de sus capítulos, como «Precios unitarios › Mano de obra»): el árbol muestra capítulos, partidas y recursos, y el banco de precios los lista todos.",
+            },
+          ],
+        },
+        {
+          id: "plantilla-2000",
+          title: "La Plantilla 2000",
+          blocks: [
+            {
+              type: "p",
+              text: "Es un Excel con una tabla de siete columnas. Los capítulos llevan el código terminado en `#`; la fila de cada partida lleva la NAT vacía y su PRECIO es la suma de los importes de su descompuesto; debajo van sus recursos:",
+            },
+            {
+              type: "table",
+              head: ["NAT", "Recurso"],
+              rows: [
+                ["MO", "Mano de obra"],
+                ["MAT", "Material"],
+                ["EQUIPO", "Equipo"],
+                ["SUB", "Subcontrato"],
+                ["%", "Medios auxiliares: MEDICIÓN es la base / 100 y PRECIO, el porcentaje"],
+                ["PARTIDA", "Una partida usada dentro de otra"],
+                ["OTROS", "Cualquier otro"],
+              ],
+            },
+            {
+              type: "p",
+              text: "Al exportar, la app añade fuera de la tabla una columna **NIVEL** con la profundidad de cada capítulo, para que al volver a importar se recuperen los subcapítulos tal cual.",
+            },
+          ],
+        },
+        {
+          id: "exactitud",
+          title: "Totales al céntimo",
+          blocks: [
+            {
+              type: "p",
+              text: "Al importar un BC3 o un Excel, la app recalcula todo desde los recursos con el mismo redondeo que el archivo de origen, y el total coincide al céntimo. Una obra que entra en BC3 y sale en Excel BIM30, Plantilla 2000, SQLite y otra vez BC3 conserva sus capítulos y su total.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 7
+    {
+      slug: "programacion",
+      title: "Programación de obra",
+      summary: "El diagrama de Gantt: duraciones por rendimiento, vínculos, camino crítico, restricciones y calendario.",
+      sections: [
+        {
+          id: "gantt",
+          title: "El diagrama de Gantt",
+          blocks: [
+            {
+              type: "p",
+              text: "La pestaña **Programación** de la cinta (o **Ver › Programación (Gantt)**) cambia la tabla por la programación de obra: a la izquierda cada capítulo y partida con sus **Días**, **Comienzo**, **Fin**, **Predec.**, **% Físico** y **Holgura**; a la derecha, las barras sobre el calendario.",
+            },
+            {
+              type: "img",
+              src: shot("gantt"),
+              alt: "La programación de obra con el diagrama de Gantt",
+              caption: "Capítulos como barras resumen negras, tareas críticas en rojo, el avance dentro de cada barra, la línea base gris y la fecha de estado en azul.",
+            },
+            {
+              type: "ul",
+              items: [
+                "**Arrastrar** una barra la mueve (queda la restricción «No comenzar antes del»); arrastrar su borde derecho cambia la duración.",
+                "**⌘ / Ctrl + rueda** acerca y aleja; **Acercar** y **Alejar** hacen lo mismo desde la cinta.",
+                "Los fines de semana y festivos se sombrean; arriba van los meses y los días o semanas según el zoom.",
+                "Elegir una fila en el árbol la busca en el Gantt.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "duracion",
+          title: "Duración por rendimiento",
+          blocks: [
+            {
+              type: "p",
+              text: "Si no escribe la duración, la app la calcula con las horas del descompuesto: para cada recurso de mano de obra (o de equipo, si no hay mano de obra), **horas totales ÷ (horas por día × cuadrilla)**, redondeado hacia arriba, y se queda con el mayor. Por defecto, 8 horas al día y una cuadrilla de 2.",
+            },
+            {
+              type: "code",
+              code: "Forjado 02.002: 468 h de oficial ÷ (8 h/día × 2) = 29,25 → 30 días",
+            },
+            {
+              type: "p",
+              text: "Escriba otra duración en **Días** para fijarla. La pestaña **Ficha de la actividad** del panel de abajo explica de dónde sale cada valor y permite cambiar la cuadrilla de cada tarea.",
+            },
+          ],
+        },
+        {
+          id: "vinculos",
+          title: "Vínculos y desfases",
+          blocks: [
+            {
+              type: "p",
+              text: "En **Predec.** se escriben las predecesoras de cada tarea, separadas por comas: el código, el tipo de vínculo y un desfase opcional.",
+            },
+            {
+              type: "table",
+              head: ["Tipo", "Significa", "Ejemplo"],
+              rows: [
+                ["**FC**", "Fin a comienzo: empieza cuando termina la otra", "`02.001` o `02.001FC`"],
+                ["**CC**", "Comienzo a comienzo", "`01.001CC+2`"],
+                ["**FF**", "Fin a fin", "`03.01.002FF`"],
+                ["**CF**", "Comienzo a fin", "`04.001CF`"],
+              ],
+            },
+            {
+              type: "p",
+              text: "El desfase va en días laborables (`+2`), en días naturales (`+7dt`) o en porcentaje de la duración de la predecesora (`+50%`); con signo menos es un adelanto. Un capítulo como predecesora vale por todas sus partidas. **Encadenar en FC** une las partidas marcadas una tras otra. Si los vínculos forman un ciclo, la app lo rompe y avisa en la barra de estado para que revise las predecesoras.",
+            },
+          ],
+        },
+        {
+          id: "critico",
+          title: "Camino crítico y holguras",
+          blocks: [
+            {
+              type: "p",
+              text: "**Programar** calcula las fechas (pasada hacia delante y hacia atrás). La **holgura total** es lo que una tarea se puede retrasar sin retrasar la obra; las de holgura cero forman el **camino crítico**, que **Ruta crítica** pinta en rojo. **Solo críticas** oculta las demás.",
+            },
+          ],
+        },
+        {
+          id: "restricciones",
+          title: "Restricciones y fecha límite",
+          blocks: [
+            {
+              type: "p",
+              text: "En la **Ficha de la actividad** de cada tarea se elige su restricción con doble clic: **Lo antes posible**, **Lo más tarde posible**, **Debe comenzar el**, **Debe terminar el**, **No comenzar antes del**, **No comenzar después del**, **No terminar antes del** o **No terminar después del**, con su fecha.",
+            },
+            {
+              type: "p",
+              text: "La **fecha límite** no mueve la tarea: si se pasa, su holgura sale negativa y el Gantt marca la fecha con una flecha.",
+            },
+          ],
+        },
+        {
+          id: "calendario",
+          title: "El calendario",
+          blocks: [
+            {
+              type: "p",
+              text: "**Calendario** fija el comienzo de la obra, los días laborables (**Lunes a viernes**, **Lunes a sábado** o **Todos los días**), los festivos (fechas dd/mm/aaaa separadas por comas), las horas por día y la cuadrilla por defecto. Las duraciones y los desfases en días cuentan solo los laborables.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 8
+    {
+      slug: "seguimiento",
+      title: "Seguimiento de la obra",
+      summary: "Línea base, fecha de estado, avance, recursos y redistribución, curva S y valor ganado.",
+      sections: [
+        {
+          id: "linea-base",
+          title: "Línea base",
+          blocks: [
+            {
+              type: "p",
+              text: "**Guardar línea base** fotografía las fechas y el coste de cada tarea. Desde entonces, el Gantt dibuja la línea base como una barra gris bajo cada tarea, para ver lo que se ha movido. **Borrar línea base** la quita.",
+            },
+          ],
+        },
+        {
+          id: "estado",
+          title: "Fecha de estado y avance",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "**Fecha de estado**: el día al que se refiere el seguimiento (la línea azul discontinua). Con **Reprogramar lo pendiente después de ella**, el trabajo que falta de las tareas atrasadas se pasa después de esa fecha.",
+                "**% Físico**: lo hecho de cada tarea; se escribe en la tabla o en la ficha. Una tarea empezada guarda su comienzo real.",
+                "**Actualizar según lo programado**: pone a cada tarea el avance que debería tener en la fecha de estado.",
+                "**Coste real**: lo gastado en cada tarea, en su ficha, para el valor ganado.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "recursos",
+          title: "Recursos y redistribución",
+          blocks: [
+            {
+              type: "p",
+              text: "La pestaña **Recursos** del panel de abajo lista cada recurso con sus horas y su **Máx. ud.** (cuántas personas o máquinas hay a la vez). El histograma muestra la carga por día y la línea de capacidad; lo que pasa por encima sale en rojo.",
+            },
+            {
+              type: "img",
+              src: shot("gantt-resources"),
+              alt: "El histograma de recursos",
+              caption: "La carga diaria de un recurso con su capacidad.",
+            },
+            {
+              type: "p",
+              text: "Elija un recurso, escriba su **Máx. ud.** y pulse **Redistribuir recursos**: la app retrasa las partidas que no caben hasta que la carga no pasa de ese máximo, y dice cuántas movió. **Quitar redistribución** lo deshace.",
+            },
+          ],
+        },
+        {
+          id: "valor-ganado",
+          title: "Curva S y valor ganado",
+          blocks: [
+            {
+              type: "p",
+              text: "La pestaña **Curva S y valor ganado** compara lo previsto con lo hecho y lo gastado, con las curvas de la línea base, de la programación actual, del valor ganado y del coste real, y estos indicadores:",
+            },
+            {
+              type: "table",
+              head: ["Indicador", "Qué es"],
+              rows: [
+                ["**BAC**", "Presupuesto total de la obra."],
+                ["**PV**", "Valor planificado: lo que debería estar hecho en la fecha de estado, según la línea base."],
+                ["**EV**", "Valor ganado: el coste de cada tarea por su % físico."],
+                ["**AC**", "Coste real gastado."],
+                ["**SPI = EV / PV**", "Menos de 1: la obra va atrasada."],
+                ["**CPI = EV / AC**", "Menos de 1: la obra cuesta más de lo previsto."],
+                ["**EAC = BAC / CPI**", "Lo que costará la obra al final si sigue así."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("gantt-scurve"),
+              alt: "La curva S y el valor ganado",
+              caption: "La curva S con los indicadores de plazo y de coste.",
+            },
+          ],
+        },
+        {
+          id: "xml",
+          title: "Exportar e importar la programación",
+          blocks: [
+            {
+              type: "p",
+              text: "**Exportar XML** guarda la programación en un XML compatible con las herramientas de planificación habituales: cada tarea con su código, duración, fechas, vínculos con su tipo y desfase, restricción, avance y línea base. **Importar XML** lee ese archivo y lo aplica a las partidas que tengan el mismo código.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 9
+    {
+      slug: "informes-vista",
+      title: "Informes y vista",
+      summary: "El resumen de la obra, el modo oscuro, el idioma y el bloqueo con PIN.",
+      sections: [
+        {
+          id: "resumen",
+          title: "El resumen de la obra",
+          blocks: [
+            {
+              type: "p",
+              text: "**Informes › Resumen** muestra la obra en una página: nombre, propietario, archivo y contenido; los totales (ejecución material, gastos generales, beneficio industrial, ejecución por contrata, IVA y total); la venta con márgenes y el beneficio; las horas; en qué se va el dinero por naturaleza y cada capítulo de coste a venta.",
+            },
+            {
+              type: "img",
+              src: shot("summary"),
+              alt: "El resumen de la obra",
+              caption: "El resumen: totales, márgenes y el reparto del coste.",
+            },
+          ],
+        },
+        {
+          id: "oscuro",
+          title: "Modo claro u oscuro",
+          blocks: [
+            {
+              type: "p",
+              text: "**Vista › Modo oscuro** cambia toda la app, el Gantt incluido, a colores oscuros. La elección se recuerda, como los paneles plegados.",
+            },
+            {
+              type: "img",
+              src: shot("dark"),
+              alt: "La app en modo oscuro",
+              caption: "El modo oscuro.",
+            },
+          ],
+        },
+        {
+          id: "idioma",
+          title: "Idioma",
+          blocks: [
+            {
+              type: "p",
+              text: "La app está en español y en inglés. La primera vez sigue el idioma del sistema; el menú **Idioma / Language** cambia al otro y se recuerda. Los archivos que exporta son los mismos en los dos idiomas.",
+            },
+          ],
+        },
+        {
+          id: "pin",
+          title: "Bloquear con PIN",
+          blocks: [
+            {
+              type: "p",
+              text: "El candado de la barra de título, **Vista › Bloquear** o **⌘L / Ctrl+L** tapan la obra con una pantalla de bloqueo. La primera vez se elige un PIN de 4 a 12 cifras; **Cambiar PIN** lo cambia pidiendo el actual. Mientras está bloqueada, ningún atajo hace nada.",
+            },
+            {
+              type: "img",
+              src: shot("lock"),
+              alt: "La pantalla de bloqueo",
+              caption: "La sesión bloqueada: la obra queda a salvo hasta escribir el PIN.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 10
+    {
+      slug: "atajos",
+      title: "Atajos y preguntas frecuentes",
+      summary: "Todos los atajos de teclado y respuestas a las dudas más comunes.",
+      sections: [
+        {
+          id: "atajos",
+          title: "Atajos de teclado",
+          blocks: [
+            {
+              type: "table",
+              head: ["Atajo (macOS / Windows)", "Acción"],
+              rows: [
+                ["⌘N / Ctrl+N", "Nuevo presupuesto"],
+                ["⌘O / Ctrl+O", "Abrir"],
+                ["⌘S / Ctrl+S", "Guardar"],
+                ["⇧⌘S / Ctrl+Mayús+S", "Guardar como"],
+                ["⌘E / Ctrl+E", "Exportar BC3"],
+                ["⌘Z / Ctrl+Z", "Deshacer"],
+                ["⇧⌘Z / Ctrl+Y", "Rehacer"],
+                ["⌘C / Ctrl+C", "Copiar"],
+                ["⌘V / Ctrl+V", "Pegar"],
+                ["⌘D / Ctrl+D", "Duplicar"],
+                ["⌘F / Ctrl+F", "Buscar en la obra"],
+                ["⌘L / Ctrl+L", "Bloquear con PIN"],
+                ["Alt+↑", "Subir un nivel (dentro de una partida)"],
+                ["Doble clic", "Entrar en una partida o capítulo"],
+                ["⌘ / Ctrl + rueda", "Zoom del Gantt"],
+              ],
+            },
+          ],
+        },
+        {
+          id: "faq",
+          title: "Preguntas frecuentes",
+          blocks: [
+            {
+              type: "table",
+              head: ["Pregunta", "Respuesta"],
+              rows: [
+                ["¿Cómo comparto una obra?", "Guárdela y envíe el archivo `.sqlite`; quien lo abra ve lo mismo, con la programación y el seguimiento. Para otro programa de presupuestos, exporte a BC3."],
+                ["¿El total importado es el mismo del archivo?", "Sí: la app recalcula desde los recursos con el mismo redondeo que el programa de origen, también los medios auxiliares en porcentaje, y el total sale al céntimo."],
+                ["¿Por qué no puedo pegar recursos en un capítulo?", "En un capítulo solo van capítulos y partidas: entre en una partida (doble clic) y pegue allí."],
+                ["¿Por qué una tarea tiene holgura negativa?", "Tiene una fecha límite o una restricción que no se cumple: revise su ficha."],
+                ["¿Dónde se guardan las preferencias?", "El modo claro u oscuro, los paneles plegados y una huella del PIN (nunca el PIN) se guardan en la carpeta de configuración del usuario; la obra, siempre en su archivo."],
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};

@@ -134,6 +134,8 @@ Hechos
 152. Respaldos de community.sh: también servidores Ubuntu por SSH, con clave o contraseña (pg_dump), e historial de cada respaldo | ✅ |
 153. App en C++ (DMarlon Studio) que se minimiza en la barra como una cámara: captura la pantalla, la marca con herramientas como las de macOS, guarda la imagen y la mete en un PDF que se puede comentar como un prompt | ✅ |
 154. App en C++ (DMarlon Studio) en la barra como una caja verde que sincroniza carpetas del equipo con carpetas de falcon_document en los dos sentidos, con varias carpetas y servidores; una carpeta de Odoo genera un enlace para unirla | ✅ |
+155. Presupuestos de obra (C++): app al estilo Office inspirada en BIM30, con BC3, Excel BIM30, Plantilla 2000, SQLite, programación de obra, copiar entre presupuestos y manual en PDF en su página | ✅ |
+
 
 Trabajando
 =========
@@ -143,6 +145,11 @@ Trabajando
 
 Pendiente
 =========
+156. Presupuestos de obra: presupuesto tipo APU (análisis de precios unitarios), con formato estándar y formato APU | ⏳ |
+157. Presupuestos de obra: certificación de obra | ⏳ |
+158. Presupuestos de obra: pestaña IA en la cinta con un chat integrado | ⏳ |
+159. Presupuestos de obra: configuración local (idioma, cálculo por defecto Estándar o APU, PIN de bloqueo cifrado) | ⏳ |
+160. Web bim30.com (Next.js, en ~/Documents/Projects/bim30.com): presentar la app, descargar las versiones de Windows y macOS y el manual | ⏳ |
 126. MyWhatsapp IA: auto-contexto (la IA resume qué pide el cliente y rellena «Qué quiere decir») | ⏳ |
 127. MyWhatsapp IA: base de conocimiento local (precios, stock, FAQ, PDF) que la IA consulta antes de responder | ⏳ |
 128. MyWhatsapp IA: las tres respuestas con estilos distintos (directa, comercial, técnica) y traducción de lo que propone la IA al idioma del cliente | ⏳ |

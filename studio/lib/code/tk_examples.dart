@@ -53,6 +53,8 @@ part 'tk_showcase_cpp_capture.dart';
 part 'tk_showcase_cpp_capture_code.dart';
 part 'tk_showcase_cpp_docsync.dart';
 part 'tk_showcase_cpp_docsync_code.dart';
+part 'tk_showcase_cpp_budget.dart';
+part 'tk_showcase_cpp_budget_code.dart';
 part 'tk_showcase_cpp_clocks.dart';
 part 'tk_showcase_cpp_clocks_code.dart';
 part 'tk_showcase_cpp_recorder.dart';

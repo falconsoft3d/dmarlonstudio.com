@@ -1,0 +1,769 @@
+import type { Manual } from "@/content/manual/types";
+
+// Las tres capturas de los pasos de la página de la demo se reutilizan.
+const STEP: Record<string, number> = { window: 1, gantt: 2, "gantt-scurve": 3 };
+const shot = (name: string) =>
+  STEP[name] ? `/demos/en/cpp_budget-${STEP[name]}.jpg` : `/demos/en/cpp_budget-m-${name}.jpg`;
+
+/** Full manual of Construction Budgets (C++), in English. Same chapters, in the same order, as cpp_budget-es.ts. */
+export const budgetEn: Manual = {
+  ui: {
+    title: "Construction Budgets",
+    subtitle:
+      "Full manual: budget, measurements, resources, construction scheduling and tracking, with BC3, BIM30 Excel, Template 2000 and SQLite",
+    intro:
+      "How to use the construction budget app made with DMarlon Studio in C++: every ribbon tab, every panel and every file format, with examples on the sample project.",
+    contents: "Contents",
+    chapter: "Chapter",
+    previous: "Previous",
+    next: "Next",
+    onThisPage: "On this page",
+    downloadPdf: "Download the manual as PDF",
+    allChapters: "All chapters",
+    version: "Version",
+    printTitle: "Application manual",
+  },
+  chapters: [
+    // ------------------------------------------------------------------ 1
+    {
+      slug: "introduction",
+      title: "Introduction",
+      summary: "What the app is, what its window looks like and how to start with the sample project.",
+      sections: [
+        {
+          id: "what",
+          title: "What it is",
+          blocks: [
+            {
+              type: "p",
+              text: "**Construction Budgets** is a desktop application for macOS and Windows, written in C++ with FLTK, that takes the budget of a construction project from start to finish: chapters, items and their resources (materials, labor, equipment and subcontracts), measurements with BIM links, margins and sale price, a price bank, construction scheduling with a Gantt chart and tracking with a baseline, a status date and earned value.",
+            },
+            {
+              type: "p",
+              text: "The project is saved in a single **SQLite** file (`.sqlite`) that can be shared, and it is imported and exported as **BC3** (FIEBDC-3), **BIM30 Excel**, **Template 2000** and **schedule XML**. Everything works in Spanish and English, in light or dark mode.",
+            },
+            {
+              type: "img",
+              src: shot("window"),
+              alt: "The Construction Budgets window with the sample project",
+              caption: "The main window: the ribbon on top, the tree on the left, the item table in the middle, the BIM viewer on the right and the measurements below.",
+            },
+          ],
+        },
+        {
+          id: "window",
+          title: "The window",
+          blocks: [
+            {
+              type: "table",
+              head: ["Part", "What it is for"],
+              rows: [
+                ["**Title bar**", "The project name, the search box for the whole project (code, item or resource; **Enter** jumps to the next result), the padlock and the user."],
+                ["**Ribbon**", "The **Home**, **Construction Budget**, **Measurements**, **Resources & prices**, **Scheduling**, **Reports** and **View** tabs, with their buttons in groups."],
+                ["**Budget tabs**", "Each open budget in its own tab; the **+** opens a new one. A dot (•) marks unsaved changes."],
+                ["**Budget tree (WBS)**", "Chapters, items and resources with their amount. On top, a filter to find chapters and items; the buttons expand, collapse or fold the panel."],
+                ["**Budget and items**", "The lines of the chosen chapter or item: concept, code, name, unit, quantity, cost, amount, margin, price and sale amount."],
+                ["**BIM viewer**", "The building with the IFC elements linked to the item highlighted, and the **Costs** tab with the breakdown."],
+                ["**Bottom panel**", "**Measurements**, **Breakdown**, **BIM properties** and **Text** of the chosen item."],
+                ["**Status bar**", "Cost, sale and margin of the whole project, and the last message."],
+              ],
+            },
+            {
+              type: "p",
+              text: "The panels fold to the edges with the button in their corner and grow by dragging the divider, which leaves more room for the table on small screens.",
+            },
+            {
+              type: "img",
+              src: shot("folded"),
+              alt: "The side panels folded to the edges",
+              caption: "With the tree and the BIM viewer folded, the table takes the whole width.",
+            },
+          ],
+        },
+        {
+          id: "start",
+          title: "First steps",
+          blocks: [
+            {
+              type: "ol",
+              items: [
+                "Open the app. The first time you see an empty project; **Home › Open the sample** (or **File › Open the sample**) loads the **Las Acacias building**, a building with 12 homes, five chapters, measurements, BIM links and a construction schedule that is already being tracked.",
+                "Click a chapter in the tree: the table shows its lines. Double-click an item to go into it and see its breakdown.",
+                "Change a quantity or a price by typing in the table: everything is recalculated at once, up to the project total.",
+                "Save with **Home › Save** (⌘S / Ctrl+S): the project goes into a `.sqlite` file.",
+              ],
+            },
+            {
+              type: "note",
+              text: "Every change can be undone with **Undo** (⌘Z / Ctrl+Z) and redone with **Redo** (⇧⌘Z / Ctrl+Y).",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 2
+    {
+      slug: "budget",
+      title: "The budget",
+      summary: "Chapters, items and resources: create, reorder, go into an item and work out prices.",
+      sections: [
+        {
+          id: "structure",
+          title: "Chapters, items and resources",
+          blocks: [
+            {
+              type: "p",
+              text: "A budget is a tree. The **project** contains **chapters**; a chapter contains subchapters and **items**; an item breaks down into **resources** with their yield (quantity per unit of item). The icon of each line tells what it is:",
+            },
+            {
+              type: "table",
+              head: ["Icon", "Nature", "What it is"],
+              rows: [
+                ["Four green squares", "**Chapter**", "Groups items and subchapters; its amount is the sum of what it contains."],
+                ["Yellow list", "**Item**", "A unit of work with its unit (m², m³, ud…), its measured quantity and its price."],
+                ["Brown “m”", "**Material**", "A material with its price per unit."],
+                ["Orange person", "**Labor**", "Hours of a trade (skilled worker, laborer…)."],
+                ["Teal gear", "**Equipment**", "Machinery by the hour or by the day."],
+                ["Purple “S”", "**Subcontract**", "Work contracted to another company."],
+                ["“%”", "**Auxiliary means**", "A percentage of the sum of the previous lines of the item."],
+              ],
+            },
+            {
+              type: "p",
+              text: "In the table, the **Concept** column shows the nature with a colored label, so each line is recognized at a glance.",
+            },
+          ],
+        },
+        {
+          id: "create",
+          title: "Create and reorder",
+          blocks: [
+            {
+              type: "p",
+              text: "In the **Construction Budget** tab of the ribbon:",
+            },
+            {
+              type: "table",
+              head: ["Button", "What it does"],
+              rows: [
+                ["**New chapter** / **Subchapter**", "Adds a chapter at the level of the chosen one or one inside it."],
+                ["**New item**", "Adds an item to the chapter, with the name ready to type."],
+                ["**Duplicate**", "Copies the line with another code (⌘D / Ctrl+D)."],
+                ["**Copy** / **Paste**", "Copies lines and pastes them into this budget or another one (chapter 5)."],
+                ["**Delete**", "Removes the ticked lines (it asks first)."],
+                ["**Move up** / **Move down**", "Changes the order inside the chapter."],
+                ["**Recalculate**", "Works out every price again from the resources."],
+                ["**Margin and prices**", "Opens the project data with the margins (chapter 4)."],
+              ],
+            },
+            {
+              type: "p",
+              text: "Tick several lines with the box on the left to delete, copy or move them together. The code, name, unit, quantity and price are typed directly in the table.",
+            },
+          ],
+        },
+        {
+          id: "inside",
+          title: "Go into an item",
+          blocks: [
+            {
+              type: "p",
+              text: "**Double-click** an item (or a chapter) to go into it: the table shows its breakdown and the title shows the path (project › chapter › item). The arrow in the title, or **Alt+↑**, goes up a level. The tree opens the item and marks the chosen line.",
+            },
+            {
+              type: "img",
+              src: shot("inside"),
+              alt: "Inside an item: its breakdown in the table",
+              caption: "Inside the item: materials, labor and auxiliary means, with their yield and amount.",
+            },
+            {
+              type: "p",
+              text: "The price of the item is the sum of its resources: **yield × price** for each one, plus the percentages of the previous lines. If an item has no breakdown, its price is typed by hand.",
+            },
+          ],
+        },
+        {
+          id: "breakdown",
+          title: "The breakdown in the bottom panel",
+          blocks: [
+            {
+              type: "p",
+              text: "Without going into the item, the **Breakdown** tab of the bottom panel shows its resources with the type, yield, price, amount and **% of cost** of each one.",
+            },
+            {
+              type: "img",
+              src: shot("decomposition"),
+              alt: "The Breakdown tab of the bottom panel",
+              caption: "The breakdown of the chosen item, without leaving the chapter.",
+            },
+          ],
+        },
+        {
+          id: "prices",
+          title: "Cost, margin and sale",
+          blocks: [
+            {
+              type: "p",
+              text: "Each line has its **cost** (what it takes to build it) and its **margin**: the sale **price** is the cost plus the margin, and the **sale amount** is the price times the quantity. An item without its own margin uses the project's. Totals are rounded to the cent as in the source document.",
+            },
+            {
+              type: "code",
+              code: "Amount      = Quantity × Cost\nSale price  = Cost × (1 + Margin)\nSale amount = Quantity × Sale price",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 3
+    {
+      slug: "measurements",
+      title: "Measurements and BIM",
+      summary: "Measurement lines with units, length, width, height and formulas, and their link to the IFC model.",
+      sections: [
+        {
+          id: "lines",
+          title: "Measurement lines",
+          blocks: [
+            {
+              type: "p",
+              text: "Choose an item and open the **Measurements** tab of the bottom panel. Each line has a space or description, **Units (N)**, **Length (X)**, **Width (Y)**, **Height (Z)**, an optional **Formula** and its **Partial**. The sum of the partials is the quantity of the item.",
+            },
+            {
+              type: "p",
+              text: "In the **Measurements** tab of the ribbon: **Add line**, **Subtotal** (partial or running) and **Delete line**.",
+            },
+            {
+              type: "note",
+              text: "In the formula, `a`, `b`, `c` and `d` are the units, length, width and height. For example `a*b*c*0.5` for half a volume, or `(b+c)*2*d` for the perimeter times the height. `+ - * / ^` and brackets are allowed.",
+            },
+          ],
+        },
+        {
+          id: "bim",
+          title: "BIM links",
+          blocks: [
+            {
+              type: "p",
+              text: "The **BIM link** column of each measurement line keeps the IFC identifier of the measured element. The **BIM viewer** on the right highlights in the building the linked elements of the chosen item, and the **BIM properties** tab shows its code, nature, unit, identifiers, linked elements, margin, unit cost and where it is used.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 4
+    {
+      slug: "resources",
+      title: "Resources, price bank and margins",
+      summary: "Add materials, labor, equipment and subcontracts, change prices across the project and set margins.",
+      sections: [
+        {
+          id: "add",
+          title: "Add resources to an item",
+          blocks: [
+            {
+              type: "p",
+              text: "Inside an item, the **Resources & prices** tab adds a **Material**, **Labor**, **Equipment**, a **Subcontract** or **Auxiliary means %**. **From the price bank** opens the list of the resources the project already has, to add one without repeating it.",
+            },
+          ],
+        },
+        {
+          id: "bank",
+          title: "The price bank",
+          blocks: [
+            {
+              type: "p",
+              text: "**Price bank** (in the ribbon or in **View**) lists every resource of the project, filtered by **All**, **Materials**, **Labor**, **Equipment**, **Subcontracts** or **Other**, with how many items use it, the quantity in the project and the amount in the project. Change a price here and it changes in every item that uses it.",
+            },
+            {
+              type: "img",
+              src: shot("bank"),
+              alt: "The price bank",
+              caption: "The price bank: a price changed here changes in the whole project.",
+            },
+            {
+              type: "p",
+              text: "**Adjust prices** raises or lowers by a percentage all the prices of a kind of resource at once (for example, every material by 3 %).",
+            },
+          ],
+        },
+        {
+          id: "data",
+          title: "Project data and margins",
+          blocks: [
+            {
+              type: "p",
+              text: "**Project data** (in **View** or in **View › Project data…**) keeps the name, owner, currency, **default margin**, **indirect costs**, **overheads**, **industrial profit** and **VAT**. The **Apply this margin to every item** box removes the items' own margins.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 5
+    {
+      slug: "copy",
+      title: "Several budgets: copy, paste and compare",
+      summary: "Work with several open budgets and move chapters and items from one to another.",
+      sections: [
+        {
+          id: "tabs",
+          title: "Several open budgets",
+          blocks: [
+            {
+              type: "p",
+              text: "Each open budget has its tab below the ribbon. The **+** creates a new one; the **×** closes it (if there are unsaved changes, it asks).",
+            },
+          ],
+        },
+        {
+          id: "copy-paste",
+          title: "Copy and paste between budgets",
+          blocks: [
+            {
+              type: "ol",
+              items: [
+                "Tick the lines (chapters, items or resources) and press **Copy** (⌘C / Ctrl+C).",
+                "Go to the tab of the other budget, choose the chapter (or go into the item, for resources) and press **Paste** (⌘V / Ctrl+V).",
+              ],
+            },
+            {
+              type: "p",
+              text: "They are copied with everything they hold: subchapters, breakdowns, measurements, BIM links and texts. If a code already exists in the target with other content, the pasted one gets a new code so nothing is overwritten.",
+            },
+            {
+              type: "note",
+              text: "The copy also goes to the system clipboard: it can be pasted in another window of the app, even on another computer with the same app. Only chapters and items go in a chapter; resources are pasted inside an item.",
+            },
+          ],
+        },
+        {
+          id: "paste-bc3",
+          title: "Paste a BC3 from a price database",
+          blocks: [
+            {
+              type: "p",
+              text: "Web price databases that offer **Copiar BC3** (“Copy BC3”; for example, the one at bim20.com) copy the item with its breakdown in FIEBDC-3 format. Choose a chapter in the app and press **Paste** (⌘V / Ctrl+V): the item comes in with its labor, equipment, materials, auxiliary means and text, at the database price. If a whole BC3 is copied, its chapters are pasted.",
+            },
+            {
+              type: "note",
+              text: "It also works with a BC3 opened in a text editor: select its records (~C, ~D, ~T…), copy them and paste them.",
+            },
+          ],
+        },
+        {
+          id: "compare",
+          title: "Compare budgets",
+          blocks: [
+            {
+              type: "p",
+              text: "**Compare budgets** puts two budgets side by side: the **source** on the left and the **target** on the right. Tick chapters or items of the source and drag them to the target, or use **Copy** to send them to the chosen chapter of the target.",
+            },
+            {
+              type: "img",
+              src: shot("compare"),
+              alt: "Compare two budgets",
+              caption: "Two budgets side by side: whole chapters and items are dragged, with their measurements and BIM links.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 6
+    {
+      slug: "files",
+      title: "Files: SQLite, BC3, Excel and Template 2000",
+      summary: "Save and share the project, and import and export the industry formats.",
+      sections: [
+        {
+          id: "sqlite",
+          title: "The project in SQLite",
+          blocks: [
+            {
+              type: "p",
+              text: "**Save** writes the whole project into a SQLite file (for example `p.sqlite`): concepts, breakdowns, measurements, texts, BIM links, margins and the construction schedule with its baseline and tracking. It is a single file, easy to send or to leave in a shared folder; **Open** loads it again as it was.",
+            },
+          ],
+        },
+        {
+          id: "formats",
+          title: "Formats it reads and writes",
+          blocks: [
+            {
+              type: "table",
+              head: ["Format", "Import", "Export", "What it holds"],
+              rows: [
+                ["**BC3 (FIEBDC-3)**", "Yes", "Yes (⌘E / Ctrl+E)", "Concepts, breakdowns with yields and percentages, measurements, texts; character sets 850, 437 and ANSI."],
+                ["**BIM30 Excel**", "Yes", "Yes", "A sheet with Code, Nat, Unit, Summary, BudgetQty, Price, Amount, margins and sale, and the measurement lines."],
+                ["**Template 2000**", "Yes", "Yes", "The PARTIDA, NAT, UNIDAD, DESCRIPCIÓN, MEDICIÓN, PRECIO and IMPORTE table, with formulas."],
+                ["**Schedule XML**", "Yes", "Yes", "Tasks, durations, links, constraints, progress and baseline (chapter 8)."],
+              ],
+            },
+            {
+              type: "p",
+              text: "**Import BC3/Excel** puts the file inside the chosen chapter; **Open** also opens a BC3 or an Excel file as a new budget. The app tells by itself whether an Excel file is BIM30 or Template 2000 from its header row.",
+            },
+            {
+              type: "p",
+              text: "Whole BC3 price databases open too, with tens of thousands of concepts (resources hanging directly from their chapters, as in “Unit prices › Labor”): the tree shows chapters, items and resources, and the price bank lists all of them.",
+            },
+          ],
+        },
+        {
+          id: "template-2000",
+          title: "Template 2000",
+          blocks: [
+            {
+              type: "p",
+              text: "It is an Excel file with a seven-column table. Chapters have their code ending in `#`; the row of each item has an empty NAT and its PRECIO is the sum of the amounts of its breakdown; its resources go below it:",
+            },
+            {
+              type: "table",
+              head: ["NAT", "Resource"],
+              rows: [
+                ["MO", "Labor"],
+                ["MAT", "Material"],
+                ["EQUIPO", "Equipment"],
+                ["SUB", "Subcontract"],
+                ["%", "Auxiliary means: MEDICIÓN is the base / 100 and PRECIO the percentage"],
+                ["PARTIDA", "An item used inside another one"],
+                ["OTROS", "Anything else"],
+              ],
+            },
+            {
+              type: "p",
+              text: "When exporting, the app adds a **NIVEL** column outside the table with the depth of each chapter, so the subchapters come back as they were when the file is imported again.",
+            },
+          ],
+        },
+        {
+          id: "exact",
+          title: "Totals to the cent",
+          blocks: [
+            {
+              type: "p",
+              text: "When importing a BC3 or an Excel file, the app recalculates everything from the resources with the same rounding as the source file, and the total matches to the cent. A project that comes in as BC3 and goes out as BIM30 Excel, Template 2000, SQLite and BC3 again keeps its chapters and its total.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 7
+    {
+      slug: "scheduling",
+      title: "Construction scheduling",
+      summary: "The Gantt chart: durations from yield, links, critical path, constraints and calendar.",
+      sections: [
+        {
+          id: "gantt",
+          title: "The Gantt chart",
+          blocks: [
+            {
+              type: "p",
+              text: "The **Scheduling** tab of the ribbon (or **View › Schedule (Gantt)**) swaps the table for the construction schedule: on the left each chapter and item with its **Days**, **Start**, **Finish**, **Pred.**, **% Physical** and **Float**; on the right, the bars on the calendar.",
+            },
+            {
+              type: "img",
+              src: shot("gantt"),
+              alt: "The construction schedule with the Gantt chart",
+              caption: "Chapters as black summary bars, critical tasks in red, progress inside each bar, the gray baseline and the status date in blue.",
+            },
+            {
+              type: "ul",
+              items: [
+                "**Dragging** a bar moves it (it gets a “Start no earlier than” constraint); dragging its right edge changes the duration.",
+                "**⌘ / Ctrl + wheel** zooms in and out; **Zoom in** and **Zoom out** do the same from the ribbon.",
+                "Weekends and holidays are shaded; on top go the months and the days or weeks depending on the zoom.",
+                "Choosing a row in the tree finds it in the Gantt.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "duration",
+          title: "Duration from yield",
+          blocks: [
+            {
+              type: "p",
+              text: "If you do not type the duration, the app works it out from the hours in the breakdown: for each labor resource (or equipment, if there is no labor), **total hours ÷ (hours per day × crew)**, rounded up, keeping the largest. By default, 8 hours a day and a crew of 2.",
+            },
+            {
+              type: "code",
+              code: "Slab 02.002: 468 h of skilled labor ÷ (8 h/day × 2) = 29.25 → 30 days",
+            },
+            {
+              type: "p",
+              text: "Type another duration in **Days** to fix it. The **Activity** tab of the bottom panel explains where each value comes from and lets you change the crew of each task.",
+            },
+          ],
+        },
+        {
+          id: "links",
+          title: "Links and lags",
+          blocks: [
+            {
+              type: "p",
+              text: "In **Pred.** you type the predecessors of each task, separated by commas: the code, the link type and an optional lag.",
+            },
+            {
+              type: "table",
+              head: ["Type", "Means", "Example"],
+              rows: [
+                ["**FS**", "Finish to start: it starts when the other one finishes", "`02.001` or `02.001FS`"],
+                ["**SS**", "Start to start", "`01.001SS+2`"],
+                ["**FF**", "Finish to finish", "`03.01.002FF`"],
+                ["**SF**", "Start to finish", "`04.001SF`"],
+              ],
+            },
+            {
+              type: "p",
+              text: "The lag is in working days (`+2`), calendar days (`+7dt`) or a percentage of the predecessor's duration (`+50%`); with a minus sign it is a lead. A chapter as predecessor stands for all its items. **Chain in FS** links the ticked items one after the other. If the links form a loop, the app breaks it and says so in the status bar so you can check the predecessors.",
+            },
+          ],
+        },
+        {
+          id: "critical",
+          title: "Critical path and float",
+          blocks: [
+            {
+              type: "p",
+              text: "**Schedule** works out the dates (forward and backward pass). The **total float** is how much a task can slip without delaying the project; those with zero float make up the **critical path**, which **Critical path** paints in red. **Critical only** hides the rest.",
+            },
+          ],
+        },
+        {
+          id: "constraints",
+          title: "Constraints and deadline",
+          blocks: [
+            {
+              type: "p",
+              text: "In the **Activity** tab of each task you choose its constraint with a double-click: **As soon as possible**, **As late as possible**, **Must start on**, **Must finish on**, **Start no earlier than**, **Start no later than**, **Finish no earlier than** or **Finish no later than**, with its date.",
+            },
+            {
+              type: "p",
+              text: "The **deadline** does not move the task: if it is missed, its float turns negative and the Gantt marks the date with an arrow.",
+            },
+          ],
+        },
+        {
+          id: "calendar",
+          title: "The calendar",
+          blocks: [
+            {
+              type: "p",
+              text: "**Calendar** sets the project start, the working days (**Monday to Friday**, **Monday to Saturday** or **Every day**), the holidays (dd/mm/yyyy dates separated by commas), the hours per day and the default crew. Durations and lags in days count only working days.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 8
+    {
+      slug: "tracking",
+      title: "Project tracking",
+      summary: "Baseline, status date, progress, resources and leveling, S-curve and earned value.",
+      sections: [
+        {
+          id: "baseline",
+          title: "Baseline",
+          blocks: [
+            {
+              type: "p",
+              text: "**Save baseline** takes a snapshot of the dates and cost of each task. From then on, the Gantt draws the baseline as a gray bar below each task, to see what has moved. **Clear baseline** removes it.",
+            },
+          ],
+        },
+        {
+          id: "status",
+          title: "Status date and progress",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "**Status date**: the day the tracking refers to (the dashed blue line). With **Reschedule remaining work after it**, the remaining work of late tasks moves after that date.",
+                "**% Physical**: what is done of each task; typed in the table or in the activity tab. A started task keeps its actual start.",
+                "**Update as scheduled**: gives each task the progress it should have on the status date.",
+                "**Actual cost**: what was spent on each task, in its activity tab, for earned value.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "resources",
+          title: "Resources and leveling",
+          blocks: [
+            {
+              type: "p",
+              text: "The **Resources** tab of the bottom panel lists each resource with its hours and its **Max. units** (how many people or machines there are at once). The histogram shows the load per day and the capacity line; what goes above it is red.",
+            },
+            {
+              type: "img",
+              src: shot("gantt-resources"),
+              alt: "The resource histogram",
+              caption: "The daily load of a resource with its capacity.",
+            },
+            {
+              type: "p",
+              text: "Choose a resource, type its **Max. units** and press **Level resources**: the app delays the items that do not fit until the load stays within that maximum, and says how many it moved. **Clear leveling** undoes it.",
+            },
+          ],
+        },
+        {
+          id: "earned-value",
+          title: "S-curve and earned value",
+          blocks: [
+            {
+              type: "p",
+              text: "The **S-curve and earned value** tab compares what was planned with what was done and spent, with the curves of the baseline, the current schedule, the earned value and the actual cost, and these indicators:",
+            },
+            {
+              type: "table",
+              head: ["Indicator", "What it is"],
+              rows: [
+                ["**BAC**", "Total budget of the project."],
+                ["**PV**", "Planned value: what should be done on the status date, according to the baseline."],
+                ["**EV**", "Earned value: the cost of each task times its % physical."],
+                ["**AC**", "Actual cost spent."],
+                ["**SPI = EV / PV**", "Below 1: the project is late."],
+                ["**CPI = EV / AC**", "Below 1: the project costs more than planned."],
+                ["**EAC = BAC / CPI**", "What the project will cost in the end if it carries on like this."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("gantt-scurve"),
+              alt: "The S-curve and earned value",
+              caption: "The S-curve with the time and cost indicators.",
+            },
+          ],
+        },
+        {
+          id: "xml",
+          title: "Export and import the schedule",
+          blocks: [
+            {
+              type: "p",
+              text: "**Export XML** saves the schedule as an XML file compatible with the usual planning tools: each task with its code, duration, dates, links with their type and lag, constraint, progress and baseline. **Import XML** reads that file and applies it to the items with the same code.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 9
+    {
+      slug: "reports-view",
+      title: "Reports and view",
+      summary: "The project summary, dark mode, language and the PIN lock.",
+      sections: [
+        {
+          id: "summary",
+          title: "The project summary",
+          blocks: [
+            {
+              type: "p",
+              text: "**Reports › Summary** shows the project on one page: name, owner, file and content; the totals (material execution, overheads, industrial profit, contract total, VAT and total); the sale with margins and the profit; the hours; where the money goes by nature and each chapter from cost to sale.",
+            },
+            {
+              type: "img",
+              src: shot("summary"),
+              alt: "The project summary",
+              caption: "The summary: totals, margins and how the cost is split.",
+            },
+          ],
+        },
+        {
+          id: "dark",
+          title: "Light or dark mode",
+          blocks: [
+            {
+              type: "p",
+              text: "**View › Dark mode** switches the whole app, Gantt included, to dark colors. The choice is remembered, like the folded panels.",
+            },
+            {
+              type: "img",
+              src: shot("dark"),
+              alt: "The app in dark mode",
+              caption: "Dark mode.",
+            },
+          ],
+        },
+        {
+          id: "language",
+          title: "Language",
+          blocks: [
+            {
+              type: "p",
+              text: "The app is in Spanish and English. The first time it follows the system language; the **Idioma / Language** menu switches to the other one and remembers it. The files it exports are the same in both languages.",
+            },
+          ],
+        },
+        {
+          id: "pin",
+          title: "Lock with PIN",
+          blocks: [
+            {
+              type: "p",
+              text: "The padlock in the title bar, **View › Lock** or **⌘L / Ctrl+L** cover the project with a lock screen. The first time you choose a PIN of 4 to 12 digits; **Change PIN** changes it after asking for the current one. While it is locked, no shortcut does anything.",
+            },
+            {
+              type: "img",
+              src: shot("lock"),
+              alt: "The lock screen",
+              caption: "The session locked: the project stays safe until the PIN is typed.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 10
+    {
+      slug: "shortcuts",
+      title: "Shortcuts and FAQ",
+      summary: "Every keyboard shortcut and answers to the most common questions.",
+      sections: [
+        {
+          id: "shortcuts",
+          title: "Keyboard shortcuts",
+          blocks: [
+            {
+              type: "table",
+              head: ["Shortcut (macOS / Windows)", "Action"],
+              rows: [
+                ["⌘N / Ctrl+N", "New budget"],
+                ["⌘O / Ctrl+O", "Open"],
+                ["⌘S / Ctrl+S", "Save"],
+                ["⇧⌘S / Ctrl+Shift+S", "Save as"],
+                ["⌘E / Ctrl+E", "Export BC3"],
+                ["⌘Z / Ctrl+Z", "Undo"],
+                ["⇧⌘Z / Ctrl+Y", "Redo"],
+                ["⌘C / Ctrl+C", "Copy"],
+                ["⌘V / Ctrl+V", "Paste"],
+                ["⌘D / Ctrl+D", "Duplicate"],
+                ["⌘F / Ctrl+F", "Search the project"],
+                ["⌘L / Ctrl+L", "Lock with PIN"],
+                ["Alt+↑", "Up a level (inside an item)"],
+                ["Double-click", "Go into an item or chapter"],
+                ["⌘ / Ctrl + wheel", "Gantt zoom"],
+              ],
+            },
+          ],
+        },
+        {
+          id: "faq",
+          title: "Frequently asked questions",
+          blocks: [
+            {
+              type: "table",
+              head: ["Question", "Answer"],
+              rows: [
+                ["How do I share a project?", "Save it and send the `.sqlite` file; whoever opens it sees the same, with the schedule and the tracking. For another budgeting program, export to BC3."],
+                ["Is the imported total the same as the file's?", "Yes: the app recalculates from the resources with the same rounding as the source program, auxiliary means in percent included, and the total comes out to the cent."],
+                ["Why can't I paste resources into a chapter?", "Only chapters and items go in a chapter: go into an item (double-click) and paste there."],
+                ["Why does a task have negative float?", "It has a deadline or a constraint that is not met: check its activity tab."],
+                ["Where are the preferences kept?", "Light or dark mode, the folded panels and a fingerprint of the PIN (never the PIN itself) are kept in the user's configuration folder; the project, always in its own file."],
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};

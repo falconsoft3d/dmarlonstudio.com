@@ -3349,11 +3349,11 @@ msgstr "The calculator as a native C++ app with FLTK: the same design, with the 
 msgid "%"
 msgstr "%"
 
-#: lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_pascal_malecon.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_mp3_player.dart
+#: lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_budget.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_console.dart lib/code/tk_showcase_cpp_cshbackup.dart lib/code/tk_showcase_cpp_docsync.dart lib/code/tk_showcase_cpp_explorer.dart lib/code/tk_showcase_cpp_flights.dart lib/code/tk_showcase_cpp_hardware.dart lib/code/tk_showcase_cpp_image_editor.dart lib/code/tk_showcase_cpp_recorder.dart lib/code/tk_showcase_cpp_tower.dart lib/code/tk_showcase_cpp_webmon.dart lib/code/tk_showcase_cpp_wifi.dart lib/code/tk_showcase_pascal_malecon.dart lib/code/tk_showcase_util_20pdf.dart lib/code/tk_showcase_util_disk_usage.dart lib/code/tk_showcase_util_mp3_player.dart
 msgid ","
 msgstr "."
 
-#: lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_blocks.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_tower.dart
+#: lib/code/tk_showcase_cpp_bc3.dart lib/code/tk_showcase_cpp_blocks.dart lib/code/tk_showcase_cpp_budget.dart lib/code/tk_showcase_cpp_ccusage.dart lib/code/tk_showcase_cpp_minilang.dart lib/code/tk_showcase_cpp_tower.dart
 msgid "."
 msgstr ","
 
@@ -3905,6 +3905,2345 @@ msgstr ""
 "↑ or X  rotate   ·   Z  rotate the other way\n"
 "Space  hard drop   ·   C  hold it\n"
 "Esc or P  pause   ·   R  start again"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "%"
+msgstr "%"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "% Fís."
+msgstr "% Phys."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "% del coste"
+msgstr "% of cost"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abierto {0}"
+msgstr "Opened {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abrir"
+msgstr "Open"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Abrir el\n"
+"ejemplo"
+msgstr ""
+"Open the\n"
+"sample"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abrir el ejemplo"
+msgstr "Open the sample"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abrir un presupuesto (SQLite o BC3)"
+msgstr "Open a budget (SQLite or BC3)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abrir…"
+msgstr "Open…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Aceptar"
+msgstr "OK"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Acerca de Presupuestos de obra"
+msgstr "About Construction Budgets"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Acercar"
+msgstr "Zoom in"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Actividad"
+msgstr "Activity"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Actualizar según\n"
+"lo programado"
+msgstr ""
+"Update as\n"
+"scheduled"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Ajustar\n"
+"precios"
+msgstr ""
+"Adjust\n"
+"prices"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ajustar precios"
+msgstr "Adjust prices"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Alejar"
+msgstr "Zoom out"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Alto (Z)"
+msgstr "Height (Z)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Altura"
+msgstr "Height"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ancho (Y)"
+msgstr "Width (Y)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Anchura"
+msgstr "Width"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Aplicar este margen a todas las partidas"
+msgstr "Apply this margin to every item"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Archivo"
+msgstr "File"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Arrastrando {0} (con mediciones y enlaces BIM)"
+msgstr "Dragging {0} (with measurements and BIM links)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Arrastrar y soltar activado: copie capítulos o partidas completas, con sus mediciones y referencias BIM."
+msgstr "Drag and drop on: copy whole chapters or items, with their measurements and BIM references."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Avance físico (%)"
+msgstr "Physical progress (%)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Avisa sin mover: holgura negativa si no llega"
+msgstr "Warns without moving: negative float if missed"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ayuda"
+msgstr "Help"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Añadir"
+msgstr "Add"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Añadir\n"
+"línea"
+msgstr ""
+"Add\n"
+"line"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Añadir desde el banco de precios"
+msgstr "Add from the price bank"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Bajar"
+msgstr ""
+"Move\n"
+"down"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Banco de\n"
+"precios"
+msgstr ""
+"Price\n"
+"bank"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Banco de precios"
+msgstr "Price bank"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Beneficio"
+msgstr "Profit"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Beneficio industrial (%)"
+msgstr "Industrial profit (%)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Beneficio industrial ({0} %)"
+msgstr "Industrial profit ({0} %)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Bien"
+msgstr "OK"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Bloquear"
+msgstr "Lock"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Bloquear con PIN"
+msgstr "Lock with PIN"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Bloquear con PIN (Cmd/Ctrl+L)"
+msgstr "Lock with PIN (Cmd/Ctrl+L)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Borrar\n"
+"línea base"
+msgstr ""
+"Clear\n"
+"baseline"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Buscar"
+msgstr "Find"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Buscar en la obra (código, partida, recurso…)"
+msgstr "Search the project (code, item, resource…)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Buscar en la obra: código, partida o recurso (Intro: el siguiente)"
+msgstr "Search the project: code, item or resource (Enter: next)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "CAP"
+msgstr "CHAP"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "CAPÍTULOS: COSTE → VENTA"
+msgstr "CHAPTERS: COST → SALE"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "CC"
+msgstr "SS"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "CF"
+msgstr "SF"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "COSTE REAL (AC)"
+msgstr "ACTUAL COST (AC)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "CPI (COSTE)"
+msgstr "CPI (COST)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Calendario"
+msgstr "Calendar"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Calendario de la obra"
+msgstr "Project calendar"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Calendario guardado"
+msgstr "Calendar saved"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cambiado"
+msgstr "Changed"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Cambiar\n"
+"PIN"
+msgstr ""
+"Change\n"
+"PIN"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cambiar el PIN"
+msgstr "Change the PIN"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cambiar el PIN…"
+msgstr "Change the PIN…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cambie un precio aquí y cambia en todas las partidas"
+msgstr "Change a price here and it changes in every item"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "CanPres"
+msgstr "BudgetQty"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cancelar"
+msgstr "Cancel"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cantidad"
+msgstr "Quantity"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cantidad en obra"
+msgstr "Quantity in project"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Capítulo"
+msgstr "Chapter"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Capítulo nuevo"
+msgstr "New chapter"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Capítulo {0} creado"
+msgstr "Chapter {0} created"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Capítulo: sus fechas salen de sus partidas."
+msgstr "Chapter: its dates come from its items."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cerrar el presupuesto"
+msgstr "Close the budget"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Comentario"
+msgstr "Comment"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Comienzo"
+msgstr "Start"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Comienzo de la obra"
+msgstr "Project start"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Comienzo real"
+msgstr "Actual start"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Comienzo y fin"
+msgstr "Start and finish"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Comparar\n"
+"presupuestos"
+msgstr ""
+"Compare\n"
+"budgets"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Comparar presupuestos"
+msgstr "Compare budgets"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Concepto"
+msgstr "Concept"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Contenido"
+msgstr "Content"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Contraer"
+msgstr "Collapse"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Copiar"
+msgstr "Copy"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Coste"
+msgstr "Cost"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Coste (BAC)"
+msgstr "Cost (BAC)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Coste directo"
+msgstr "Direct cost"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Coste real"
+msgstr "Actual cost"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Coste unitario"
+msgstr "Unit cost"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Coste: {0}  ·  Venta: {1}  ·  Margen: {2}"
+msgstr "Cost: {0}  ·  Sale: {1}  ·  Margin: {2}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Costes"
+msgstr "Costs"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Costes indirectos"
+msgstr "Indirect costs"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Costes indirectos (%)"
+msgstr "Indirect costs (%)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Costo"
+msgstr "Cost"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Crítica: retrasarla retrasa la obra"
+msgstr "Critical: delaying it delays the project"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cuadrilla"
+msgstr "Crew"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cuadrilla por defecto"
+msgstr "Default crew"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Curva S y valor ganado"
+msgstr "S-curve and earned value"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Código"
+msgstr "Code"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Datos de\n"
+"la obra"
+msgstr ""
+"Project\n"
+"data"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Datos de la obra guardados"
+msgstr "Project data saved"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Datos de la obra y márgenes"
+msgstr "Project data and margins"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Datos de la obra…"
+msgstr "Project data…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Debe comenzar el"
+msgstr "Must start on"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Debe terminar el"
+msgstr "Must finish on"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Del banco\n"
+"de precios"
+msgstr ""
+"From the\n"
+"price bank"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Dentro de {0}: la flecha del título (o Alt+↑) sube un nivel"
+msgstr "Inside {0}: the arrow in the title (or Alt+↑) goes up a level"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Desbloquear"
+msgstr "Unlock"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Descomposición"
+msgstr "Breakdown"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Descompuestos"
+msgstr "Breakdown"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Deshacer"
+msgstr "Undo"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Deshecho"
+msgstr "Undone"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Diagrama\n"
+"de Gantt"
+msgstr ""
+"Gantt\n"
+"chart"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Doble clic para elegirla"
+msgstr "Double-click to choose it"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Duplicada como {0}"
+msgstr "Duplicated as {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Duplicar"
+msgstr "Duplicate"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Duración (días laborables)"
+msgstr "Duration (working days)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Días"
+msgstr "Days"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Días laborables"
+msgstr "Working days"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "EQUIPO"
+msgstr "EQUIP"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Edición"
+msgstr "Edit"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Edificio Las Acacias"
+msgstr "Las Acacias building"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ej.: 02.001FC+7dt, 01.002CC+2, 03.01CC+50%"
+msgstr "E.g.: 02.001FS+7dt, 01.002SS+2, 03.01SS+50%"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ejecución material"
+msgstr "Material execution (cost)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ejecución por contrata"
+msgstr "Contract total"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ejemplo abierto: un edificio de 12 viviendas"
+msgstr "Sample opened: a building with 12 homes"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El Excel no tiene la forma de un presupuesto: hace falta una fila de títulos con Código, Nat, CanPres y Pres (Excel BIM30) o PARTIDA, NAT, MEDICION y PRECIO (Plantilla 2000)."
+msgstr "The Excel file does not look like a budget: it needs a header row with Code, Nat, BudgetQty and Price (BIM30 Excel) or PARTIDA, NAT, MEDICION and PRECIO (Plantilla 2000)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El PIN actual no es correcto."
+msgstr "The current PIN is not correct."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El PIN lleva de 4 a 12 cifras (solo números)."
+msgstr "The PIN has 4 to 12 digits (numbers only)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El archivo no tiene conceptos de FIEBDC-3 (registros ~C)."
+msgstr "The file has no FIEBDC-3 concepts (~C records)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El código no puede quedar vacío."
+msgstr "The code cannot be empty."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El de la obra ({0})"
+msgstr "The project's ({0})"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elementos vinculados"
+msgstr "Linked elements"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija o marque una línea."
+msgstr "Choose or tick a line."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija un PIN para bloquear"
+msgstr "Choose a PIN to lock"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija un recurso en Recursos y escriba su Máx. ud."
+msgstr "Pick a resource in Resources and type its Max. units."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija una partida en el Gantt."
+msgstr "Pick an item in the Gantt."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija una partida en la tabla de arriba."
+msgstr "Choose an item in the table above."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija una partida o un capítulo."
+msgstr "Choose an item or a chapter."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija una partida para ver dónde está en el edificio"
+msgstr "Choose an item to see where it is in the building"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Eliminado"
+msgstr "Deleted"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Eliminar"
+msgstr "Delete"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Eliminar\n"
+"línea"
+msgstr ""
+"Delete\n"
+"line"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "En un capítulo solo van capítulos y partidas: pegue los recursos en una partida."
+msgstr "Only chapters and items go in a chapter: paste resources into an item."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Encadenar\n"
+"en FC"
+msgstr ""
+"Chain\n"
+"in FS"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Enlace BIM"
+msgstr "BIM link"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Equipo"
+msgstr "Equipment"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Equipo nuevo"
+msgstr "New equipment"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Equipos"
+msgstr "Equipment"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Error de SQLite: {0}"
+msgstr "SQLite error: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba su identificador IFC en «Enlace BIM»"
+msgstr "Type its IFC identifier in “BIM link”"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba un número."
+msgstr "Type a number."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba una fecha (dd/mm/aaaa)."
+msgstr "Type a date (dd/mm/yyyy)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Espacio / descripción"
+msgstr "Space / description"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Estado"
+msgstr "Status"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Este capítulo está vacío: añada una partida o un subcapítulo desde la pestaña Presupuesto."
+msgstr "This chapter is empty: add an item or a subchapter from the Budget tab."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Expandir"
+msgstr "Expand"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Exportado a {0}"
+msgstr "Exported to {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Exportado en Plantilla 2000: {0}"
+msgstr "Exported as Template 2000: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Exportar\n"
+"BC3"
+msgstr ""
+"Export\n"
+"BC3"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Exportar\n"
+"Excel"
+msgstr ""
+"Export\n"
+"Excel"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Exportar\n"
+"XML"
+msgstr ""
+"Export\n"
+"XML"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Exportar BC3…"
+msgstr "Export BC3…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Exportar Plantilla 2000…"
+msgstr "Export Template 2000…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Exportar a BC3 (FIEBDC-3)"
+msgstr "Export to BC3 (FIEBDC-3)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Exportar a Excel (.xlsx)"
+msgstr "Export to Excel (.xlsx)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Exportar a Excel (Plantilla 2000)"
+msgstr "Export to Excel (Template 2000)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Exportar a Excel…"
+msgstr "Export to Excel…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Exportar la programación (XML)"
+msgstr "Export the schedule (XML)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Exportar programación (XML)…"
+msgstr "Export schedule (XML)…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "FC"
+msgstr "FS"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "FF"
+msgstr "FF"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Fecha de\n"
+"estado"
+msgstr ""
+"Status\n"
+"date"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Fecha de estado"
+msgstr "Status date"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Fecha de estado (vacía: quitarla)"
+msgstr "Status date (empty: remove it)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Fecha de estado: {0}"
+msgstr "Status date: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Fecha de la restricción"
+msgstr "Constraint date"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Fecha límite"
+msgstr "Deadline"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Festivos (dd/mm/aaaa, …)"
+msgstr "Holidays (dd/mm/yyyy, …)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ficha de la actividad"
+msgstr "Activity"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Filtrar capítulos y partidas"
+msgstr "Filter chapters and items"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Fin"
+msgstr "Finish"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Fórmula"
+msgstr "Formula"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "GANADO (EV)"
+msgstr "EARNED (EV)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Gastos generales (%)"
+msgstr "Overheads (%)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Gastos generales ({0} %)"
+msgstr "Overheads ({0} %)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guardado en {0}"
+msgstr "Saved to {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guardar"
+msgstr "Save"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Guardar\n"
+"como"
+msgstr ""
+"Save\n"
+"as"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Guardar\n"
+"línea base"
+msgstr ""
+"Save\n"
+"baseline"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guardar como…"
+msgstr "Save as…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guardar la obra (SQLite)"
+msgstr "Save the project (SQLite)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Hay vínculos en ciclo: revise las predecesoras"
+msgstr "There are circular links: check the predecessors"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Holg."
+msgstr "Float"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Holgura total / libre"
+msgstr "Total / free float"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Horas"
+msgstr "Hours"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Horas por día"
+msgstr "Hours per day"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Horas por día laborable. Escriba su Máx. ud. para ver la sobreasignación."
+msgstr "Hours per working day. Type its Max. units to see overallocation."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Horas por día laborable. Máximo: {0} ud. × {1} h = {2} h/día"
+msgstr "Hours per working day. Maximum: {0} units × {1} h = {2} h/day"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "IFC"
+msgstr "IFC"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "IFC 4 · {0} elementos vinculados"
+msgstr "IFC 4 · {0} linked elements"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "IVA (%)"
+msgstr "VAT (%)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "IVA ({0} %)"
+msgstr "VAT ({0} %)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Identificador IFC"
+msgstr "IFC identifier"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "ImpPres"
+msgstr "Amount"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "ImpVenta"
+msgstr "SaleAmount"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Importar\n"
+"BC3/Excel"
+msgstr ""
+"Import\n"
+"BC3/Excel"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Importar\n"
+"XML"
+msgstr ""
+"Import\n"
+"XML"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importar BC3 o Excel…"
+msgstr "Import BC3 or Excel…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importar programación (XML)…"
+msgstr "Import schedule (XML)…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importar un BC3 o un Excel en el capítulo"
+msgstr "Import a BC3 or Excel file into the chapter"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importar una programación (XML)"
+msgstr "Import a schedule (XML)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importe"
+msgstr "Amount"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importe de venta"
+msgstr "Sale amount"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importe en obra"
+msgstr "Amount in project"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importe venta"
+msgstr "Sale amount"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Informes"
+msgstr "Reports"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Inicio"
+msgstr "Home"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "LA OBRA"
+msgstr "THE PROJECT"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgid "La cinta, el árbol, las tablas, el visor BIM y el resumen los crea el código de Form1.cpp"
+msgstr "The ribbon, the tree, the tables, the BIM viewer and the summary are created by the code in Form1.cpp"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La fórmula «{0}» no es válida: use a, b, c y d (unidades, largo, ancho y alto), números, + - * / ^ y paréntesis."
+msgstr "The formula “{0}” is not valid: use a, b, c and d (units, length, width and height), numbers, + - * / ^ and brackets."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La obra no tiene partidas que programar."
+msgstr "The budget has no items to schedule."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Largo (X)"
+msgstr "Length (X)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Las partidas no tienen mano de obra ni equipos."
+msgstr "The items have no labor or equipment."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Libro de Excel|*.xlsx"
+msgstr "Excel workbook|*.xlsx"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Lo antes posible"
+msgstr "As soon as possible"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Lo más tarde posible"
+msgstr "As late as possible"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Longitud"
+msgstr "Length"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Los dos PIN no coinciden."
+msgstr "The two PINs do not match."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Lunes a viernes|Lunes a sábado|Todos los días"
+msgstr "Monday to Friday|Monday to Saturday|Every day"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Línea base"
+msgstr "Baseline"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Línea base borrada"
+msgstr "Baseline cleared"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Línea base guardada"
+msgstr "Baseline saved"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "M. OBRA"
+msgstr "LABOR"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "MATERIAL"
+msgstr "MATERIAL"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Mano de\n"
+"obra"
+msgstr "Labor"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Mano de obra"
+msgstr "Labor"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Mano de obra nueva"
+msgstr "New labor"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Mano de obra: {0} h  ·  Equipos: {1} h"
+msgstr "Labor: {0} h  ·  Equipment: {1} h"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Manual. Déjela vacía para volver a calcularla por rendimiento."
+msgstr "Manual. Leave it empty to compute it from yield again."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Maquinaria"
+msgstr "Machinery"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Margen"
+msgstr "Margin"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Margen\n"
+"y precios"
+msgstr ""
+"Margin\n"
+"and prices"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Margen medio"
+msgstr "Average margin"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Margen por defecto (%)"
+msgstr "Default margin (%)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Marque o elija una partida del origen."
+msgstr "Tick or choose an item from the source."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Marque y arrastre al destino"
+msgstr "Tick and drag to the target"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Material"
+msgstr "Material"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Material nuevo"
+msgstr "New material"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Materiales"
+msgstr "Materials"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Mediciones"
+msgstr "Measurements"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Medición"
+msgstr "Measurement"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Medición / Desglose de cantidades"
+msgstr "Measurement / Quantity breakdown"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Medición actualizada"
+msgstr "Measurement updated"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Medios\n"
+"aux. %"
+msgstr ""
+"Auxiliary\n"
+"means %"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Medios auxiliares"
+msgstr "Auxiliary means"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Modelo"
+msgstr "Model"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Modo\n"
+"oscuro"
+msgstr ""
+"Dark\n"
+"mode"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Modo claro u oscuro"
+msgstr "Light or dark mode"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Moneda"
+msgstr "Currency"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Máx. ud."
+msgstr "Max. units"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "N"
+msgstr "N"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nat"
+msgstr "Nat"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Naturaleza"
+msgstr "Nature"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No comenzar antes del"
+msgstr "Start no earlier than"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No comenzar después del"
+msgstr "Start no later than"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No crítica"
+msgstr "Not critical"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No guardar"
+msgstr "Don't save"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No hay recursos de este tipo."
+msgstr "There are no resources of this kind."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se encontró SQLite en este equipo."
+msgstr "SQLite was not found on this computer."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se encontró «{0}»"
+msgstr "“{0}” was not found"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se encuentra: {0}"
+msgstr "Not found: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se pudo escribir el archivo {0}"
+msgstr "Could not write the file {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se pudo leer el Excel: no es un .xlsx válido."
+msgstr "Could not read the Excel file: it is not a valid .xlsx."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se pudo leer el archivo {0}"
+msgstr "Could not read the file {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No terminar antes del"
+msgstr "Finish no earlier than"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No terminar después del"
+msgstr "Finish no later than"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nombre"
+msgstr "Name"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nombre de la obra"
+msgstr "Project name"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nota"
+msgstr "Note"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Nueva\n"
+"partida"
+msgstr ""
+"New\n"
+"item"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nuevo"
+msgstr "New"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Nuevo\n"
+"capítulo"
+msgstr ""
+"New\n"
+"chapter"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nuevo presupuesto"
+msgstr "New budget"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "OBRA"
+msgstr "PROJ"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "OTRO"
+msgstr "OTHER"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Obra"
+msgstr "Project"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Obra en SQLite|*.sqlite"
+msgstr "SQLite project|*.sqlite"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Origen"
+msgstr "Source"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Otro"
+msgstr "Other"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Otros"
+msgstr "Other"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PARTIDA"
+msgstr "ITEM"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PIN actual"
+msgstr "Current PIN"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PIN guardado: Cmd/Ctrl+L o el candado bloquean la sesión"
+msgstr "PIN saved: Cmd/Ctrl+L or the padlock lock the session"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PIN incorrecto ({0})"
+msgstr "Wrong PIN ({0})"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PIN nuevo (4 a 12 cifras)"
+msgstr "New PIN (4 to 12 digits)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PLANIFICADO (PV)"
+msgstr "PLANNED (PV)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PRESUPUESTO (BAC)"
+msgstr "BUDGET (BAC)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PREVISIÓN (EAC)"
+msgstr "FORECAST (EAC)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Panel\n"
+"BIM"
+msgstr ""
+"BIM\n"
+"panel"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Panel BIM"
+msgstr "BIM panel"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Parcial"
+msgstr "Partial"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Partida"
+msgstr "Item"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Partida nueva"
+msgstr "New item"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Partida sin descomponer: su precio se escribe en la tabla de arriba. Añada materiales, mano de obra, equipos o subcontratos desde la pestaña Recursos y precios."
+msgstr "Item without a breakdown: its price is typed in the table above. Add materials, labor, equipment or subcontracts from the Resources & prices tab."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Partida {0} creada: escriba su nombre"
+msgstr "Item {0} created: type its name"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Partidas"
+msgstr "Items"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Partidas sin descomponer"
+msgstr "Items without breakdown"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Pegar"
+msgstr "Paste"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Personas o equipos a la vez. 0: la de la obra ({0})"
+msgstr "People or machines at once. 0: the project's ({0})"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Pico h/día"
+msgstr "Peak h/day"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Plantilla\n"
+"2000"
+msgstr ""
+"Template\n"
+"2000"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Por rendimiento: {0} h ÷ ({1} h/día × cuadrilla de {2}). Escriba otra para fijarla."
+msgstr "From yield: {0} h ÷ ({1} h/day × crew of {2}). Type another to fix it."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Porcentaje"
+msgstr "Percentage"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PrVenta"
+msgstr "SalePrice"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Precio"
+msgstr "Price"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Precio de {0} cambiado en toda la obra"
+msgstr "Price of {0} changed in the whole project"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Predec."
+msgstr "Pred."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Predecesoras"
+msgstr "Predecessors"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Pres"
+msgstr "Price"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto"
+msgstr "Construction Budget"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto y partidas"
+msgstr "Budget and items"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto {0}"
+msgstr "Budget {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto: {0} [DESTINO]"
+msgstr "Budget: {0} [TARGET]"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto: {0} [ORIGEN]"
+msgstr "Budget: {0} [SOURCE]"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuestos (SQLite, BC3 o Excel)|*.sqlite;*.db;*.bc3;*.BC3;*.xlsx"
+msgstr "Budgets (SQLite, BC3 or Excel)|*.sqlite;*.db;*.bc3;*.BC3;*.xlsx"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuestos BC3 o Excel|*.bc3;*.BC3;*.xlsx"
+msgstr "BC3 or Excel budgets|*.bc3;*.BC3;*.xlsx"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuestos FIEBDC-3|*.bc3;*.BC3"
+msgstr "FIEBDC-3 budgets|*.bc3;*.BC3"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuestos de obra"
+msgstr "Construction Budgets"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgid "Presupuestos de obra (C++)"
+msgstr "Construction Budgets (C++)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgid "Presupuestos de obra en C++ con FLTK, al estilo de Office: cinta, árbol de capítulos y partidas, coste, margen y venta, materiales, mano de obra, equipos y subcontratos, mediciones con enlaces BIM, banco de precios, comparar y copiar entre presupuestos, programación de obra (Gantt, camino crítico, línea base, recursos y curva S), modo claro y oscuro, bloqueo con PIN, la obra en SQLite e importar y exportar BC3, Excel BIM30, Plantilla 2000 y XML de programación."
+msgstr "Construction budgets in C++ with FLTK, Office style: ribbon, tree of chapters and items, cost, margin and sale price, materials, labor, equipment and subcontracts, measurements with BIM links, price bank, compare and copy between budgets, construction scheduling (Gantt, critical path, baseline, resources and S-curve), light and dark mode, PIN lock, the project in SQLite and import and export of BC3, BIM30 Excel, Template 2000 and schedule XML."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgid "Presupuestos de obra en C++ con FLTK, al estilo de una suite de oficina: capítulos, partidas, recursos, mediciones con enlaces BIM, márgenes, programación de obra con Gantt y valor ganado, la obra en SQLite e importar y exportar BC3, Excel y XML."
+msgstr "Construction budgets in C++ with FLTK, in the style of an office suite: chapters, items, resources, measurements with BIM links, margins, construction scheduling with Gantt and earned value, the project in SQLite and import and export of BC3, Excel and XML."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuestos de obra es una demo de DMarlon Studio hecha en C++ con FLTK, al estilo de una suite de oficina. Lleva capítulos, partidas y sus recursos (materiales, mano de obra, equipos y subcontratos), mediciones con fórmulas y enlaces BIM (IFC), márgenes y precio de venta, banco de precios, resumen, varios presupuestos en pestañas y una vista para copiar partidas de uno a otro arrastrando. Cada obra se guarda en un archivo SQLite para compartirla, e importa y exporta BC3 (FIEBDC-3)."
+msgstr "Construction Budgets is a DMarlon Studio demo made in C++ with FLTK, in the style of an office suite. It has chapters, items and their resources (materials, labor, equipment and subcontracts), measurements with formulas and BIM (IFC) links, margins and sale price, a price bank, a summary, several budgets in tabs and a view to copy items from one to another by dragging. Each project is saved in a SQLite file to share it, and it imports and exports BC3 (FIEBDC-3)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Programa cambiado: fin el {0}"
+msgstr "Schedule changed: finishes on {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Programación"
+msgstr "Scheduling"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Programación (Gantt)"
+msgstr "Schedule (Gantt)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Programación XML|*.xml"
+msgstr "Schedule XML|*.xml"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Programación de obra"
+msgstr "Construction schedule"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Programación exportada: {0}"
+msgstr "Schedule exported: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Programada: fin el {0} ({1} días laborables, {2} actividades críticas)"
+msgstr "Scheduled: finishes on {0} ({1} working days, {2} critical activities)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Programado"
+msgstr "Scheduled"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Programar"
+msgstr "Schedule"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Propiedad"
+msgstr "Property"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Propiedades BIM"
+msgstr "BIM properties"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Propietario"
+msgstr "Owner"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Quitar\n"
+"redistribución"
+msgstr ""
+"Clear\n"
+"leveling"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Recalculado: {0}"
+msgstr "Recalculated: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Recalcular"
+msgstr "Recalculate"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Recurso"
+msgstr "Resource"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Recurso {0} creado"
+msgstr "Resource {0} created"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Recursos"
+msgstr "Resources"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Recursos y precios"
+msgstr "Resources & prices"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Redistribución quitada ({0} partidas)"
+msgstr "Leveling cleared ({0} items)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Redistribuir\n"
+"recursos"
+msgstr ""
+"Level\n"
+"resources"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Rehacer"
+msgstr "Redo"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Rehecho"
+msgstr "Redone"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Rendimiento"
+msgstr "Yield"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Repita el PIN"
+msgstr "Repeat the PIN"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Reprogramar lo pendiente después de ella"
+msgstr "Reschedule remaining work after it"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Restricción"
+msgstr "Constraint"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Resultado {0} de {1} (Intro: el siguiente)"
+msgstr "Result {0} of {1} (Enter: next)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Resumen"
+msgstr "Summary"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Resumen de la obra"
+msgstr "Project summary"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Ruta\n"
+"crítica"
+msgstr ""
+"Critical\n"
+"path"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "SPI (PLAZO)"
+msgstr "SPI (TIME)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "SUBCONT."
+msgstr "SUBCON."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Salir"
+msgstr "Quit"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Seguimiento de la obra"
+msgstr "Site tracking"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sesión bloqueada"
+msgstr "Session locked"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sesión desbloqueada"
+msgstr "Session unlocked"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sin elementos IFC vinculados"
+msgstr "No linked IFC elements"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sin fecha de estado"
+msgstr "No status date"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sin línea base"
+msgstr "No baseline"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sin líneas de medición: la cantidad se escribe en la tabla de arriba. Pulse «Añadir línea» (pestaña Mediciones) para medirla."
+msgstr "No measurement lines: the quantity is typed in the table above. Press “Add line” (Measurements tab) to measure it."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sin máximo"
+msgstr "No maximum"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sobreasignado"
+msgstr "Overallocated"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Solo\n"
+"críticas"
+msgstr ""
+"Critical\n"
+"only"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Sub-\n"
+"capítulo"
+msgstr ""
+"Sub-\n"
+"chapter"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Subcontrato"
+msgstr "Subcontract"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Subcontrato nuevo"
+msgstr "New subcontract"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Subcontratos"
+msgstr "Subcontracts"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Subir"
+msgstr ""
+"Move\n"
+"up"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Subir o bajar (%)"
+msgstr "Raise or lower (%)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Subtotal"
+msgstr "Subtotal"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Subtotal acumulado"
+msgstr "Running subtotal"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Subtotal parcial"
+msgstr "Partial subtotal"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "TOTALES"
+msgstr "TOTALS"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Texto"
+msgstr "Text"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Tipo"
+msgstr "Type"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Todos"
+msgstr "All"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Total"
+msgstr "Total"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Total ({0} recursos)"
+msgstr "Total ({0} resources)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Total con IVA"
+msgstr "Total with VAT"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Total medición"
+msgstr "Measured total"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ud"
+msgstr "Unit"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Uds (N)"
+msgstr "Units (N)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Un capítulo no puede ir dentro de una partida."
+msgstr "A chapter cannot go inside an item."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Unidad"
+msgstr "Unit"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Usado en (conceptos)"
+msgstr "Used in (concepts)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "VENTA CON MÁRGENES"
+msgstr "SALE WITH MARGINS"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Valor"
+msgstr "Value"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Valor ganado"
+msgstr "Earned value"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Variación de fin: {0} d"
+msgstr "Finish variance: {0} d"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Venta"
+msgstr "Sale"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ver"
+msgstr "View"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Visor BIM"
+msgstr "BIM viewer"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Vista"
+msgstr "View"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ya hay un concepto con el código {0}."
+msgstr "There is already a concept with the code {0}."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "abr"
+msgstr "Apr"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "ago"
+msgstr "Aug"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "coste directo"
+msgstr "direct cost"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "dic"
+msgstr "Dec"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "ejemplo-acacias.bc3"
+msgstr "sample-acacias.bc3"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "ene"
+msgstr "Jan"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "feb"
+msgstr "Feb"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "jul"
+msgstr "Jul"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "jun"
+msgstr "Jun"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "mar"
+msgstr "Mar"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "may"
+msgstr "May"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "nov"
+msgstr "Nov"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "oct"
+msgstr "Oct"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "sep"
+msgstr "Sep"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} - [Obra: {1} · Presupuesto y BIM]"
+msgstr "{0} - [Project: {1} · Budget and BIM]"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} actividades leídas de {1}"
+msgstr "{0} activities read from {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} añadido a {1}"
+msgstr "{0} added to {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} capítulos o partidas importados de {1}"
+msgstr "{0} chapters or items imported from {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} capítulos · {1} partidas · {2} recursos"
+msgstr "{0} chapters · {1} items · {2} resources"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} está a salvo. Escriba su PIN para seguir."
+msgstr "{0} is safe. Type your PIN to continue."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} h de mano de obra · {1} h de equipos"
+msgstr "{0} h of labor · {1} h of equipment"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} líneas"
+msgstr "{0} lines"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} líneas copiadas"
+msgstr "{0} lines copied"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} líneas copiadas a {1}, con sus mediciones y enlaces BIM"
+msgstr "{0} lines copied to {1}, with their measurements and BIM links"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} líneas eliminadas"
+msgstr "{0} lines deleted"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} líneas pegadas"
+msgstr "{0} lines pasted"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} no es una obra de Presupuestos de obra."
+msgstr "{0} is not a Construction Budgets project."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} no es una programación XML."
+msgstr "{0} is not a schedule XML."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} partidas actualizadas según lo programado"
+msgstr "{0} items updated as scheduled"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} partidas encadenadas en FC"
+msgstr "{0} items chained in FS"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} partidas movidas para no pasar de {1} ud. de {2}"
+msgstr "{0} items moved to stay within {1} units of {2}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} precios cambiados un {1} %"
+msgstr "{0} prices changed by {1} %"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} se usa en {1} conceptos: quítelo de ellos antes de borrarlo."
+msgstr "{0} is used in {1} concepts: remove it from them before deleting it."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} → {1} · {2} días laborables · {3} críticas"
+msgstr "{0} → {1} · {2} working days · {3} critical"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "«{0}» tiene cambios sin guardar. ¿Guardarlos?"
+msgstr "“{0}” has unsaved changes. Save them?"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "¿EN QUÉ SE VA EL DINERO?"
+msgstr "WHERE DOES THE MONEY GO?"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "¿Eliminar {0} líneas del capítulo?"
+msgstr "Delete {0} lines from the chapter?"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Árbol de presupuesto (WBS)"
+msgstr "Budget tree (WBS)"
 
 #: lib/code/tk_showcase_cpp_capture.dart
 msgid "(sin comentario)"

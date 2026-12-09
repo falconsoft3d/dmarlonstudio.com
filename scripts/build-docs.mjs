@@ -9,7 +9,8 @@
 // `DMS_SCREENSHOTS=1 flutter test test/manual_screenshots_test.dart` en
 // studio/), las pasa a JPEG de 1600 px (con sips, en macOS).
 //
-// Salida: landing/public/docs/DMarlonStudio-{Manual,Dossier}-{es,en}.pdf
+// Salida: landing/public/docs/DMarlonStudio-{Manual,Dossier}-{es,en}.pdf y
+// landing/public/docs/apps/<semilla>-{es,en}.pdf (los manuales de las demos).
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:net";
@@ -27,6 +28,16 @@ const PAGES = [
   ["/dosier", "DMarlonStudio-Dossier-es.pdf"],
   ["/en/dossier", "DMarlonStudio-Dossier-en.pdf"],
 ];
+
+// Los manuales de las demos grandes (landing/content/app-manuals/<semilla>-es.ts)
+// → public/docs/apps/<semilla>-<idioma>.pdf.
+const appManuals = join(landing, "content", "app-manuals");
+for (const f of existsSync(appManuals) ? readdirSync(appManuals) : []) {
+  const seed = f.match(/^(.+)-es\.ts$/)?.[1];
+  if (!seed) continue;
+  PAGES.push([`/demos/${seed}/manual`, `apps/${seed}-es.pdf`]);
+  PAGES.push([`/en/demos/${seed}/manual`, `apps/${seed}-en.pdf`]);
+}
 
 function chrome() {
   const candidates = [
@@ -108,7 +119,7 @@ const base = `http://127.0.0.1:${port}`;
 
 try {
   await waitFor(base);
-  mkdirSync(out, { recursive: true });
+  mkdirSync(join(out, "apps"), { recursive: true });
   const browser = chrome();
   for (const [path, file] of PAGES) {
     const target = join(out, file);

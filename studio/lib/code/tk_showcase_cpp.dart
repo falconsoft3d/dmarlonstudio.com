@@ -26,6 +26,7 @@ List<TkExample> tkCppExamples(String Function(String) t) => [
   tkCppCshBackup(t),
   tkCppCapture(t),
   tkCppDocSync(t),
+  tkCppBudget(t),
 ];
 
 TkExample _cppCalculator(String Function(String) t) {

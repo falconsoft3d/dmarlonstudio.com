@@ -381,6 +381,11 @@ const TEXT: Record<Lang, DemosText> = {
         text: "Mantiene iguales carpetas de su equipo y carpetas de Documentos (falcon_document) en Odoo, en los dos sentidos: lo que pone en una carpeta local se sube y lo que se sube en Odoo se baja, con sus subcarpetas. Varias carpetas y varios servidores, cada carpeta con su sentido (los dos, solo subir o solo bajar), cada minuto, cada 5, 15 o 30 minutos, cada hora o a mano. Se conecta con una clave API o con el enlace de una carpeta («Sincronizar con un equipo» en Odoo), que solo llega a esa carpeta y se puede revocar. Lo borrado va a la papelera del otro lado y, si un archivo cambia en los dos, se quedan los dos. Vive en la barra de menús de macOS y junto al reloj de Windows como una caja verde.",
         shows: ["C++17 con FLTK, diseñado en el estudio", "La API JSON-2 de Odoo con curl, o el enlace de una carpeta", "Dos sentidos, con papelera y conflictos", "Barra de menús de macOS y área de notificación de Windows"],
       },
+      cpp_budget: {
+        name: "Presupuestos de obra (C++)",
+        text: "Presupuestos de obra al estilo de una suite de oficina, inspirados en BIM30: una cinta con sus pestañas, el árbol de capítulos y partidas, los descompuestos con materiales, mano de obra, equipos y subcontratos, mediciones con fórmulas y enlaces BIM, márgenes y precio de venta, un banco de precios y copiar y pegar entre presupuestos. Programación de obra con diagrama de Gantt (duraciones por rendimiento, vínculos FC, CC, FF y CF con desfases, camino crítico, restricciones y calendario) y seguimiento con línea base, fecha de estado, redistribución de recursos, curva S y valor ganado. La obra va en un archivo SQLite que se comparte, e importa y exporta BC3, Excel BIM30, Plantilla 2000 y XML de programación, con los totales al céntimo. Modo claro y oscuro y bloqueo con PIN.",
+        shows: ["C++17 con FLTK, diseñado en el estudio", "BC3, Excel BIM30, Plantilla 2000 y SQLite", "Gantt, camino crítico y valor ganado", "Con su manual completo en PDF"],
+      },
       cpp_cshbackup: {
         name: "Respaldos de community.sh (C++)",
         text: "Baja a su equipo los respaldos de las instancias de Odoo de su panel de community.sh, con la secuencia que elija: cada hora, cada 2, 3, 4, 6 o 12 horas, cada día o cada semana, a la hora que quiera. Se guardan en la carpeta que elija, cada instancia en la suya, y se borran pasados unos días (3 por defecto; el último de cada instancia siempre se queda). Puede pedir al panel un respaldo nuevo antes de bajarlo, con o sin los adjuntos. También respalda las bases de PostgreSQL de sus servidores Linux por SSH (con clave o contraseña) con pg_dump. Guarda un historial de lo bajado y de lo que falló. Vive en la barra de menús de macOS y junto al reloj de Windows, avisa al terminar y se abre al iniciar sesión.",
@@ -718,6 +723,11 @@ const TEXT: Record<Lang, DemosText> = {
         text: "Keeps folders on your computer and folders in Odoo's Documents (falcon_document) the same, both ways: what you put in a local folder is uploaded and what is uploaded in Odoo is downloaded, with its subfolders. Several folders and several servers, each folder with its direction (both, upload only or download only), every minute, every 5, 15 or 30 minutes, every hour or by hand. It connects with an API key or with the link of a folder (“Sync with a Computer” in Odoo), which only reaches that folder and can be revoked. What is deleted goes to the trash of the other side and, if a file changes on both, both stay. It lives in the macOS menu bar and next to the Windows clock as a green box.",
         shows: ["C++17 with FLTK, designed in the studio", "Odoo's JSON-2 API with curl, or the link of a folder", "Both ways, with trash and conflicts", "macOS menu bar and Windows notification area"],
       },
+      cpp_budget: {
+        name: "Construction Budgets (C++)",
+        text: "Construction budgets in the style of an office suite, inspired by BIM30: a ribbon with its tabs, the tree of chapters and items, breakdowns with materials, labor, equipment and subcontracts, measurements with formulas and BIM links, margins and sale price, a price bank and copy and paste between budgets. Construction scheduling with a Gantt chart (durations from yield, FS, SS, FF and SF links with lags, critical path, constraints and calendar) and tracking with a baseline, status date, resource leveling, S-curve and earned value. The project lives in a SQLite file you can share, and it imports and exports BC3, BIM30 Excel, Template 2000 and schedule XML, with totals to the cent. Light and dark mode and a PIN lock.",
+        shows: ["C++17 with FLTK, designed in the studio", "BC3, BIM30 Excel, Template 2000 and SQLite", "Gantt, critical path and earned value", "With its full PDF manual"],
+      },
       cpp_cshbackup: {
         name: "community.sh Backups (C++)",
         text: "Downloads the backups of the Odoo instances of your community.sh panel to your computer on the schedule you choose: every hour, every 2, 3, 4, 6 or 12 hours, every day or every week, at the time you want. They go into the folder you choose, each instance in its own, and are deleted after a few days (3 by default; the latest one of each instance always stays). It can ask the panel for a new backup before downloading it, with or without the attachments. It also backs up the PostgreSQL databases of your Linux servers over SSH (with a key or a password) with pg_dump. It keeps a history of what was downloaded and what failed. It lives in the macOS menu bar and next to the Windows clock, lets you know when it is done and opens at login.",
@@ -820,6 +830,7 @@ const DESKTOP_TECH: Partial<Record<string, { icon: TargetIcon; label: string }>>
   cpp_cshbackup: { icon: "cpp", label: "C++ · FLTK" },
   cpp_capture: { icon: "cpp", label: "C++ · FLTK" },
   cpp_docsync: { icon: "cpp", label: "C++ · FLTK" },
+  cpp_budget: { icon: "cpp", label: "C++ · FLTK" },
 };
 
 const WEB_TECH: Record<WebSeed, { icon: TargetIcon; label: string }> = {

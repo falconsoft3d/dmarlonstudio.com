@@ -355,6 +355,15 @@ const es: Record<string, DemoGuide> = {
       { title: "Déjela en la barra", text: "Cierre la ventana: la caja verde sigue en la barra con la próxima sincronización, cada carpeta con su estado (sincronizar, abrir la carpeta o abrirla en Odoo) y un punto azul mientras sincroniza o rojo si algo falla. Le avisa al terminar si algo cambió y, con la casilla, se abre al iniciar sesión." },
     ],
   },
+  cpp_budget: {
+    intro:
+      "Una app nativa en C++ con FLTK, diseñada en el estudio, para hacer el presupuesto de una obra y programarla: capítulos, partidas y recursos, mediciones con enlaces BIM, márgenes, diagrama de Gantt, línea base y valor ganado, con la obra en SQLite y BC3, Excel BIM30 y Plantilla 2000. En su página está el manual completo en PDF.",
+    steps: [
+      { title: "El presupuesto", text: "Abra el ejemplo (un edificio de 12 viviendas) o importe un BC3 o un Excel. El árbol lleva los capítulos en verde y las partidas en amarillo; con doble clic se entra en una partida para ver sus materiales, mano de obra y equipos. Escriba cantidades y precios en la tabla: todo se recalcula al céntimo. Abajo, las mediciones con fórmulas y sus enlaces BIM; a la derecha, el edificio con lo medido resaltado." },
+      { title: "La programación de obra", text: "En la pestaña Programación, cada partida es una barra del Gantt. La duración sale del rendimiento de su mano de obra; las predecesoras se escriben como 02.001FC+7dt o 01.001CC+2, y el camino crítico sale en rojo. Arrastre una barra para moverla, fije restricciones y fechas límite en su ficha y ponga el calendario con sus festivos." },
+      { title: "El seguimiento", text: "Guarde la línea base, ponga la fecha de estado y el avance de cada partida, y la curva S compara lo previsto, lo hecho y lo gastado (SPI, CPI y la previsión al final). Redistribuya los recursos que pasen de su máximo y exporte la programación en XML. Guarde la obra en un archivo SQLite para compartirla, o expórtela a BC3, Excel BIM30 o Plantilla 2000." },
+    ],
+  },
   cpp_cshbackup: {
     intro:
       "Una app nativa en C++ con FLTK, diseñada en el estudio, que baja a su equipo los respaldos de las instancias de Odoo de su panel de community.sh. Se queda en la barra de menús (en Windows, junto al reloj) y trabaja sola.",
@@ -820,6 +829,15 @@ const en: Record<string, DemoGuide> = {
       { title: "Connect Odoo", text: "With “Add folder…” and “Paste a link…”: in Odoo, open the folder, press “Sync with a Computer”, create the link and paste it; it only reaches that folder and can be revoked. Or with “Servers…”: the address, the database and an API key (in Odoo, your user › Preferences › Account Security › New API Key), kept in the Keychain; with it you choose any folder in Documents or create a new one." },
       { title: "Choose the folders", text: "For each folder, the one on this computer, the one in Documents and the direction: both ways, upload only or download only. You can have several folders and several servers. Above, choose how often (from every minute to every hour, or only by hand). What is deleted goes to the trash of the other side; if a file changes on both, both stay; and if it were about to delete more than half, it does not do it on its own." },
       { title: "Leave it in the bar", text: "Close the window: the green box stays in the bar with the next sync, each folder with its state (sync, open the folder or open it in Odoo) and a blue dot while syncing or a red one if something fails. It lets you know when it is done if something changed and, with the checkbox, it opens at login." },
+    ],
+  },
+  cpp_budget: {
+    intro:
+      "A native app in C++ with FLTK, designed in the studio, to budget a construction project and schedule it: chapters, items and resources, measurements with BIM links, margins, a Gantt chart, baseline and earned value, with the project in SQLite and BC3, BIM30 Excel and Template 2000. Its full PDF manual is on this page.",
+    steps: [
+      { title: "The budget", text: "Open the sample (a building with 12 homes) or import a BC3 or Excel file. The tree shows chapters in green and items in yellow; double-click an item to go into it and see its materials, labor and equipment. Type quantities and prices in the table: everything is recalculated to the cent. Below, the measurements with formulas and their BIM links; on the right, the building with what was measured highlighted." },
+      { title: "Construction scheduling", text: "In the Scheduling tab, each item is a Gantt bar. The duration comes from the yield of its labor; predecessors are typed as 02.001FS+7dt or 01.001SS+2, and the critical path is shown in red. Drag a bar to move it, set constraints and deadlines in its activity tab and set the calendar with its holidays." },
+      { title: "Tracking", text: "Save the baseline, set the status date and the progress of each item, and the S-curve compares what was planned, done and spent (SPI, CPI and the forecast at completion). Level the resources that go over their maximum and export the schedule as XML. Save the project in a SQLite file to share it, or export it to BC3, BIM30 Excel or Template 2000." },
     ],
   },
   cpp_cshbackup: {

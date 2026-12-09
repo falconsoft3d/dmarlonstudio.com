@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileDown } from "lucide-react";
 import { DemoDownloads } from "@/components/demo-downloads";
 import { DemoMade } from "@/components/demo-made";
 import { ALL_DEMOS, demoInfo } from "@/components/demos";
@@ -8,6 +8,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { TechChip } from "@/components/tech-chip";
 import { contentOf } from "@/content";
+import { APP_MANUALS, appManualPdf } from "@/content/app-manuals";
 import { GUIDES, stepImage } from "@/content/demo-guides";
 import { apkUrl, demoAlternates, demoPath, liveUrl } from "@/lib/demos";
 import { PATHS, type Lang } from "@/lib/i18n";
@@ -15,6 +16,8 @@ import { PATHS, type Lang } from "@/lib/i18n";
 const TEXT = {
   es: {
     back: "Todas las demos",
+    manual: "Manual completo en PDF",
+    manualText: "Cómo funciona cada parte de la app, paso a paso y con capturas.",
     how: "Cómo funciona",
     step: "Paso",
     previous: "Anterior",
@@ -25,6 +28,8 @@ const TEXT = {
   },
   en: {
     back: "All demos",
+    manual: "Full manual (PDF)",
+    manualText: "How every part of the app works, step by step and with screenshots.",
     how: "How it works",
     step: "Step",
     previous: "Previous",
@@ -100,6 +105,19 @@ export function DemoDetail({ lang, seed }: { lang: Lang; seed: string }) {
                         {x.android}
                       </a>
                     )}
+                  </div>
+                )}
+                {APP_MANUALS[seed] && (
+                  <div className="mt-3">
+                    <a
+                      href={appManualPdf(seed, lang)}
+                      download
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-line bg-soft px-3 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+                    >
+                      <FileDown className="size-4" aria-hidden />
+                      {y.manual}
+                    </a>
+                    <p className="mt-1.5 text-xs text-muted">{y.manualText}</p>
                   </div>
                 )}
               </div>

@@ -3,6 +3,13 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.161 — 2026-12-09
+
+- Nueva demo **Presupuestos de obra (C++)**: presupuestos de obra al estilo de una suite de oficina, inspirados en BIM30, con una cinta de pestañas; el árbol de capítulos (verde), partidas (amarillo) y recursos con sus iconos; descompuestos con materiales, mano de obra, equipos, subcontratos y medios auxiliares en porcentaje; mediciones con fórmulas y enlaces BIM; coste, margen y venta; un banco de precios; varios presupuestos en pestañas para comparar, copiar y pegar entre ellos (también por el portapapeles del sistema y desde las bases de precios de la web con «Copiar BC3»); modo claro y oscuro y bloqueo con PIN.
+- Programación de obra: diagrama de Gantt con duraciones por rendimiento, vínculos FC, CC, FF y CF con desfases en días, días naturales o porcentaje, camino crítico, restricciones, fechas límite y calendario con festivos; seguimiento con línea base, fecha de estado, actualizar según lo programado, redistribución de recursos, curva S y valor ganado (SPI, CPI y EAC); exportar e importar la programación en XML.
+- La obra se guarda en un archivo SQLite que se comparte, y se importa y exporta en BC3 (FIEBDC-3), Excel BIM30 y Plantilla 2000, con los totales al céntimo; abre también bases de precios BC3 enteras (más de 44.000 conceptos).
+- Su página de demo trae, además de «Cómo funciona» y «Cómo se hizo», el **manual completo en PDF** de la app, en español e inglés (scripts/build-docs.mjs imprime los manuales de las demos de landing/content/app-manuals).
+
 ## 1.0.160 — 2026-12-04
 
 - **Sincronizar Documentos (C++)**: con el enlace de una carpeta, «Una carpeta nueva con el nombre de la local» se crea dentro de la carpeta del enlace (antes se pedía en la raíz de Documentos, donde el enlace no puede crear nada, y la sincronización fallaba).

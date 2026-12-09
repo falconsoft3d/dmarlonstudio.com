@@ -3977,6 +3977,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Abierta «{0}» ({1} × {2} px)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Abierto {0}"
 msgstr ""
 
@@ -3997,7 +4002,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Abrir documento (Excel, CSV)…"
+msgid "Abrir documento (Excel, imagen)…"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4076,6 +4081,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ajustar"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Ajustar\n"
 "precios"
@@ -4104,6 +4114,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Ancho (Y)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ancho nuevo en píxeles o % (ahora {0} × {1}; el alto, en proporción)"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4139,6 +4154,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Arrastrar y soltar activado: copie capítulos o partidas completas, con sus mediciones y referencias BIM."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Arrastre sobre la imagen para elegir lo que quiere conservar y vuelva a pulsar Recortar."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4191,6 +4211,11 @@ msgctxt "obra"
 msgid ""
 "Añadir\n"
 "línea"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Añadir a la partida"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4347,6 +4372,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Cambiar el PIN…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cambiar tamaño"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4856,6 +4886,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Documentos (Excel, CSV, imágenes)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Duplicada como {0}"
 msgstr ""
 
@@ -5088,6 +5123,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Es un .xls de Excel 95 o anterior: ábralo en Excel y guárdelo como .xlsx."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba el ancho en píxeles (por ejemplo 1200) o un porcentaje (50%)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5334,6 +5374,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Girar a la derecha"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Girar a la izquierda"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Gratis para aprender, enseñar e investigar, y para uso personal sin fines comerciales: estudiantes, profesores, centros educativos, entidades sin ánimo de lucro y administraciones públicas.\n"
 "\n"
@@ -5381,12 +5431,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Guardar la imagen"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Guardar la obra (SQLite)"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Guardar libro"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guarde antes la imagen en un archivo."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5409,11 +5469,6 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Hoja"
-msgstr ""
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
-msgid "Hojas de cálculo (xlsx, xls, csv)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5496,6 +5551,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Idioma"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Imagen guardada: {0}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Imagen quitada de la partida (el archivo sigue en su sitio)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5585,6 +5650,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Imprevistos ({0} %)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Imágenes"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6078,6 +6148,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No se pudo leer la imagen (PNG, JPEG, BMP o GIF)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No terminar antes del"
 msgstr ""
 
@@ -6252,6 +6327,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "PLANIFICADO (PV)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PNG|*.png\tJPEG|*.jpg"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6635,6 +6715,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Recortar"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Recurso"
 msgstr ""
 
@@ -6832,6 +6917,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Selección: {0} × {1} en ({2}, {3})"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Sesión bloqueada"
 msgstr ""
 
@@ -6858,6 +6948,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Sin fecha de estado"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sin imágenes. Abra una foto o un plano en Documentos → Abrir documento y pulse «Añadir a la partida» con esta partida elegida."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6947,6 +7042,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "TOTALES"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Tamaño real"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7110,6 +7210,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Voltear horizontal"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Voltear vertical"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Válida hasta"
 msgstr ""
 
@@ -7180,6 +7290,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "foto-obra.png"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "https://bim30.com/licencia"
 msgstr ""
 
@@ -7226,6 +7341,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "{0}     Suma: {1}     Promedio: {2}     Recuento: {3}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} - [Imagen: {1}]"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7330,12 +7450,27 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0} × {1} px     Zoom: {2} %"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0} → {1} · {2} días laborables · {3} críticas"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "«{0}» añadida a las imágenes de {1}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "«{0}» tiene cambios sin guardar. ¿Guardarlos?"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "«{0}» ya está en las imágenes de {1}."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

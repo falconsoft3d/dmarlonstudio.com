@@ -27,7 +27,10 @@ const _budgetIncludes = r'''#include <algorithm>
 #include <FL/Fl_Choice.H>
 #include <FL/Fl_Double_Window.H>
 #include <FL/Fl_Image_Surface.H>
+#include <FL/Fl_BMP_Image.H>
+#include <FL/Fl_GIF_Image.H>
 #include <FL/Fl_Input.H>
+#include <FL/Fl_JPEG_Image.H>
 #include <FL/Fl_Multiline_Input.H>
 #include <FL/Fl_Output.H>
 #include <FL/Fl_PNG_Image.H>
@@ -974,6 +977,7 @@ struct Concept {
   double rend = 0;           // APU: rendimiento de la partida (unidades por jornada); 0: sin él
   int pbase = 0;             // un %: 0 sobre las líneas anteriores (máscara), 1 sobre la mano de obra (herramienta menor)
   std::vector<Child> kids;
+  std::vector<std::string> pics;   // las fotos y planos del concepto (rutas de archivo; ~G en BC3)
 };
 // Los grupos de un APU (análisis de precios unitarios).
 enum ApuGroup { G_MATERIAL, G_LABOR, G_EQUIP, G_SUB, G_OTHER, G_COUNT };
@@ -2498,6 +2502,11 @@ inline bool parse_bc3(const std::string& raw, Budget& b, std::string& err) {
         ch.qty = fac * rend;
         x.kids.push_back(ch);
       }
+    } else if (tp == "G") {   // ~G|concepto|archivo1\archivo2\|url|
+      std::string code = first_sub(trim(at(1)));
+      if (!code.empty())
+        for (auto& g : split(at(2), '\\'))
+          if (!trim(g).empty()) b.add(code).pics.push_back(trim(g));
     } else if (tp == "T") {
       std::string code = first_sub(trim(at(1)));
       if (!code.empty()) {
@@ -2737,6 +2746,11 @@ inline std::string to_bc3(const Budget& b) {
       o += "|\r\n";
     }
     if (!trim(x->text).empty()) o += "~T|" + field(code) + "|" + field(x->text, true) + "|\r\n";
+    if (!x->pics.empty()) {
+      o += "~G|" + field(code) + "|";
+      for (auto& g : x->pics) o += field(g) + "\\";
+      o += "|\r\n";
+    }
     std::string xs;
     double mg = code == b.root ? b.margin : x->margin;
     if (mg >= 0) xs += "MARGEN\\" + plain(mg, 4) + "\\";
@@ -6207,6 +6221,352 @@ inline bool link_sum(const Book& bk, const std::string& sheet, const std::string
   out = v.n;
   return true;
 }
+// ---- imágenes en pestañas: leer PNG, JPEG, BMP y GIF (con la orientación de las fotos),
+// girar, voltear, recortar y cambiar el tamaño, guardar en PNG y JPEG, y el visor con zoom.
+inline bool file_exists(const std::string& p) { return !p.empty() && fl_access(p.c_str(), 0) == 0; }
+// Los píxeles de una imagen: d = 3 (RGB) o 4 (RGBA), fila a fila.
+struct Pic {
+  int w = 0, h = 0, d = 3;
+  std::vector<unsigned char> px;
+  bool empty() const { return w <= 0 || h <= 0; }
+  unsigned char* at(int x, int y) { return &px[((size_t)y * (size_t)w + (size_t)x) * (size_t)d]; }
+  const unsigned char* at(int x, int y) const { return &px[((size_t)y * (size_t)w + (size_t)x) * (size_t)d]; }
+};
+inline bool is_image_data(const std::string& raw) {
+  return raw.compare(0, 8, "\x89PNG\r\n\x1a\n") == 0 || raw.compare(0, 3, "\xFF\xD8\xFF") == 0 || raw.compare(0, 2, "BM") == 0 || raw.compare(0, 4, "GIF8") == 0;
+}
+inline bool is_image_ext(const std::string& ext) {
+  std::string e = upper(ext);
+  return e == "PNG" || e == "JPG" || e == "JPEG" || e == "BMP" || e == "GIF";
+}
+// De una imagen de FLTK (de 1 a 4 canales) a la nuestra.
+inline bool from_fl(Fl_RGB_Image* im, Pic& p) {
+  if (!im || im->w() <= 0 || im->h() <= 0 || !im->data() || !im->data()[0]) return false;
+  int d = im->d(), ld = im->ld() ? im->ld() : im->w() * d;
+  const unsigned char* src = (const unsigned char*)im->data()[0];
+  bool alpha = d == 2 || d == 4;
+  p.w = im->w();
+  p.h = im->h();
+  p.d = alpha ? 4 : 3;
+  p.px.assign((size_t)p.w * (size_t)p.h * (size_t)p.d, 0);
+  for (int y = 0; y < p.h; y++)
+    for (int x = 0; x < p.w; x++) {
+      const unsigned char* s = src + (size_t)y * (size_t)ld + (size_t)x * (size_t)d;
+      unsigned char* o = p.at(x, y);
+      if (d <= 2) { o[0] = o[1] = o[2] = s[0]; if (alpha) o[3] = s[1]; }
+      else { o[0] = s[0]; o[1] = s[1]; o[2] = s[2]; if (alpha) o[3] = s[3]; }
+    }
+  return true;
+}
+// ---- girar y voltear
+inline Pic rot_cw(const Pic& a) {
+  Pic b;
+  b.w = a.h; b.h = a.w; b.d = a.d;
+  b.px.resize(a.px.size());
+  for (int y = 0; y < a.h; y++)
+    for (int x = 0; x < a.w; x++) std::memcpy(b.at(a.h - 1 - y, x), a.at(x, y), (size_t)a.d);
+  return b;
+}
+inline Pic rot_ccw(const Pic& a) {
+  Pic b;
+  b.w = a.h; b.h = a.w; b.d = a.d;
+  b.px.resize(a.px.size());
+  for (int y = 0; y < a.h; y++)
+    for (int x = 0; x < a.w; x++) std::memcpy(b.at(y, a.w - 1 - x), a.at(x, y), (size_t)a.d);
+  return b;
+}
+inline Pic flip_h(const Pic& a) {
+  Pic b = a;
+  for (int y = 0; y < a.h; y++)
+    for (int x = 0; x < a.w; x++) std::memcpy(b.at(a.w - 1 - x, y), a.at(x, y), (size_t)a.d);
+  return b;
+}
+inline Pic flip_v(const Pic& a) {
+  Pic b = a;
+  size_t row = (size_t)a.w * (size_t)a.d;
+  for (int y = 0; y < a.h; y++) std::memcpy(&b.px[(size_t)(a.h - 1 - y) * row], &a.px[(size_t)y * row], row);
+  return b;
+}
+inline Pic crop(const Pic& a, int x0, int y0, int w, int h) {
+  x0 = std::max(0, std::min(x0, a.w - 1));
+  y0 = std::max(0, std::min(y0, a.h - 1));
+  w = std::max(1, std::min(w, a.w - x0));
+  h = std::max(1, std::min(h, a.h - y0));
+  Pic b;
+  b.w = w; b.h = h; b.d = a.d;
+  b.px.resize((size_t)w * (size_t)h * (size_t)a.d);
+  for (int y = 0; y < h; y++) std::memcpy(b.at(0, y), a.at(x0, y0 + y), (size_t)w * (size_t)a.d);
+  return b;
+}
+// Cambiar el tamaño: al reducir, la media de los píxeles que caen en cada uno (sin
+// dientes de sierra); al ampliar, bilineal.
+inline Pic resize(const Pic& a, int w, int h) {
+  Pic b;
+  b.w = std::max(1, w); b.h = std::max(1, h); b.d = a.d;
+  b.px.assign((size_t)b.w * (size_t)b.h * (size_t)b.d, 0);
+  double sx = (double)a.w / b.w, sy = (double)a.h / b.h;
+  for (int y = 0; y < b.h; y++)
+    for (int x = 0; x < b.w; x++) {
+      unsigned char* o = b.at(x, y);
+      if (sx >= 1 && sy >= 1) {
+        int xa = (int)(x * sx), xb = std::max(xa + 1, std::min(a.w, (int)((x + 1) * sx)));
+        int ya = (int)(y * sy), yb = std::max(ya + 1, std::min(a.h, (int)((y + 1) * sy)));
+        double acc[4] = {0, 0, 0, 0};
+        int n = 0;
+        for (int yy = ya; yy < yb; yy++)
+          for (int xx = xa; xx < xb; xx++, n++)
+            for (int k = 0; k < a.d; k++) acc[k] += a.at(xx, yy)[k];
+        for (int k = 0; k < a.d; k++) o[k] = (unsigned char)std::lround(acc[k] / n);
+      } else {
+        double fx = std::max(0.0, (x + 0.5) * sx - 0.5), fy = std::max(0.0, (y + 0.5) * sy - 0.5);
+        int x0 = std::min((int)fx, a.w - 1), y0 = std::min((int)fy, a.h - 1), x1 = std::min(x0 + 1, a.w - 1), y1 = std::min(y0 + 1, a.h - 1);
+        double tx_ = fx - x0, ty = fy - y0;
+        for (int k = 0; k < a.d; k++) {
+          double v = a.at(x0, y0)[k] * (1 - tx_) * (1 - ty) + a.at(x1, y0)[k] * tx_ * (1 - ty) + a.at(x0, y1)[k] * (1 - tx_) * ty + a.at(x1, y1)[k] * tx_ * ty;
+          o[k] = (unsigned char)std::lround(std::max(0.0, std::min(255.0, v)));
+        }
+      }
+    }
+  return b;
+}
+// La orientación que guarda la cámara en el EXIF de un JPEG (1 = normal … 8).
+inline int jpeg_orientation(const std::string& d) {
+  size_t i = 2;
+  while (i + 4 <= d.size() && (unsigned char)d[i] == 0xFF) {
+    int m = (unsigned char)d[i + 1];
+    size_t len = ((size_t)(unsigned char)d[i + 2] << 8) | (unsigned char)d[i + 3];
+    if (m == 0xDA || len < 2) break;
+    if (m == 0xE1 && len > 16 && d.compare(i + 4, 6, std::string("Exif\0\0", 6)) == 0) {
+      size_t t = i + 10;
+      if (t + 8 > d.size()) break;
+      bool le_ = d[t] == 'I';
+      auto u16 = [&](size_t at) -> unsigned { return at + 2 > d.size() ? 0 : le_ ? ((unsigned char)d[at] | ((unsigned char)d[at + 1] << 8)) : (((unsigned char)d[at] << 8) | (unsigned char)d[at + 1]); };
+      auto u32 = [&](size_t at) -> size_t { return ((size_t)u16(le_ ? at + 2 : at) << 16) | u16(le_ ? at : at + 2); };
+      size_t ifd = t + u32(t + 4);
+      unsigned n = u16(ifd);
+      for (unsigned k = 0; k < n && k < 200; k++) {
+        size_t e = ifd + 2 + (size_t)k * 12;
+        if (e + 12 > d.size()) break;
+        if (u16(e) == 0x0112) {
+          unsigned v = u16(e + 8);
+          return v >= 1 && v <= 8 ? (int)v : 1;
+        }
+      }
+      break;
+    }
+    i += 2 + len;
+  }
+  return 1;
+}
+inline Pic orient(const Pic& p, int o) {
+  switch (o) {
+    case 2: return flip_h(p);
+    case 3: return flip_v(flip_h(p));
+    case 4: return flip_v(p);
+    case 5: return flip_h(rot_cw(p));
+    case 6: return rot_cw(p);
+    case 7: return flip_v(rot_cw(p));
+    case 8: return rot_ccw(p);
+    default: return p;
+  }
+}
+// Leer una imagen de su contenido (PNG, JPEG, BMP o GIF).
+inline bool load_pic(const std::string& raw, Pic& p, std::string& err) {
+  const unsigned char* d = (const unsigned char*)raw.data();
+  std::unique_ptr<Fl_RGB_Image> im;
+  int o = 1;
+  if (raw.compare(0, 8, "\x89PNG\r\n\x1a\n") == 0) im.reset(new Fl_PNG_Image("png", d, (int)raw.size()));
+  else if (raw.compare(0, 3, "\xFF\xD8\xFF") == 0) { im.reset(new Fl_JPEG_Image("jpeg", d, (int)raw.size())); o = jpeg_orientation(raw); }
+  else if (raw.compare(0, 2, "BM") == 0) im.reset(new Fl_BMP_Image("bmp", d, (long)raw.size()));
+  else if (raw.compare(0, 4, "GIF8") == 0) {
+    Fl_GIF_Image gif("gif", d, raw.size());
+    if (gif.fail() || gif.w() <= 0) { err = tx::ERR_IMAGE; return false; }
+    im.reset(new Fl_RGB_Image(&gif, FL_WHITE));
+  }
+  if (!im || im->fail() || !from_fl(im.get(), p)) { err = tx::ERR_IMAGE; return false; }
+  if (o != 1) p = orient(p, o);
+  return true;
+}
+
+// ---- JPEG (línea base, 4:4:4, las tablas de Huffman del estándar), sin librerías
+struct JpegWriter {
+  std::string out;
+  uint32_t acc = 0;
+  int nbits = 0;
+  void bits(uint32_t v, int n) {
+    for (int i = n - 1; i >= 0; i--) {
+      acc = (acc << 1) | ((v >> i) & 1);
+      if (++nbits == 8) {
+        out += (char)acc;
+        if ((acc & 0xFF) == 0xFF) out += (char)0;
+        acc = 0;
+        nbits = 0;
+      }
+    }
+  }
+  void flush() {
+    while (nbits) bits(1, 1);
+  }
+};
+inline std::string encode_jpeg(const Pic& p, int quality = 90) {
+  static const unsigned char ZZ[64] = {0,  1,  8,  16, 9,  2,  3,  10, 17, 24, 32, 25, 18, 11, 4,  5,  12, 19, 26, 33, 40, 48,
+                                       41, 34, 27, 20, 13, 6,  7,  14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23,
+                                       30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63};
+  static const unsigned char QY[64] = {16, 11, 10, 16, 24,  40,  51,  61,  12, 12, 14, 19, 26,  58,  60,  55,  14, 13, 16, 24, 40, 57,
+                                       69, 56, 14, 17, 22,  29,  51,  87,  80, 62, 18, 22, 37,  56,  68,  109, 103, 77, 24, 35, 55, 64,
+                                       81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99};
+  static const unsigned char QC[64] = {17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99,
+                                       99, 99, 47, 66, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99,
+                                       99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99};
+  static const unsigned char DCY_B[16] = {0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0};
+  static const unsigned char DCC_B[16] = {0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0};
+  static const unsigned char DC_V[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+  static const unsigned char ACY_B[16] = {0, 2, 1, 3, 3, 2, 4, 3, 5, 5, 4, 4, 0, 0, 1, 0x7d};
+  static const unsigned char ACY_V[162] = {
+      0x01, 0x02, 0x03, 0x00, 0x04, 0x11, 0x05, 0x12, 0x21, 0x31, 0x41, 0x06, 0x13, 0x51, 0x61, 0x07, 0x22, 0x71, 0x14, 0x32, 0x81, 0x91, 0xa1, 0x08,
+      0x23, 0x42, 0xb1, 0xc1, 0x15, 0x52, 0xd1, 0xf0, 0x24, 0x33, 0x62, 0x72, 0x82, 0x09, 0x0a, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x25, 0x26, 0x27, 0x28,
+      0x29, 0x2a, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59,
+      0x5a, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89,
+      0x8a, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6,
+      0xb7, 0xb8, 0xb9, 0xba, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8, 0xc9, 0xca, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xe1, 0xe2,
+      0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xe8, 0xe9, 0xea, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa};
+  static const unsigned char ACC_B[16] = {0, 2, 1, 2, 4, 4, 3, 4, 7, 5, 4, 4, 0, 1, 2, 0x77};
+  static const unsigned char ACC_V[162] = {
+      0x00, 0x01, 0x02, 0x03, 0x11, 0x04, 0x05, 0x21, 0x31, 0x06, 0x12, 0x41, 0x51, 0x07, 0x61, 0x71, 0x13, 0x22, 0x32, 0x81, 0x08, 0x14, 0x42, 0x91,
+      0xa1, 0xb1, 0xc1, 0x09, 0x23, 0x33, 0x52, 0xf0, 0x15, 0x62, 0x72, 0xd1, 0x0a, 0x16, 0x24, 0x34, 0xe1, 0x25, 0xf1, 0x17, 0x18, 0x19, 0x1a, 0x26,
+      0x27, 0x28, 0x29, 0x2a, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58,
+      0x59, 0x5a, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87,
+      0x88, 0x89, 0x8a, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa, 0xb2, 0xb3, 0xb4,
+      0xb5, 0xb6, 0xb7, 0xb8, 0xb9, 0xba, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8, 0xc9, 0xca, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda,
+      0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xe8, 0xe9, 0xea, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa};
+  struct Huff {
+    uint16_t code[256] = {};
+    uint8_t len[256] = {};
+    void build(const unsigned char* b, const unsigned char* v) {
+      int c = 0, k = 0;
+      for (int l = 1; l <= 16; l++) {
+        for (int i = 0; i < b[l - 1]; i++, k++) {
+          code[v[k]] = (uint16_t)c++;
+          len[v[k]] = (uint8_t)l;
+        }
+        c <<= 1;
+      }
+    }
+  };
+  Huff dcy, dcc, acy, acc;
+  dcy.build(DCY_B, DC_V);
+  dcc.build(DCC_B, DC_V);
+  acy.build(ACY_B, ACY_V);
+  acc.build(ACC_B, ACC_V);
+  quality = std::max(1, std::min(100, quality));
+  int scale = quality < 50 ? 5000 / quality : 200 - quality * 2;
+  unsigned char qy[64], qc[64];   // en orden natural
+  for (int i = 0; i < 64; i++) {
+    qy[i] = (unsigned char)std::max(1, std::min(255, (QY[i] * scale + 50) / 100));
+    qc[i] = (unsigned char)std::max(1, std::min(255, (QC[i] * scale + 50) / 100));
+  }
+  std::string o;
+  auto u8 = [&](int v) { o += (char)(v & 0xFF); };
+  auto u16 = [&](int v) { u8(v >> 8); u8(v); };
+  u16(0xFFD8);
+  u16(0xFFE0); u16(16); o += std::string("JFIF\0", 5); u8(1); u8(1); u8(0); u16(1); u16(1); u8(0); u8(0);
+  u16(0xFFDB); u16(2 + 2 * 65);
+  u8(0); for (int i = 0; i < 64; i++) u8(qy[ZZ[i]]);
+  u8(1); for (int i = 0; i < 64; i++) u8(qc[ZZ[i]]);
+  u16(0xFFC0); u16(17); u8(8); u16(p.h); u16(p.w); u8(3);
+  u8(1); u8(0x11); u8(0); u8(2); u8(0x11); u8(1); u8(3); u8(0x11); u8(1);
+  auto dht = [&](int cls, const unsigned char* b, const unsigned char* v, int n) {
+    u16(0xFFC4); u16(2 + 1 + 16 + n); u8(cls);
+    for (int i = 0; i < 16; i++) u8(b[i]);
+    for (int i = 0; i < n; i++) u8(v[i]);
+  };
+  dht(0x00, DCY_B, DC_V, 12); dht(0x10, ACY_B, ACY_V, 162); dht(0x01, DCC_B, DC_V, 12); dht(0x11, ACC_B, ACC_V, 162);
+  u16(0xFFDA); u16(12); u8(3); u8(1); u8(0x00); u8(2); u8(0x11); u8(3); u8(0x11); u8(0); u8(63); u8(0);
+  // la DCT con su tabla de cosenos
+  static double C[8][8];
+  static bool ready = false;
+  if (!ready) {
+    for (int u = 0; u < 8; u++)
+      for (int x = 0; x < 8; x++) C[u][x] = (u == 0 ? std::sqrt(0.125) : 0.5) * std::cos((2 * x + 1) * u * 3.14159265358979323846 / 16);
+    ready = true;
+  }
+  JpegWriter wr;
+  int prev[3] = {0, 0, 0};
+  auto cat = [](int v) { int a = v < 0 ? -v : v, n = 0; while (a) { n++; a >>= 1; } return n; };
+  auto block = [&](const double* f, const unsigned char* q, const Huff& dc, const Huff& ac, int& pdc) {
+    double t[64], F[64];
+    for (int y = 0; y < 8; y++)
+      for (int u = 0; u < 8; u++) {
+        double s = 0;
+        for (int x = 0; x < 8; x++) s += C[u][x] * f[y * 8 + x];
+        t[y * 8 + u] = s;
+      }
+    for (int v = 0; v < 8; v++)
+      for (int u = 0; u < 8; u++) {
+        double s = 0;
+        for (int y = 0; y < 8; y++) s += C[v][y] * t[y * 8 + u];
+        F[v * 8 + u] = s;
+      }
+    int z[64];
+    for (int i = 0; i < 64; i++) z[i] = (int)std::lround(F[ZZ[i]] / q[ZZ[i]]);
+    int diff = z[0] - pdc;
+    pdc = z[0];
+    int n = cat(diff);
+    wr.bits(dc.code[n], dc.len[n]);
+    if (n) wr.bits((uint32_t)(diff < 0 ? diff - 1 : diff) & ((1u << n) - 1), n);
+    int run = 0, last = 63;
+    while (last > 0 && z[last] == 0) last--;
+    for (int i = 1; i <= last; i++) {
+      if (z[i] == 0) { run++; continue; }
+      while (run > 15) { wr.bits(ac.code[0xF0], ac.len[0xF0]); run -= 16; }
+      int c = cat(z[i]);
+      int sym = (run << 4) | c;
+      wr.bits(ac.code[sym], ac.len[sym]);
+      wr.bits((uint32_t)(z[i] < 0 ? z[i] - 1 : z[i]) & ((1u << c) - 1), c);
+      run = 0;
+    }
+    if (last < 63) wr.bits(ac.code[0x00], ac.len[0x00]);
+  };
+  for (int by = 0; by < p.h; by += 8)
+    for (int bx = 0; bx < p.w; bx += 8) {
+      double Y[64], Cb[64], Cr[64];
+      for (int y = 0; y < 8; y++)
+        for (int x = 0; x < 8; x++) {
+          const unsigned char* s = p.at(std::min(bx + x, p.w - 1), std::min(by + y, p.h - 1));
+          double r = s[0], g = s[1], b = s[2];
+          if (p.d == 4) {   // la transparencia, sobre blanco
+            double a = s[3] / 255.0;
+            r = r * a + 255 * (1 - a); g = g * a + 255 * (1 - a); b = b * a + 255 * (1 - a);
+          }
+          Y[y * 8 + x] = 0.299 * r + 0.587 * g + 0.114 * b - 128;
+          Cb[y * 8 + x] = -0.168736 * r - 0.331264 * g + 0.5 * b;
+          Cr[y * 8 + x] = 0.5 * r - 0.418688 * g - 0.081312 * b;
+        }
+      block(Y, qy, dcy, acy, prev[0]);
+      block(Cb, qc, dcc, acc, prev[1]);
+      block(Cr, qc, dcc, acc, prev[2]);
+    }
+  wr.flush();
+  o += wr.out;
+  u16(0xFFD9);
+  return o;
+}
+// Guardar: JPEG por la extensión (.jpg, .jpeg); todo lo demás, PNG.
+inline bool save_pic(const Pic& p, const std::string& path) {
+  std::string e = upper(ext_of(path));
+  if (e == "JPG" || e == "JPEG") return write_file(path, encode_jpeg(p, 90));
+  return fl_write_png(path.c_str(), p.px.data(), p.w, p.h, p.d) == 0;
+}
+// DMS_BUDGET_IMGCONV=entrada|salida: leer una imagen y guardarla (para probar con fotos de verdad).
+inline int img_convert(const std::string& spec) {
+  size_t bar = spec.find('|');
+  std::string in = spec.substr(0, bar), out = bar == std::string::npos ? "" : spec.substr(bar + 1), raw, err;
+  Pic p;
+  if (!read_file(in, raw) || !load_pic(raw, p, err)) { std::printf("error: %s\n", err.c_str()); return 1; }
+  bool ok = save_pic(p, out);
+  std::printf("%s %d x %d d%d -> %s %s\n", in.c_str(), p.w, p.h, p.d, out.c_str(), ok ? "ok" : "error");
+  return ok ? 0 : 1;
+}
 
 // ---- SQLite: la obra en un archivo .sqlite para compartirla. SQLite viene con
 // el sistema (libsqlite3 en macOS y Linux, winsqlite3.dll en Windows 10 y 11)
@@ -6301,7 +6661,8 @@ const char* const DB_SCHEMA =
     "CREATE TABLE certification(seq INTEGER PRIMARY KEY, day TEXT, name TEXT);"
     "CREATE TABLE certification_line(seq INTEGER NOT NULL, parent TEXT NOT NULL, child TEXT NOT NULL, qty REAL);"
     // Las líneas de medición vinculadas a un rango de un Excel (seq: la de la tabla measurement).
-    "CREATE TABLE measurement_link(parent TEXT NOT NULL, child TEXT NOT NULL, seq INTEGER, file TEXT, sheet TEXT, cells TEXT);";
+    "CREATE TABLE measurement_link(parent TEXT NOT NULL, child TEXT NOT NULL, seq INTEGER, file TEXT, sheet TEXT, cells TEXT);"
+    "CREATE TABLE concept_picture(code TEXT NOT NULL, seq INTEGER, file TEXT NOT NULL);";
 // En la base, los vínculos y desfases con nombres fijos (no se traducen).
 inline const char* link_key(int t) {
   static const char* const k[4] = {"FS", "SS", "FF", "SF"};
@@ -6421,6 +6782,15 @@ inline bool save_db(const Budget& b, const std::string& path, std::string& err) 
         put(st);
       }
     }
+  });
+  run("INSERT INTO concept_picture VALUES(?,?,?)", [&](void* st) {
+    for (auto& [code, x] : b.c)
+      for (size_t i = 0; i < x.pics.size(); i++) {
+        q.bind_text(st, 1, code);
+        q.bind_double(st, 2, (double)(i + 1));
+        q.bind_text(st, 3, x.pics[i]);
+        put(st);
+      }
   });
   run("INSERT INTO certification VALUES(?,?,?)", [&](void* st) {
     for (size_t i = 0; i < b.certs.size(); i++) {
@@ -6650,6 +7020,11 @@ inline bool load_db(const std::string& path, Budget& out, std::string& err) {
     for (int k = 0; k < 4; k++) l.f[k] = col(st, 5 + k);
     l.formula = col(st, 9);
     b.m[Budget::mkey(col(st, 0), col(st, 1))].lines.push_back(l);
+  });
+  // Las fotos de cada concepto (las obras guardadas antes no las tienen).
+  optional("SELECT code, file FROM concept_picture ORDER BY code, seq", [&](void* st) {
+    auto it = b.c.find(col(st, 0));
+    if (it != b.c.end()) it->second.pics.push_back(col(st, 1));
   });
   // Los vínculos con Excel (las obras guardadas antes no los tienen).
   optional("SELECT parent, child, seq, file, sheet, cells FROM measurement_link", [&](void* st) {
@@ -7387,6 +7762,51 @@ inline int selftest(const std::string& tmp) {
       chk(me && me->lines.size() >= 2 && me->lines[0].xfile.empty(), "vínculo: las otras líneas siguen sin él");
     }
   }
+  {
+    // Imágenes: girar, voltear, recortar, cambiar el tamaño; JPEG y PNG de ida y vuelta; la orientación EXIF.
+    Pic p;
+    p.w = 40; p.h = 24; p.d = 3;
+    p.px.resize(40 * 24 * 3);
+    for (int y = 0; y < 24; y++)
+      for (int x = 0; x < 40; x++) {
+        unsigned char* o = p.at(x, y);
+        o[0] = (unsigned char)(x * 6); o[1] = (unsigned char)(y * 10); o[2] = (unsigned char)(x < 20 ? 200 : 40);
+      }
+    Pic r = rot_cw(p);
+    chk(r.w == 24 && r.h == 40 && std::memcmp(r.at(23, 0), p.at(0, 0), 3) == 0 && std::memcmp(r.at(0, 39), p.at(39, 23), 3) == 0, "imagen: girar a la derecha");
+    chk(rot_ccw(rot_cw(p)).px == p.px && flip_h(flip_h(p)).px == p.px && flip_v(flip_v(p)).px == p.px, "imagen: girar y voltear de ida y vuelta");
+    chk(std::memcmp(flip_h(p).at(0, 5), p.at(39, 5), 3) == 0 && std::memcmp(flip_v(p).at(3, 0), p.at(3, 23), 3) == 0, "imagen: voltear");
+    Pic c = crop(p, 10, 4, 8, 6);
+    chk(c.w == 8 && c.h == 6 && std::memcmp(c.at(0, 0), p.at(10, 4), 3) == 0 && std::memcmp(c.at(7, 5), p.at(17, 9), 3) == 0, "imagen: recortar");
+    Pic s = resize(p, 20, 12), big = resize(p, 80, 48);
+    chk(s.w == 20 && s.h == 12 && std::abs(s.at(0, 0)[0] - 3) <= 1 && big.w == 80 && big.h == 48 && std::abs(big.at(79, 47)[2] - 40) <= 1, "imagen: cambiar el tamaño");
+    std::string jpg = encode_jpeg(p, 90), e;
+    Pic back;
+    chk(jpg.compare(0, 2, "\xFF\xD8") == 0 && load_pic(jpg, back, e) && back.w == 40 && back.h == 24, "imagen: JPEG de ida y vuelta");
+    double err = 0;
+    for (size_t i = 0; i < back.px.size() && i < p.px.size(); i++) err += std::abs((int)back.px[i] - (int)p.px[i]);
+    chk(back.px.size() == p.px.size() && err / (double)p.px.size() < 4, "imagen: el JPEG se parece al original");
+    // la misma foto con la orientación 6 (girada a la derecha) en su EXIF
+    std::string exif;
+    for (int v : {0xFF, 0xE1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x49, 0x49, 0x2A, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0}) exif += (char)v;
+    Pic o6;
+    chk(jpeg_orientation(jpg.substr(0, 2) + exif + jpg.substr(2)) == 6 && load_pic(jpg.substr(0, 2) + exif + jpg.substr(2), o6, e) && o6.w == 24 && o6.h == 40,
+        "imagen: la orientación de la cámara");
+    chk(save_pic(p, tmp + "/foto.png") && save_pic(p, tmp + "/foto.jpg"), "imagen: guardar en PNG y JPEG");
+    std::string raw;
+    Pic png;
+    chk(read_file(tmp + "/foto.png", raw) && load_pic(raw, png, e) && png.px == p.px, "imagen: PNG sin pérdida");
+    chk(!load_pic("no es una imagen", png, e) && e == tx::ERR_IMAGE, "imagen: un archivo que no lo es");
+    // Las fotos de una partida: en BC3 (~G) y en SQLite.
+    Budget pb2 = b;
+    pb2.ptr("01.001")->pics = {tmp + "/foto.jpg", "planos/zanja.png"};
+    std::string bc3 = to_bc3(pb2);
+    Budget fb;
+    chk(bc3.find("~G|01.001|") != std::string::npos && parse_bc3(bc3, fb, e) && fb.get("01.001") && fb.get("01.001")->pics.size() == 2 && fb.get("01.001")->pics[1] == "planos/zanja.png",
+        "fotos: en BC3 (~G)");
+    Budget fd;
+    chk(save_db(pb2, tmp + "/fotos.sqlite", e) && load_db(tmp + "/fotos.sqlite", fd, e) && fd.get("01.001")->pics == pb2.get("01.001")->pics, "fotos: en SQLite");
+  }
   if (!f) std::printf("selftest ok\n");
   return f ? 1 : 0;
 }
@@ -7531,7 +7951,8 @@ enum Icon {
   I_DUP, I_COPY, I_PASTE, I_DELETE, I_UP, I_DOWN, I_MARGIN, I_RECALC, I_MATERIAL, I_LABOR, I_EQUIP, I_SUB, I_PCT,
   I_BANK, I_ADJUST, I_MLINE, I_MSUB, I_MDEL, I_BUDGET, I_SUMMARY, I_EXPAND, I_COLLAPSE, I_PANEL, I_THEME, I_SETTINGS,
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
-  I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE, I_COUNT
+  I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE,
+  I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -7763,6 +8184,48 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
     case I_WRITE:
       pen(c); doc(4, 2.5, 13, 18); L(7, 8, 13, 8); L(7, 11.5, 11, 11.5);
       pen(c2, 2); L(12, 19, 20.5, 10.5); L(20.5, 10.5, 22, 12); L(22, 12, 13.5, 20.5); L(13.5, 20.5, 11.5, 21); L(11.5, 21, 12, 19);
+      break;
+    // Las imágenes: una foto con su montaña y su sol; girar, voltear, recortar, tamaño y zoom.
+    case I_IMAGE:
+      pen(c); R(3, 4.5, 18, 15, 2);
+      pen(c2); fl_begin_line(); fl_vertex(X(4), Y(17.5)); fl_vertex(X(9.5), Y(11.5)); fl_vertex(X(13), Y(15)); fl_vertex(X(15.5), Y(12.5)); fl_vertex(X(20), Y(17.5)); fl_end_line();
+      fl_color(c2); DISC(15.5, 8.5, 1.8);
+      break;
+    case I_ROT_L: case I_ROT_R: {
+      bool l = id == I_ROT_L;
+      pen(c); R(l ? 9 : 3, 9, 12, 12, 1.5);
+      pen(c2, 1.8);
+      fl_arc(X(l ? 3.5 : 8.5), Y(3), S(12), S(12), l ? 90.0 : 0.0, l ? 180.0 : 90.0);
+      double ax = l ? 9.5 : 14.5;
+      L(ax, 3, ax + (l ? 3 : -3), 1.2); L(ax, 3, ax + (l ? 3 : -3), 5.2);
+      break;
+    }
+    case I_FLIP_H:
+      pen(c, 1.4); L(12, 3, 12, 21);
+      fl_color(c); fl_begin_polygon(); fl_vertex(X(10), Y(6)); fl_vertex(X(10), Y(18)); fl_vertex(X(3), Y(18)); fl_end_polygon();
+      pen(c2); fl_begin_loop(); fl_vertex(X(14), Y(6)); fl_vertex(X(14), Y(18)); fl_vertex(X(21), Y(18)); fl_end_loop();
+      break;
+    case I_FLIP_V:
+      pen(c, 1.4); L(3, 12, 21, 12);
+      fl_color(c); fl_begin_polygon(); fl_vertex(X(6), Y(10)); fl_vertex(X(18), Y(10)); fl_vertex(X(18), Y(3)); fl_end_polygon();
+      pen(c2); fl_begin_loop(); fl_vertex(X(6), Y(14)); fl_vertex(X(18), Y(14)); fl_vertex(X(18), Y(21)); fl_end_loop();
+      break;
+    case I_CROP:
+      pen(c, 1.8); L(7, 2.5, 7, 17); L(7, 17, 21.5, 17); L(2.5, 7, 17, 7); L(17, 7, 17, 21.5);
+      pen(c2, 1.4); R(9.5, 9.5, 5, 5, 0.5);
+      break;
+    case I_RESIZE:
+      pen(c); R(3, 9, 12, 12, 1.5);
+      pen(c2, 1.8); L(11, 13, 20.5, 3.5); L(14, 3.5, 20.5, 3.5); L(20.5, 3.5, 20.5, 10);
+      break;
+    case I_ZOOM_IN: case I_ZOOM_OUT:
+      pen(c, 1.8); CIRC(10.5, 10.5, 6.5); L(15.5, 15.5, 20.5, 20.5);
+      pen(c2, 1.8); L(7.5, 10.5, 13.5, 10.5);
+      if (id == I_ZOOM_IN) L(10.5, 7.5, 10.5, 13.5);
+      break;
+    case I_FIT:
+      pen(c); R(5.5, 7, 13, 10, 1.5);
+      pen(c2, 1.8); L(3, 3, 3, 7.5); L(3, 3, 7.5, 3); L(21, 3, 16.5, 3); L(21, 3, 21, 7.5); L(3, 21, 3, 16.5); L(3, 21, 7.5, 21); L(21, 21, 16.5, 21); L(21, 21, 21, 16.5);
       break;
     // La certificación: una hoja con su marca de visto bueno.
     case I_CERT:
@@ -11447,6 +11910,330 @@ public:
 };
 
 }  // namespace pb
+// ---- imágenes en pestañas: el visor con zoom y selección, y las fotos de una partida.
+namespace pb {
+
+// ---- el visor: la imagen con zoom, desplazarse y elegir un rectángulo para recortar
+class ImageView : public Fl_Widget {
+public:
+  struct State {
+    double zoom = 1;
+    bool fit = true;
+    double cx = 0.5, cy = 0.5;   // el punto de la imagen que queda en el centro (0..1)
+  };
+  Pic* pic = nullptr;
+  State st;
+  bool sel = false;
+  int sx0 = 0, sy0 = 0, sx1 = 0, sy1 = 0;   // la selección, en píxeles de la imagen
+  std::function<void()> on_change;          // zoom o selección (la barra de estado)
+  std::unique_ptr<Fl_RGB_Image> img;
+  const Pic* img_of = nullptr;
+  size_t img_size = 0;
+  int drag = 0, mx0 = 0, my0 = 0;
+  ImageView(int x, int y, int w, int h) : Fl_Widget(x, y, w, h) {}
+  // El cambio de los píxeles: la imagen de FLTK que los dibuja se hace de nuevo.
+  void changed() {
+    img.reset();
+    img_of = nullptr;
+    sel = false;
+    redraw();
+  }
+  double fit_zoom() const {
+    if (!pic || pic->empty()) return 1;
+    return std::min(1.0, std::min((w() - 40.0) / pic->w, (h() - 40.0) / pic->h));
+  }
+  double zoom() const { return st.fit ? fit_zoom() : st.zoom; }
+  void set_zoom(double z, int ax = -1, int ay = -1) {
+    if (!pic || pic->empty()) return;
+    z = std::max(0.02, std::min(16.0, z));
+    // el punto bajo el ratón se queda donde está
+    if (ax >= 0) {
+      double ix, iy;
+      to_image(ax, ay, ix, iy);
+      // tras el zoom, ix queda en ax: centro = ix - (ax - mitad) / z
+      st.cx = (ix - (ax - (x() + w() / 2.0)) / z) / pic->w;
+      st.cy = (iy - (ay - (y() + h() / 2.0)) / z) / pic->h;
+    }
+    st.zoom = z;
+    st.fit = false;
+    clamp();
+    redraw();
+    if (on_change) on_change();
+  }
+  void fit() {
+    st.fit = true;
+    st.cx = st.cy = 0.5;
+    redraw();
+    if (on_change) on_change();
+  }
+  void clamp() {
+    if (!pic || pic->empty()) return;
+    double z = zoom(), hw = w() / 2.0 / z / pic->w, hh = h() / 2.0 / z / pic->h;
+    st.cx = hw >= 0.5 ? 0.5 : std::max(hw, std::min(1 - hw, st.cx));
+    st.cy = hh >= 0.5 ? 0.5 : std::max(hh, std::min(1 - hh, st.cy));
+  }
+  // Dónde se dibuja la imagen (esquina y tamaño en pantalla).
+  void place(double& ox, double& oy, double& dw, double& dh) const {
+    double z = zoom();
+    dw = pic->w * z;
+    dh = pic->h * z;
+    double cx = st.fit ? 0.5 : st.cx, cy = st.fit ? 0.5 : st.cy;
+    ox = x() + w() / 2.0 - cx * dw;
+    oy = y() + h() / 2.0 - cy * dh;
+  }
+  void to_image(int mx, int my, double& ix, double& iy) const {
+    double ox, oy, dw, dh;
+    place(ox, oy, dw, dh);
+    double z = zoom();
+    ix = (mx - ox) / z;
+    iy = (my - oy) / z;
+  }
+  // La selección, ordenada y dentro de la imagen.
+  bool selection(int& X, int& Y, int& W, int& H) const {
+    if (!sel || !pic) return false;
+    X = std::max(0, std::min(sx0, sx1));
+    Y = std::max(0, std::min(sy0, sy1));
+    int X1 = std::min(pic->w, std::max(sx0, sx1)), Y1 = std::min(pic->h, std::max(sy0, sy1));
+    W = X1 - X;
+    H = Y1 - Y;
+    return W > 0 && H > 0;
+  }
+  void select(int X, int Y, int W, int H) {
+    sel = true;
+    sx0 = X; sy0 = Y; sx1 = X + W; sy1 = Y + H;
+    redraw();
+    if (on_change) on_change();
+  }
+  int handle(int e) override {
+    if (!pic || pic->empty()) return Fl_Widget::handle(e);
+    switch (e) {
+      case FL_ENTER: case FL_LEAVE: case FL_MOVE: return 1;
+      case FL_FOCUS: case FL_UNFOCUS: return 1;
+      case FL_PUSH: {
+        take_focus();
+        mx0 = Fl::event_x();
+        my0 = Fl::event_y();
+        // con el botón del medio o con Alt: mover; si no, elegir un rectángulo
+        drag = Fl::event_button() == FL_MIDDLE_MOUSE || Fl::event_state(FL_ALT) ? 2 : 1;
+        if (drag == 1) {
+          double ix, iy;
+          to_image(mx0, my0, ix, iy);
+          sx0 = sx1 = (int)std::floor(ix);
+          sy0 = sy1 = (int)std::floor(iy);
+          sel = false;
+          redraw();
+        }
+        return 1;
+      }
+      case FL_DRAG: {
+        if (drag == 2) {
+          double z = zoom();
+          st.fit = false;
+          st.zoom = z;
+          st.cx -= (Fl::event_x() - mx0) / z / pic->w;
+          st.cy -= (Fl::event_y() - my0) / z / pic->h;
+          mx0 = Fl::event_x();
+          my0 = Fl::event_y();
+          clamp();
+          redraw();
+          return 1;
+        }
+        double ix, iy;
+        to_image(Fl::event_x(), Fl::event_y(), ix, iy);
+        sx1 = std::max(0, std::min(pic->w, (int)std::lround(ix)));
+        sy1 = std::max(0, std::min(pic->h, (int)std::lround(iy)));
+        sx0 = std::max(0, std::min(pic->w, sx0));
+        sy0 = std::max(0, std::min(pic->h, sy0));
+        sel = std::abs(Fl::event_x() - mx0) > 3 || std::abs(Fl::event_y() - my0) > 3;
+        redraw();
+        if (on_change) on_change();
+        return 1;
+      }
+      case FL_RELEASE:
+        if (drag == 1 && !sel && on_change) on_change();
+        drag = 0;
+        return 1;
+      case FL_MOUSEWHEEL: {
+        if (Fl::event_state(FL_COMMAND | FL_CTRL)) {
+          set_zoom(zoom() * (Fl::event_dy() < 0 ? 1.25 : 0.8), Fl::event_x(), Fl::event_y());
+          return 1;
+        }
+        double z = zoom();
+        st.fit = false;
+        st.zoom = z;
+        st.cx += Fl::event_dx() * 40 / z / pic->w;
+        st.cy += Fl::event_dy() * 40 / z / pic->h;
+        clamp();
+        redraw();
+        return 1;
+      }
+      case FL_KEYBOARD: {
+        int k = Fl::event_key();
+        const char* t = Fl::event_text();
+        if (t && (*t == '+' || *t == '=')) { set_zoom(zoom() * 1.25); return 1; }
+        if (t && *t == '-') { set_zoom(zoom() * 0.8); return 1; }
+        if (t && *t == '0') { fit(); return 1; }
+        if (t && *t == '1') { set_zoom(1); return 1; }
+        if (k == FL_Escape && sel) { sel = false; redraw(); if (on_change) on_change(); return 1; }
+        return 0;
+      }
+    }
+    return Fl_Widget::handle(e);
+  }
+  void draw() override {
+    const Theme& t = T();
+    fl_push_clip(x(), y(), w(), h());
+    fl_color(t.dark ? 0x10131800 : 0xe5e7eb00);
+    fl_rectf(x(), y(), w(), h());
+    if (!pic || pic->empty()) { fl_pop_clip(); return; }
+    if (!img || img_of != pic || img_size != pic->px.size()) {
+      img.reset(new Fl_RGB_Image(pic->px.data(), pic->w, pic->h, pic->d));
+      img_of = pic;
+      img_size = pic->px.size();
+    }
+    double ox, oy, dw, dh;
+    place(ox, oy, dw, dh);
+    int X = (int)std::lround(ox), Y = (int)std::lround(oy), W = std::max(1, (int)std::lround(dw)), H = std::max(1, (int)std::lround(dh));
+    // un tablero bajo la transparencia
+    if (pic->d == 4) {
+      int cs = 8;
+      int ax = std::max(X, x()), ay = std::max(Y, y()), bx = std::min(X + W, x() + w()), by = std::min(Y + H, y() + h());
+      for (int yy = ay; yy < by; yy += cs)
+        for (int xx = ax; xx < bx; xx += cs) {
+          fl_color((((xx - X) / cs + (yy - Y) / cs) & 1) ? 0xd1d5db00 : 0xffffff00);
+          fl_rectf(xx, yy, std::min(cs, bx - xx), std::min(cs, by - yy));
+        }
+    }
+    img->scale(W, H, 0, 1);
+    img->draw(X, Y);
+    fl_color(t.border);
+    fl_rect(X - 1, Y - 1, W + 2, H + 2);
+    int sx, sy, sw, sh;
+    if (selection(sx, sy, sw, sh)) {
+      double z = zoom();
+      int rx = (int)std::lround(ox + sx * z), ry = (int)std::lround(oy + sy * z), rw = std::max(1, (int)std::lround(sw * z)), rh = std::max(1, (int)std::lround(sh * z));
+      fl_color(FL_WHITE);
+      fl_line_style(FL_SOLID, 1);
+      fl_rect(rx, ry, rw, rh);
+      fl_color(FL_BLACK);
+      fl_line_style(FL_DASH, 1);
+      fl_rect(rx, ry, rw, rh);
+      fl_line_style(0);
+      // el tamaño de lo elegido
+      std::string lab = std::to_string(sw) + " × " + std::to_string(sh);
+      fl_font(FL_HELVETICA, 12);
+      int lw = (int)fl_width(lab.c_str()) + 12;
+      int ly = ry - 22 < y() ? ry + 4 : ry - 22;
+      fl_color(0x1f232800);
+      fl_rectf(rx, ly, lw, 18);
+      fl_color(FL_WHITE);
+      fl_draw(lab.c_str(), rx + 6, ly + 13);
+    }
+    fl_pop_clip();
+  }
+};
+
+}  // namespace pb
+
+namespace pb {
+// ---- las fotos de una partida, en miniatura (abajo, en la pestaña Imágenes)
+class PicStrip : public Fl_Widget {
+public:
+  std::vector<std::string> files;   // las rutas ya resueltas
+  std::vector<std::string> names;
+  int cur = -1;
+  std::function<void(int)> on_open;
+  std::function<void(int)> on_delete;
+  const char* empty_text = "";
+  static const int CW = 176, CH = 150;
+  PicStrip(int x, int y, int w, int h) : Fl_Widget(x, y, w, h) {}
+  // La miniatura de un archivo (se lee una vez; si cambia de tamaño o de fecha, otra vez).
+  static Fl_RGB_Image* thumb(const std::string& path) {
+    struct Th {
+      std::unique_ptr<Fl_RGB_Image> img;
+      std::vector<unsigned char> px;
+      long long stamp = -1;
+    };
+    static std::map<std::string, Th> cache;
+    long long stamp = -2;
+    {
+      std::FILE* f = fl_fopen(path.c_str(), "rb");
+      if (f) {
+        std::fseek(f, 0, SEEK_END);
+        stamp = std::ftell(f);
+        std::fclose(f);
+      }
+    }
+    Th& t = cache[path];
+    if (t.stamp == stamp) return t.img.get();
+    t.stamp = stamp;
+    t.img.reset();
+    std::string raw, err;
+    Pic p;
+    if (stamp < 0 || !read_file(path, raw) || !load_pic(raw, p, err)) return nullptr;
+    double k = std::min(1.0, std::min((CW - 16.0) / p.w, (CH - 40.0) / p.h));
+    Pic s = k < 1 ? pb::resize(p, std::max(1, (int)(p.w * k)), std::max(1, (int)(p.h * k))) : p;
+    t.px = s.px;
+    t.img.reset(new Fl_RGB_Image(t.px.data(), s.w, s.h, s.d));
+    return t.img.get();
+  }
+  int per_row() const { return std::max(1, (w() - 8) / (CW + 10)); }
+  int hit(int mx, int my) const {
+    for (size_t i = 0; i < files.size(); i++) {
+      int cx = x() + 8 + (int)(i % (size_t)per_row()) * (CW + 10), cy = y() + 8 + (int)(i / (size_t)per_row()) * (CH + 10);
+      if (mx >= cx && mx < cx + CW && my >= cy && my < cy + CH) return (int)i;
+    }
+    return -1;
+  }
+  int handle(int e) override {
+    switch (e) {
+      case FL_PUSH: {
+        take_focus();
+        int i = hit(Fl::event_x(), Fl::event_y());
+        cur = i;
+        redraw();
+        if (i >= 0 && Fl::event_clicks() && on_open) on_open(i);
+        return 1;
+      }
+      case FL_FOCUS: case FL_UNFOCUS: redraw(); return 1;
+      case FL_KEYBOARD:
+        if ((Fl::event_key() == FL_Delete || Fl::event_key() == FL_BackSpace) && cur >= 0 && on_delete) { on_delete(cur); return 1; }
+        if (Fl::event_key() == FL_Enter && cur >= 0 && on_open) { on_open(cur); return 1; }
+        if (Fl::event_key() == FL_Right && cur + 1 < (int)files.size()) { cur++; redraw(); return 1; }
+        if (Fl::event_key() == FL_Left && cur > 0) { cur--; redraw(); return 1; }
+        return 0;
+    }
+    return Fl_Widget::handle(e);
+  }
+  void draw() override {
+    const Theme& t = T();
+    fl_push_clip(x(), y(), w(), h());
+    fl_color(t.card);
+    fl_rectf(x(), y(), w(), h());
+    fl_font(FL_HELVETICA, 12);
+    if (files.empty()) {
+      fl_color(t.muted);
+      fl_draw(empty_text, x() + 14, y() + 8, w() - 28, h() - 16, FL_ALIGN_TOP_LEFT | FL_ALIGN_WRAP);
+    }
+    for (size_t i = 0; i < files.size(); i++) {
+      int cx = x() + 8 + (int)(i % (size_t)per_row()) * (CW + 10), cy = y() + 8 + (int)(i / (size_t)per_row()) * (CH + 10);
+      bool on = (int)i == cur;
+      fl_color(on ? t.sel : t.alt);
+      fl_rectf(cx, cy, CW, CH);
+      fl_color(on ? t.accent : t.border);
+      fl_rect(cx, cy, CW, CH);
+      if (Fl_RGB_Image* im = thumb(files[i])) im->draw(cx + (CW - im->w()) / 2, cy + 8 + (CH - 40 - im->h()) / 2);
+      else {
+        icon(I_IMAGE, cx + CW / 2 - 16, cy + (CH - 40) / 2 - 8, 32, t.muted);
+      }
+      fl_color(t.ink);
+      std::string n = i < names.size() ? names[i] : base_name(files[i]);
+      fl_draw(fit(n, CW - 12).c_str(), cx + 6, cy + CH - 12);
+    }
+    fl_pop_clip();
+  }
+};
+}  // namespace pb
 
 // ============================================================ la ventana
 enum Action {
@@ -11459,7 +12246,8 @@ enum Action {
   A_STATUS, A_UPDATE, A_LEVEL, A_UNLEVEL, A_XML_EXPORT, A_XML_IMPORT,
   A_CERT, A_CERT_NEW, A_CERT_PREV, A_CERT_NEXT, A_CERT_EDIT, A_CERT_PROGRESS, A_CERT_REST, A_CERT_DEL, A_REP_CERT, A_REP_CERT_X,
   A_AI, A_AI_NEW, A_AI_SUMMARY, A_AI_REVIEW, A_AI_EXPLAIN, A_AI_SAVE, A_AI_MEMO, A_AI_COPY, A_AI_STOP, A_AI_KEY, A_LICENSE,
-  A_BOOK_OPEN, A_BOOK_NEW, A_BOOK_SAVE, A_BOOK_SAVEAS, A_BOOK_SUM, A_SHEET_ADD, A_SHEET_DEL, A_BOOK_LINK, A_LINK_REFRESH, A_MLINK
+  A_BOOK_OPEN, A_BOOK_NEW, A_BOOK_SAVE, A_BOOK_SAVEAS, A_BOOK_SUM, A_SHEET_ADD, A_SHEET_DEL, A_BOOK_LINK, A_LINK_REFRESH, A_MLINK,
+  A_IMG_ROTL, A_IMG_ROTR, A_IMG_FLIPH, A_IMG_FLIPV, A_IMG_CROP, A_IMG_RESIZE, A_IMG_ZOOMIN, A_IMG_ZOOMOUT, A_IMG_FIT, A_IMG_100, A_PIC_DEL
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI };
 // La pestaña de la cinta de los documentos y la de Vista.
@@ -11492,7 +12280,11 @@ public:
   std::vector<std::unique_ptr<Doc>> docs;
   // Los libros de Excel (y CSV) abiertos en pestañas, detrás de los presupuestos.
   struct BookDoc {
+    int type = 0;   // 0 un libro de Excel, 1 una imagen
     pb::Book b;
+    pb::Pic pic;
+    std::vector<pb::Pic> pundo, predo;
+    pb::ImageView::State iview;
     std::string path, name;
     int kind = 0;   // 0 xlsx, 1 xls (se guarda como xlsx), 2 csv
     char sep = ';';
@@ -11503,6 +12295,8 @@ public:
   std::vector<std::unique_ptr<BookDoc>> books;
   int cur_book = -1, untitled_book = 0;   // el libro que se ve (-1: el presupuesto «cur»)
   pb::SheetView* sheetv = nullptr;
+  pb::ImageView* imgv = nullptr;
+  bool is_img() { return cur_book >= 0 && books[(size_t)cur_book]->type == 1; }
   // Lo último elegido en un libro: lo que «Asociar a la partida» suma.
   struct LinkSrc {
     bool ok = false;
@@ -11545,6 +12339,8 @@ public:
   pb::BimView* bim = nullptr;
   pb::CostView* cost = nullptr;
   Fl_Text_Editor* text = nullptr;
+  pb::PicStrip* pics = nullptr;
+  std::string pics_code;   // de qué concepto son las fotos de abajo
   Fl_Text_Buffer* tbuf = nullptr;
   pb::Chips* chips = nullptr;
   pb::Summary* summary = nullptr;
@@ -11577,6 +12373,7 @@ public:
     if (const char* t = fl_getenv("DMS_BUDGET_SELFTEST")) std::exit(pb::selftest(fl_getenv("DMS_BUDGET_TMP") ? fl_getenv("DMS_BUDGET_TMP") : (*t == '/' ? t : "/tmp")));
     if (const char* p = fl_getenv("DMS_BUDGET_PROBE")) std::exit(pb::probe(p, fl_getenv("DMS_BUDGET_TMP") ? fl_getenv("DMS_BUDGET_TMP") : "/tmp"));
     if (const char* p = fl_getenv("DMS_BUDGET_BOOKPROBE")) std::exit(pb::book_probe(p));
+    if (const char* p = fl_getenv("DMS_BUDGET_IMGCONV")) std::exit(pb::img_convert(p));
     if (fl_getenv("DMS_BUDGET_UITEST")) { set_fonts(); std::exit(ui_test()); }
     if (const char* d = fl_getenv("DMS_BUDGET_SHOT")) { set_fonts(); std::exit(shots(d)); }
   }
@@ -11831,7 +12628,7 @@ public:
     pBottom = panel(tx::P_BOTTOM);
     pBottom->begin();
     btabs = new pb::FlatTabs(0, 0, 10, 10);
-    btabs->labels = {tx::T_MEAS, tx::T_DECOMP, tx::T_PROPS, tx::T_TEXT};
+    btabs->labels = {tx::T_MEAS, tx::T_DECOMP, tx::T_PROPS, tx::T_TEXT, tx::T_PICS};
     btabs->on_pick = [](int i) { if (self()) { self()->bottom_tab = i; self()->lay(); self()->ribbon->redraw(); } };
     meas = new pb::Grid(0, 0, 10, 10);
     meas->on_edit = [](int r, int c, const std::string& v) { if (self()) self()->edit_meas(r, c, v); };
@@ -11848,6 +12645,10 @@ public:
     text->textsize(14);
     text->box(FL_FLAT_BOX);
     tbuf->add_modify_callback([](int, int, int, int, const char*, void*) { if (self()) self()->text_changed(); }, nullptr);
+    pics = new pb::PicStrip(0, 0, 10, 10);
+    pics->empty_text = tx::PICS_EMPTY;
+    pics->on_open = [](int i) { if (self() && i < (int)self()->pics->files.size()) self()->open_book(self()->pics->files[(size_t)i]); };
+    pics->on_delete = [](int i) { if (self()) self()->del_pic(i); };
     pBottom->end();
 
     pBank = panel(tx::P_BANK);
@@ -11924,6 +12725,9 @@ public:
     sheetv->on_select = [] { if (self()) self()->book_selected(); };
     sheetv->on_add_sheet = [] { if (self()) self()->act(A_SHEET_ADD); };
     sheetv->on_rename = [](int i) { if (self()) self()->rename_sheet(i); };
+    imgv = new pb::ImageView(0, 0, 10, 10);
+    imgv->hide();
+    imgv->on_change = [] { if (self()) { self()->status(); self()->ribbon->redraw(); } };
     pAi = panel(tx::P_AI);
     pAi->begin();
     chatv = new pb::ChatView(0, 0, 10, 10);
@@ -12109,13 +12913,16 @@ public:
                           (Fl_Widget*)pGantt, (Fl_Widget*)pPlan, (Fl_Widget*)pCert, (Fl_Widget*)pAi}) p->hide();
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
     if (licscr && licscr->visible()) licscr->resize(0, 0, W, H);
-    if (cur_book >= 0) {   // un libro: la hoja ocupa todo
-      sheetv->show();
-      place(sheetv, x0, y0, W - 20, ch);
+    if (cur_book >= 0) {   // un libro o una imagen: ocupa todo
+      Fl_Widget* on = is_img() ? (Fl_Widget*)imgv : (Fl_Widget*)sheetv;
+      (is_img() ? (Fl_Widget*)sheetv : (Fl_Widget*)imgv)->hide();
+      on->show();
+      place(on, x0, y0, W - 20, ch);
       redraw();
       return;
     }
     sheetv->hide();
+    imgv->hide();
     if (mode != M_COMPARE && tree_folded) {
       edgeL->show();
       place(edgeL, x0, y0, tw, ch);
@@ -12150,13 +12957,13 @@ public:
       int by = y0 + th + 8;
       place(pBottom, x1, by, rest, bh);
       place(btabs, x1 + 1, by + 40, rest - 2, 34);
-      for (Fl_Widget* g : {(Fl_Widget*)meas, (Fl_Widget*)decomp, (Fl_Widget*)props, (Fl_Widget*)text}) {
+      for (Fl_Widget* g : {(Fl_Widget*)meas, (Fl_Widget*)decomp, (Fl_Widget*)props, (Fl_Widget*)text, (Fl_Widget*)pics}) {
         place(g, x1 + 1, by + 76, rest - 2, bh - 82);
         g->hide();
       }
       if (text) place(text, x1 + 14, by + 84, rest - 28, bh - 96);
-      Fl_Widget* show[4] = {meas, decomp, props, text};
-      show[std::max(0, std::min(3, bottom_tab))]->show();
+      Fl_Widget* show[5] = {meas, decomp, props, text, pics};
+      show[std::max(0, std::min(4, bottom_tab))]->show();
       btabs->cur = bottom_tab;
     } else if (mode == M_BANK) {
       pBank->show();
@@ -12296,25 +13103,62 @@ public:
   void show_book(int k) {
     if (k < 0 || k >= (int)books.size()) return;
     commit_edits();
-    if (cur_book >= 0 && cur_book != k) { sheetv->commit(); K().view = sheetv->st; }
+    keep_view();
     cur_book = k;
+    ribbon->cur = RT_DOCS;
+    message.clear();
+    if (K().type == 1) {
+      imgv->pic = &K().pic;
+      imgv->st = K().iview;
+      imgv->changed();
+      docs_ribbon();
+      refresh(true);
+      if (live) imgv->take_focus();
+      return;
+    }
     sheetv->bk = &K().b;
     sheetv->st = K().view;
     sheetv->editing = false;
     sheetv->ed->hide();
-    ribbon->cur = RT_DOCS;
-    message.clear();
+    docs_ribbon();
     refresh(true);
     sheetv->sync_bar();
     book_selected();
     if (live) sheetv->take_focus();
   }
   // Del libro al presupuesto: con los vínculos al día.
+  // Lo que se ve del documento de delante (la hoja y su selección, o el zoom), para volver a él.
+  void keep_view() {
+    if (cur_book < 0) return;
+    if (is_img()) K().iview = imgv->st;
+    else {
+      sheetv->commit();
+      K().view = sheetv->st;
+    }
+  }
+  // La pestaña Documentos de la cinta, según lo que hay delante: un libro o una imagen.
+  void docs_ribbon() {
+    const Fl_Color blue = 0x2563eb00, green = 0x16a34a00, gold = 0xca8a0400, violet = 0x7c3aed00, red = 0xdc262600, teal = 0x0f766e00, gray = 0x64748b00;
+    std::vector<std::vector<pb::RButton>> g = {{{pb::I_OPEN, A_BOOK_OPEN, tx::B_BOOK_OPEN, gold}, {pb::I_XLSX, A_BOOK_NEW, tx::B_BOOK_NEW, green},
+                                                {pb::I_SAVE, A_BOOK_SAVE, tx::B_BOOK_SAVE, blue}, {pb::I_SAVEAS, A_BOOK_SAVEAS, tx::B_BOOK_SAVEAS, blue}}};
+    if (is_img()) {
+      g.push_back({{pb::I_ROT_L, A_IMG_ROTL, tx::B_IMG_ROTL, blue}, {pb::I_ROT_R, A_IMG_ROTR, tx::B_IMG_ROTR, blue}, {pb::I_FLIP_H, A_IMG_FLIPH, tx::B_IMG_FLIPH, violet},
+                   {pb::I_FLIP_V, A_IMG_FLIPV, tx::B_IMG_FLIPV, violet}, {pb::I_CROP, A_IMG_CROP, tx::B_IMG_CROP, green}, {pb::I_RESIZE, A_IMG_RESIZE, tx::B_IMG_RESIZE, teal}});
+      g.push_back({{pb::I_ZOOM_IN, A_IMG_ZOOMIN, tx::B_IMG_ZOOMIN, gray}, {pb::I_ZOOM_OUT, A_IMG_ZOOMOUT, tx::B_IMG_ZOOMOUT, gray}, {pb::I_FIT, A_IMG_FIT, tx::B_IMG_FIT, gray},
+                   {pb::I_IMAGE, A_IMG_100, tx::B_IMG_100, gray}});
+      g.push_back({{pb::I_LINK, A_BOOK_LINK, tx::B_PIC_LINK, violet}});
+    } else {
+      g.push_back({{pb::I_SUMMARY, A_BOOK_SUM, tx::B_BOOK_SUM, green}, {pb::I_PLUS, A_SHEET_ADD, tx::B_SHEET_ADD, blue}, {pb::I_DELETE, A_SHEET_DEL, tx::B_SHEET_DEL, red}});
+      g.push_back({{pb::I_LINK, A_BOOK_LINK, tx::B_BOOK_LINK, violet}, {pb::I_RECALC, A_LINK_REFRESH, tx::B_LINK_REFRESH, teal}});
+    }
+    ribbon->tabs[RT_DOCS].groups = g;
+    ribbon->redraw();
+  }
   void leave_to_budget() {
     if (cur_book < 0) return;
-    sheetv->commit();
-    K().view = sheetv->st;
+    keep_view();
     cur_book = -1;
+    docs_ribbon();
     if (ribbon->cur == RT_DOCS) ribbon->cur = 1;
     refresh(true);
     refresh_links(false, true);
@@ -12334,15 +13178,19 @@ public:
   }
   void close_book(int k) {
     if (k < 0 || k >= (int)books.size() || !ask_save_book(k)) return;
-    if (cur_book == k) sheetv->commit();
+    if (cur_book == k && !is_img()) sheetv->commit();
     books.erase(books.begin() + k);
     if (cur_book == k) {
       cur_book = -1;
       sheetv->bk = nullptr;
+      imgv->pic = nullptr;
+      imgv->changed();
+      docs_ribbon();
       if (ribbon->cur == RT_DOCS) ribbon->cur = 1;
     } else if (cur_book > k) {
       cur_book--;
-      sheetv->bk = &K().b;
+      if (is_img()) imgv->pic = &K().pic;
+      else sheetv->bk = &K().b;
     }
     refresh(true);
   }
@@ -12353,6 +13201,11 @@ public:
     std::string ext = pb::ext_of(path);
     d.path = path;
     d.name = pb::base_name(path);
+    if (pb::is_image_data(raw) || pb::is_image_ext(ext)) {
+      d.type = 1;
+      d.kind = pb::upper(ext) == "JPG" || pb::upper(ext) == "JPEG" ? 1 : pb::upper(ext) == "PNG" ? 0 : 2;   // bmp y gif se guardan en PNG
+      return pb::load_pic(raw, d.pic, err);
+    }
     if (pb::is_zip(raw)) { d.kind = ext == "xls" ? 1 : 0; return pb::read_book_xlsx(raw, d.b, err); }
     if (raw.compare(0, 4, "\xD0\xCF\x11\xE0") == 0) { d.kind = 1; return pb::read_book_xls(raw, d.b, err); }
     if (ext == "xlsx" || ext == "xlsm" || ext == "xls") { err = ext == "xls" ? tx::ERR_XLS : tx::ERR_XLSX; return false; }
@@ -12367,7 +13220,9 @@ public:
     if (!load_book(path, *d, err)) { fail(err); return false; }
     books.push_back(std::move(d));
     show_book((int)books.size() - 1);
-    message = pb::fmt(tx::MSG_BOOK_OPENED, {books.back()->name, std::to_string(books.back()->b.sheets.size())});
+    const BookDoc& nb = *books.back();
+    message = nb.type == 1 ? pb::fmt(tx::MSG_IMG_OPENED, {nb.name, std::to_string(nb.pic.w), std::to_string(nb.pic.h)})
+                           : pb::fmt(tx::MSG_BOOK_OPENED, {nb.name, std::to_string(nb.b.sheets.size())});
     status();
     return true;
   }
@@ -12383,6 +13238,7 @@ public:
   // Guardar: el xlsx y el CSV en su sitio; un .xls o un libro nuevo, como .xlsx donde se elija.
   bool save_book(bool as) {
     if (cur_book < 0) return false;
+    if (is_img()) return save_image(as);
     sheetv->commit();
     BookDoc& d = K();
     std::string path = d.path;
@@ -12398,6 +13254,106 @@ public:
       to_csv = false;
     }
     return save_book_to(path, to_csv);
+  }
+  // Una imagen: PNG o JPEG en su sitio; BMP y GIF (o «Guardar como»), donde se elija.
+  bool save_image(bool as) {
+    BookDoc& d = K();
+    std::string path = d.path;
+    if (as || path.empty() || d.kind == 2) {
+      if (!live) return false;
+      DlgSave.title(tx::DLG_IMG_SAVE);
+      DlgSave.filter(tx::FILTER_IMG_SAVE);
+      DlgSave.filename((pb::strip_ext(d.name) + (d.kind == 1 ? ".jpg" : ".png")).c_str());
+      path = DlgSave.execute();
+      if (path.empty()) return false;
+      std::string e = pb::upper(pb::ext_of(path));
+      if (e != "PNG" && e != "JPG" && e != "JPEG") path += ".png";
+    }
+    return save_image_to(path);
+  }
+  bool save_image_to(const std::string& path) {
+    BookDoc& d = K();
+    if (!pb::save_pic(d.pic, path)) { fail(pb::fmt(tx::ERR_WRITE, {path})); return false; }
+    // las fotos de las partidas que apuntaban al archivo de antes
+    if (!d.path.empty() && d.path != path)
+      for (auto& doc : docs)
+        for (auto& [code, x] : doc->b.c)
+          for (auto& g : x.pics)
+            if (g == d.path) { g = path; doc->dirty = true; }
+    d.path = path;
+    d.name = pb::base_name(path);
+    std::string e = pb::upper(pb::ext_of(path));
+    d.kind = e == "JPG" || e == "JPEG" ? 1 : 0;
+    d.dirty = false;
+    message = pb::fmt(tx::MSG_IMG_SAVED, {d.name});
+    refresh(false);
+    return true;
+  }
+  // Cambiar los píxeles (con deshacer): girar, voltear, recortar, cambiar el tamaño.
+  void image_edit(const std::function<pb::Pic(const pb::Pic&)>& fn) {
+    if (!is_img()) return;
+    BookDoc& d = K();
+    d.pundo.push_back(d.pic);
+    if (d.pundo.size() > 8) d.pundo.erase(d.pundo.begin());
+    d.predo.clear();
+    d.pic = fn(d.pic);
+    d.dirty = true;
+    imgv->changed();
+    imgv->fit();
+    refresh(false);
+  }
+  void image_undo(bool redo_it) {
+    BookDoc& d = K();
+    auto& from = redo_it ? d.predo : d.pundo;
+    auto& to = redo_it ? d.pundo : d.predo;
+    if (from.empty()) return;
+    to.push_back(d.pic);
+    d.pic = from.back();
+    from.pop_back();
+    d.dirty = true;
+    imgv->changed();
+    imgv->fit();
+    message = redo_it ? tx::MSG_REDO : tx::MSG_UNDO;
+    refresh(false);
+  }
+  void image_crop() {
+    int x, y, w, h;
+    if (!is_img() || !imgv->selection(x, y, w, h)) { fail(tx::ERR_IMG_NOSEL); return; }
+    image_edit([&](const pb::Pic& p) { return pb::crop(p, x, y, w, h); });
+  }
+  // El tamaño nuevo: el ancho en píxeles o un porcentaje («50%»); el alto, en proporción.
+  bool image_resize_to(const std::string& v0) {
+    if (!is_img()) return false;
+    std::string v = pb::trim(v0);
+    double n;
+    bool pct = !v.empty() && v.back() == '%';
+    if (pct) v.pop_back();
+    if (!pb::num(pb::trim(v), n) || n <= 0) { fail(tx::ERR_IMG_SIZE); return false; }
+    const pb::Pic& p = K().pic;
+    int w = pct ? (int)std::lround(p.w * n / 100) : (int)std::lround(n);
+    if (w < 1 || w > 20000) { fail(tx::ERR_IMG_SIZE); return false; }
+    int h = std::max(1, (int)std::lround((double)p.h * w / p.w));
+    image_edit([&](const pb::Pic& a) { return pb::resize(a, w, h); });
+    return true;
+  }
+  void image_resize() {
+    if (!live || !is_img()) return;
+    const char* v = fl_input("%s", std::to_string(K().pic.w).c_str(), pb::fmt(tx::ASK_IMG_SIZE, {std::to_string(K().pic.w), std::to_string(K().pic.h)}).c_str());
+    if (v) image_resize_to(v);
+  }
+  // La imagen de delante, a la partida elegida en la obra: una foto más de la partida.
+  bool add_pic_to_item(const std::string& path) {
+    std::string it = sel_item();
+    if (mode != M_BUDGET || it.empty()) { fail(pb::fmt(tx::ERR_LINK_ITEM, {D().name})); return false; }
+    if (path.empty()) { fail(tx::ERR_PIC_UNSAVED); return false; }
+    pb::Concept* x = B().ptr(it);
+    if (!x) return false;
+    if (std::find(x->pics.begin(), x->pics.end(), path) != x->pics.end()) { message = pb::fmt(tx::MSG_PIC_ALREADY, {pb::base_name(path), it}); status(); return false; }
+    before();
+    B().ptr(it)->pics.push_back(path);
+    bottom_tab = 4;
+    after(pb::fmt(tx::MSG_PIC_ADDED, {pb::base_name(path), it}));
+    return true;
   }
   bool save_book_to(const std::string& path, bool csv) {
     BookDoc& d = K();
@@ -12729,12 +13685,12 @@ public:
     for (auto& x : books) {
       doctabs->names.push_back(x->name);
       doctabs->dirty.push_back(x->dirty);
-      doctabs->icons.push_back(pb::I_XLSX);
+      doctabs->icons.push_back(x->type == 1 ? pb::I_IMAGE : pb::I_XLSX);
     }
     doctabs->cur = cur_book >= 0 ? (int)docs.size() + cur_book : cur;
     doctabs->redraw();
     const pb::Concept* r = B().get(B().root);
-    header->title = cur_book >= 0 ? pb::fmt(tx::HEAD_BOOK, {app_name(), books[(size_t)cur_book]->name}) : pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
+    header->title = cur_book >= 0 ? pb::fmt(is_img() ? tx::HEAD_IMG : tx::HEAD_BOOK, {app_name(), books[(size_t)cur_book]->name}) : pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
     copy_label(win_title().c_str());
     filling = false;
     lay();
@@ -12745,7 +13701,12 @@ public:
     double t = B().total(B().root), s = B().sale_total(B().root);
     std::string st = " " + pb::fmt(tx::ST_TOTALS, {pb::money(t, B().currency), pb::money(s, B().currency), pb::pct(t > 0 ? (s / t - 1) * 100 : 0)});
     if (mode == M_COMPARE) st = std::string(" ") + tx::ST_COMPARE;
-    if (cur_book >= 0) {
+    if (is_img()) {
+      const pb::Pic& p = K().pic;
+      int sx, sy, sw, sh;
+      st = " " + pb::fmt(tx::ST_IMG, {std::to_string(p.w), std::to_string(p.h), std::to_string((int)std::lround(imgv->zoom() * 100))});
+      if (imgv->selection(sx, sy, sw, sh)) st += "     " + pb::fmt(tx::ST_IMG_SEL, {std::to_string(sw), std::to_string(sh), std::to_string(sx), std::to_string(sy)});
+    } else if (cur_book >= 0) {
       const pb::XRange x = sheetv->sel();
       int n = 0;
       double sum = sheetv->bk ? sheetv->bk->range_sum(x, &n) : 0;
@@ -13249,6 +14210,31 @@ public:
     if (cur_text != (tc ? tc->text : "")) tbuf->text(tc ? tc->text.c_str() : "");
     filling = false;
     text_snap = false;
+    // Imágenes: las fotos y planos del concepto.
+    pics_code = tc ? text_code() : "";
+    pics->files.clear();
+    pics->names.clear();
+    if (tc)
+      for (auto& g : tc->pics) {
+        pics->files.push_back(pic_path(g));
+        pics->names.push_back(pb::base_name(g));
+      }
+    if (pics->cur >= (int)pics->files.size()) pics->cur = (int)pics->files.size() - 1;
+    pics->redraw();
+  }
+  // Dónde está una foto: tal cual o, si la obra se movió (o vino de un BC3), junto a ella.
+  std::string pic_path(const std::string& g) {
+    if (pb::file_exists(g) || D().path.empty()) return g;
+    std::string dir = D().path.substr(0, D().path.find_last_of("/\\") + 1);
+    std::string beside = dir + pb::base_name(g);
+    return pb::file_exists(beside) ? beside : g;
+  }
+  void del_pic(int i) {
+    pb::Concept* x = B().ptr(pics_code);
+    if (!x || i < 0 || i >= (int)x->pics.size()) return;
+    before();
+    B().ptr(pics_code)->pics.erase(B().ptr(pics_code)->pics.begin() + i);
+    after(tx::MSG_PIC_REMOVED);
   }
   std::string text_code() {
     std::string it = sel_item();
@@ -14579,17 +15565,20 @@ public:
     if (!has_doc()) return a == A_NEW || a == A_OPEN || a == A_SAMPLE || a == A_LICENSE || a == A_BOOK_OPEN || a == A_BOOK_NEW;
     switch (a) {
       case A_BOOK_OPEN: case A_BOOK_NEW: return true;
-      case A_BOOK_SAVE: case A_BOOK_SAVEAS: case A_BOOK_SUM: case A_SHEET_ADD: return cur_book >= 0;
-      case A_SHEET_DEL: return cur_book >= 0 && books[(size_t)cur_book]->b.sheets.size() > 1;
-      case A_BOOK_LINK: return cur_book >= 0 && link_src.ok;
+      case A_BOOK_SAVE: case A_BOOK_SAVEAS: return cur_book >= 0;
+      case A_BOOK_SUM: case A_SHEET_ADD: return cur_book >= 0 && !is_img();
+      case A_SHEET_DEL: return cur_book >= 0 && !is_img() && books[(size_t)cur_book]->b.sheets.size() > 1;
+      case A_BOOK_LINK: return is_img() ? !K().path.empty() : cur_book >= 0 && link_src.ok;
+      case A_IMG_ROTL: case A_IMG_ROTR: case A_IMG_FLIPH: case A_IMG_FLIPV: case A_IMG_RESIZE: case A_IMG_ZOOMIN: case A_IMG_ZOOMOUT: case A_IMG_FIT: case A_IMG_100: return is_img();
+      case A_IMG_CROP: { int a, b2, c, d; return is_img() && imgv->selection(a, b2, c, d); }
       case A_LINK_REFRESH: return has_links();
       default: break;
     }
     if (cur_book >= 0) {   // con un libro delante, solo lo que vale para él
       switch (a) {
         case A_NEW: case A_OPEN: case A_SAMPLE: case A_LOCK: case A_PIN: case A_PREFS: case A_THEME: case A_LICENSE: case A_SAVE: case A_SAVEAS: return true;
-        case A_UNDO: return !books[(size_t)cur_book]->undo.empty();
-        case A_REDO: return !books[(size_t)cur_book]->redo.empty();
+        case A_UNDO: return is_img() ? !K().pundo.empty() : !books[(size_t)cur_book]->undo.empty();
+        case A_REDO: return is_img() ? !K().predo.empty() : !books[(size_t)cur_book]->redo.empty();
         default: return false;
       }
     }
@@ -14687,8 +15676,8 @@ public:
         break;
       }
       case A_SAMPLE: open_sample(); break;
-      case A_UNDO: if (cur_book >= 0) book_undo(false); else undo(false); break;
-      case A_REDO: if (cur_book >= 0) book_undo(true); else undo(true); break;
+      case A_UNDO: if (is_img()) image_undo(false); else if (cur_book >= 0) book_undo(false); else undo(false); break;
+      case A_REDO: if (is_img()) image_undo(true); else if (cur_book >= 0) book_undo(true); else undo(true); break;
       case A_BOOK_OPEN: {
         DlgOpen.title(tx::DLG_BOOK_OPEN);
         DlgOpen.filter(tx::FILTER_BOOK);
@@ -14702,7 +15691,26 @@ public:
       case A_BOOK_SUM: autosum(); break;
       case A_SHEET_ADD: add_sheet(); break;
       case A_SHEET_DEL: del_sheet(); break;
-      case A_BOOK_LINK: leave_to_budget(); add_link_line(); break;
+      case A_BOOK_LINK:
+        if (is_img()) {
+          std::string p = K().path;
+          leave_to_budget();
+          add_pic_to_item(p);
+        } else {
+          leave_to_budget();
+          add_link_line();
+        }
+        break;
+      case A_IMG_ROTL: image_edit(pb::rot_ccw); break;
+      case A_IMG_ROTR: image_edit(pb::rot_cw); break;
+      case A_IMG_FLIPH: image_edit(pb::flip_h); break;
+      case A_IMG_FLIPV: image_edit(pb::flip_v); break;
+      case A_IMG_CROP: image_crop(); break;
+      case A_IMG_RESIZE: image_resize(); break;
+      case A_IMG_ZOOMIN: imgv->set_zoom(imgv->zoom() * 1.25); break;
+      case A_IMG_ZOOMOUT: imgv->set_zoom(imgv->zoom() * 0.8); break;
+      case A_IMG_FIT: imgv->fit(); break;
+      case A_IMG_100: imgv->set_zoom(1); break;
       case A_MLINK: add_link_line(); break;
       case A_LINK_REFRESH: if (cur_book >= 0) leave_to_budget(); refresh_links(true, false); break;
       case A_CHAPTER: new_chapter(false); break;
@@ -15525,6 +16533,23 @@ public:
     if (!file.empty()) fl_write_png(file.c_str(), img);
     delete img;
   }
+  // Una «foto de la obra» para las pruebas, las capturas y el manual: el edificio del visor BIM.
+  void bim_photo(const std::string& path, int W = 960, int H = 640) {
+    int bx = bim->x(), by = bim->y(), bw = bim->w(), bh = bim->h();
+    bim->resize(0, 0, W, H);
+    Fl_Image_Surface surf(W, H, 0);
+    Fl_Surface_Device::push_current(&surf);
+    fl_color(FL_WHITE);
+    fl_rectf(0, 0, W, H);
+    surf.draw(bim, 0, 0);
+    Fl_RGB_Image* img = surf.image();
+    Fl_Surface_Device::pop_current();
+    pb::Pic p;
+    pb::from_fl(img, p);
+    delete img;
+    pb::save_pic(p, path);
+    bim->resize(bx, by, bw, bh);
+  }
   void go(const std::vector<std::string>& path, const std::string& code) {
     D().chap = path;
     D().line = -1;
@@ -15792,6 +16817,29 @@ public:
       close_book(0);
       std::remove(xl.c_str());
       ribbon->cur = 1;
+      message.clear();
+      refresh(true);
+    }
+    // Una foto de la obra en su pestaña, con un rectángulo para recortar, y las fotos de la partida.
+    {
+      std::string ph = dir + "/" + tx::IMG_SAMPLE;
+      go({"03#", "03.01#"}, "03.01.004");
+      bim_photo(ph, 1200, 800);
+      open_book(ph);
+      imgv->select(330, 150, 540, 470);
+      message.clear();
+      status();
+      render_to(dir + "/image.png");
+      act(A_BOOK_LINK);
+      go({"03#", "03.01#"}, "03.01.004");
+      bottom_tab = 4;
+      right_tab = 0;
+      refresh(true);
+      render_to(dir + "/item-pics.png");
+      undo(false);
+      close_book(0);
+      std::remove(ph.c_str());
+      bottom_tab = 0;
       message.clear();
       refresh(true);
     }
@@ -16493,6 +17541,75 @@ public:
       chk(!open_book(tmp + "/roto.xlsx") && books.empty(), "libro: un xlsx roto no se abre");
       render_to("");
       message.clear();
+    }
+    // Imágenes: una foto en su pestaña, girarla, recortarla, cambiarle el tamaño, guardarla y añadirla a una partida.
+    {
+      int nd = (int)docs.size();
+      int sample = 0;
+      for (int k = 0; k < nd; k++)
+        if (docs[(size_t)k]->b.get("03.01.002")) { sample = k; break; }
+      std::string ph = tmp + "/obra.png";
+      bim_photo(ph, 300, 200);
+      chk(open_book(ph) && cur_book == 0 && is_img() && K().pic.w == 300 && K().pic.h == 200, "imagen: se abre en su pestaña");
+      render_to("");
+      chk(doctabs->icons.back() == pb::I_IMAGE && imgv->visible() && !sheetv->visible() && !pMain->visible(), "imagen: su pestaña y el visor");
+      bool crop_btn = false, sum_btn = false;
+      for (auto& g : ribbon->tabs[RT_DOCS].groups)
+        for (auto& bt : g) { crop_btn = crop_btn || bt.action == A_IMG_CROP; sum_btn = sum_btn || bt.action == A_BOOK_SUM; }
+      chk(crop_btn && !sum_btn && can(A_IMG_ROTL) && !can(A_IMG_CROP) && !can(A_BOOK_SUM), "imagen: la cinta con sus botones");
+      act(A_IMG_ROTR);
+      chk(K().pic.w == 200 && K().pic.h == 300 && K().dirty, "imagen: girar a la derecha");
+      act(A_UNDO);
+      chk(K().pic.w == 300 && K().pic.h == 200, "imagen: deshacer");
+      act(A_IMG_FLIPH);
+      act(A_IMG_FLIPH);
+      chk(K().pundo.size() == 2, "imagen: voltear dos veces");
+      imgv->select(50, 20, 120, 80);
+      chk(can(A_IMG_CROP) && std::string(Status->text()).find(pb::fmt(tx::ST_IMG_SEL, {"120", "80", "50", "20"})) != std::string::npos, "imagen: la selección en la barra de estado");
+      act(A_IMG_CROP);
+      chk(K().pic.w == 120 && K().pic.h == 80 && !imgv->sel, "imagen: recortar");
+      chk(image_resize_to("50%") && K().pic.w == 60 && K().pic.h == 40, "imagen: cambiar el tamaño en %");
+      chk(!image_resize_to("abc") && image_resize_to("90") && K().pic.w == 90 && K().pic.h == 60, "imagen: cambiar el tamaño en píxeles");
+      double z = imgv->zoom();
+      act(A_IMG_ZOOMIN);
+      chk(imgv->zoom() > z * 1.2 && !imgv->st.fit, "imagen: acercar");
+      act(A_IMG_FIT);
+      chk(imgv->st.fit, "imagen: ajustar");
+      std::string jp = tmp + "/obra-recorte.jpg";
+      chk(save_image_to(jp) && !K().dirty && K().name == "obra-recorte.jpg" && K().kind == 1, "imagen: guardar como JPEG");
+      pb::Pic back;
+      std::string raw, e;
+      chk(pb::read_file(jp, raw) && pb::load_pic(raw, back, e) && back.w == 90 && back.h == 60, "imagen: el JPEG guardado se vuelve a abrir");
+      // a la partida «Cuadros de distribución»
+      pick_tab(sample);
+      go({"03#", "03.01#"}, "03.01.002");
+      pick_tab(nd);
+      chk(is_img() && can(A_BOOK_LINK), "imagen: se puede añadir a la partida");
+      act(A_BOOK_LINK);
+      const pb::Concept* cx = B().get("03.01.002");
+      chk(cur_book < 0 && cx && cx->pics.size() == 1 && cx->pics[0] == jp && bottom_tab == 4, "fotos: añadida a la partida");
+      render_to("");
+      chk(pics->visible() && pics->files.size() == 1 && pics->files[0] == jp, "fotos: en la pestaña Imágenes");
+      act(A_BOOK_LINK);
+      pick_tab(nd);
+      act(A_BOOK_LINK);
+      chk(B().get("03.01.002")->pics.size() == 1, "fotos: no se repite");
+      del_pic(0);
+      chk(B().get("03.01.002")->pics.empty(), "fotos: quitar");
+      act(A_UNDO);
+      chk(B().get("03.01.002")->pics.size() == 1, "fotos: deshacer");
+      close_book(0);
+      chk(books.empty(), "imagen: cerrar su pestaña");
+      pics->on_open(0);
+      chk(books.size() == 1 && is_img() && K().path == jp, "fotos: doble clic la abre");
+      close_book(0);
+      pb::write_file(tmp + "/rota.png", "\x89PNG\r\n\x1a\nnada");
+      message.clear();
+      chk(!open_book(tmp + "/rota.png") && books.empty(), "imagen: una rota no se abre");
+      undo(false);
+      bottom_tab = 0;
+      message.clear();
+      render_to("");
     }
     // Cerrar pestañas (sin preguntar en las pruebas).
     size_t n = docs.size();

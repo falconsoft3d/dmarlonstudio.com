@@ -10,7 +10,7 @@ export const budgetEs: Manual = {
   ui: {
     title: "Presupuestos de obra",
     subtitle:
-      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento, certificación, asistente IA, documentos de Excel y licencia, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
+      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento, certificación, asistente IA, documentos de Excel e imágenes y licencia, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
     intro:
       "Cómo se usa la app de presupuestos de obra hecha con DMarlon Studio en C++: cada pestaña de la cinta, cada panel y cada formato de archivo, con ejemplos sobre la obra de muestra.",
     contents: "Contenido",
@@ -1127,8 +1127,8 @@ export const budgetEs: Manual = {
     // ------------------------------------------------------------------ 12
     {
       slug: "documentos-excel",
-      title: "Documentos: libros de Excel",
-      summary: "Abrir, editar y crear libros de Excel (xlsx, xls) y CSV en pestañas junto a la obra, y llevar la suma de unas celdas a la medición de una partida.",
+      title: "Documentos: Excel e imágenes",
+      summary: "Abrir, editar y crear libros de Excel (xlsx, xls) y CSV, y ver y retocar imágenes, en pestañas junto a la obra; llevar la suma de unas celdas a la medición de una partida y las fotos a la partida.",
       sections: [
         {
           id: "abrir-libro",
@@ -1229,6 +1229,72 @@ export const budgetEs: Manual = {
                 "Con el libro cerrado, **Actualizar vínculos** lo lee del disco; si la obra se movió de carpeta, lo busca junto a ella.",
                 "Con un libro nuevo sin guardar, el vínculo pasa a su archivo al guardarlo.",
                 "El vínculo (archivo, hoja y celdas) se guarda con la obra en el **.sqlite** (tabla `measurement_link`). En BC3 y Excel BIM30 la línea sale como una línea normal con su valor.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "imagenes",
+          title: "Imágenes: ver, girar, recortar",
+          blocks: [
+            {
+              type: "p",
+              text: "**Abrir documento** abre también fotos y planos en imagen (**PNG, JPEG, BMP y GIF**) en su propia pestaña. Las fotos del móvil salen derechas: se respeta la orientación que guarda la cámara. Con una imagen delante, la pestaña **Documentos** de la cinta cambia sus botones:",
+            },
+            {
+              type: "table",
+              head: ["Botón", "Qué hace"],
+              rows: [
+                ["**Girar a la izquierda / derecha**", "Gira la imagen 90°."],
+                ["**Voltear horizontal / vertical**", "La refleja, como en un espejo."],
+                ["**Recortar**", "Arrastre sobre la imagen para elegir un rectángulo (se ve su tamaño en píxeles) y pulse Recortar: queda solo lo elegido. Esc quita la selección."],
+                ["**Cambiar tamaño**", "Escriba el ancho nuevo en píxeles (`1200`) o un porcentaje (`50%`); el alto sigue la proporción."],
+                ["**Acercar, Alejar, Ajustar, Tamaño real**", "El zoom. También ⌘/Ctrl + rueda (hacia el ratón), `+`, `-`, `0` (ajustar) y `1` (tamaño real); la rueda desplaza y Alt + arrastrar mueve la imagen."],
+                ["**Añadir a la partida**", "Añade la imagen a las fotos de la partida elegida en la obra (ver abajo)."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("image"),
+              alt: "Una foto de la obra en su pestaña con un rectángulo elegido para recortar",
+              caption: "Una imagen en su pestaña: la selección con su tamaño y, abajo, los píxeles, el zoom y lo elegido.",
+            },
+            {
+              type: "ul",
+              items: [
+                "**⌘Z / ⌘⇧Z** deshacen y rehacen cada cambio de la imagen.",
+                "**Guardar** escribe PNG o JPEG en su sitio; un BMP o un GIF, o **Guardar como**, se guarda en **PNG** (sin pérdida) o **JPEG** (más ligero, para fotos) donde elija.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "fotos-partida",
+          title: "Las fotos de una partida",
+          blocks: [
+            {
+              type: "p",
+              text: "Cada partida (y cada capítulo o recurso) puede llevar sus fotos y planos: el estado de la obra, un detalle constructivo, la ficha de un material.",
+            },
+            {
+              type: "ol",
+              items: [
+                "Elija la partida en la obra.",
+                "Abra la imagen en **Documentos → Abrir documento** (guárdela antes si es nueva).",
+                "Pulse **Añadir a la partida**.",
+              ],
+            },
+            {
+              type: "img",
+              src: shot("item-pics"),
+              alt: "La pestaña Imágenes de una partida con una foto en miniatura",
+              caption: "Abajo, la pestaña **Imágenes** de la partida, con sus fotos en miniatura.",
+            },
+            {
+              type: "ul",
+              items: [
+                "Doble clic (o Intro) en una miniatura la abre en su pestaña; **Supr** la quita de la partida (el archivo sigue en su sitio). Se puede deshacer.",
+                "La obra guarda la ruta de cada foto en el **.sqlite** (tabla `concept_picture`) y en **BC3** (registro `~G`). Si la obra cambia de carpeta, las fotos se buscan junto a ella.",
               ],
             },
           ],

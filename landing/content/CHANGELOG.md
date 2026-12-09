@@ -3,6 +3,12 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.168 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **imágenes en pestañas**. **Documentos → Abrir documento** abre también fotos y planos en **PNG, JPEG, BMP y GIF** en su propia pestaña (las fotos del móvil, derechas según su EXIF), con un visor con zoom (⌘/Ctrl + rueda hacia el ratón, acercar, alejar, ajustar y tamaño real) y la cinta de Documentos con los botones de la imagen: **girar** a la izquierda y a la derecha, **voltear** horizontal y vertical, **recortar** un rectángulo elegido con el ratón y **cambiar el tamaño** en píxeles o en %, con deshacer. Se guarda en **PNG** o en **JPEG** (con un codificador propio, sin librerías).
+- **Fotos de las partidas**: **Añadir a la partida** pone la imagen entre las fotos de la partida elegida; la nueva pestaña **Imágenes** del panel de abajo las enseña en miniatura (doble clic la abre, Supr la quita). Se guardan en el .sqlite (tabla `concept_picture`) y en BC3 (registro `~G`), que también se lee; si la obra cambia de carpeta, se buscan junto a ella.
+- Su manual en PDF amplía el capítulo «Documentos: Excel e imágenes», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.167 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **documentos de Excel en pestañas**. Nueva pestaña **Documentos** en la cinta para **abrir, editar y crear libros de Excel** junto a las obras, cada uno en su propia pestaña (con el icono verde de hoja de cálculo): **.xlsx/.xlsm** con sus hojas, fórmulas, anchos de columna y formatos de número; **.xls** de Excel 97-2003 (leído del contenedor OLE y sus registros BIFF8) y **CSV** con «;», «,» o tabulador, en UTF-8 o Windows-1252. La hoja tiene barra de fórmulas, selección de rangos, filas y columnas, copiar, cortar y pegar con Excel o LibreOffice (las fórmulas mueven sus referencias), autosuma, hojas nuevas, renombrar y eliminar, deshacer por libro, y en la barra de estado la suma, el promedio y el recuento de lo elegido. Las fórmulas más usadas se escriben en español o en inglés (SUMA/SUM, PROMEDIO, SUMAPRODUCTO, SUMAR.SI, CONTAR.SI, REDONDEAR, SI, Y, O…) con referencias a otras hojas; se respetan las **tablas de Excel** (`Tabla1[[#Esta fila];[PRECIO]]`) y la **precisión de pantalla**. Se guarda como .xlsx (o CSV).

@@ -2095,6 +2095,30 @@ std::string left = pdf_fit(to_ansi(r.title + "  ·  " + tx::APP +
     (lic::report_mark().empty() ? "" : "  ·  " + lic::report_mark())), false, 7.5, TW * 0.7);
 `;
 
+const pbImage = String.raw`// Una foto: PNG, JPEG, BMP o GIF con las clases de FLTK, y derecha según el EXIF de la cámara.
+inline bool load_pic(const std::string& raw, Pic& p, std::string& err) {
+  ...
+  else if (raw.compare(0, 3, "\xFF\xD8\xFF") == 0) { im.reset(new Fl_JPEG_Image("jpeg", d, (int)raw.size())); o = jpeg_orientation(raw); }
+  ...
+  if (o != 1) p = orient(p, o);   // 6: girada a la derecha, 8: a la izquierda…
+  return true;
+}
+
+// Guardar en JPEG sin librerías: color a YCbCr, la DCT de cada bloque de 8 × 8,
+// cuantizar con las tablas del estándar y Huffman, en zigzag.
+for (int i = 0; i < 64; i++) z[i] = (int)std::lround(F[ZZ[i]] / q[ZZ[i]]);
+int diff = z[0] - pdc;
+wr.bits(dc.code[cat(diff)], dc.len[cat(diff)]);
+...
+
+// Las fotos de una partida viajan en BC3 como ~G|concepto|archivo1\archivo2\|
+if (!x->pics.empty()) {
+  o += "~G|" + field(code) + "|";
+  for (auto& g : x->pics) o += field(g) + "\\";
+  o += "|\r\n";
+}
+`;
+
 const pbBook = String.raw`// Un libro de Excel en su pestaña: las celdas guardan lo escrito («in», con las fórmulas
 // en inglés y comas, como en el xlsx) y el valor se calcula al pedirlo, con memoria.
 struct XCell { std::string in, cached; signed char dp = -1; bool pct = false; };
@@ -3395,6 +3419,11 @@ const es: Record<string, DemoMade> = {
         title: "12. Los libros de Excel",
         text: "La pestaña Documentos abre libros de Excel en pestañas junto a las obras, con una hoja dibujada a mano en FLTK (barra de fórmulas, selección, copiar y pegar con Excel, hojas). El xlsx se lee y se escribe con el mismo zip del Excel BIM30; el .xls de Excel 97-2003 se lee del contenedor OLE y sus registros BIFF8. Las fórmulas más usadas, también en español, se calculan con un intérprete propio que respeta las tablas de Excel y la precisión de pantalla: con los Excel de obras reales, sus miles de fórmulas dan lo mismo que en Excel. Unas celdas elegidas se llevan a la medición de una partida como una línea vinculada que se pone al día si cambia el libro.",
         code: { file: "Form1.cpp", text: pbBook },
+      },
+      {
+        title: "13. Las imágenes",
+        text: "Abrir documento también abre fotos y planos en su pestaña, con un visor propio (zoom hacia el ratón, desplazarse y elegir un rectángulo) y la cinta de Documentos con los botones de la imagen. Se leen con las clases de imagen de FLTK, poniendo derechas las fotos según el EXIF; girar, voltear, recortar y cambiar el tamaño son unas pocas líneas sobre los píxeles, y el JPEG se escribe con un codificador propio de línea base (DCT, tablas del estándar y Huffman). Cada partida guarda sus fotos, en SQLite y en el registro ~G del BC3, y las enseña en miniatura en la pestaña Imágenes.",
+        code: { file: "Form1.cpp", text: pbImage },
       },
     ],
   },
@@ -4712,6 +4741,11 @@ const en: Record<string, DemoMade> = {
         title: "12. The Excel workbooks",
         text: "The Documents tab opens Excel workbooks in tabs next to the projects, with a sheet drawn by hand in FLTK (formula bar, selection, copy and paste with Excel, sheets). The xlsx is read and written with the same zip code as the BIM30 Excel; the Excel 97-2003 .xls is read from its OLE container and BIFF8 records. The most used formulas, in Spanish too, are computed by its own interpreter, which honours Excel tables and precision as displayed: with the Excel files of real projects, their thousands of formulas give the same results as in Excel. Selected cells go to an item's measurement as a linked line that updates when the workbook changes.",
         code: { file: "Form1.cpp", text: pbBook },
+      },
+      {
+        title: "13. The images",
+        text: "Open document also opens photos and drawings in their tab, with a viewer of its own (zoom towards the pointer, scrolling and selecting a rectangle) and the Documents ribbon showing the image buttons. They are read with FLTK's image classes, with photos turned upright from their EXIF; rotating, flipping, cropping and resizing are a few lines over the pixels, and JPEG is written by a baseline encoder of its own (DCT, the standard tables and Huffman). Each item keeps its pictures, in SQLite and in the BC3 ~G record, and shows them as thumbnails on the Pictures tab.",
+        code: { file: "Form1.cpp", text: pbImage },
       },
     ],
   },

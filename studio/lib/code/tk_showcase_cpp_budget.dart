@@ -77,7 +77,7 @@ TkExample tkCppBudget(String Function(String) t) {
   item('MP_REP_CERT_X', o(markTrc('obra', 'Certificación (Excel)…')), o(markTrc('obra', 'Informes')));
   item('MP_AI', o(markTrc('obra', 'Asistente IA')), o(markTrc('obra', 'Ver')));
   item('MP_AI_KEY', o(markTrc('obra', 'Clave API de la IA…')), o(markTrc('obra', 'Ver')));
-  item('MP_BOOK_OPEN', o(markTrc('obra', 'Abrir documento (Excel, CSV)…')), o(markTrc('obra', 'Archivo')));
+  item('MP_BOOK_OPEN', o(markTrc('obra', 'Abrir documento (Excel, imagen)…')), o(markTrc('obra', 'Archivo')));
   item('MP_BOOK_NEW', o(markTrc('obra', 'Nuevo libro de Excel')), o(markTrc('obra', 'Archivo')));
   lines.add(o(markTrc('obra', 'Ayuda')));
   item('MP_ABOUT', o(markTrc('obra', 'Acerca de Presupuestos de obra')), o(markTrc('obra', 'Ayuda')));
@@ -759,7 +759,7 @@ TkExample tkCppBudget(String Function(String) t) {
     'B_MLINK': o(markTrc('obra', 'Desde Excel')),
     'HEAD_BOOK': o(markTrc('obra', '{0} - [Libro: {1}]')),
     'DLG_BOOK_OPEN': o(markTrc('obra', 'Abrir un documento')),
-    'FILTER_BOOK': o(markTrc('obra', 'Hojas de cálculo (xlsx, xls, csv)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt')),
+    'FILTER_BOOK': o(markTrc('obra', 'Documentos (Excel, CSV, imágenes)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif')),
     'DLG_BOOK_SAVE': o(markTrc('obra', 'Guardar el libro')),
     'BOOK_NEW_NAME': o(markTrc('obra', 'Libro {0}')),
     'SHEET_BASE': o(markTrc('obra', 'Hoja')),
@@ -789,6 +789,35 @@ TkExample tkCppBudget(String Function(String) t) {
     'XS_TOTAL': o(markTrc('obra', 'Total')),
     'XS_NOTE': o(markTrc('obra', 'Medición del instalador, revisada en obra')),
     'XS_FILE': o(markTrc('obra', 'cuadros-electricos.xlsx')),
+    'B_IMG_ROTL': o(markTrc('obra', 'Girar a la izquierda')),
+    'B_IMG_ROTR': o(markTrc('obra', 'Girar a la derecha')),
+    'B_IMG_FLIPH': o(markTrc('obra', 'Voltear horizontal')),
+    'B_IMG_FLIPV': o(markTrc('obra', 'Voltear vertical')),
+    'B_IMG_CROP': o(markTrc('obra', 'Recortar')),
+    'B_IMG_RESIZE': o(markTrc('obra', 'Cambiar tamaño')),
+    'B_IMG_ZOOMIN': o(markTrc('obra', 'Acercar')),
+    'B_IMG_ZOOMOUT': o(markTrc('obra', 'Alejar')),
+    'B_IMG_FIT': o(markTrc('obra', 'Ajustar')),
+    'B_IMG_100': o(markTrc('obra', 'Tamaño real')),
+    'B_PIC_LINK': o(markTrc('obra', 'Añadir a la partida')),
+    'T_PICS': o(markTrc('obra', 'Imágenes')),
+    'PICS_EMPTY': o(markTrc('obra', 'Sin imágenes. Abra una foto o un plano en Documentos → Abrir documento y pulse «Añadir a la partida» con esta partida elegida.')),
+    'HEAD_IMG': o(markTrc('obra', '{0} - [Imagen: {1}]')),
+    'ST_IMG': o(markTrc('obra', '{0} × {1} px     Zoom: {2} %')),
+    'ST_IMG_SEL': o(markTrc('obra', 'Selección: {0} × {1} en ({2}, {3})')),
+    'MSG_IMG_OPENED': o(markTrc('obra', 'Abierta «{0}» ({1} × {2} px).')),
+    'MSG_IMG_SAVED': o(markTrc('obra', 'Imagen guardada: {0}.')),
+    'DLG_IMG_SAVE': o(markTrc('obra', 'Guardar la imagen')),
+    'FILTER_IMG_SAVE': o(markTrc('obra', 'PNG|*.png	JPEG|*.jpg')),
+    'ERR_IMAGE': o(markTrc('obra', 'No se pudo leer la imagen (PNG, JPEG, BMP o GIF).')),
+    'ERR_IMG_NOSEL': o(markTrc('obra', 'Arrastre sobre la imagen para elegir lo que quiere conservar y vuelva a pulsar Recortar.')),
+    'ERR_IMG_SIZE': o(markTrc('obra', 'Escriba el ancho en píxeles (por ejemplo 1200) o un porcentaje (50%).')),
+    'ASK_IMG_SIZE': o(markTrc('obra', 'Ancho nuevo en píxeles o % (ahora {0} × {1}; el alto, en proporción)')),
+    'ERR_PIC_UNSAVED': o(markTrc('obra', 'Guarde antes la imagen en un archivo.')),
+    'MSG_PIC_ADDED': o(markTrc('obra', '«{0}» añadida a las imágenes de {1}.')),
+    'MSG_PIC_ALREADY': o(markTrc('obra', '«{0}» ya está en las imágenes de {1}.')),
+    'MSG_PIC_REMOVED': o(markTrc('obra', 'Imagen quitada de la partida (el archivo sigue en su sitio).')),
+    'IMG_SAMPLE': o(markTrc('obra', 'foto-obra.png')),
     // La versión del estudio (version.dart): la app la muestra entre paréntesis.
     'APP_VERSION': appVersion,
   };

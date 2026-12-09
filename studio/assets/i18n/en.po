@@ -4022,6 +4022,11 @@ msgstr "APU: profit (%)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Abierta «{0}» ({1} × {2} px)."
+msgstr "Opened «{0}» ({1} × {2} px)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Abierto {0}"
 msgstr "Opened {0}"
 
@@ -4042,8 +4047,8 @@ msgstr "Open document"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Abrir documento (Excel, CSV)…"
-msgstr "Open document (Excel, CSV)…"
+msgid "Abrir documento (Excel, imagen)…"
+msgstr "Open document (Excel, image)…"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4125,6 +4130,11 @@ msgstr "Administration ({0} %)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ajustar"
+msgstr "Fit"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Ajustar\n"
 "precios"
@@ -4156,6 +4166,11 @@ msgstr "Height"
 msgctxt "obra"
 msgid "Ancho (Y)"
 msgstr "Width (Y)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ancho nuevo en píxeles o % (ahora {0} × {1}; el alto, en proporción)"
+msgstr "New width in pixels or % (now {0} × {1}; the height keeps the proportion)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4191,6 +4206,11 @@ msgstr "Dragging {0} (with measurements and BIM links)"
 msgctxt "obra"
 msgid "Arrastrar y soltar activado: copie capítulos o partidas completas, con sus mediciones y referencias BIM."
 msgstr "Drag and drop on: copy whole chapters or items, with their measurements and BIM references."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Arrastre sobre la imagen para elegir lo que quiere conservar y vuelva a pulsar Recortar."
+msgstr "Drag over the image to select what you want to keep and press Crop again."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4245,6 +4265,11 @@ msgid ""
 msgstr ""
 "Add\n"
 "line"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Añadir a la partida"
+msgstr "Add to item"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4409,6 +4434,11 @@ msgstr "Change the PIN"
 msgctxt "obra"
 msgid "Cambiar el PIN…"
 msgstr "Change the PIN…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cambiar tamaño"
+msgstr "Resize"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4937,6 +4967,11 @@ msgstr "Documents"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Documentos (Excel, CSV, imágenes)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif"
+msgstr "Documents (Excel, CSV, images)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Duplicada como {0}"
 msgstr "Duplicated as {0}"
 
@@ -5181,6 +5216,11 @@ msgstr "SQLite error: {0}"
 msgctxt "obra"
 msgid "Es un .xls de Excel 95 o anterior: ábralo en Excel y guárdelo como .xlsx."
 msgstr "It is an Excel 95 or older .xls: open it in Excel and save it as .xlsx."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba el ancho en píxeles (por ejemplo 1200) o un porcentaje (50%)."
+msgstr "Type the width in pixels (for example 1200) or a percentage (50%)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5438,6 +5478,16 @@ msgstr "Overheads and profit ({0} %)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Girar a la derecha"
+msgstr "Rotate right"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Girar a la izquierda"
+msgstr "Rotate left"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Gratis para aprender, enseñar e investigar, y para uso personal sin fines comerciales: estudiantes, profesores, centros educativos, entidades sin ánimo de lucro y administraciones públicas.\n"
 "\n"
@@ -5492,6 +5542,11 @@ msgstr "Save the workbook"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Guardar la imagen"
+msgstr "Save the image"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Guardar la obra (SQLite)"
 msgstr "Save the project (SQLite)"
 
@@ -5499,6 +5554,11 @@ msgstr "Save the project (SQLite)"
 msgctxt "obra"
 msgid "Guardar libro"
 msgstr "Save workbook"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guarde antes la imagen en un archivo."
+msgstr "Save the image to a file first."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5523,11 +5583,6 @@ msgstr "Minor tools (% of labor)"
 msgctxt "obra"
 msgid "Hoja"
 msgstr "Sheet"
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
-msgid "Hojas de cálculo (xlsx, xls, csv)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt"
-msgstr "Spreadsheets (xlsx, xls, csv)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5612,6 +5667,16 @@ msgstr "IFC identifier"
 msgctxt "obra"
 msgid "Idioma"
 msgstr "Language"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Imagen guardada: {0}."
+msgstr "Image saved: {0}."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Imagen quitada de la partida (el archivo sigue en su sitio)."
+msgstr "Picture removed from the item (the file stays where it is)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5705,6 +5770,11 @@ msgstr "Sale amount"
 msgctxt "obra"
 msgid "Imprevistos ({0} %)"
 msgstr "Contingencies ({0} %)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Imágenes"
+msgstr "Pictures"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6215,6 +6285,11 @@ msgstr "Could not read the file {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No se pudo leer la imagen (PNG, JPEG, BMP o GIF)."
+msgstr "Could not read the image (PNG, JPEG, BMP or GIF)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No terminar antes del"
 msgstr "Finish no earlier than"
 
@@ -6398,6 +6473,11 @@ msgstr "New PIN (4 to 12 digits)"
 msgctxt "obra"
 msgid "PLANIFICADO (PV)"
 msgstr "PLANNED (PV)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PNG|*.png\tJPEG|*.jpg"
+msgstr "PNG|*.png\tJPEG|*.jpg"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6792,6 +6872,11 @@ msgstr "Recalculate"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Recortar"
+msgstr "Crop"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Recurso"
 msgstr "Resource"
 
@@ -7001,6 +7086,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Selección: {0} × {1} en ({2}, {3})"
+msgstr "Selection: {0} × {1} at ({2}, {3})"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Sesión bloqueada"
 msgstr "Session locked"
 
@@ -7028,6 +7118,11 @@ msgstr "No linked IFC elements"
 msgctxt "obra"
 msgid "Sin fecha de estado"
 msgstr "No status date"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sin imágenes. Abra una foto o un plano en Documentos → Abrir documento y pulse «Añadir a la partida» con esta partida elegida."
+msgstr "No pictures. Open a photo or a drawing in Documents → Open document and press «Add to item» with this item selected."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7123,6 +7218,11 @@ msgstr "Subtotal {0}"
 msgctxt "obra"
 msgid "TOTALES"
 msgstr "TOTALS"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Tamaño real"
+msgstr "Actual size"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7289,6 +7389,16 @@ msgstr "View"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Voltear horizontal"
+msgstr "Flip horizontal"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Voltear vertical"
+msgstr "Flip vertical"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Válida hasta"
 msgstr "Valid until"
 
@@ -7359,6 +7469,11 @@ msgstr "Feb"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "foto-obra.png"
+msgstr "site-photo.png"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "https://bim30.com/licencia"
 msgstr "https://bim30.com/en/license"
 
@@ -7406,6 +7521,11 @@ msgstr "Sep"
 msgctxt "obra"
 msgid "{0}     Suma: {1}     Promedio: {2}     Recuento: {3}"
 msgstr "{0}     Sum: {1}     Average: {2}     Count: {3}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} - [Imagen: {1}]"
+msgstr "{0} - [Image: {1}]"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7509,13 +7629,28 @@ msgstr "{0} is used in {1} concepts: remove it from them before deleting it."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0} × {1} px     Zoom: {2} %"
+msgstr "{0} × {1} px     Zoom: {2} %"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0} → {1} · {2} días laborables · {3} críticas"
 msgstr "{0} → {1} · {2} working days · {3} critical"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "«{0}» añadida a las imágenes de {1}."
+msgstr "«{0}» added to the pictures of {1}."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "«{0}» tiene cambios sin guardar. ¿Guardarlos?"
 msgstr "“{0}” has unsaved changes. Save them?"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "«{0}» ya está en las imágenes de {1}."
+msgstr "«{0}» is already among the pictures of {1}."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

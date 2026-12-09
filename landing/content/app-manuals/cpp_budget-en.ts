@@ -10,7 +10,7 @@ export const budgetEn: Manual = {
   ui: {
     title: "Construction Budgets",
     subtitle:
-      "Full manual: budget, measurements, resources, construction scheduling, tracking, certification, AI assistant, Excel documents and license, with BC3, BIM30 Excel, Template 2000 and SQLite",
+      "Full manual: budget, measurements, resources, construction scheduling, tracking, certification, AI assistant, Excel documents and images and license, with BC3, BIM30 Excel, Template 2000 and SQLite",
     intro:
       "How to use the construction budget app made with DMarlon Studio in C++: every ribbon tab, every panel and every file format, with examples on the sample project.",
     contents: "Contents",
@@ -1127,8 +1127,8 @@ export const budgetEn: Manual = {
     // ------------------------------------------------------------------ 12
     {
       slug: "documents-excel",
-      title: "Documents: Excel workbooks",
-      summary: "Open, edit and create Excel (xlsx, xls) and CSV workbooks in tabs next to the project, and take the sum of some cells to an item's measurement.",
+      title: "Documents: Excel and images",
+      summary: "Open, edit and create Excel (xlsx, xls) and CSV workbooks, and view and touch up images, in tabs next to the project; take the sum of some cells to an item's measurement and photos to the item.",
       sections: [
         {
           id: "open-workbook",
@@ -1229,6 +1229,72 @@ export const budgetEn: Manual = {
                 "With the workbook closed, **Refresh links** reads it from disk; if the project was moved to another folder, it looks for the file next to the project.",
                 "With a new unsaved workbook, the link moves to its file when it is saved.",
                 "The link (file, sheet and cells) is saved with the project in the **.sqlite** file (table `measurement_link`). In BC3 and Excel BIM30 the line goes out as a normal line with its value.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "images",
+          title: "Images: view, rotate, crop",
+          blocks: [
+            {
+              type: "p",
+              text: "**Open document** also opens photos and drawings saved as images (**PNG, JPEG, BMP and GIF**) in their own tab. Phone photos come out upright: the orientation stored by the camera is honoured. With an image in front, the **Documents** ribbon tab changes its buttons:",
+            },
+            {
+              type: "table",
+              head: ["Button", "What it does"],
+              rows: [
+                ["**Rotate left / right**", "Rotates the image by 90°."],
+                ["**Flip horizontal / vertical**", "Mirrors it."],
+                ["**Crop**", "Drag over the image to select a rectangle (its size in pixels is shown) and press Crop: only the selection is kept. Esc clears the selection."],
+                ["**Resize**", "Type the new width in pixels (`1200`) or a percentage (`50%`); the height keeps the proportion."],
+                ["**Zoom in, Zoom out, Fit, Actual size**", "The zoom. Also ⌘/Ctrl + wheel (towards the pointer), `+`, `-`, `0` (fit) and `1` (actual size); the wheel scrolls and Alt + drag moves the image."],
+                ["**Add to item**", "Adds the image to the pictures of the item selected in the project (see below)."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("image"),
+              alt: "A site photo in its tab with a rectangle selected to crop",
+              caption: "An image in its tab: the selection with its size and, at the bottom, the pixels, the zoom and the selection.",
+            },
+            {
+              type: "ul",
+              items: [
+                "**⌘Z / ⌘⇧Z** undo and redo each change to the image.",
+                "**Save** writes PNG or JPEG in place; a BMP or GIF, or **Save as**, is saved as **PNG** (lossless) or **JPEG** (lighter, for photos) wherever you choose.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "item-pictures",
+          title: "An item's pictures",
+          blocks: [
+            {
+              type: "p",
+              text: "Each item (and each chapter or resource) can carry its photos and drawings: progress on site, a construction detail, a material's data sheet.",
+            },
+            {
+              type: "ol",
+              items: [
+                "Select the item in the project.",
+                "Open the image with **Documents → Open document** (save it first if it is new).",
+                "Press **Add to item**.",
+              ],
+            },
+            {
+              type: "img",
+              src: shot("item-pics"),
+              alt: "An item's Pictures tab with a thumbnail photo",
+              caption: "At the bottom, the item's **Pictures** tab, with its photos as thumbnails.",
+            },
+            {
+              type: "ul",
+              items: [
+                "Double-click (or Enter) a thumbnail to open it in its tab; **Delete** removes it from the item (the file stays where it is). It can be undone.",
+                "The project stores the path of each picture in the **.sqlite** file (table `concept_picture`) and in **BC3** (record `~G`). If the project moves to another folder, the pictures are looked for next to it.",
               ],
             },
           ],

@@ -58,10 +58,9 @@ export const budgetEn: Manual = {
               type: "table",
               head: ["Part", "What it is for"],
               rows: [
-                ["**Title bar**", "The project name, the search box for the whole project (code, item or resource; **Enter** jumps to the next result), the padlock and the user."],
-                ["**Ribbon**", "The **Home**, **Construction Budget**, **Measurements**, **Resources & prices**, **Scheduling**, **Reports** and **View** tabs, with their buttons in groups."],
+                ["**Ribbon**", "Right below the menu: the **Home**, **Construction Budget**, **Measurements**, **Resources & prices**, **Scheduling**, **Reports** and **View** tabs, with their buttons in groups, and on the right the padlock (lock with a PIN) and the user's initials. The project name is in the window title."],
                 ["**Budget tabs**", "Each open budget in its own tab; the **+** opens a new one. A dot (•) marks unsaved changes."],
-                ["**Budget tree (WBS)**", "Chapters, items and resources with their amount. On top, a filter to find chapters and items; the buttons expand, collapse or fold the panel."],
+                ["**Budget tree (WBS)**", "Chapters, items and resources with their amount; **+** opens and **−** closes. At the top, a filter to find chapters and items by code or name (⌘F / Ctrl+F); the buttons expand, collapse or fold the panel. **Right-clicking** a node opens its menu (see below)."],
                 ["**Budget and items**", "The lines of the chosen chapter or item: concept, code, name, unit, quantity, cost, amount, margin, price and sale amount."],
                 ["**BIM viewer**", "The building with the IFC elements linked to the item highlighted, and the **Costs** tab with the breakdown."],
                 ["**Bottom panel**", "**Measurements**, **Breakdown**, **BIM properties** and **Text** of the chosen item."],
@@ -77,6 +76,33 @@ export const budgetEn: Manual = {
               src: shot("folded"),
               alt: "The side panels folded to the edges",
               caption: "With the tree and the BIM viewer folded, the table takes the whole width.",
+            },
+          ],
+        },
+        {
+          id: "tree-menu",
+          title: "The tree menu (right-click)",
+          blocks: [
+            {
+              type: "p",
+              text: "**Right-clicking** a chapter, an item or a resource in the tree opens its menu, which works on that node without having to find it in the table first:",
+            },
+            {
+              type: "table",
+              head: ["Command", "What it does"],
+              rows: [
+                ["**Open**", "Goes into the chapter or the item (its breakdown in the table)."],
+                ["**New subchapter inside** / **New item inside**", "On a chapter, adds a subchapter or an item at its end. On the project root: **New chapter** and **New item**."],
+                ["**New chapter at the same level** / **New item at the same level**", "Adds a new one right after the one clicked, in the same chapter."],
+                ["**Copy**, **Cut** and **Paste**", "Copy or cut the node with everything inside; **Paste inside** (on a chapter) puts it at its end and **Paste** (on an item), after it."],
+                ["**Duplicate**, **Move up** and **Move down**", "A copy with another code, or one place up or down in its chapter."],
+                ["**Delete**", "Removes it (asks for confirmation)."],
+                ["**Expand everything inside** / **Collapse**", "Opens the chapter with all its subchapters, or closes it."],
+              ],
+            },
+            {
+              type: "note",
+              text: "Everything in the menu can be undone with ⌘Z / Ctrl+Z, as from the ribbon.",
             },
           ],
         },
@@ -1668,7 +1694,7 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "The padlock in the title bar, **View › Lock** or **⌘L / Ctrl+L** cover the project with a lock screen. The first time you choose a PIN of 4 to 12 digits; **Change PIN** changes it after asking for the current one. While it is locked, no shortcut does anything.",
+              text: "The padlock to the right of the ribbon tabs, **View › Lock** or **⌘L / Ctrl+L** cover the project with a lock screen. The first time you choose a PIN of 4 to 12 digits; **Change PIN** changes it after asking for the current one. While it is locked, no shortcut does anything.",
             },
             {
               type: "img",
@@ -1728,7 +1754,7 @@ export const budgetEn: Manual = {
                 ["⌘C / Ctrl+C", "Copy"],
                 ["⌘V / Ctrl+V", "Paste"],
                 ["⌘D / Ctrl+D", "Duplicate"],
-                ["⌘F / Ctrl+F", "Search the project"],
+                ["⌘F / Ctrl+F", "Filter the tree by code or name"],
                 ["⌘L / Ctrl+L", "Lock with PIN"],
                 ["Alt+↑", "Up a level (inside an item)"],
                 ["Double-click", "Go into an item or chapter"],

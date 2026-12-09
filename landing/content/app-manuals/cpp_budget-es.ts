@@ -58,10 +58,9 @@ export const budgetEs: Manual = {
               type: "table",
               head: ["Parte", "Para qué sirve"],
               rows: [
-                ["**Barra de título**", "El nombre de la obra, el buscador de toda la obra (código, partida o recurso; **Intro** salta al siguiente resultado), el candado y el usuario."],
-                ["**Cinta**", "Las pestañas **Inicio**, **Presupuesto**, **Mediciones**, **Recursos y precios**, **Programación**, **Informes** y **Vista**, con sus botones agrupados."],
+                ["**Cinta**", "Justo debajo del menú: las pestañas **Inicio**, **Presupuesto**, **Mediciones**, **Recursos y precios**, **Programación**, **Informes** y **Vista**, con sus botones agrupados, y a la derecha el candado (bloquear con PIN) y las iniciales del usuario. El nombre de la obra va en el título de la ventana."],
                 ["**Pestañas de presupuestos**", "Cada presupuesto abierto en su pestaña; el **+** abre uno nuevo. Un punto (•) marca los cambios sin guardar."],
-                ["**Árbol de presupuesto (WBS)**", "Capítulos, partidas y recursos con su importe. Arriba, un filtro para buscar capítulos y partidas; los botones expanden, contraen o pliegan el panel."],
+                ["**Árbol de presupuesto (WBS)**", "Capítulos, partidas y recursos con su importe; **+** abre y **−** cierra. Arriba, un filtro para buscar capítulos y partidas por código o nombre (⌘F / Ctrl+F); los botones expanden, contraen o pliegan el panel. El **clic derecho** en un nodo abre su menú (ver abajo)."],
                 ["**Presupuesto y partidas**", "Las líneas del capítulo o de la partida elegida: concepto, código, nombre, unidad, cantidad, coste, importe, margen, precio e importe de venta."],
                 ["**Visor BIM**", "El edificio con los elementos IFC vinculados a la partida resaltados, y la pestaña **Costes** con el desglose."],
                 ["**Panel de abajo**", "**Mediciones**, **Descomposición**, **Propiedades BIM** y **Texto** de la partida elegida."],
@@ -77,6 +76,33 @@ export const budgetEs: Manual = {
               src: shot("folded"),
               alt: "Los paneles laterales plegados a los bordes",
               caption: "Con el árbol y el visor BIM plegados, la tabla ocupa todo el ancho.",
+            },
+          ],
+        },
+        {
+          id: "menu-arbol",
+          title: "El menú del árbol (clic derecho)",
+          blocks: [
+            {
+              type: "p",
+              text: "El **clic derecho** sobre un capítulo, una partida o un recurso del árbol abre su menú, que trabaja sobre ese nodo sin tener que buscarlo antes en la tabla:",
+            },
+            {
+              type: "table",
+              head: ["Orden", "Qué hace"],
+              rows: [
+                ["**Abrir**", "Entra en el capítulo o en la partida (su descompuesto en la tabla)."],
+                ["**Nuevo subcapítulo dentro** / **Nueva partida dentro**", "En un capítulo, añade un subcapítulo o una partida al final de él. En la raíz de la obra: **Nuevo capítulo** y **Nueva partida**."],
+                ["**Nuevo capítulo al mismo nivel** / **Nueva partida al mismo nivel**", "Añade uno nuevo justo detrás del pulsado, en el mismo capítulo."],
+                ["**Copiar**, **Cortar** y **Pegar**", "Copian o cortan el nodo con todo lo de dentro; **Pegar dentro** (en un capítulo) lo deja al final de él y **Pegar** (en una partida), detrás."],
+                ["**Duplicar**, **Subir** y **Bajar**", "Una copia con otro código, o un puesto arriba o abajo en su capítulo."],
+                ["**Eliminar**", "Lo quita (pide confirmación)."],
+                ["**Expandir todo lo de dentro** / **Contraer**", "Abre el capítulo con todos sus subcapítulos, o lo cierra."],
+              ],
+            },
+            {
+              type: "note",
+              text: "Todo lo del menú se deshace con ⌘Z / Ctrl+Z, como desde la cinta.",
             },
           ],
         },
@@ -1668,7 +1694,7 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "El candado de la barra de título, **Vista › Bloquear** o **⌘L / Ctrl+L** tapan la obra con una pantalla de bloqueo. La primera vez se elige un PIN de 4 a 12 cifras; **Cambiar PIN** lo cambia pidiendo el actual. Mientras está bloqueada, ningún atajo hace nada.",
+              text: "El candado a la derecha de las pestañas de la cinta, **Vista › Bloquear** o **⌘L / Ctrl+L** tapan la obra con una pantalla de bloqueo. La primera vez se elige un PIN de 4 a 12 cifras; **Cambiar PIN** lo cambia pidiendo el actual. Mientras está bloqueada, ningún atajo hace nada.",
             },
             {
               type: "img",
@@ -1728,7 +1754,7 @@ export const budgetEs: Manual = {
                 ["⌘C / Ctrl+C", "Copiar"],
                 ["⌘V / Ctrl+V", "Pegar"],
                 ["⌘D / Ctrl+D", "Duplicar"],
-                ["⌘F / Ctrl+F", "Buscar en la obra"],
+                ["⌘F / Ctrl+F", "Filtrar el árbol por código o nombre"],
                 ["⌘L / Ctrl+L", "Bloquear con PIN"],
                 ["Alt+↑", "Subir un nivel (dentro de una partida)"],
                 ["Doble clic", "Entrar en una partida o capítulo"],

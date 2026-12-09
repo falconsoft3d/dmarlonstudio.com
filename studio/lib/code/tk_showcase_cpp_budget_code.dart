@@ -14145,6 +14145,14 @@ public:
   int cur = 1, hover_tab = -1, hover_btn = -1, pressed = -1;
   std::function<void(int)> on_action, on_tab;
   std::function<bool(int)> enabled, checked;
+  // A la derecha de las pestañas: el candado (bloquear con PIN) y las iniciales del usuario.
+  std::string user, lock_tip;
+  std::function<void()> on_lock;
+  bool hover_lock = false;
+  int lock_x() const { return x() + w() - 68; }
+  bool over_lock() const {
+    return on_lock && Fl::event_x() >= lock_x() - 4 && Fl::event_x() < lock_x() + 24 && Fl::event_y() >= y() && Fl::event_y() < y() + TABS_H;
+  }
   struct Hit {
     int x, y, w, h, action;
   };
@@ -14202,6 +14210,21 @@ public:
     fl_color(t.border);
     fl_xyline(x(), y() + TABS_H, x() + w());
     fl_xyline(x(), y() + h() - 1, x() + w());
+    if (on_lock) {
+      if (hover_lock) {
+        fl_color(t.hover);
+        fl_rounded_rectf(lock_x() - 4, y() + 5, 28, TABS_H - 10, 5);
+      }
+      icon(I_LOCK, lock_x(), y() + (TABS_H - 20) / 2, 20, t.ink2, t.card);
+    }
+    if (!user.empty()) {
+      int r = 12, ax = x() + w() - 36, ay = y() + TABS_H / 2 - r;
+      fl_color(t.accent);
+      fl_pie(ax, ay, 2 * r, 2 * r, 0, 360);
+      fl_font(FL_HELVETICA_BOLD, 10);
+      fl_color(FL_WHITE);
+      fl_draw(user.c_str(), ax, ay, 2 * r, 2 * r, FL_ALIGN_CENTER);
+    }
     // Los botones: el icono arriba y el texto debajo; una raya entre grupos.
     if (cur < 0 || cur >= (int)tabs.size()) return;
     size_t k = 0;
@@ -14248,15 +14271,22 @@ public:
           for (auto& b : hits)
             if (Fl::event_inside(b.x, b.y, b.w, b.h)) hb = b.action;
         }
-        if (ht != hover_tab || hb != hover_btn) {
+        bool hl = e != FL_LEAVE && over_lock();
+        if (ht != hover_tab || hb != hover_btn || hl != hover_lock) {
           hover_tab = ht;
           hover_btn = hb;
+          hover_lock = hl;
+          tooltip(hl ? lock_tip.c_str() : nullptr);
           redraw();
         }
         return 1;
       }
       case FL_PUSH:
         layout();
+        if (over_lock()) {
+          on_lock();
+          return 1;
+        }
         for (auto& th : tab_hits)
           if (Fl::event_inside(th.x, th.y, th.w, th.h)) {
             cur = th.action;
@@ -15318,10 +15348,19 @@ public:
 class Tree : public Fl_Tree {
 public:
   std::function<void(const std::string&)> on_drop;
+  std::function<void(Fl_Tree_Item*)> on_menu;   // clic derecho sobre un nodo
   Tree(int x, int y, int w, int h) : Fl_Tree(x, y, w, h) {}
   int inner_right() const { return _tix + _tiw; }   // sin barra horizontal: nada pasa de aquí
   int handle(int e) override {
     if (e == FL_DND_ENTER || e == FL_DND_DRAG || e == FL_DND_RELEASE) return 1;
+    if (e == FL_PUSH && Fl::event_button() == FL_RIGHT_MOUSE && on_menu) {
+      Fl_Tree_Item* it = find_clicked();
+      if (it) {
+        take_focus();
+        on_menu(it);
+      }
+      return 1;
+    }
     if (e == FL_PASTE) {
       std::string t = Fl::event_text() ? Fl::event_text() : "";
       std::string path = trim(t.substr(0, t.find('\n')));
@@ -22140,6 +22179,7 @@ public:
     header->user = "PB";
     header->lock_tip = tx::TIP_LOCK;
     header->on_lock = [] { if (self()) self()->act(A_LOCK); };
+    TopBar->hide();
 
     RibbonHost->box(FL_NO_BOX);
     RibbonHost->begin();
@@ -22148,6 +22188,9 @@ public:
     RibbonHost->resizable(nullptr);
     build_ribbon();
     ribbon->on_action = [](int a) { if (self()) self()->act(a); };
+    ribbon->user = "PB";
+    ribbon->lock_tip = tx::TIP_LOCK;
+    ribbon->on_lock = [] { if (self()) self()->act(A_LOCK); };
     ribbon->on_tab = [](int t) {
       if (!self()) return;
       if (!self()->has_doc()) {   // sin presupuesto: Documentos lleva al último libro; lo demás, a la pantalla de inicio
@@ -22212,6 +22255,7 @@ public:
     tree->box(FL_FLAT_BOX);
     tree->callback([](Fl_Widget*, void*) { if (self()) self()->tree_event(); });
     tree->on_drop = [](const std::string& p) { if (self()) self()->open_path(p); };
+    tree->on_menu = [](Fl_Tree_Item* i) { if (self()) self()->tree_menu(dynamic_cast<pb::Item*>(i)); };
     pTree->end();
 
     pMain = panel(tx::P_MAIN);
@@ -22574,13 +22618,12 @@ public:
   void lay_panels() {
     int W = w(), H = h(), top = Menu1->h();
     place(Menu1, 0, 0, W, top);
-    place(TopBar, 0, top, W, 46);
-    place(header, 0, top, W, 46);
-    int sw = std::min(520, W / 3);
-    place(Search, (W - sw) / 2, top + 9, sw, 28);
-    place(RibbonHost, 0, top + 46, W, 108);
-    place(ribbon, 0, top + 46, W, 108);
-    int wy = top + 154, sh = 26;
+    // Sin la barra oscura del buscador: la cinta va justo debajo del menú, con el
+    // candado y las iniciales a la derecha de sus pestañas.
+    TopBar->hide();
+    place(RibbonHost, 0, top, W, 108);
+    place(ribbon, 0, top, W, 108);
+    int wy = top + 108, sh = 26;
     place(Status, 0, H - sh, W, sh);
     place(WorkHost, 0, wy, W, H - sh - wy);
     place(doctabs, 0, wy, W, 36);
@@ -24602,6 +24645,153 @@ public:
         if (mode == M_BANK) mode = M_BUDGET;
         refresh(false);
         break;
+      default: break;
+    }
+  }
+  // ---- clic derecho en el árbol: el menú del nodo pulsado
+  // El capítulo de arriba del nodo y su posición en él (con códigos repetidos, la que
+  // ocupa en el árbol).
+  std::string tree_parent(pb::Item* it) {
+    return it->path.size() >= 2 ? it->path[it->path.size() - 2] : B().root;
+  }
+  int tree_index(pb::Item* it) {
+    if (it->path.empty()) return -1;
+    int want = 0;
+    for (int i = 0; it->parent() && i < it->parent()->children() && it->parent()->child(i) != it; i++)
+      if (auto* s = dynamic_cast<pb::Item*>(it->parent()->child(i)); s && s->code == it->code) want++;
+    const pb::Concept* p = B().get(tree_parent(it));
+    if (!p) return -1;
+    for (size_t i = 0, n = 0; i < p->kids.size(); i++)
+      if (p->kids[i].code == it->code && (int)n++ == want) return (int)i;
+    return -1;
+  }
+  // Deja el nodo elegido como línea de su capítulo (o de su partida, si es un recurso):
+  // así las acciones de la cinta (copiar, subir, eliminar…) valen para él.
+  bool tree_pick_line(pb::Item* it) {
+    int idx = tree_index(it);
+    if (idx < 0) return false;
+    D().chap.assign(it->path.begin(), it->path.end() - 1);
+    fix_selection();
+    for (auto& r : grid->data) r.checked = false;
+    mode = M_BUDGET;
+    refresh(false);
+    D().line = idx < (int)clines.size() && clines[(size_t)idx].code == it->code ? idx : -1;
+    refresh(false);
+    return D().line >= 0;
+  }
+  // Entrar en un nodo (un capítulo, la raíz o una partida con descompuesto).
+  void tree_enter(pb::Item* it) {
+    D().chap = it->path;
+    D().line = -1;
+    for (auto& r : grid->data) r.checked = false;
+    mode = M_BUDGET;
+    refresh(true);
+  }
+  enum TreeCmd { TC_OPEN, TC_NEW_SUB, TC_NEW_ITEM, TC_SIB_CHAPTER, TC_SIB_ITEM, TC_COPY, TC_CUT, TC_PASTE, TC_DUP, TC_UP, TC_DOWN, TC_DELETE, TC_EXPAND, TC_COLLAPSE };
+  // pick: en las pruebas, la orden que se elegiría en el menú (sin enseñarlo).
+  std::vector<int> tree_menu_shown;
+  void tree_menu(pb::Item* it, int pick = -1) {
+    if (!has_doc() || !it) return;
+    commit_edits();
+    tree->select_only(it, 0);
+    bool root = it->kind == pb::K_ROOT, group = pb::is_group(it->kind), res = it->leaf && !group && it->kind != pb::K_ITEM;
+    int idx = tree_index(it);
+    const pb::Concept* par = root ? nullptr : B().get(tree_parent(it));
+    int nk = par ? (int)par->kids.size() : 0;
+    bool can_paste = !clip.empty() || (live && Fl::clipboard_contains(Fl::clipboard_plain_text));
+    struct Entry {
+      const char* label;
+      int cmd;
+      bool on, divider;
+    };
+    std::vector<Entry> es;
+    if (!root) es.push_back({tx::TM_OPEN, TC_OPEN, group || can_enter(it->code), false});
+    if (group) {
+      es.push_back({root ? tx::TM_NEW_CHAPTER : tx::TM_NEW_SUB, TC_NEW_SUB, true, false});
+      es.push_back({tx::TM_NEW_ITEM, TC_NEW_ITEM, true, root});
+      if (!root) es.push_back({tx::TM_SIB_CHAPTER, TC_SIB_CHAPTER, true, true});
+    } else if (!res) {
+      es.push_back({tx::TM_SIB_ITEM, TC_SIB_ITEM, true, true});
+    } else if (!es.empty()) es.back().divider = true;
+    if (!root) {
+      es.push_back({tx::TM_COPY, TC_COPY, idx >= 0, false});
+      es.push_back({tx::TM_CUT, TC_CUT, idx >= 0, false});
+    }
+    es.push_back({group ? tx::TM_PASTE_IN : tx::TM_PASTE, TC_PASTE, can_paste, root});
+    if (!root) {
+      es.push_back({tx::TM_DUP, TC_DUP, idx >= 0, true});
+      es.push_back({tx::TM_UP, TC_UP, idx > 0, false});
+      es.push_back({tx::TM_DOWN, TC_DOWN, idx >= 0 && idx + 1 < nk, true});
+      es.push_back({tx::TM_DELETE, TC_DELETE, idx >= 0, group});
+    }
+    if (group) {
+      es.push_back({tx::TM_EXPAND, TC_EXPAND, true, false});
+      es.push_back({tx::TM_COLLAPSE, TC_COLLAPSE, !root, false});
+    }
+    tree_menu_shown.clear();
+    for (auto& e : es) tree_menu_shown.push_back(e.on ? e.cmd : -1 - e.cmd);
+    int cmd = pick;
+    if (live) {
+      std::vector<Fl_Menu_Item> m(es.size() + 1);
+      for (size_t i = 0; i < es.size(); i++)
+        m[i] = {es[i].label, 0, nullptr, nullptr, (es[i].on ? 0 : FL_MENU_INACTIVE) | (es[i].divider ? FL_MENU_DIVIDER : 0)};
+      m[es.size()] = {nullptr, 0, nullptr, nullptr, 0};
+      const Fl_Menu_Item* r = m[0].popup(Fl::event_x(), Fl::event_y());
+      if (!r) return;
+      cmd = es[(size_t)(r - &m[0])].cmd;
+    } else {
+      bool ok = false;
+      for (auto& e : es) ok = ok || (e.cmd == pick && e.on);
+      if (!ok) return;
+    }
+    std::string code = it->code;
+    switch (cmd) {
+      case TC_OPEN:
+        if (group) tree_enter(it);
+        else if (tree_pick_line(it)) enter_line(D().line);
+        break;
+      case TC_NEW_SUB: tree_enter(it); new_chapter(true); break;
+      case TC_NEW_ITEM: tree_enter(it); new_item(); break;
+      case TC_SIB_CHAPTER: {   // un capítulo nuevo justo detrás de este, en el mismo capítulo
+        if (!tree_pick_line(it)) break;
+        std::string parent = chap();
+        int at = D().line + 1;
+        before();
+        std::string nc = B().chapter_code(parent);
+        B().create(pb::K_CHAPTER, nc, tx::NEW_CHAPTER, "");
+        B().insert_child(parent, {nc, 1}, at);
+        D().line = at;
+        after(pb::fmt(tx::MSG_NEW_CHAPTER, {nc}));
+        break;
+      }
+      case TC_SIB_ITEM: if (tree_pick_line(it)) new_item(); break;
+      case TC_COPY: if (tree_pick_line(it)) copy_lines(); break;
+      case TC_CUT:
+        if (tree_pick_line(it)) {
+          copy_lines();
+          delete_lines();
+        }
+        break;
+      case TC_PASTE:
+        if (group) tree_enter(it);
+        else tree_pick_line(it);
+        paste_lines();
+        break;
+      case TC_DUP: if (tree_pick_line(it)) duplicate(); break;
+      case TC_UP: case TC_DOWN: if (tree_pick_line(it)) move(cmd == TC_UP ? -1 : 1); break;
+      case TC_DELETE: if (tree_pick_line(it)) delete_lines(); break;
+      case TC_EXPAND: case TC_COLLAPSE: {   // este capítulo y todo lo de dentro
+        std::function<void(const std::string&, int)> walk = [&](const std::string& c, int depth) {
+          const pb::Concept* x = B().get(c);
+          if (!x || depth > 30 || !pb::is_group(x->kind)) return;
+          if (cmd == TC_EXPAND) D().closed.erase(c);
+          for (auto& k : x->kids) walk(k.code, depth + 1);
+        };
+        if (cmd == TC_EXPAND) walk(code, 0);
+        else D().closed.insert(code);
+        refresh(true);
+        break;
+      }
       default: break;
     }
   }
@@ -27767,7 +27957,7 @@ public:
       else if (k == 'n') a = A_NEW;
       else if (k == 'e') a = A_EXPORT_BC3;
       else if (k == 'f' && is_folder()) a = A_DIR_FIND;
-      else if (k == 'f') { Search->take_focus(); return 1; }
+      else if (k == 'f') { find_in_tree(); return 1; }
       if (a >= 0) {
         if (can(a)) act(a);
         return 1;
@@ -27776,6 +27966,13 @@ public:
     return FormDesign::handle(e);
   }
   void Search_enter() override { search(); }
+  // Buscar (⌘/Ctrl + F): el filtro del árbol, que busca por código y nombre en toda la obra.
+  void find_in_tree() {
+    if (!has_doc()) return;
+    if (tree_folded) { tree_folded = false; lay(); }
+    treeSearch->take_focus();
+    treeSearch->insert_position(0, treeSearch->size());
+  }
   void Menu1_click(const std::string& item) override {
     static const std::vector<std::pair<const char*, int>> map = {
         {tx::MP_NEW, A_NEW}, {tx::MP_OPEN, A_OPEN}, {tx::MP_SAVE, A_SAVE}, {tx::MP_SAVEAS, A_SAVEAS}, {tx::MP_IMPORT, A_IMPORT},
@@ -27794,7 +27991,7 @@ public:
       }
     if (item == tx::MP_CLOSE) close_doc(cur);
     else if (item == tx::MP_QUIT) quit();
-    else if (item == tx::MP_FIND) Search->take_focus();
+    else if (item == tx::MP_FIND) find_in_tree();
     else if (item == tx::MP_ABOUT) fl_message("%s\n\n%s%s", app_name().c_str(), tx::ABOUT_TEXT, tx::LIC_ABOUT);
   }
 
@@ -29644,6 +29841,67 @@ public:
     close_doc((int)n - 1);
     chk(docs.size() == n - 1, "cerrar una pestaña");
     render_to("");
+    // Clic derecho en el árbol: el menú del nodo pulsado.
+    {
+      new_doc();
+      pb::Item* rootit = dynamic_cast<pb::Item*>(tree->root()->child(0));
+      chk(rootit && rootit->kind == pb::K_ROOT, "árbol: la raíz de la obra nueva");
+      tree_menu(rootit, TC_NEW_SUB);
+      tree_menu(rootit, TC_NEW_SUB);
+      const pb::Concept* r0 = B().get(B().root);
+      chk(r0 && r0->kids.size() == 2, "árbol: dos capítulos desde el menú de la raíz");
+      std::string c1 = r0->kids[0].code, c2 = r0->kids[1].code;
+      pb::Item* i1 = find_tree(tree->root(), {c1});
+      tree_menu(i1, TC_NEW_ITEM);
+      chk(B().get(c1)->kids.size() == 1 && chap() == c1, "árbol: nueva partida dentro de un capítulo");
+      std::string p1 = B().get(c1)->kids[0].code;
+      pb::Item* ip = find_tree(tree->root(), {c1, p1});
+      chk(ip && ip->leaf && tree_menu_shown.size() > 0, "árbol: la partida está en el árbol");
+      tree_menu(ip, TC_SIB_ITEM);
+      chk(B().get(c1)->kids.size() == 2 && B().get(c1)->kids[0].code == p1, "árbol: nueva partida al mismo nivel, detrás");
+      ip = find_tree(tree->root(), {c1, p1});
+      tree_menu(ip, TC_DOWN);
+      chk(B().get(c1)->kids[1].code == p1, "árbol: bajar una partida");
+      ip = find_tree(tree->root(), {c1, p1});
+      tree_menu(ip, TC_UP);
+      chk(B().get(c1)->kids[0].code == p1, "árbol: subir una partida");
+      ip = find_tree(tree->root(), {c1, p1});
+      tree_menu(ip, -999);   // solo se arma el menú
+      bool up_off = false;
+      for (int c : tree_menu_shown) up_off = up_off || c == -1 - TC_UP;
+      chk(up_off, "árbol: la primera no se puede subir");
+      tree_menu(ip, TC_DUP);
+      chk(B().get(c1)->kids.size() == 3, "árbol: duplicar una partida");
+      i1 = find_tree(tree->root(), {c1});
+      tree_menu(i1, TC_SIB_CHAPTER);
+      r0 = B().get(B().root);
+      chk(r0->kids.size() == 3 && r0->kids[0].code == c1 && r0->kids[2].code == c2, "árbol: capítulo nuevo al mismo nivel, detrás");
+      i1 = find_tree(tree->root(), {c1});
+      tree_menu(i1, TC_COPY);
+      pb::Item* i2 = find_tree(tree->root(), {c2});
+      tree_menu(i2, TC_PASTE);
+      chk(B().get(c2)->kids.size() == 1 && B().get(B().get(c2)->kids[0].code) && B().get(B().get(c2)->kids[0].code)->kids.size() == 3, "árbol: copiar un capítulo y pegarlo dentro de otro");
+      i2 = find_tree(tree->root(), {c2});
+      tree_menu(i2, TC_COLLAPSE);
+      chk(D().closed.count(c2) == 1, "árbol: contraer un capítulo");
+      i2 = find_tree(tree->root(), {c2});
+      tree_menu(i2, TC_EXPAND);
+      chk(D().closed.count(c2) == 0, "árbol: expandir lo de dentro");
+      i2 = find_tree(tree->root(), {c2});
+      tree_menu(i2, TC_DELETE);
+      r0 = B().get(B().root);
+      chk(r0->kids.size() == 2 && !B().get(B().root)->kids.empty() && r0->kids[1].code != c2, "árbol: eliminar un capítulo");
+      i1 = find_tree(tree->root(), {c1});
+      tree_menu(i1, TC_CUT);
+      r0 = B().get(B().root);
+      chk(r0->kids.size() == 1 && !clip.empty(), "árbol: cortar un capítulo");
+      act(A_UNDO);
+      chk(B().get(B().root)->kids.size() == 2, "árbol: deshacer el corte");
+      i1 = find_tree(tree->root(), {c1});
+      tree_menu(i1, TC_OPEN);
+      chk(chap() == c1 && clines.size() == 3, "árbol: abrir un capítulo");
+      close_doc(cur);
+    }
     // Sin presupuestos: al cerrar el último no se crea otro; queda la pantalla de inicio.
     {
       while (!books.empty()) close_book((int)books.size() - 1);

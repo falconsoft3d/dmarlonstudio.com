@@ -153,6 +153,8 @@ Hechos
 175. Presupuestos de obra (C++): dentro de una partida, las mismas columnas que en un capítulo (margen, precio e importe de venta de la partida en cada recurso) | ✅ |
 176. Presupuestos de obra (C++): columnas fijas con los mismos títulos en capítulos, partidas y recursos (Cantidad, no Rendimiento); la cantidad, abajo en la cabecera del panel de mediciones | ✅ |
 177. Presupuestos de obra (C++): sin presupuesto al abrir ni al cerrar el último; pantalla de inicio (nuevo, abrir, el ejemplo o un documento) | ✅ |
+178. Presupuestos de obra (C++): sin la barra oscura del buscador; candado e iniciales a la derecha de las pestañas de la cinta | ✅ |
+179. Presupuestos de obra (C++): clic derecho en el árbol (abrir, nuevo dentro y al mismo nivel, copiar, cortar, pegar, duplicar, subir, bajar, eliminar, expandir y contraer) | ✅ |
 
 
 Trabajando

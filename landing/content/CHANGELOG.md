@@ -3,6 +3,12 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.179 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **clic derecho en el árbol**. Sobre un capítulo, una partida o un recurso abre su menú: **Abrir**, **Nuevo subcapítulo dentro** y **Nueva partida dentro** (en la raíz, **Nuevo capítulo** y **Nueva partida**), **Nuevo capítulo / Nueva partida al mismo nivel** (justo detrás), **Copiar**, **Cortar**, **Pegar** (dentro de un capítulo o detrás de una partida), **Duplicar**, **Subir**, **Bajar**, **Eliminar**, y **Expandir todo lo de dentro** o **Contraer**. Trabaja sobre el nodo pulsado sin tener que buscarlo en la tabla, y todo se deshace con ⌘/Ctrl + Z.
+- **Sin la barra oscura del buscador**: la cinta sube justo debajo del menú y gana sitio para la obra; el **candado** (bloquear con PIN) y las **iniciales** del usuario pasan a la derecha de las pestañas de la cinta. El nombre de la obra sigue en el título de la ventana, y ⌘/Ctrl + F lleva al filtro del árbol, que busca capítulos y partidas por código o nombre.
+- Su manual en PDF trae la sección «El menú del árbol (clic derecho)» y la ventana al día, con las capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.178 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **ya no abre presupuestos por su cuenta**. Al arrancar no carga el ejemplo ni crea una obra vacía, y al cerrar la pestaña del último presupuesto no aparece otro «Presupuesto N»: queda la nueva **pantalla de inicio**, con cuatro tarjetas: **Nuevo presupuesto**, **Abrir presupuesto** (SQLite, BC3 o Excel), **Abrir el ejemplo** y **Abrir un documento** (Excel, Word, PowerPoint, PDF o una imagen).

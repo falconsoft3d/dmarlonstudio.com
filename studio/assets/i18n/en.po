@@ -4966,6 +4966,11 @@ msgstr "Copy text"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cortar"
+msgstr "Cut"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Coste"
 msgstr "Cost"
 
@@ -5719,6 +5724,11 @@ msgstr "Excel, Word, PowerPoint, PDF or an image, in its tab."
 msgctxt "obra"
 msgid "Expandir"
 msgstr "Expand"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Expandir todo lo de dentro"
+msgstr "Expand everything inside"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7077,6 +7087,16 @@ msgstr "New sheet"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Nueva partida al mismo nivel"
+msgstr "New item at the same level"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nueva partida dentro"
+msgstr "New item inside"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Nuevo"
 msgstr "New"
 
@@ -7105,6 +7125,16 @@ msgstr "New Word"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Nuevo capítulo"
+msgstr "New chapter"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nuevo capítulo al mismo nivel"
+msgstr "New chapter at the same level"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Nuevo documento de Word"
 msgstr "New Word document"
 
@@ -7122,6 +7152,11 @@ msgstr "New Excel workbook"
 msgctxt "obra"
 msgid "Nuevo presupuesto"
 msgstr "New budget"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nuevo subcapítulo dentro"
+msgstr "New subchapter inside"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7311,6 +7346,11 @@ msgstr "Items without breakdown"
 msgctxt "obra"
 msgid "Pegar"
 msgstr "Paste"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Pegar dentro"
+msgstr "Paste inside"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

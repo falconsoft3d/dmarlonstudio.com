@@ -2317,6 +2317,27 @@ bool can(int a) {
   ...
 }
 `;
+const pbTreeMenu = String.raw`// El árbol avisa del clic derecho con el nodo que hay debajo del ratón.
+if (e == FL_PUSH && Fl::event_button() == FL_RIGHT_MOUSE && on_menu) {
+  if (Fl_Tree_Item* it = find_clicked()) on_menu(it);
+  return 1;
+}
+// El nodo pulsado pasa a ser la línea elegida de su capítulo: así Copiar, Subir o
+// Eliminar son las mismas acciones de la cinta, con su deshacer.
+bool tree_pick_line(pb::Item* it) {
+  int idx = tree_index(it);                       // su sitio en el capítulo de arriba
+  if (idx < 0) return false;
+  D().chap.assign(it->path.begin(), it->path.end() - 1);
+  fix_selection();
+  refresh(false);
+  D().line = idx;
+  refresh(false);
+  return true;
+}
+// …
+case TC_UP: case TC_DOWN: if (tree_pick_line(it)) move(cmd == TC_UP ? -1 : 1); break;
+case TC_DELETE: if (tree_pick_line(it)) delete_lines(); break;
+`;
 const pbPdfNote = String.raw`// Guardar las notas: una actualización incremental al final del mismo archivo. Lo que
 // había no se toca; la página se reescribe con su /Annots y la nueva tabla apunta a /Prev.
 out = raw;                                        // el PDF tal cual
@@ -3702,6 +3723,11 @@ const es: Record<string, DemoMade> = {
         text: "La app ya no crea una obra al arrancar ni al cerrar la última: la lista de presupuestos puede quedar vacía. Todo lo que lee el presupuesto pregunta antes si hay uno (has_doc), el árbol y las tablas se vacían y la colocación de los paneles enseña en su lugar una pantalla de inicio dibujada en código, con cuatro tarjetas que llaman a las mismas acciones que la cinta. La cinta y los menús pasan por can(): sin presupuesto, solo crear y abrir, y los libros y documentos, que se abren igual pero no se enlazan a ninguna partida.",
         code: { file: "Form1.cpp", text: pbStart },
       },
+      {
+        title: "22. El menú del árbol con el clic derecho",
+        text: "El árbol (un Fl_Tree) avisa del clic derecho con el nodo que hay debajo. El menú se arma según lo que es: la raíz, un capítulo, una partida o un recurso, con lo que no vale apagado (la primera línea no se sube). Cada orden deja antes el nodo como línea elegida de su capítulo y llama a la misma acción que la cinta, así que copiar, pegar, subir o eliminar se comportan igual y se deshacen igual. En las pruebas el menú no se enseña: se pasa la orden elegida y se comprueba el presupuesto que queda.",
+        code: { file: "Form1.cpp", text: pbTreeMenu },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -5063,6 +5089,11 @@ const en: Record<string, DemoMade> = {
         title: "21. No budget: the start screen",
         text: "The app no longer creates a project on startup or when the last one is closed: the list of budgets can be empty. Everything that reads the budget first asks whether there is one (has_doc), the tree and the tables are emptied and the panel layout shows instead a start screen drawn in code, with four cards that call the same actions as the ribbon. The ribbon and the menus go through can(): with no budget, only create and open, plus workbooks and documents, which open as usual but are not linked to any item.",
         code: { file: "Form1.cpp", text: pbStart },
+      },
+      {
+        title: "22. The tree menu on right-click",
+        text: "The tree (an Fl_Tree) reports the right-click with the node under the mouse. The menu is built according to what it is: the root, a chapter, an item or a resource, with what does not apply turned off (the first line cannot move up). Each command first makes the node the selected line of its chapter and calls the same action as the ribbon, so copying, pasting, moving or deleting behave the same and are undone the same way. In the tests the menu is not shown: the chosen command is passed in and the resulting budget is checked.",
+        code: { file: "Form1.cpp", text: pbTreeMenu },
       },
     ],
   },

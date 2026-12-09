@@ -3,6 +3,14 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.170 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **Word en pestañas**. **Documentos → Abrir documento** abre también documentos de **Word** en su pestaña (con el icono azul), con las páginas como al imprimirlas (papel, márgenes y saltos de página), y se escribe directamente en ellas: **.docx** y **.docm** se abren, editan y guardan, y lo que la app no cambia (encabezados y pies, comentarios, campos, gráficos…) se guarda tal cual; un **.doc** de Word 97-2003 se lee (texto, párrafos y tablas) y se guarda como .docx. **Nuevo Word** (también en **Archivo → Nuevo documento de Word**) hace uno en blanco, en A4 y con sus estilos.
+- La cinta de Documentos trae los botones de Word: **negrita, cursiva y subrayado** (⌘/Ctrl + B, I, U), **Normal, Título 1 y Título 2** con los estilos del propio documento, **alineación** a la izquierda, centrada, a la derecha y justificada, **viñetas y numeración**, **tabla**, **buscar** sin mayúsculas ni tildes y **añadir a la partida**. Se ven las imágenes, las tablas (con celdas unidas y sombreadas), las listas y las tabulaciones; Intro, Mayús + Intro (salto de línea) y ⌘/Ctrl + Intro (salto de página), copiar y pegar con otras apps, deshacer y rehacer, y en la barra de estado la página, las palabras y el zoom.
+- **Informes → Presupuesto en Word** hace un documento con el nombre de la obra, el propietario, el resumen por capítulos (importe y %) y el cierre del presupuesto (estándar o APU), para completar la memoria o la oferta.
+- Un Word va a la partida como sus fotos y PDF (registro `~F` del BC3); la pestaña de abajo pasa a llamarse **Imágenes y documentos**.
+- Su manual en PDF amplía el capítulo «Documentos: Excel, Word, imágenes y PDF», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.169 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **PDF en pestañas**. **Documentos → Abrir documento** abre también **PDF** (fichas técnicas, planos, pliegos, ofertas o los propios informes de la app) en su pestaña, con las páginas una debajo de otra, zoom (⌘/Ctrl + rueda, acercar, alejar, ajustar al ancho y tamaño real), una barra para ir a cualquier sitio y las teclas de pasar página. **Buscar** encuentra una palabra o una frase en todo el PDF sin distinguir mayúsculas ni tildes y la recuadra (Intro o **Siguiente** va a la próxima); **Copiar texto** lleva el de la página al portapapeles; **Guardar como** deja una copia.

@@ -3997,6 +3997,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Abierto «{0}» ({1} párrafos), un Word 97-2003: al guardar se convierte en .docx."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abierto «{0}» ({1} párrafos)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Abrir"
 msgstr ""
 
@@ -4007,7 +4017,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Abrir documento (Excel, imagen, PDF)…"
+msgid "Abrir documento (Excel, Word, imagen, PDF)…"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4173,6 +4183,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Asciende el presupuesto a la cantidad de {0}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Asistente IA"
 msgstr ""
 
@@ -4305,6 +4320,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Buscar en el PDF:"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Buscar en el documento:"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4447,6 +4467,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Capítulos y partidas (código, resumen: cantidad unidad × precio = importe):"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Centrar"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4758,6 +4783,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cursiva"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Curva S y valor ganado"
 msgstr ""
 
@@ -4844,6 +4874,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Derecha"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Desbloquear"
 msgstr ""
 
@@ -4906,12 +4941,27 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Documento de Word|*.docx"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Documento guardado: {0}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Documentos"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Documentos (Excel, CSV, imágenes, PDF)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf"
+msgid "Documentos (Excel, Word, CSV, imágenes, PDF)|*.xlsx;*.xlsm;*.xls;*.docx;*.docm;*.doc;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Documento{0}.docx"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5001,6 +5051,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "El cursor está dentro de una tabla: póngalo en un párrafo fuera de ella."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "El código fuente es público con la licencia PolyForm Noncommercial 1.0.0: puede leerlo, cambiarlo y compartirlo para cualquier fin no comercial. El uso comercial necesita la licencia profesional de BIM30. La clave se comprueba en este equipo, sin conexión: no se envía ningún dato."
 msgstr ""
 
@@ -5012,6 +5067,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "El de la obra ({0})"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El documento de Word está protegido con contraseña."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El presupuesto se divide en los capítulos siguientes, con su importe de ejecución material y su peso en el total."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5461,6 +5526,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Guardar el documento de Word"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Guardar el libro"
 msgstr ""
 
@@ -5694,7 +5764,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Imágenes y PDF"
+msgid "Imágenes y documentos"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5710,6 +5780,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Inicio"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Izquierda"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Justificar"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5876,6 +5956,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Licencia…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Listo «{0}»: el presupuesto en Word, para completarlo y guardarlo."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6103,6 +6188,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Negrita"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No comenzar antes del"
 msgstr ""
 
@@ -6198,6 +6288,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No se pudo leer el documento de Word (.docx)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se pudo leer el documento de Word 97-2003 (.doc)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No se pudo leer la imagen (PNG, JPEG, BMP o GIF)."
 msgstr ""
 
@@ -6224,6 +6324,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Nombre de la obra"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Normal"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6281,6 +6386,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Nuevo Word"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nuevo documento de Word"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Nuevo libro"
 msgstr ""
 
@@ -6292,6 +6407,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Nuevo presupuesto"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Numerar"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6591,6 +6711,23 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Presupuesto\n"
+"Word"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto - {0}.docx"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuesto en Word"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Presupuesto formato estándar"
 msgstr ""
 
@@ -6718,6 +6855,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Propiedad: {0}  ·  Presupuesto de ejecución material: {1}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Propiedades BIM"
 msgstr ""
 
@@ -6744,6 +6886,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Página {0} de {1}     Zoom: {2} %"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Página {0} de {1}     {2} palabras     Zoom: {3} %"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6909,6 +7056,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Resumen del presupuesto"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Resumen por capítulos"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Resumir\n"
 "la obra"
@@ -7012,7 +7169,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Sin imágenes ni PDF. Abra una foto, un plano o una ficha técnica en PDF en Documentos → Abrir documento y pulse «Añadir a la partida» con esta partida elegida."
+msgid "Sin imágenes ni documentos. Abra una foto, un plano, una ficha técnica en PDF o un Word en Documentos → Abrir documento y pulse «Añadir a la partida» con esta partida elegida."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7081,6 +7238,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Subrayado"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Subtotal"
 msgstr ""
 
@@ -7102,6 +7264,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "TOTALES"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Tabla"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7174,6 +7341,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Total {0}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Título 1"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Título 2"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7266,6 +7443,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Vista"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Viñetas"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7435,6 +7617,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0} - [Word: {1}]"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0} actividades leídas de {1}"
 msgstr ""
 
@@ -7535,7 +7722,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "«{0}» añadido a {1} (pestaña Imágenes y PDF)."
+msgid "«{0}» añadido a {1} (pestaña Imágenes y documentos)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

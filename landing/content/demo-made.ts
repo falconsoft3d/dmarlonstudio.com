@@ -2147,6 +2147,36 @@ me.lines.push_back(nl);
 B().measured(ch, it);
 `;
 
+const pbWord = String.raw`// Un párrafo de vuelta a su XML: lo que se cambió (estilo, lista, alineación) se pone
+// en el orden del esquema de Word; el resto del <w:pPr> original se queda tal cual.
+inline XN docx_para_xml(const DPara& p) {
+  XN n = XN::el("w:p", p.pat);
+  n.self = false;
+  XN pp = p.ppr;
+  pp.tag = "w:pPr";
+  if (!p.style.empty()) {
+    XN s = XN::el("w:pStyle", " w:val=\"" + xml_esc(p.style) + "\"");
+    xn_set(pp, "w:pStyle", &s, PPR_ORDER);
+  }
+  if (p.num_id > 0) {
+    XN np = XN::el("w:numPr");
+    np.self = false;
+    np.kids = {XN::el("w:ilvl", " w:val=\"" + std::to_string(p.ilvl) + "\""),
+               XN::el("w:numId", " w:val=\"" + std::to_string(p.num_id) + "\"")};
+    xn_set(pp, "w:numPr", &np, PPR_ORDER);
+  }
+  if (p.align >= 0) {
+    static const char* jc[] = {"left", "center", "right", "both"};
+    XN j = XN::el("w:jc", std::string(" w:val=\"") + jc[p.align] + "\"");
+    xn_set(pp, "w:jc", &j, PPR_ORDER);
+  }
+  if (!pp.kids.empty()) n.kids.push_back(pp);
+  // los trozos, con su hipervínculo alrededor (si lo tenían): el texto con su formato,
+  // las imágenes y lo demás con su XML de siempre
+  // …
+  return n;
+}
+`;
 const pbPdf = String.raw`// Dibujar una página: en macOS con el motor de PDF del sistema; si no, con el nuestro.
 inline bool pdf_render(Pdf& pdf, int page, double scale, Pic& out) {
 #ifdef __APPLE__
@@ -3475,6 +3505,11 @@ const es: Record<string, DemoMade> = {
         text: "Abrir documento también abre PDF en su pestaña, con las páginas una debajo de otra. El archivo se lee sin librerías: sus objetos (también los de los flujos de objetos), los filtros Flate, LZW y ASCII85 con sus predictores, el árbol de páginas y las fuentes con su ToUnicode. En macOS las páginas se dibujan con el motor de PDF del sistema (CoreGraphics); en Windows, con un intérprete propio del contenido que pinta caminos, textos e imágenes con FLTK. El mismo intérprete saca el texto con su sitio, para buscar sin tildes y recuadrar lo encontrado, y para copiar la página. Un PDF va a la partida como sus fotos, en el registro ~F del BC3.",
         code: { file: "Form1.cpp", text: pbPdf },
       },
+      {
+        title: "15. Los documentos de Word",
+        text: "Abrir documento también abre Word en su pestaña, con las páginas como al imprimirlas. Un .docx es un zip de XML: se lee con un pequeño árbol de XML propio, y el cuerpo pasa a párrafos, trozos de texto con su formato, tablas e imágenes, con los estilos, la numeración de las listas y el tamaño de la página. Al guardar solo se rehace lo que se puede cambiar; lo demás (encabezados, campos, gráficos…) vuelve tal cual, así que el archivo sigue abriéndose igual en Word. El widget de la pestaña reparte el texto en líneas y páginas, dibuja el cursor y la selección, y escribe, borra y da formato sobre ese modelo, con deshacer. Un .doc de Word 97-2003 se lee de su archivo compuesto (la tabla de piezas) y se guarda como .docx. «Presupuesto en Word» hace el documento con los capítulos y el cierre de la obra.",
+        code: { file: "Form1.cpp", text: pbWord },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -4801,6 +4836,11 @@ const en: Record<string, DemoMade> = {
         title: "14. PDFs",
         text: "Open document also opens PDFs in their tab, with the pages one below the other. The file is read without libraries: its objects (also those inside object streams), the Flate, LZW and ASCII85 filters with their predictors, the page tree and the fonts with their ToUnicode. On macOS the pages are drawn by the system's PDF engine (CoreGraphics); on Windows, by our own content interpreter, which paints paths, text and images with FLTK. The same interpreter extracts the text with its position, to search ignoring accents and box the matches, and to copy the page. A PDF goes to the item like its photos, in the ~F record of the BC3.",
         code: { file: "Form1.cpp", text: pbPdf },
+      },
+      {
+        title: "15. Word documents",
+        text: "Open document also opens Word files in their tab, with the pages as they print. A .docx is a zip of XML: it is read with a small XML tree of our own, and the body becomes paragraphs, text runs with their formatting, tables and images, with the styles, the list numbering and the page size. Saving only rebuilds what can be changed; the rest (headers, fields, charts…) goes back as it was, so the file still opens the same in Word. The tab's widget breaks the text into lines and pages, draws the cursor and the selection, and types, deletes and formats on that model, with undo. A Word 97-2003 .doc is read from its compound file (the piece table) and saved as .docx. «Budget in Word» makes the document with the project's chapters and closing.",
+        code: { file: "Form1.cpp", text: pbWord },
       },
     ],
   },

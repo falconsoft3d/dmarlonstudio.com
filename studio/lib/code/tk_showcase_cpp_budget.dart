@@ -71,14 +71,16 @@ TkExample tkCppBudget(String Function(String) t) {
   item('MP_REP_APU_X', o(markTrc('obra', 'APU formato estándar (Excel)…')), o(markTrc('obra', 'Informes')));
   item('MP_REP_BUD', o(markTrc('obra', 'Presupuesto formato estándar (PDF)…')), o(markTrc('obra', 'Informes')));
   item('MP_REP_BUD_X', o(markTrc('obra', 'Presupuesto formato estándar (Excel)…')), o(markTrc('obra', 'Informes')));
+  item('MP_DOC_BUDGET', o(markTrc('obra', 'Presupuesto en Word')), o(markTrc('obra', 'Informes')));
   item('MP_PREFS', o(markTrc('obra', 'Preferencias…')), o(markTrc('obra', 'Ver')));
   item('MP_CERT', o(markTrc('obra', 'Certificación')), o(markTrc('obra', 'Ver')));
   item('MP_REP_CERT', o(markTrc('obra', 'Certificación (PDF)…')), o(markTrc('obra', 'Informes')));
   item('MP_REP_CERT_X', o(markTrc('obra', 'Certificación (Excel)…')), o(markTrc('obra', 'Informes')));
   item('MP_AI', o(markTrc('obra', 'Asistente IA')), o(markTrc('obra', 'Ver')));
   item('MP_AI_KEY', o(markTrc('obra', 'Clave API de la IA…')), o(markTrc('obra', 'Ver')));
-  item('MP_BOOK_OPEN', o(markTrc('obra', 'Abrir documento (Excel, imagen, PDF)…')), o(markTrc('obra', 'Archivo')));
+  item('MP_BOOK_OPEN', o(markTrc('obra', 'Abrir documento (Excel, Word, imagen, PDF)…')), o(markTrc('obra', 'Archivo')));
   item('MP_BOOK_NEW', o(markTrc('obra', 'Nuevo libro de Excel')), o(markTrc('obra', 'Archivo')));
+  item('MP_DOC_NEW', o(markTrc('obra', 'Nuevo documento de Word')), o(markTrc('obra', 'Archivo')));
   lines.add(o(markTrc('obra', 'Ayuda')));
   item('MP_ABOUT', o(markTrc('obra', 'Acerca de Presupuestos de obra')), o(markTrc('obra', 'Ayuda')));
   item('MP_LICENSE', o(markTrc('obra', 'Licencia…')), o(markTrc('obra', 'Ayuda')));
@@ -759,7 +761,8 @@ TkExample tkCppBudget(String Function(String) t) {
     'B_MLINK': o(markTrc('obra', 'Desde Excel')),
     'HEAD_BOOK': o(markTrc('obra', '{0} - [Libro: {1}]')),
     'DLG_BOOK_OPEN': o(markTrc('obra', 'Abrir un documento')),
-    'FILTER_BOOK': o(markTrc('obra', 'Documentos (Excel, CSV, imágenes, PDF)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf')),
+    'FILTER_BOOK': o(markTrc('obra', 'Documentos (Excel, Word, CSV, imágenes, PDF)|*.xlsx;*.xlsm;*.xls;*.docx;*.docm;*.doc;*.csv;*.txt;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf')),
+    'FILTER_DOCX': o(markTrc('obra', 'Documento de Word|*.docx')),
     'DLG_BOOK_SAVE': o(markTrc('obra', 'Guardar el libro')),
     'BOOK_NEW_NAME': o(markTrc('obra', 'Libro {0}')),
     'SHEET_BASE': o(markTrc('obra', 'Hoja')),
@@ -800,14 +803,27 @@ TkExample tkCppBudget(String Function(String) t) {
     'B_IMG_FIT': o(markTrc('obra', 'Ajustar')),
     'B_IMG_100': o(markTrc('obra', 'Tamaño real')),
     'B_PIC_LINK': o(markTrc('obra', 'Añadir a la partida')),
-    'T_PICS': o(markTrc('obra', 'Imágenes y PDF')),
-    'PICS_EMPTY': o(markTrc('obra', 'Sin imágenes ni PDF. Abra una foto, un plano o una ficha técnica en PDF en Documentos → Abrir documento y pulse «Añadir a la partida» con esta partida elegida.')),
+    'T_PICS': o(markTrc('obra', 'Imágenes y documentos')),
+    'PICS_EMPTY': o(markTrc('obra', 'Sin imágenes ni documentos. Abra una foto, un plano, una ficha técnica en PDF o un Word en Documentos → Abrir documento y pulse «Añadir a la partida» con esta partida elegida.')),
     'HEAD_IMG': o(markTrc('obra', '{0} - [Imagen: {1}]')),
     'ST_IMG': o(markTrc('obra', '{0} × {1} px     Zoom: {2} %')),
     'ST_IMG_SEL': o(markTrc('obra', 'Selección: {0} × {1} en ({2}, {3})')),
     'MSG_IMG_OPENED': o(markTrc('obra', 'Abierta «{0}» ({1} × {2} px).')),
     'PDF_SAMPLE': o(markTrc('obra', 'presupuesto-las-acacias.pdf')),
     'PDF_SAMPLE_FIND': o(markTrc('obra', 'cuadros')),
+    'ERR_DOCX': o(markTrc('obra', 'No se pudo leer el documento de Word (.docx).')),
+    'ERR_DOC': o(markTrc('obra', 'No se pudo leer el documento de Word 97-2003 (.doc).')),
+    'ERR_DOC_LOCKED': o(markTrc('obra', 'El documento de Word está protegido con contraseña.')),
+    'DOCX_BUDGET_SUB': o(markTrc('obra', 'Propiedad: {0}  ·  Presupuesto de ejecución material: {1}')),
+    'DOCX_BUDGET_H1': o(markTrc('obra', 'Resumen por capítulos')),
+    'DOCX_BUDGET_INTRO': o(markTrc('obra', 'El presupuesto se divide en los capítulos siguientes, con su importe de ejecución material y su peso en el total.')),
+    'DOCX_COL_CODE': o(markTrc('obra', 'Código')),
+    'DOCX_COL_CHAPTER': o(markTrc('obra', 'Capítulo')),
+    'DOCX_COL_AMOUNT': o(markTrc('obra', 'Importe')),
+    'DOCX_COL_CONCEPT': o(markTrc('obra', 'Concepto')),
+    'DOCX_PEM': o(markTrc('obra', 'Ejecución material')),
+    'DOCX_BUDGET_H2': o(markTrc('obra', 'Resumen del presupuesto')),
+    'DOCX_BUDGET_SIGN': o(markTrc('obra', 'Asciende el presupuesto a la cantidad de {0}.')),
     'MSG_PDF_OPENED': o(markTrc('obra', 'Abierto «{0}» ({1} páginas).')),
     'HEAD_PDF': o(markTrc('obra', '{0} - [PDF: {1}]')),
     'ST_PDF': o(markTrc('obra', 'Página {0} de {1}     Zoom: {2} %')),
@@ -823,6 +839,37 @@ TkExample tkCppBudget(String Function(String) t) {
     'MSG_PDF_NOTEXT': o(markTrc('obra', 'La página {0} no tiene texto (puede ser una imagen escaneada).')),
     'DLG_PDF_SAVE': o(markTrc('obra', 'Guardar una copia del PDF')),
     'MSG_PDF_SAVED': o(markTrc('obra', 'Guardada una copia en «{0}».')),
+    'MSG_DOC_OPENED': o(markTrc('obra', 'Abierto «{0}» ({1} párrafos).')),
+    'MSG_DOC_OPENED97': o(markTrc('obra', 'Abierto «{0}» ({1} párrafos), un Word 97-2003: al guardar se convierte en .docx.')),
+    'MSG_DOC_SAVED': o(markTrc('obra', 'Documento guardado: {0}.')),
+    'MSG_DOC_BUDGET': o(markTrc('obra', 'Listo «{0}»: el presupuesto en Word, para completarlo y guardarlo.')),
+    'DLG_DOC_SAVE': o(markTrc('obra', 'Guardar el documento de Word')),
+    'DOC_NEW_NAME': o(markTrc('obra', 'Documento{0}.docx')),
+    'DOC_BUDGET_NAME': o(markTrc('obra', 'Presupuesto - {0}.docx')),
+    'DOC_TABLE_H1': o(markTrc('obra', 'Concepto')),
+    'DOC_TABLE_H2': o(markTrc('obra', 'Cantidad')),
+    'DOC_TABLE_H3': o(markTrc('obra', 'Importe')),
+    'HEAD_DOC': o(markTrc('obra', '{0} - [Word: {1}]')),
+    'ST_DOC': o(markTrc('obra', 'Página {0} de {1}     {2} palabras     Zoom: {3} %')),
+    'ASK_DOC_FIND': o(markTrc('obra', 'Buscar en el documento:')),
+    'ERR_DOC_TABLE_IN': o(markTrc('obra', 'El cursor está dentro de una tabla: póngalo en un párrafo fuera de ella.')),
+    'B_DOC_NEW': o(markTrc('obra', 'Nuevo Word')),
+    'B_DOC_SAVE': o(markTrc('obra', 'Guardar')),
+    'B_DOC_OPEN': o(markTrc('obra', 'Abrir')),
+    'B_DOC_BUDGET': o(markTrc('obra', 'Presupuesto\nWord')),
+    'B_DOC_B': o(markTrc('obra', 'Negrita')),
+    'B_DOC_I': o(markTrc('obra', 'Cursiva')),
+    'B_DOC_U': o(markTrc('obra', 'Subrayado')),
+    'B_DOC_NORMAL': o(markTrc('obra', 'Normal')),
+    'B_DOC_H1': o(markTrc('obra', 'Título 1')),
+    'B_DOC_H2': o(markTrc('obra', 'Título 2')),
+    'B_DOC_AL_L': o(markTrc('obra', 'Izquierda')),
+    'B_DOC_AL_C': o(markTrc('obra', 'Centrar')),
+    'B_DOC_AL_R': o(markTrc('obra', 'Derecha')),
+    'B_DOC_AL_J': o(markTrc('obra', 'Justificar')),
+    'B_DOC_BULLETS': o(markTrc('obra', 'Viñetas')),
+    'B_DOC_NUMBERS': o(markTrc('obra', 'Numerar')),
+    'B_DOC_TABLE': o(markTrc('obra', 'Tabla')),
     'MSG_IMG_SAVED': o(markTrc('obra', 'Imagen guardada: {0}.')),
     'DLG_IMG_SAVE': o(markTrc('obra', 'Guardar la imagen')),
     'FILTER_IMG_SAVE': o(markTrc('obra', 'PNG|*.png	JPEG|*.jpg')),
@@ -833,7 +880,7 @@ TkExample tkCppBudget(String Function(String) t) {
     'ERR_IMG_SIZE': o(markTrc('obra', 'Escriba el ancho en píxeles (por ejemplo 1200) o un porcentaje (50%).')),
     'ASK_IMG_SIZE': o(markTrc('obra', 'Ancho nuevo en píxeles o % (ahora {0} × {1}; el alto, en proporción)')),
     'ERR_PIC_UNSAVED': o(markTrc('obra', 'Guarde antes la imagen en un archivo.')),
-    'MSG_PIC_ADDED': o(markTrc('obra', '«{0}» añadido a {1} (pestaña Imágenes y PDF).')),
+    'MSG_PIC_ADDED': o(markTrc('obra', '«{0}» añadido a {1} (pestaña Imágenes y documentos).')),
     'MSG_PIC_ALREADY': o(markTrc('obra', '«{0}» ya está en las imágenes de {1}.')),
     'MSG_PIC_REMOVED': o(markTrc('obra', 'Imagen quitada de la partida (el archivo sigue en su sitio).')),
     'IMG_SAMPLE': o(markTrc('obra', 'foto-obra.png')),

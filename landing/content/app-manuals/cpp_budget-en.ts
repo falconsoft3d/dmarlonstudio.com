@@ -1127,8 +1127,8 @@ export const budgetEn: Manual = {
     // ------------------------------------------------------------------ 12
     {
       slug: "documents-excel",
-      title: "Documents: Excel, images and PDF",
-      summary: "Open, edit and create Excel (xlsx, xls) and CSV workbooks, view and touch up images and read PDFs, in tabs next to the project; take the sum of some cells to an item's measurement, and photos and PDFs to the item.",
+      title: "Documents: Excel, Word, images and PDF",
+      summary: "Open, edit and create Excel (xlsx, xls) and CSV workbooks, open, edit and create Word documents (docx, doc), view and touch up images and read PDFs, in tabs next to the project; take the sum of some cells to an item's measurement, and photos and documents to the item.",
       sections: [
         {
           id: "open-workbook",
@@ -1142,7 +1142,7 @@ export const budgetEn: Manual = {
               type: "table",
               head: ["Button", "What it does"],
               rows: [
-                ["**Open document**", "Opens an **.xlsx** or **.xlsm** (with its sheets, formulas, column widths and number formats), an Excel 97-2003 **.xls** (with its values) or a **.csv** (with «;», «,» or tab, in UTF-8 or Windows-1252). Also in **File → Open document (Excel, image, PDF)…**."],
+                ["**Open document**", "Opens an **.xlsx** or **.xlsm** (with its sheets, formulas, column widths and number formats), an Excel 97-2003 **.xls** (with its values) or a **.csv** (with «;», «,» or tab, in UTF-8 or Windows-1252). Also in **File → Open document (Excel, Word, image, PDF)…**."],
                 ["**New workbook**", "An empty workbook with one sheet."],
                 ["**Save workbook**", "Saves the xlsx or CSV in place. An .xls or a new workbook is saved as **.xlsx** wherever you choose."],
                 ["**Save as**", "Saves it as .xlsx under another name."],
@@ -1307,32 +1307,88 @@ export const budgetEn: Manual = {
           ],
         },
         {
-          id: "item-pictures",
-          title: "An item's pictures and PDFs",
+          id: "word",
+          title: "Word: open, edit and create documents",
           blocks: [
             {
               type: "p",
-              text: "Each item (and each chapter or resource) can carry its photos, drawings and PDFs: progress on site, a construction detail, a material's data sheet or a supplier's quote.",
+              text: "**Open document** also opens **Word** documents in their own tab, with the blue icon: the project report, the specifications, a letter to the client or a site record. Pages look as they print (paper size, margins, page breaks) and you type straight onto them.",
+            },
+            {
+              type: "table",
+              head: ["Format", "What you can do"],
+              rows: [
+                ["**.docx** (and .docm)", "Open, edit and save. What the app cannot change (headers and footers, comments, fields, text boxes, charts…) is saved as it was, never lost."],
+                ["**.doc** (Word 97-2003)", "Open and edit its text, with its paragraphs and tables; saving turns it into **.docx**."],
+              ],
+            },
+            {
+              type: "p",
+              text: "The **Documents** ribbon tab switches to the Word buttons:",
+            },
+            {
+              type: "table",
+              head: ["Button", "What it does"],
+              rows: [
+                ["**New Word**", "A blank A4 document with its styles (also **File → New Word document**)."],
+                ["**Save, Save as**", "Saves the **.docx** (⌘/Ctrl + S); «Save as» picks another name."],
+                ["**Bold, Italic, Underline**", "On the selection or on what you type next (⌘/Ctrl + B, I, U)."],
+                ["**Normal, Heading 1, Heading 2**", "The style of the selected paragraphs: headings use the document's own styles, so in Word they show up in the table of contents."],
+                ["**Left, Center, Right, Justify**", "The alignment of the selected paragraphs."],
+                ["**Bullets, Numbering**", "A bulleted or numbered list (pressing it again removes it)."],
+                ["**Table**", "A three-column table after the paragraph, with its header row; the cursor goes to the first cell."],
+                ["**Find**", "Finds a word ignoring case and accents and selects it; again, the next one."],
+                ["**Add to item**", "Adds the saved document to the selected item, like a PDF or a photo."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("word"),
+              alt: "The project's budget in Word in its tab, with a chapter heading selected",
+              caption: "**Reports → Budget in Word**: the project's budget as a Word document, with the summary by chapter and the overheads, profit and VAT summary, ready to finish.",
+            },
+            {
+              type: "p",
+              text: "**Budget in Word** (on the **Reports** ribbon tab and in the **Reports** menu) makes a document with the project name, the owner, the summary by chapter (amount and share of each) and the budget closing (the same as in the report, standard or APU). It is the starting point for the project report or the quote: finish it in the tab and save it like any **.docx**.",
+            },
+            {
+              type: "ul",
+              items: [
+                "Type as in Word: Enter splits the paragraph, Shift + Enter makes a line break, ⌘/Ctrl + Enter a page break; the arrows, Home/End, Page Up/Page Down and Alt (⌥) + arrow (word by word) move the cursor, and with Shift they select. Double-click selects a word.",
+                "Copy, cut and paste text (⌘/Ctrl + C, X, V) with other apps; ⌘/Ctrl + A selects everything; **Undo** and **Redo** remember the latest changes (text typed in one go is undone at once).",
+                "Images, tables (with merged and shaded cells), lists, tabs and page breaks are shown. Text is drawn with the system fonts, so a line may wrap at a different place than in Word; the saved file is the same.",
+                "⌘/Ctrl + wheel and ⌘/Ctrl + `+` and `-` change the zoom; ⌘/Ctrl + `0` fits the width. The status bar shows the page, the word count and the zoom.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "item-pictures",
+          title: "An item's pictures and documents",
+          blocks: [
+            {
+              type: "p",
+              text: "Each item (and each chapter or resource) can carry its photos, drawings, PDFs and Word documents: progress on site, a construction detail, a material's data sheet, a supplier's quote or a site record.",
             },
             {
               type: "ol",
               items: [
                 "Select the item in the project.",
-                "Open the image or the PDF with **Documents → Open document** (save a new image first).",
+                "Open the image, the PDF or the Word file with **Documents → Open document** (save a new one first).",
                 "Press **Add to item**.",
               ],
             },
             {
               type: "img",
               src: shot("item-pics"),
-              alt: "An item's Pictures and PDFs tab with a PDF and a photo as thumbnails",
-              caption: "At the bottom, the item's **Pictures and PDFs** tab: the budget as a PDF (its first page) and a photo, as thumbnails.",
+              alt: "An item's Pictures and documents tab with a PDF and a photo as thumbnails",
+              caption: "At the bottom, the item's **Pictures and documents** tab: the budget as a PDF (its first page) and a photo, as thumbnails.",
             },
             {
               type: "ul",
               items: [
                 "Double-click (or Enter) a thumbnail to open it in its tab; **Delete** removes it from the item (the file stays where it is). It can be undone.",
-                "The project stores the path of each file in the **.sqlite** file (table `concept_picture`) and in **BC3**: images in the `~G` record and PDFs in the `~F` (documents) record, both read back too. If the project moves to another folder, the files are looked for next to it.",
+                "The project stores the path of each file in the **.sqlite** file (table `concept_picture`) and in **BC3**: images in the `~G` record and PDFs and Word files in the `~F` (documents) record, both read back too. If the project moves to another folder, the files are looked for next to it.",
               ],
             },
           ],
@@ -1460,6 +1516,8 @@ export const budgetEn: Manual = {
                 ["⌘ / Ctrl + wheel", "Gantt zoom"],
                 ["Enter, Tab, F2, Delete, arrows", "In a workbook sheet: edit and move as in Excel"],
                 ["Enter / F3, Page Up / Page Down, Home / End", "In a PDF: the next Find match and turning pages"],
+                ["⌘/Ctrl + B, I, U", "In a Word document: bold, italic and underline"],
+                ["Shift + Enter, ⌘/Ctrl + Enter", "In a Word document: line break and page break"],
               ],
             },
           ],

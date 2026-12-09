@@ -216,6 +216,13 @@ inline std::string base_name(const std::string& path) {
   size_t p = path.find_last_of("/\\");
   return p == std::string::npos ? path : path.substr(p + 1);
 }
+// Un nombre que sirve para un archivo: sin barras ni caracteres que Windows no admite.
+inline std::string safe_name(const std::string& n) {
+  std::string o;
+  for (char c : n) o += std::strchr("/\\:*?\"<>|", c) && c ? '-' : c;
+  while (!o.empty() && (o.back() == ' ' || o.back() == '.')) o.pop_back();
+  return o.empty() ? "obra" : o;
+}
 inline std::string strip_ext(const std::string& f) {
   size_t d = f.rfind('.');
   return d == std::string::npos || d == 0 ? f : f.substr(0, d);
@@ -7805,6 +7812,1509 @@ inline int pdf_probe(const std::string& spec) {
   }
   return 0;
 }
+// ---- Word en pestañas: leer y escribir .docx (y leer el .doc de Word 97-2003), con
+// los párrafos, sus estilos, listas, tablas e imágenes; editar el texto y su formato y
+// guardar sin perder lo demás (encabezados, estilos, campos, marcadores…).
+
+// Un nodo de XML: un elemento (con sus atributos tal cual) o un trozo de texto.
+struct XN {
+  std::string tag;     // vacío: texto
+  std::string at;      // los atributos, tal cual (« w:val="1"»)
+  std::string text;    // el texto (sin desescapar)
+  std::vector<XN> kids;
+  bool self = false;
+  bool is(const char* t) const { return tag == t; }
+  const XN* child(const char* t) const {
+    for (auto& k : kids)
+      if (k.tag == t) return &k;
+    return nullptr;
+  }
+  XN* child(const char* t) {
+    for (auto& k : kids)
+      if (k.tag == t) return &k;
+    return nullptr;
+  }
+  std::string val(const char* a = "w:val") const { return xml_text(attr(at, a)); }
+  static XN el(const std::string& t, const std::string& a = "") {
+    XN n;
+    n.tag = t;
+    n.at = a;
+    n.self = true;
+    return n;
+  }
+};
+inline void xn_parse(const std::string& s, size_t& i, XN& parent, int depth = 0) {
+  while (i < s.size()) {
+    if (s[i] != '<') {
+      size_t e = s.find('<', i);
+      if (e == std::string::npos) e = s.size();
+      XN t;
+      t.text = s.substr(i, e - i);
+      parent.kids.push_back(std::move(t));
+      i = e;
+      continue;
+    }
+    if (s.compare(i, 4, "<!--") == 0) { size_t e = s.find("-->", i); i = e == std::string::npos ? s.size() : e + 3; continue; }
+    if (s.compare(i, 2, "<?") == 0) { size_t e = s.find("?>", i); i = e == std::string::npos ? s.size() : e + 2; continue; }
+    if (s.compare(i, 9, "<![CDATA[") == 0) {
+      size_t e = s.find("]]>", i);
+      XN t;
+      t.text = xml_esc(s.substr(i + 9, (e == std::string::npos ? s.size() : e) - i - 9));
+      parent.kids.push_back(std::move(t));
+      i = e == std::string::npos ? s.size() : e + 3;
+      continue;
+    }
+    if (s.compare(i, 2, "</") == 0) { size_t e = s.find('>', i); i = e == std::string::npos ? s.size() : e + 1; return; }
+    size_t j = i + 1;
+    while (j < s.size() && s[j] != ' ' && s[j] != '>' && s[j] != '/' && s[j] != '\n' && s[j] != '\r' && s[j] != '\t') j++;
+    XN n;
+    n.tag = s.substr(i + 1, j - i - 1);
+    size_t k = j;
+    char q = 0;
+    while (k < s.size() && (q || s[k] != '>')) {
+      if (q) { if (s[k] == q) q = 0; }
+      else if (s[k] == '"' || s[k] == '\'') q = s[k];
+      k++;
+    }
+    std::string a = s.substr(j, k - j);
+    if (!a.empty() && a.back() == '/') { n.self = true; a.pop_back(); }
+    while (!a.empty() && (a.back() == ' ' || a.back() == '\n' || a.back() == '\r' || a.back() == '\t')) a.pop_back();
+    if (!a.empty() && a[0] != ' ') a = " " + a;
+    for (auto& ch : a)
+      if (ch == '\n' || ch == '\r' || ch == '\t') ch = ' ';
+    n.at = a;
+    i = k + 1;
+    if (!n.self && depth < 200) xn_parse(s, i, n, depth + 1);
+    parent.kids.push_back(std::move(n));
+  }
+}
+inline XN xn_read(const std::string& s) {
+  XN root;
+  size_t i = 0;
+  xn_parse(s, i, root);
+  return root;
+}
+inline void xn_write(const XN& n, std::string& o) {
+  if (n.tag.empty()) { o += n.text; return; }
+  o += '<';
+  o += n.tag;
+  o += n.at;
+  if (n.self && n.kids.empty()) { o += "/>"; return; }
+  o += '>';
+  for (auto& k : n.kids) xn_write(k, o);
+  o += "</";
+  o += n.tag;
+  o += '>';
+}
+inline std::string xn_str(const XN& n) {
+  std::string o;
+  xn_write(n, o);
+  return o;
+}
+// Poner (o quitar, con «with» vacío) un hijo en su sitio según el orden del esquema de Word.
+inline void xn_set(XN& n, const char* tag, const XN* with, const std::vector<const char*>& order) {
+  for (size_t k = 0; k < n.kids.size(); k++)
+    if (n.kids[k].tag == tag) {
+      if (with) n.kids[k] = *with;
+      else n.kids.erase(n.kids.begin() + (long)k);
+      return;
+    }
+  if (!with) return;
+  int me = -1;
+  for (size_t k = 0; k < order.size(); k++)
+    if (!std::strcmp(order[k], tag)) me = (int)k;
+  size_t at = n.kids.size();
+  for (size_t k = 0; k < n.kids.size() && me >= 0; k++) {
+    int ix = -1;
+    for (size_t j = 0; j < order.size(); j++)
+      if (n.kids[k].tag == order[j]) ix = (int)j;
+    if (ix > me) { at = k; break; }
+  }
+  n.self = false;
+  n.kids.insert(n.kids.begin() + (long)at, *with);
+}
+static const std::vector<const char*> PPR_ORDER = {"w:pStyle", "w:keepNext", "w:keepLines", "w:pageBreakBefore", "w:framePr", "w:widowControl", "w:numPr", "w:suppressLineNumbers",
+                                                   "w:pBdr", "w:shd", "w:tabs", "w:suppressAutoHyphens", "w:kinsoku", "w:wordWrap", "w:overflowPunct", "w:topLinePunct",
+                                                   "w:autoSpaceDE", "w:autoSpaceDN", "w:bidi", "w:adjustRightInd", "w:snapToGrid", "w:spacing", "w:ind", "w:contextualSpacing",
+                                                   "w:mirrorIndents", "w:suppressOverlap", "w:jc", "w:textDirection", "w:textAlignment", "w:textboxTightWrap",
+                                                   "w:outlineLvl", "w:divId", "w:cnfStyle", "w:rPr", "w:sectPr", "w:pPrChange"};
+static const std::vector<const char*> RPR_ORDER = {"w:rStyle", "w:rFonts", "w:b", "w:bCs", "w:i", "w:iCs", "w:caps", "w:smallCaps", "w:strike", "w:dstrike", "w:outline",
+                                                   "w:shadow", "w:emboss", "w:imprint", "w:noProof", "w:snapToGrid", "w:vanish", "w:webHidden", "w:color", "w:spacing",
+                                                   "w:w", "w:kern", "w:position", "w:sz", "w:szCs", "w:highlight", "w:u", "w:effect", "w:bdr", "w:shd", "w:fitText",
+                                                   "w:vertAlign", "w:rtl", "w:cs", "w:em", "w:lang", "w:eastAsianLayout", "w:specVanish", "w:oMath"};
+// Un «sí/no» de Word: <w:b/> es sí; w:val="0" o "false" es no.
+inline signed char xn_onoff(const XN* n) {
+  if (!n) return -1;
+  std::string v = n->val();
+  return v.empty() || v == "1" || v == "true" || v == "on" ? 1 : 0;
+}
+
+// ---- el documento
+struct DRun {
+  int kind = 0;             // 0 texto, 1 imagen, 2 otra cosa (marcador, campo…), que se guarda tal cual
+  std::string text;         // UTF-8: \t tabulador, \n salto de línea
+  signed char b = -1, i = -1, u = -1;   // -1: lo que diga el estilo
+  double sz = 0;            // puntos; 0: lo del estilo
+  std::string color;        // «RRGGBB»; vacío: lo del estilo
+  XN rpr;                   // las demás propiedades del texto
+  std::string rat;          // los atributos del <w:r>
+  XN raw;                   // kind 1 y 2: el <w:r> (o lo que sea) entero
+  XN link;                  // el <w:hyperlink> que lo envuelve (sin hijos); tag vacío: ninguno
+  int pic = -1;             // kind 1: la imagen
+  double pw = 0, ph = 0;    // su tamaño en puntos
+  bool same_fmt(const DRun& o) const {
+    return kind == 0 && o.kind == 0 && b == o.b && i == o.i && u == o.u && sz == o.sz && color == o.color && xn_str(rpr) == xn_str(o.rpr) && link.at == o.link.at && link.tag == o.link.tag;
+  }
+};
+struct DBlock;
+struct DPara {
+  std::vector<DRun> runs;
+  std::string style;        // el id del estilo (vacío: el normal)
+  int align = -1;           // -1 el del estilo, 0 izquierda, 1 centro, 2 derecha, 3 justificado
+  int num_id = 0, ilvl = 0; // la lista (0: ninguna)
+  XN ppr;                   // las demás propiedades del párrafo
+  std::string pat;          // los atributos del <w:p>
+};
+struct DCell {
+  XN tcpr;
+  std::string at;
+  std::vector<DBlock> blocks;
+  int span = 1;
+  bool vcont = false;       // continúa una celda combinada en vertical
+  std::string fill;         // el color de fondo
+};
+struct DRow {
+  XN trpr;
+  std::string at;
+  std::vector<DCell> cells;
+};
+struct DTable {
+  XN tblpr, grid;
+  std::string at;
+  std::vector<double> cols;   // el ancho de cada columna, en puntos
+  std::vector<DRow> rows;
+  bool borders = true;
+};
+struct DBlock {
+  int kind = 0;   // 0 párrafo, 1 tabla, 2 otra cosa (se guarda tal cual)
+  DPara p;
+  DTable t;
+  XN raw;
+};
+struct DStyle {
+  std::string id, name, based, next;
+  bool para = true;
+  signed char b = -1, i = -1, u = -1;
+  double sz = 0, before = -1, after = -1, line = -1, ind_left = -1, ind_first = -999, ind_right = -1;
+  std::string color;
+  int align = -1;
+};
+struct DNumLvl {
+  std::string fmt = "bullet", text = "•";
+  int start = 1;
+  double ind_left = -1, ind_first = -999;
+};
+struct Docx {
+  std::map<std::string, std::string> parts;   // el paquete (lo que no se toca se guarda igual)
+  XN dom;                                      // document.xml
+  std::vector<DBlock> body;
+  XN sect;                                     // el <w:sectPr> del final
+  std::map<std::string, DStyle> styles;
+  std::string def_para;                        // el id del estilo normal
+  double def_sz = 11, def_after = 8, def_line = 1.15, def_before = 0;
+  std::string def_color;
+  std::map<std::string, std::string> rels;     // rId → archivo (word/…)
+  std::vector<Pic> pics;
+  std::map<int, std::map<int, DNumLvl>> nums;  // numId → nivel → formato
+  double pw = 595.3, ph = 841.9, mt = 70.9, mb = 70.9, ml = 85, mr = 85;   // la página, en puntos
+  int kind = 0;                                // 0 docx, 1 doc (se guarda como docx)
+  int version = 0;                             // sube con cada cambio (el visor vuelve a medir)
+};
+inline double twips(const std::string& v, double def = 0) { return v.empty() ? def : std::atof(v.c_str()) / 20.0; }
+inline const char* DOCX_REL_NS() { return "http://schemas.openxmlformats.org/officeDocument/2006/relationships"; }
+
+// Las propiedades de un estilo o de un párrafo/texto a partir de su pPr y rPr.
+inline void docx_rpr_into(const XN* r, signed char& b, signed char& i, signed char& u, double& sz, std::string& color) {
+  if (!r) return;
+  if (const XN* x = r->child("w:b")) b = xn_onoff(x);
+  if (const XN* x = r->child("w:i")) i = xn_onoff(x);
+  if (const XN* x = r->child("w:u")) u = x->val() != "none" && x->val() != "0" ? 1 : 0;
+  if (const XN* x = r->child("w:sz")) sz = std::atof(x->val().c_str()) / 2;
+  if (const XN* x = r->child("w:color")) {
+    std::string c = x->val();
+    if (c.size() == 6 && c != "auto") color = upper(c);
+  }
+}
+inline int docx_jc(const std::string& v) {
+  if (v == "center") return 1;
+  if (v == "right" || v == "end") return 2;
+  if (v == "both" || v == "distribute") return 3;
+  if (v == "left" || v == "start") return 0;
+  return -1;
+}
+inline void docx_ppr_into(const XN* p, DStyle& s) {
+  if (!p) return;
+  if (const XN* x = p->child("w:spacing")) {
+    std::string bf = attr(x->at, "w:before"), af = attr(x->at, "w:after"), ln = attr(x->at, "w:line"), rule = attr(x->at, "w:lineRule");
+    if (!bf.empty()) s.before = twips(bf);
+    if (!af.empty()) s.after = twips(af);
+    if (!ln.empty()) s.line = rule.empty() || rule == "auto" ? std::atof(ln.c_str()) / 240.0 : -twips(ln);   // negativo: puntos exactos
+  }
+  if (const XN* x = p->child("w:ind")) {
+    std::string l = attr(x->at, "w:left"), st = attr(x->at, "w:start"), r = attr(x->at, "w:right"), f = attr(x->at, "w:firstLine"), h = attr(x->at, "w:hanging");
+    if (!l.empty() || !st.empty()) s.ind_left = twips(l.empty() ? st : l);
+    if (!r.empty()) s.ind_right = twips(r);
+    if (!f.empty()) s.ind_first = twips(f);
+    if (!h.empty()) s.ind_first = -twips(h);
+  }
+  if (const XN* x = p->child("w:jc")) s.align = docx_jc(x->val());
+}
+// Los estilos (styles.xml): con sus valores ya heredados de los estilos de los que parten.
+inline void docx_styles(Docx& d) {
+  auto it = d.parts.find("word/styles.xml");
+  if (it == d.parts.end()) return;
+  XN root = xn_read(it->second);
+  const XN* ss = root.child("w:styles");
+  if (!ss) return;
+  if (const XN* dd = ss->child("w:docDefaults")) {
+    if (const XN* rd = dd->child("w:rPrDefault"))
+      if (const XN* r = rd->child("w:rPr")) {
+        signed char b = -1, i = -1, u = -1;
+        double sz = 0;
+        docx_rpr_into(r, b, i, u, sz, d.def_color);
+        if (sz > 0) d.def_sz = sz;
+      }
+    if (const XN* pd = dd->child("w:pPrDefault"))
+      if (const XN* p = pd->child("w:pPr")) {
+        DStyle s;
+        docx_ppr_into(p, s);
+        if (s.after >= 0) d.def_after = s.after;
+        if (s.before >= 0) d.def_before = s.before;
+        if (s.line > 0) d.def_line = s.line;
+      }
+  }
+  // Sin docDefaults de espaciado, Word usa 0 y sencillo.
+  if (!ss->child("w:docDefaults") || !ss->child("w:docDefaults")->child("w:pPrDefault")) { d.def_after = 0; d.def_line = 1; }
+  for (auto& k : ss->kids) {
+    if (k.tag != "w:style") continue;
+    DStyle s;
+    s.id = xml_text(attr(k.at, "w:styleId"));
+    std::string ty = attr(k.at, "w:type");
+    s.para = ty.empty() || ty == "paragraph";
+    if (ty == "table" || ty == "numbering") continue;
+    if (const XN* x = k.child("w:name")) s.name = x->val();
+    if (const XN* x = k.child("w:basedOn")) s.based = x->val();
+    if (const XN* x = k.child("w:next")) s.next = x->val();
+    docx_rpr_into(k.child("w:rPr"), s.b, s.i, s.u, s.sz, s.color);
+    docx_ppr_into(k.child("w:pPr"), s);
+    if (s.para && attr(k.at, "w:default") == "1") d.def_para = s.id;
+    d.styles[s.id] = s;
+  }
+  // heredar de basedOn (hasta 10 niveles)
+  for (auto& [id, s] : d.styles) {
+    std::string b = s.based;
+    for (int n = 0; n < 10 && !b.empty(); n++) {
+      auto p = d.styles.find(b);
+      if (p == d.styles.end()) break;
+      const DStyle& q = p->second;
+      if (s.b < 0) s.b = q.b;
+      if (s.i < 0) s.i = q.i;
+      if (s.u < 0) s.u = q.u;
+      if (s.sz <= 0) s.sz = q.sz;
+      if (s.color.empty()) s.color = q.color;
+      if (s.before < 0) s.before = q.before;
+      if (s.after < 0) s.after = q.after;
+      if (s.line == -1) s.line = q.line;
+      if (s.ind_left < 0) s.ind_left = q.ind_left;
+      if (s.ind_right < 0) s.ind_right = q.ind_right;
+      if (s.ind_first == -999) s.ind_first = q.ind_first;
+      if (s.align < 0) s.align = q.align;
+      b = q.based;
+    }
+  }
+}
+// Las listas (numbering.xml): numId → niveles con su formato y su texto.
+inline void docx_numbering(Docx& d) {
+  auto it = d.parts.find("word/numbering.xml");
+  if (it == d.parts.end()) return;
+  XN root = xn_read(it->second);
+  const XN* nb = root.child("w:numbering");
+  if (!nb) return;
+  std::map<std::string, std::map<int, DNumLvl>> abs;
+  for (auto& a : nb->kids) {
+    if (a.tag != "w:abstractNum") continue;
+    auto& lv = abs[attr(a.at, "w:abstractNumId")];
+    for (auto& l : a.kids) {
+      if (l.tag != "w:lvl") continue;
+      DNumLvl n;
+      if (const XN* x = l.child("w:numFmt")) n.fmt = x->val();
+      if (const XN* x = l.child("w:lvlText")) n.text = x->val();
+      if (const XN* x = l.child("w:start")) n.start = std::atoi(x->val().c_str());
+      DStyle s;
+      docx_ppr_into(l.child("w:pPr"), s);
+      n.ind_left = s.ind_left;
+      n.ind_first = s.ind_first;
+      lv[std::atoi(attr(l.at, "w:ilvl").c_str())] = n;
+    }
+  }
+  for (auto& n : nb->kids) {
+    if (n.tag != "w:num") continue;
+    int id = std::atoi(attr(n.at, "w:numId").c_str());
+    if (const XN* a = n.child("w:abstractNumId")) d.nums[id] = abs[a->val()];
+  }
+}
+// El texto de una viñeta: los caracteres de la fuente Symbol/Wingdings a los de Unicode.
+inline std::string docx_bullet(const std::string& t) {
+  if (t == "\xEF\x82\xB7" || t == "\xC2\xB7" || t.empty()) return "\xE2\x80\xA2";   //
+  if (t == "o") return "\xE2\x97\xA6";                                               // ◦
+  if (t == "\xEF\x82\xA7" || t == "\xEF\x82\xA8") return "\xE2\x96\xAA";             // ▪
+  if (t == "\xEF\x83\x98" || t == "\xEF\x83\xBC") return "\xE2\x9E\xA2";             // ➢ ✓
+  if (t == "-" || t == "\xE2\x80\x93") return "\xE2\x80\x93";
+  if ((unsigned char)t[0] == 0xEF) return "\xE2\x80\xA2";
+  return t;
+}
+inline std::string roman(int n, bool up) {
+  static const int v[] = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
+  static const char* s[] = {"m", "cm", "d", "cd", "c", "xc", "l", "xl", "x", "ix", "v", "iv", "i"};
+  std::string o;
+  for (int k = 0; k < 13 && n > 0; k++)
+    while (n >= v[k]) { o += s[k]; n -= v[k]; }
+  return up ? upper(o) : o;
+}
+inline std::string docx_counter(const std::string& fmt, int n) {
+  if (fmt == "lowerLetter" || fmt == "upperLetter") {
+    std::string o(1, (char)('a' + (n - 1) % 26));
+    return fmt == "upperLetter" ? upper(o) : o;
+  }
+  if (fmt == "lowerRoman") return roman(n, false);
+  if (fmt == "upperRoman") return roman(n, true);
+  return std::to_string(n);
+}
+
+// ---- leer document.xml: párrafos, tablas y lo demás
+inline void docx_run_parts(Docx& d, const XN& r, const XN& link, DPara& p);
+inline void docx_para_kids(Docx& d, const XN& parent, const XN& link, DPara& p) {
+  for (auto& k : parent.kids) {
+    if (k.tag.empty() || k.tag == "w:pPr") continue;
+    if (k.tag == "w:r") docx_run_parts(d, k, link, p);
+    else if (k.tag == "w:hyperlink") {
+      XN l = k;
+      l.kids.clear();
+      docx_para_kids(d, k, l, p);
+    } else if (k.tag == "w:ins" || k.tag == "w:smartTag" || k.tag == "w:customXml" || k.tag == "w:fldSimple" || k.tag == "w:dir" || k.tag == "w:bdo") docx_para_kids(d, k, link, p);
+    else if (k.tag == "w:sdt") {
+      if (const XN* c = k.child("w:sdtContent")) docx_para_kids(d, *c, link, p);
+    } else if (k.tag == "w:del" || k.tag == "w:proofErr" || k.tag == "w:moveFrom") continue;   // lo borrado con control de cambios se acepta
+    else {
+      DRun r;
+      r.kind = 2;
+      r.raw = k;
+      r.link = link;
+      p.runs.push_back(std::move(r));
+    }
+  }
+}
+// El tamaño de un dibujo (wp:extent, en EMU) y su imagen (a:blip r:embed).
+inline bool docx_drawing(Docx& d, const XN& n, DRun& r) {
+  std::function<void(const XN&)> walk = [&](const XN& x) {
+    if (x.tag == "wp:extent") {
+      r.pw = std::atof(attr(x.at, "cx").c_str()) / 12700.0;
+      r.ph = std::atof(attr(x.at, "cy").c_str()) / 12700.0;
+    }
+    if (x.tag == "a:blip" || x.tag == "v:imagedata") {
+      std::string id = attr(x.at, "r:embed");
+      if (id.empty()) id = attr(x.at, "r:id");
+      auto t = d.rels.find(id);
+      if (t != d.rels.end() && r.pic < 0) {
+        auto f = d.parts.find(t->second);
+        Pic p;
+        std::string e;
+        if (f != d.parts.end() && load_pic(f->second, p, e)) {
+          d.pics.push_back(std::move(p));
+          r.pic = (int)d.pics.size() - 1;
+        }
+      }
+    }
+    if (x.tag == "v:shape") {   // VML: style="width:120pt;height:80pt"
+      std::string st = attr(x.at, "style");
+      auto num = [&](const char* key) {
+        size_t a = st.find(key);
+        return a == std::string::npos ? 0.0 : std::atof(st.c_str() + a + std::strlen(key));
+      };
+      if (r.pw <= 0) r.pw = num("width:");
+      if (r.ph <= 0) r.ph = num("height:");
+    }
+    for (auto& k : x.kids) walk(k);
+  };
+  walk(n);
+  return r.pic >= 0 || (r.pw > 0 && r.ph > 0);
+}
+inline void docx_run_parts(Docx& d, const XN& r, const XN& link, DPara& p) {
+  DRun base;
+  base.rat = r.at;
+  base.link = link;
+  if (const XN* rp = r.child("w:rPr")) {
+    base.rpr = *rp;
+    docx_rpr_into(rp, base.b, base.i, base.u, base.sz, base.color);
+    for (const char* t : {"w:b", "w:bCs", "w:i", "w:iCs", "w:u", "w:sz", "w:szCs", "w:color"}) xn_set(base.rpr, t, nullptr, RPR_ORDER);
+  } else base.rpr = XN::el("w:rPr");
+  auto text_run = [&]() -> DRun& {
+    if (p.runs.empty() || p.runs.back().kind != 0 || !p.runs.back().same_fmt(base) || p.runs.back().rat != base.rat) {
+      DRun t = base;
+      p.runs.push_back(t);
+    }
+    return p.runs.back();
+  };
+  for (auto& k : r.kids) {
+    if (k.tag.empty() || k.tag == "w:rPr" || k.tag == "w:lastRenderedPageBreak" || k.tag == "w:softHyphen") continue;
+    if (k.tag == "w:t") {
+      std::string t;
+      for (auto& x : k.kids)
+        if (x.tag.empty()) t += xml_text(x.text);
+      text_run().text += t;
+    } else if (k.tag == "w:tab" || k.tag == "w:ptab") text_run().text += "\t";
+    else if (k.tag == "w:br" || k.tag == "w:cr") {
+      std::string ty = attr(k.at, "w:type");
+      if (ty == "page" || ty == "column") {
+        DRun o = base;
+        o.kind = 2;
+        XN rr = XN::el("w:r", r.at);
+        rr.self = false;
+        rr.kids = {k};
+        o.raw = rr;
+        p.runs.push_back(o);
+      } else text_run().text += "\n";
+    } else if (k.tag == "w:noBreakHyphen") text_run().text += "-";
+    else {
+      // una imagen, un campo, una nota…: un trozo aparte que se guarda igual
+      DRun o = base;
+      XN rr = XN::el("w:r", r.at);
+      rr.self = false;
+      if (const XN* rp = r.child("w:rPr")) rr.kids.push_back(*rp);
+      rr.kids.push_back(k);
+      o.raw = rr;
+      o.kind = (k.tag == "w:drawing" || k.tag == "w:pict" || k.tag == "w:object") && docx_drawing(d, k, o) ? 1 : 2;
+      o.text.clear();
+      p.runs.push_back(o);
+    }
+  }
+}
+inline DPara docx_para(Docx& d, const XN& n) {
+  DPara p;
+  p.pat = n.at;
+  if (const XN* pp = n.child("w:pPr")) {
+    p.ppr = *pp;
+    if (const XN* x = pp->child("w:pStyle")) p.style = x->val();
+    if (const XN* x = pp->child("w:jc")) p.align = docx_jc(x->val());
+    if (const XN* np = pp->child("w:numPr")) {
+      if (const XN* x = np->child("w:numId")) p.num_id = std::atoi(x->val().c_str());
+      if (const XN* x = np->child("w:ilvl")) p.ilvl = std::atoi(x->val().c_str());
+    }
+    for (const char* t : {"w:pStyle", "w:jc", "w:numPr"}) xn_set(p.ppr, t, nullptr, PPR_ORDER);
+  } else p.ppr = XN::el("w:pPr");
+  docx_para_kids(d, n, XN(), p);
+  return p;
+}
+inline void docx_blocks(Docx& d, const XN& parent, std::vector<DBlock>& out, int depth = 0);
+inline DTable docx_table(Docx& d, const XN& n, int depth) {
+  DTable t;
+  t.at = n.at;
+  if (const XN* x = n.child("w:tblPr")) {
+    t.tblpr = *x;
+    if (const XN* b = x->child("w:tblBorders")) {
+      bool any = false;
+      for (auto& e : b->kids)
+        if (!e.tag.empty() && e.val() != "nil" && e.val() != "none") any = true;
+      t.borders = any;
+    } else if (!x->child("w:tblStyle")) t.borders = false;
+  } else t.tblpr = XN::el("w:tblPr");
+  if (const XN* g = n.child("w:tblGrid")) {
+    t.grid = *g;
+    for (auto& c : g->kids)
+      if (c.tag == "w:gridCol") t.cols.push_back(twips(attr(c.at, "w:w"), 72));
+  }
+  for (auto& r : n.kids) {
+    if (r.tag != "w:tr") continue;
+    DRow row;
+    row.at = r.at;
+    if (const XN* x = r.child("w:trPr")) row.trpr = *x;
+    for (auto& c : r.kids) {
+      const XN* cn = &c;
+      if (c.tag == "w:sdt") {
+        const XN* sc = c.child("w:sdtContent");
+        cn = sc ? sc->child("w:tc") : nullptr;
+        if (!cn) continue;
+      }
+      if (cn->tag != "w:tc") continue;
+      DCell cell;
+      cell.at = cn->at;
+      if (const XN* x = cn->child("w:tcPr")) {
+        cell.tcpr = *x;
+        if (const XN* s = x->child("w:gridSpan")) cell.span = std::max(1, std::atoi(s->val().c_str()));
+        if (const XN* v = x->child("w:vMerge")) cell.vcont = v->val() != "restart";
+        if (const XN* s = x->child("w:shd")) {
+          std::string f = attr(s->at, "w:fill");
+          if (f.size() == 6 && f != "auto" && upper(f) != "FFFFFF") cell.fill = upper(f);
+        }
+      }
+      docx_blocks(d, *cn, cell.blocks, depth + 1);
+      if (cell.blocks.empty()) cell.blocks.push_back(DBlock());
+      row.cells.push_back(std::move(cell));
+    }
+    t.rows.push_back(std::move(row));
+  }
+  // sin rejilla: columnas iguales
+  size_t nc = 0;
+  for (auto& r : t.rows) {
+    size_t c = 0;
+    for (auto& x : r.cells) c += (size_t)x.span;
+    nc = std::max(nc, c);
+  }
+  while (t.cols.size() < nc) t.cols.push_back(t.cols.empty() ? 100 : t.cols.back());
+  return t;
+}
+inline void docx_blocks(Docx& d, const XN& parent, std::vector<DBlock>& out, int depth) {
+  for (auto& k : parent.kids) {
+    if (k.tag.empty() || k.tag == "w:tcPr") continue;
+    if (k.tag == "w:p") {
+      DBlock b;
+      b.p = docx_para(d, k);
+      out.push_back(std::move(b));
+    } else if (k.tag == "w:tbl" && depth < 6) {
+      DBlock b;
+      b.kind = 1;
+      b.t = docx_table(d, k, depth);
+      out.push_back(std::move(b));
+    } else if (k.tag == "w:sdt") {
+      if (const XN* c = k.child("w:sdtContent")) docx_blocks(d, *c, out, depth);
+    } else if (k.tag == "w:sectPr" && &out == &d.body) d.sect = k;
+    else if (k.tag == "w:customXml" || k.tag == "w:ins") docx_blocks(d, k, out, depth);
+    else if (k.tag == "w:del") continue;
+    else {
+      DBlock b;
+      b.kind = 2;
+      b.raw = k;
+      out.push_back(std::move(b));
+    }
+  }
+}
+inline void docx_page(Docx& d) {
+  if (const XN* s = d.sect.child("w:pgSz")) {
+    d.pw = twips(attr(s->at, "w:w"), d.pw);
+    d.ph = twips(attr(s->at, "w:h"), d.ph);
+  }
+  if (const XN* m = d.sect.child("w:pgMar")) {
+    d.mt = std::fabs(twips(attr(m->at, "w:top"), d.mt));
+    d.mb = std::fabs(twips(attr(m->at, "w:bottom"), d.mb));
+    d.ml = twips(attr(m->at, "w:left"), d.ml);
+    d.mr = twips(attr(m->at, "w:right"), d.mr);
+  }
+  d.pw = std::max(150.0, d.pw);
+  d.ph = std::max(150.0, d.ph);
+  if (d.ml + d.mr > d.pw - 72) d.ml = d.mr = 36;
+}
+inline XN* docx_body_node(XN& dom) {
+  XN* doc = dom.child("w:document");
+  return doc ? doc->child("w:body") : nullptr;
+}
+inline bool read_docx(const std::string& raw, Docx& d, std::string& err) {
+  if (!unzip(raw, d.parts) || !d.parts.count("word/document.xml")) { err = tx::ERR_DOCX; return false; }
+  // las relaciones del documento (las imágenes)
+  auto rl = d.parts.find("word/_rels/document.xml.rels");
+  if (rl != d.parts.end()) {
+    XN r = xn_read(rl->second);
+    if (const XN* rs = r.child("Relationships"))
+      for (auto& x : rs->kids)
+        if (x.tag == "Relationship") {
+          std::string t = attr(x.at, "Target");
+          if (attr(x.at, "TargetMode") == "External") continue;
+          if (t.compare(0, 1, "/") == 0) t = t.substr(1);
+          else t = "word/" + t;
+          d.rels[attr(x.at, "Id")] = t;
+        }
+  }
+  docx_styles(d);
+  docx_numbering(d);
+  d.dom = xn_read(d.parts["word/document.xml"]);
+  XN* body = docx_body_node(d.dom);
+  if (!body) { err = tx::ERR_DOCX; return false; }
+  docx_blocks(d, *body, d.body);
+  if (d.body.empty()) d.body.push_back(DBlock());
+  docx_page(d);
+  return true;
+}
+
+// ---- escribir document.xml
+inline std::string docx_t(const std::string& s) { return "<w:t xml:space=\"preserve\">" + xml_esc(s) + "</w:t>"; }
+inline XN docx_run_xml(const DRun& r) {
+  XN n = XN::el("w:r", r.rat);
+  n.self = false;
+  XN rp = r.rpr;
+  rp.tag = "w:rPr";
+  auto onoff = [&](const char* t, signed char v) {
+    if (v < 0) return;
+    XN x = XN::el(t, v ? "" : " w:val=\"0\"");
+    xn_set(rp, t, &x, RPR_ORDER);
+  };
+  onoff("w:b", r.b);
+  onoff("w:i", r.i);
+  if (r.u >= 0) {
+    XN x = XN::el("w:u", r.u ? " w:val=\"single\"" : " w:val=\"none\"");
+    xn_set(rp, "w:u", &x, RPR_ORDER);
+  }
+  if (r.sz > 0) {
+    std::string v = " w:val=\"" + std::to_string((int)std::lround(r.sz * 2)) + "\"";
+    XN a = XN::el("w:sz", v), b = XN::el("w:szCs", v);
+    xn_set(rp, "w:sz", &a, RPR_ORDER);
+    xn_set(rp, "w:szCs", &b, RPR_ORDER);
+  }
+  if (!r.color.empty()) {
+    XN c = XN::el("w:color", " w:val=\"" + r.color + "\"");
+    xn_set(rp, "w:color", &c, RPR_ORDER);
+  }
+  if (!rp.kids.empty()) n.kids.push_back(rp);
+  std::string buf;
+  auto flush = [&]() {
+    if (buf.empty()) return;
+    XN t;
+    t.text = docx_t(buf);
+    n.kids.push_back(t);
+    buf.clear();
+  };
+  for (size_t k = 0; k < r.text.size(); k++) {
+    char c = r.text[k];
+    if (c == '\t' || c == '\n') {
+      flush();
+      n.kids.push_back(XN::el(c == '\t' ? "w:tab" : "w:br"));
+    } else buf += c;
+  }
+  flush();
+  return n;
+}
+inline XN docx_para_xml(const DPara& p) {
+  XN n = XN::el("w:p", p.pat);
+  n.self = false;
+  XN pp = p.ppr;
+  pp.tag = "w:pPr";
+  if (!p.style.empty()) {
+    XN s = XN::el("w:pStyle", " w:val=\"" + xml_esc(p.style) + "\"");
+    xn_set(pp, "w:pStyle", &s, PPR_ORDER);
+  }
+  if (p.num_id > 0) {
+    XN np = XN::el("w:numPr");
+    np.self = false;
+    np.kids = {XN::el("w:ilvl", " w:val=\"" + std::to_string(p.ilvl) + "\""), XN::el("w:numId", " w:val=\"" + std::to_string(p.num_id) + "\"")};
+    xn_set(pp, "w:numPr", &np, PPR_ORDER);
+  }
+  if (p.align >= 0) {
+    static const char* jc[] = {"left", "center", "right", "both"};
+    XN j = XN::el("w:jc", std::string(" w:val=\"") + jc[p.align] + "\"");
+    xn_set(pp, "w:jc", &j, PPR_ORDER);
+  }
+  if (!pp.kids.empty()) n.kids.push_back(pp);
+  // los trozos, con su hipervínculo alrededor (si lo tenían)
+  XN* wrap = nullptr;
+  std::string wrap_at;
+  for (auto& r : p.runs) {
+    XN x = r.kind == 0 ? docx_run_xml(r) : r.raw;
+    if (r.kind == 0 && r.text.empty()) continue;
+    if (!r.link.tag.empty()) {
+      if (!wrap || wrap_at != r.link.at) {
+        XN l = r.link;
+        l.self = false;
+        l.kids.clear();
+        n.kids.push_back(l);
+        wrap = &n.kids.back();
+        wrap_at = r.link.at;
+      }
+      wrap->kids.push_back(x);
+    } else {
+      wrap = nullptr;
+      n.kids.push_back(x);
+    }
+  }
+  return n;
+}
+inline void docx_blocks_xml(const std::vector<DBlock>& bs, XN& out);
+inline XN docx_table_xml(const DTable& t) {
+  XN n = XN::el("w:tbl", t.at);
+  n.self = false;
+  XN tp = t.tblpr;
+  tp.tag = "w:tblPr";
+  n.kids.push_back(tp);
+  XN g = t.grid;
+  if (g.tag.empty()) {
+    g = XN::el("w:tblGrid");
+    for (double c : t.cols) g.kids.push_back(XN::el("w:gridCol", " w:w=\"" + std::to_string((int)std::lround(c * 20)) + "\""));
+    g.self = g.kids.empty();
+  }
+  n.kids.push_back(g);
+  for (auto& r : t.rows) {
+    XN tr = XN::el("w:tr", r.at);
+    tr.self = false;
+    if (!r.trpr.tag.empty()) tr.kids.push_back(r.trpr);
+    for (auto& c : r.cells) {
+      XN tc = XN::el("w:tc", c.at);
+      tc.self = false;
+      if (!c.tcpr.tag.empty()) tc.kids.push_back(c.tcpr);
+      docx_blocks_xml(c.blocks, tc);
+      // una celda termina siempre en un párrafo
+      if (tc.kids.empty() || tc.kids.back().tag != "w:p") tc.kids.push_back(XN::el("w:p"));
+      tr.kids.push_back(tc);
+    }
+    n.kids.push_back(tr);
+  }
+  return n;
+}
+inline void docx_blocks_xml(const std::vector<DBlock>& bs, XN& out) {
+  for (auto& b : bs) {
+    if (b.kind == 0) out.kids.push_back(docx_para_xml(b.p));
+    else if (b.kind == 1) out.kids.push_back(docx_table_xml(b.t));
+    else out.kids.push_back(b.raw);
+  }
+}
+inline std::string docx_ensure_ct(std::string ct, const std::string& part, const std::string& type) {
+  if (ct.find("PartName=\"/" + part + "\"") != std::string::npos) return ct;
+  size_t e = ct.rfind("</Types>");
+  if (e == std::string::npos) return ct;
+  return ct.substr(0, e) + "<Override PartName=\"/" + part + "\" ContentType=\"" + type + "\"/>" + ct.substr(e);
+}
+inline std::string write_docx(Docx& d) {
+  XN dom = d.dom;
+  XN* body = docx_body_node(dom);
+  if (body) {
+    body->kids.clear();
+    body->self = false;
+    docx_blocks_xml(d.body, *body);
+    if (!d.sect.tag.empty()) body->kids.push_back(d.sect);
+  }
+  std::string xml = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n";
+  for (auto& k : dom.kids)
+    if (!k.tag.empty()) xn_write(k, xml);
+  d.parts["word/document.xml"] = xml;
+  // en orden: [Content_Types].xml primero (como Word)
+  std::vector<std::pair<std::string, std::string>> files;
+  auto ct = d.parts.find("[Content_Types].xml");
+  if (ct != d.parts.end()) files.push_back(*ct);
+  for (auto& kv : d.parts)
+    if (kv.first != "[Content_Types].xml") files.push_back(kv);
+  return zip(files);
+}
+
+// ---- un documento nuevo (estilos con Título, Título 1-3 y Párrafo de lista; viñetas y números)
+inline std::string docx_styles_xml() {
+  auto heading = [](const char* id, const char* name, int sz, const char* color, int before, int after, int outline) {
+    return std::string("<w:style w:type=\"paragraph\" w:styleId=\"") + id + "\"><w:name w:val=\"" + name +
+           "\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"9\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"" +
+           std::to_string(before) + "\" w:after=\"" + std::to_string(after) + "\"/><w:outlineLvl w:val=\"" + std::to_string(outline) +
+           "\"/></w:pPr><w:rPr><w:b/><w:bCs/><w:color w:val=\"" + color + "\"/><w:sz w:val=\"" + std::to_string(sz) + "\"/><w:szCs w:val=\"" + std::to_string(sz) + "\"/></w:rPr></w:style>";
+  };
+  return std::string("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n") +
+         "<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+         "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\" w:eastAsia=\"Calibri\" w:cs=\"Calibri\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/>"
+         "<w:lang w:val=\"es-ES\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"120\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>"
+         "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>"
+         "<w:style w:type=\"character\" w:default=\"1\" w:styleId=\"DefaultParagraphFont\"><w:name w:val=\"Default Paragraph Font\"/><w:uiPriority w:val=\"1\"/><w:semiHidden/></w:style>"
+         "<w:style w:type=\"paragraph\" w:styleId=\"Title\"><w:name w:val=\"Title\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"10\"/><w:qFormat/>"
+         "<w:pPr><w:spacing w:after=\"240\"/></w:pPr><w:rPr><w:b/><w:bCs/><w:color w:val=\"1F2937\"/><w:sz w:val=\"48\"/><w:szCs w:val=\"48\"/></w:rPr></w:style>" +
+         heading("Heading1", "heading 1", 32, "1D4ED8", 360, 120, 0) + heading("Heading2", "heading 2", 26, "1D4ED8", 240, 80, 1) +
+         heading("Heading3", "heading 3", 24, "374151", 200, 60, 2) +
+         "<w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"34\"/><w:qFormat/>"
+         "<w:pPr><w:ind w:left=\"720\"/><w:contextualSpacing/></w:pPr></w:style>"
+         "<w:style w:type=\"table\" w:default=\"1\" w:styleId=\"TableNormal\"><w:name w:val=\"Normal Table\"/><w:uiPriority w:val=\"99\"/><w:semiHidden/><w:tblPr><w:tblInd w:w=\"0\" w:type=\"dxa\"/>"
+         "<w:tblCellMar><w:top w:w=\"0\" w:type=\"dxa\"/><w:left w:w=\"108\" w:type=\"dxa\"/><w:bottom w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"108\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr></w:style>"
+         "</w:styles>";
+}
+inline std::string docx_numbering_xml() {
+  auto lvls = [](bool bullet) {
+    std::string o;
+    for (int l = 0; l < 3; l++) {
+      static const char* bul[] = {"\xE2\x80\xA2", "\xE2\x97\xA6", "\xE2\x96\xAA"};
+      static const char* fmt[] = {"decimal", "lowerLetter", "lowerRoman"};
+      o += "<w:lvl w:ilvl=\"" + std::to_string(l) + "\"><w:start w:val=\"1\"/><w:numFmt w:val=\"" + (bullet ? "bullet" : fmt[l]) + "\"/><w:lvlText w:val=\"" +
+           (bullet ? bul[l] : "%" + std::to_string(l + 1) + ".") + "\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"" + std::to_string(720 * (l + 1)) +
+           "\" w:hanging=\"360\"/></w:pPr></w:lvl>";
+    }
+    return o;
+  };
+  return std::string("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n") +
+         "<w:numbering xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+         "<w:abstractNum w:abstractNumId=\"9001\"><w:multiLevelType w:val=\"hybridMultilevel\"/>" + lvls(true) + "</w:abstractNum>"
+         "<w:abstractNum w:abstractNumId=\"9002\"><w:multiLevelType w:val=\"hybridMultilevel\"/>" + lvls(false) + "</w:abstractNum>"
+         "<w:num w:numId=\"9001\"><w:abstractNumId w:val=\"9001\"/></w:num><w:num w:numId=\"9002\"><w:abstractNumId w:val=\"9002\"/></w:num></w:numbering>";
+}
+inline const char* DOCX_NS() {
+  return " xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\""
+         " xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\""
+         " xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"";
+}
+inline void new_docx(Docx& d) {
+  d = Docx();
+  d.parts["[Content_Types].xml"] =
+      "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+      "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+      "<Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/>"
+      "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
+      "<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>"
+      "<Override PartName=\"/word/numbering.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml\"/></Types>";
+  d.parts["_rels/.rels"] =
+      "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+      "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/></Relationships>";
+  d.parts["word/_rels/document.xml.rels"] =
+      "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+      "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>"
+      "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering\" Target=\"numbering.xml\"/></Relationships>";
+  d.parts["word/styles.xml"] = docx_styles_xml();
+  d.parts["word/numbering.xml"] = docx_numbering_xml();
+  d.parts["word/document.xml"] = std::string("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<w:document") + DOCX_NS() +
+                                 "><w:body><w:p/><w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1417\" w:right=\"1701\" w:bottom=\"1417\" w:left=\"1701\" "
+                                 "w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>";
+  std::string e;
+  read_docx(zip({{"[Content_Types].xml", d.parts["[Content_Types].xml"]}, {"_rels/.rels", d.parts["_rels/.rels"]}, {"word/_rels/document.xml.rels", d.parts["word/_rels/document.xml.rels"]},
+                 {"word/styles.xml", d.parts["word/styles.xml"]}, {"word/numbering.xml", d.parts["word/numbering.xml"]}, {"word/document.xml", d.parts["word/document.xml"]}}),
+            d, e);
+}
+// Un estilo por su nombre («heading 1», «Title»…): su id, o se añade a styles.xml si el documento no lo trae.
+inline std::string docx_style_id(Docx& d, const std::string& name) {
+  for (auto& [id, s] : d.styles)
+    if (s.para && fold(s.name) == fold(name)) return id;
+  // añadirlo desde nuestra plantilla
+  XN ours = xn_read(docx_styles_xml());
+  const XN* os = ours.child("w:styles");
+  const XN* def = nullptr;
+  for (auto& k : os->kids)
+    if (k.tag == "w:style" && k.child("w:name") && fold(k.child("w:name")->val()) == fold(name)) def = &k;
+  if (!def) return "";
+  std::string id = xml_text(attr(def->at, "w:styleId"));
+  XN st = *def;
+  if (!d.def_para.empty() && d.def_para != "Normal")   // basado en el normal de este documento
+    if (XN* b = st.child("w:basedOn")) b->at = " w:val=\"" + xml_esc(d.def_para) + "\"";
+  if (XN* nx = st.child("w:next")) nx->at = " w:val=\"" + xml_esc(d.def_para.empty() ? std::string("Normal") : d.def_para) + "\"";
+  auto it = d.parts.find("word/styles.xml");
+  if (it == d.parts.end()) {
+    d.parts["word/styles.xml"] = docx_styles_xml();
+    d.parts["[Content_Types].xml"] = docx_ensure_ct(d.parts["[Content_Types].xml"], "word/styles.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml");
+    std::string& rels = d.parts["word/_rels/document.xml.rels"];
+    size_t e = rels.rfind("</Relationships>");
+    if (e != std::string::npos)
+      rels.insert(e, "<Relationship Id=\"rIdDms1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>");
+  } else {
+    std::string& s = it->second;
+    size_t e = s.rfind("</w:styles>");
+    if (e != std::string::npos) s.insert(e, xn_str(st));
+  }
+  d.styles.clear();
+  docx_styles(d);
+  return id;
+}
+// Las listas de viñetas y de números: las nuestras (9001 y 9002), añadidas si hace falta.
+inline int docx_list_id(Docx& d, bool numbered) {
+  int want = numbered ? 9002 : 9001;
+  if (d.nums.count(want)) return want;
+  auto it = d.parts.find("word/numbering.xml");
+  XN ours = xn_read(docx_numbering_xml());
+  const XN* on = ours.child("w:numbering");
+  if (it == d.parts.end()) {
+    d.parts["word/numbering.xml"] = docx_numbering_xml();
+    d.parts["[Content_Types].xml"] = docx_ensure_ct(d.parts["[Content_Types].xml"], "word/numbering.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml");
+    std::string& rels = d.parts["word/_rels/document.xml.rels"];
+    size_t e = rels.rfind("</Relationships>");
+    if (e != std::string::npos)
+      rels.insert(e, "<Relationship Id=\"rIdDms2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering\" Target=\"numbering.xml\"/>");
+  } else {
+    // abstractNum antes del primer <w:num>; los <w:num> al final
+    XN root = xn_read(it->second);
+    XN* nb = root.child("w:numbering");
+    if (!nb) return 0;
+    size_t first_num = nb->kids.size();
+    for (size_t k = 0; k < nb->kids.size(); k++)
+      if (nb->kids[k].tag == "w:num") { first_num = k; break; }
+    std::vector<XN> absn, numn;
+    for (auto& k : on->kids) (k.tag == "w:abstractNum" ? absn : numn).push_back(k);
+    nb->kids.insert(nb->kids.begin() + (long)first_num, absn.begin(), absn.end());
+    for (auto& n : numn)
+      if (n.tag == "w:num") nb->kids.push_back(n);
+    std::string o = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n";
+    for (auto& k : root.kids)
+      if (!k.tag.empty()) xn_write(k, o);
+    it->second = o;
+  }
+  d.nums.clear();
+  docx_numbering(d);
+  return want;
+}
+
+// ---- los párrafos en orden de lectura (también los de las celdas) y las posiciones
+struct PRef {
+  std::vector<DBlock>* c = nullptr;
+  size_t i = 0;
+  int depth = 0;   // 0 el cuerpo; 1+ dentro de una tabla
+  DPara& p() const { return (*c)[i].p; }
+};
+inline void docx_walk(std::vector<DBlock>& bs, std::vector<PRef>& out, int depth) {
+  for (size_t k = 0; k < bs.size(); k++) {
+    if (bs[k].kind == 0) out.push_back({&bs, k, depth});
+    else if (bs[k].kind == 1)
+      for (auto& r : bs[k].t.rows)
+        for (auto& c : r.cells) docx_walk(c.blocks, out, depth + 1);
+  }
+}
+inline std::vector<PRef> docx_paras(Docx& d) {
+  std::vector<PRef> v;
+  docx_walk(d.body, v, 0);
+  return v;
+}
+static const char* const DOCX_OBJ = "\xEF\xBF\xBC";   // una imagen ocupa un carácter (U+FFFC)
+inline size_t run_len(const DRun& r) { return r.kind == 0 ? r.text.size() : r.kind == 1 ? 3 : 0; }
+inline std::string para_text(const DPara& p, bool objs = true) {
+  std::string o;
+  for (auto& r : p.runs) {
+    if (r.kind == 0) o += r.text;
+    else if (r.kind == 1 && objs) o += DOCX_OBJ;
+  }
+  return o;
+}
+inline size_t para_len(const DPara& p) {
+  size_t n = 0;
+  for (auto& r : p.runs) n += run_len(r);
+  return n;
+}
+// El texto de todo el documento (para buscar o para la IA): un párrafo por línea, celdas con tabulador.
+inline void docx_text_of(const std::vector<DBlock>& bs, std::string& o) {
+  for (auto& b : bs) {
+    if (b.kind == 0) o += para_text(b.p, false) + "\n";
+    else if (b.kind == 1)
+      for (auto& r : b.t.rows) {
+        std::string line;
+        for (auto& c : r.cells) {
+          std::string ct;
+          docx_text_of(c.blocks, ct);
+          while (!ct.empty() && ct.back() == '\n') ct.pop_back();
+          for (auto& ch : ct)
+            if (ch == '\n') ch = ' ';
+          line += (line.empty() ? "" : "\t") + ct;
+        }
+        o += line + "\n";
+      }
+  }
+}
+inline std::string docx_text(const Docx& d) {
+  std::string o;
+  docx_text_of(d.body, o);
+  return o;
+}
+// Partir el trozo que contiene «off» para que empiece uno nuevo justo ahí; devuelve su índice.
+inline size_t para_cut(DPara& p, size_t off) {
+  size_t at = 0;
+  for (size_t k = 0; k < p.runs.size(); k++) {
+    size_t n = run_len(p.runs[k]);
+    if (off == at) return k;
+    if (off < at + n) {
+      if (p.runs[k].kind != 0) return k + 1;   // dentro de una imagen: después
+      DRun tail = p.runs[k];
+      tail.text = p.runs[k].text.substr(off - at);
+      p.runs[k].text.resize(off - at);
+      p.runs.insert(p.runs.begin() + (long)k + 1, tail);
+      return k + 1;
+    }
+    at += n;
+  }
+  return p.runs.size();
+}
+inline void para_merge_runs(DPara& p) {
+  for (size_t k = 1; k < p.runs.size();) {
+    if (p.runs[k - 1].kind == 0 && p.runs[k].kind == 0 && p.runs[k - 1].same_fmt(p.runs[k]) && p.runs[k - 1].rat == p.runs[k].rat) {
+      p.runs[k - 1].text += p.runs[k].text;
+      p.runs.erase(p.runs.begin() + (long)k);
+    } else if (p.runs[k].kind == 0 && p.runs[k].text.empty() && p.runs.size() > 1) p.runs.erase(p.runs.begin() + (long)k);
+    else k++;
+  }
+}
+// Escribir texto (sin saltos de párrafo) en «off», con el formato de lo que hay justo antes.
+inline size_t para_insert(DPara& p, size_t off, const std::string& text, const DRun* fmt = nullptr) {
+  if (text.empty()) return off;
+  size_t k = para_cut(p, off);
+  DRun* into = nullptr;
+  if (fmt) {
+    DRun r = *fmt;
+    r.kind = 0;
+    r.text = text;
+    p.runs.insert(p.runs.begin() + (long)k, r);
+    para_merge_runs(p);
+    return off + text.size();
+  }
+  if (k > 0 && p.runs[k - 1].kind == 0) into = &p.runs[k - 1];
+  else if (k < p.runs.size() && p.runs[k].kind == 0) {
+    p.runs[k].text = text + p.runs[k].text;
+    return off + text.size();
+  }
+  if (into) into->text += text;
+  else {
+    DRun r;
+    // el formato del primer texto del párrafo, si lo hay
+    for (auto& x : p.runs)
+      if (x.kind == 0) { r = x; break; }
+    r.kind = 0;
+    r.text = text;
+    if (r.rpr.tag.empty()) r.rpr = XN::el("w:rPr");
+    r.link = XN();
+    p.runs.insert(p.runs.begin() + (long)k, r);
+  }
+  return off + text.size();
+}
+// Borrar los bytes [a, b) de un párrafo (las imágenes que caen dentro, también).
+inline void para_erase(DPara& p, size_t a, size_t b) {
+  if (b <= a) return;
+  size_t ka = para_cut(p, a), kb = para_cut(p, b);
+  // el corte de b puede haber movido ka? no: b > a y se corta detrás
+  std::vector<DRun> keep;
+  for (size_t k = 0; k < p.runs.size(); k++)
+    if (k < ka || k >= kb || p.runs[k].kind == 2) keep.push_back(p.runs[k]);   // los marcadores se quedan
+  p.runs = keep;
+  para_merge_runs(p);
+}
+// El formato del texto en «off» (el de su izquierda), para seguir escribiendo igual.
+inline DRun para_fmt_at(const DPara& p, size_t off) {
+  size_t at = 0;
+  const DRun* last = nullptr;
+  for (auto& r : p.runs) {
+    size_t n = run_len(r);
+    if (r.kind == 0) {
+      if (at < off || (!last && at <= off)) last = &r;
+      if (off > at && off <= at + n) return r;
+    }
+    at += n;
+  }
+  if (last) return *last;
+  DRun r;
+  r.rpr = XN::el("w:rPr");
+  return r;
+}
+inline DPara para_tail(DPara& p, size_t off) {
+  size_t k = para_cut(p, off);
+  DPara t = p;
+  t.runs.assign(p.runs.begin() + (long)k, p.runs.end());
+  p.runs.resize(k);
+  if (t.runs.empty() || std::none_of(t.runs.begin(), t.runs.end(), [](const DRun& r) { return r.kind == 0; })) {
+    DRun f = para_fmt_at(p, off);
+    f.text.clear();
+    f.link = XN();
+    t.runs.insert(t.runs.begin(), f);
+  }
+  // el párrafo nuevo no se lleva los atributos únicos (w14:paraId) del de arriba
+  t.pat.clear();
+  return t;
+}
+
+// ---- editar: posiciones (párrafo en orden de lectura, byte dentro de su texto)
+struct DPos {
+  int p = 0;
+  size_t off = 0;
+  bool operator<(const DPos& o) const { return p < o.p || (p == o.p && off < o.off); }
+  bool operator==(const DPos& o) const { return p == o.p && off == o.off; }
+  bool operator!=(const DPos& o) const { return !(*this == o); }
+};
+// Partir el párrafo en «at» (Intro): el nuevo va detrás, en el mismo sitio (cuerpo o celda).
+inline DPos docx_split(Docx& d, DPos at) {
+  auto ps = docx_paras(d);
+  if (at.p < 0 || at.p >= (int)ps.size()) return at;
+  PRef r = ps[(size_t)at.p];
+  DPara& p = r.p();
+  bool at_end = at.off >= para_len(p);
+  DBlock nb;
+  nb.p = para_tail(p, at.off);
+  // tras un título, al final, sigue el estilo «siguiente» (el normal)
+  if (at_end && !p.style.empty()) {
+    auto s = d.styles.find(p.style);
+    if (s != d.styles.end() && s->second.next != p.style) {
+      nb.p.style = s->second.next == d.def_para ? "" : s->second.next;
+      for (auto& x : nb.p.runs)
+        if (x.kind == 0) { x.b = x.i = x.u = -1; x.sz = 0; x.color.clear(); }
+    }
+  }
+  r.c->insert(r.c->begin() + (long)r.i + 1, nb);
+  d.version++;
+  return {at.p + 1, 0};
+}
+// Unir el párrafo «p» con el de antes (Retroceso al principio), si están en el mismo sitio.
+inline DPos docx_join_prev(Docx& d, int pi) {
+  auto ps = docx_paras(d);
+  if (pi <= 0 || pi >= (int)ps.size()) return {pi, 0};
+  PRef a = ps[(size_t)pi - 1], b = ps[(size_t)pi];
+  if (a.c != b.c || a.i + 1 != b.i) return {pi, 0};
+  DPara& pa = a.p();
+  size_t off = para_len(pa);
+  DPara pb_ = b.p();
+  // si el de antes está vacío, se queda el formato del de después
+  if (para_len(pa) == 0 && std::none_of(pa.runs.begin(), pa.runs.end(), [](const DRun& r) { return r.kind == 2; })) {
+    pb_.pat = pa.pat;
+    pa = pb_;
+  } else {
+    for (auto& r : pb_.runs) pa.runs.push_back(r);
+    para_merge_runs(pa);
+  }
+  b.c->erase(b.c->begin() + (long)b.i);
+  d.version++;
+  return {pi - 1, off};
+}
+// Borrar de «a» a «b» (en orden). Entre párrafos del mismo sitio se unen; en sitios distintos
+// (del cuerpo a una celda) se borra cada trozo sin unirlos.
+inline DPos docx_erase(Docx& d, DPos a, DPos b) {
+  if (b < a) std::swap(a, b);
+  if (a == b) return a;
+  auto ps = docx_paras(d);
+  if (a.p < 0 || b.p >= (int)ps.size()) return a;
+  if (a.p == b.p) {
+    para_erase(ps[(size_t)a.p].p(), a.off, b.off);
+    d.version++;
+    return a;
+  }
+  PRef ra = ps[(size_t)a.p], rb = ps[(size_t)b.p];
+  if (ra.c == rb.c) {
+    DPara& pa = ra.p();
+    para_erase(pa, a.off, para_len(pa));
+    DPara tail = rb.p();
+    para_erase(tail, 0, b.off);
+    for (auto& r : tail.runs) pa.runs.push_back(r);
+    para_merge_runs(pa);
+    ra.c->erase(ra.c->begin() + (long)ra.i + 1, ra.c->begin() + (long)rb.i + 1);
+  } else {
+    // cada párrafo por su lado: el primero hasta el final, los de en medio vacíos, el último desde el principio
+    for (int k = b.p; k >= a.p; k--) {
+      DPara& p = ps[(size_t)k].p();
+      size_t from = k == a.p ? a.off : 0, to = k == b.p ? b.off : para_len(p);
+      para_erase(p, from, to);
+    }
+  }
+  d.version++;
+  return a;
+}
+// Pegar texto con saltos de línea: cada línea, un párrafo.
+inline DPos docx_insert(Docx& d, DPos at, const std::string& text, const DRun* fmt = nullptr) {
+  auto ps = docx_paras(d);
+  if (at.p < 0 || at.p >= (int)ps.size()) return at;
+  size_t a = 0;
+  while (true) {
+    size_t e = text.find('\n', a);
+    std::string line = text.substr(a, e == std::string::npos ? std::string::npos : e - a);
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    ps = docx_paras(d);
+    at.off = para_insert(ps[(size_t)at.p].p(), at.off, line, fmt);
+    if (e == std::string::npos) break;
+    at = docx_split(d, at);
+    a = e + 1;
+  }
+  d.version++;
+  return at;
+}
+// Lo que hay entre dos posiciones, como texto (para copiar).
+inline std::string docx_range_text(Docx& d, DPos a, DPos b) {
+  if (b < a) std::swap(a, b);
+  auto ps = docx_paras(d);
+  std::string o;
+  for (int k = a.p; k <= b.p && k < (int)ps.size(); k++) {
+    std::string t = para_text(ps[(size_t)k].p(), false);
+    // con imágenes el texto sin ellas no casa con los bytes: se cuentan con ellas
+    std::string full = para_text(ps[(size_t)k].p());
+    size_t from = k == a.p ? a.off : 0, to = k == b.p ? b.off : full.size();
+    std::string part = full.substr(std::min(from, full.size()), to > from ? to - from : 0);
+    for (size_t q; (q = part.find(DOCX_OBJ)) != std::string::npos;) part.erase(q, 3);
+    o += part;
+    if (k < b.p) o += "\n";
+  }
+  return o;
+}
+// Aplicar un cambio de formato al texto entre dos posiciones.
+inline void docx_format(Docx& d, DPos a, DPos b, const std::function<void(DRun&)>& fn) {
+  if (b < a) std::swap(a, b);
+  auto ps = docx_paras(d);
+  for (int k = a.p; k <= b.p && k < (int)ps.size(); k++) {
+    DPara& p = ps[(size_t)k].p();
+    size_t from = k == a.p ? a.off : 0, to = k == b.p ? b.off : para_len(p);
+    if (to <= from) continue;
+    size_t ka = para_cut(p, from), kb = para_cut(p, to);
+    for (size_t r = ka; r < kb && r < p.runs.size(); r++)
+      if (p.runs[r].kind == 0) fn(p.runs[r]);
+    para_merge_runs(p);
+  }
+  d.version++;
+}
+// ¿El texto de un trozo se ve en negrita (o cursiva, subrayado) con su estilo?
+inline bool docx_eff(const Docx& d, const DPara& p, const DRun& r, int which) {
+  signed char v = which == 0 ? r.b : which == 1 ? r.i : r.u;
+  if (v >= 0) return v == 1;
+  auto s = d.styles.find(p.style.empty() ? d.def_para : p.style);
+  if (s == d.styles.end()) return false;
+  signed char sv = which == 0 ? s->second.b : which == 1 ? s->second.i : s->second.u;
+  return sv == 1;
+}
+// ¿Todo lo elegido está ya en negrita (etc.)? Entonces el botón la quita.
+inline bool docx_all(Docx& d, DPos a, DPos b, int which) {
+  if (b < a) std::swap(a, b);
+  auto ps = docx_paras(d);
+  bool any = false;
+  for (int k = a.p; k <= b.p && k < (int)ps.size(); k++) {
+    DPara& p = ps[(size_t)k].p();
+    size_t at = 0, from = k == a.p ? a.off : 0, to = k == b.p ? b.off : para_len(p);
+    for (auto& r : p.runs) {
+      size_t n = run_len(r);
+      if (r.kind == 0 && at + n > from && at < to && !r.text.empty()) {
+        any = true;
+        if (!docx_eff(d, p, r, which)) return false;
+      }
+      at += n;
+    }
+  }
+  return any;
+}
+inline void docx_paras_do(Docx& d, int pa, int pb_, const std::function<void(DPara&)>& fn) {
+  if (pb_ < pa) std::swap(pa, pb_);
+  auto ps = docx_paras(d);
+  for (int k = pa; k <= pb_ && k < (int)ps.size(); k++) fn(ps[(size_t)k].p());
+  d.version++;
+}
+// Una tabla nueva con su rejilla y bordes finos; la primera fila, en negrita si «head».
+inline DTable docx_make_table(const std::vector<std::vector<std::string>>& rows, const std::vector<double>& cols, bool head, const std::vector<int>& right = {}) {
+  DTable t;
+  t.cols = cols;
+  t.tblpr = xn_read("<w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:tblBorders><w:top w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"BFBFBF\"/>"
+                    "<w:left w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"BFBFBF\"/><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"BFBFBF\"/>"
+                    "<w:right w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"BFBFBF\"/><w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"BFBFBF\"/>"
+                    "<w:insideV w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"BFBFBF\"/></w:tblBorders><w:tblLayout w:type=\"fixed\"/>"
+                    "<w:tblCellMar><w:left w:w=\"85\" w:type=\"dxa\"/><w:right w:w=\"85\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr>")
+                .kids[0];
+  for (size_t r = 0; r < rows.size(); r++) {
+    DRow row;
+    for (size_t c = 0; c < rows[r].size(); c++) {
+      DCell cell;
+      std::string w = std::to_string((int)std::lround((c < cols.size() ? cols[c] : 72) * 20));
+      std::string shd = head && r == 0 ? "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"E8EEF7\"/>" : "";
+      cell.tcpr = xn_read("<w:tcPr><w:tcW w:w=\"" + w + "\" w:type=\"dxa\"/>" + shd + "</w:tcPr>").kids[0];
+      if (head && r == 0) cell.fill = "E8EEF7";
+      DBlock b;
+      b.p.ppr = xn_read("<w:pPr><w:spacing w:before=\"20\" w:after=\"20\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr>").kids[0];
+      if (std::find(right.begin(), right.end(), (int)c) != right.end()) b.p.align = 2;
+      DRun t;
+      t.rpr = XN::el("w:rPr");
+      t.text = rows[r][c];
+      t.sz = 10;
+      if (head && r == 0) t.b = 1;
+      b.p.runs.push_back(t);
+      cell.blocks.push_back(b);
+      row.cells.push_back(cell);
+    }
+    t.rows.push_back(row);
+  }
+  t.grid = XN::el("w:tblGrid");
+  for (double c : cols) t.grid.kids.push_back(XN::el("w:gridCol", " w:w=\"" + std::to_string((int)std::lround(c * 20)) + "\""));
+  t.grid.self = false;
+  return t;
+}
+inline DBlock docx_text_para(const std::string& text, const std::string& style = "", signed char bold = -1, int align = -1) {
+  DBlock b;
+  b.p.style = style;
+  b.p.align = align;
+  b.p.ppr = XN::el("w:pPr");
+  DRun r;
+  r.rpr = XN::el("w:rPr");
+  r.text = text;
+  r.b = bold;
+  b.p.runs.push_back(r);
+  return b;
+}
+
+// ---- el .doc de Word 97-2003: el texto (con sus párrafos y tablas), por la tabla de piezas
+inline bool read_doc(const std::string& raw, Docx& d, std::string& err) {
+  std::string wd, tb;
+  if (!cfb_stream(raw, "WordDocument", wd) || wd.size() < 0x1AA || le(wd, 0, 2) != 0xA5EC) { err = tx::ERR_DOC; return false; }
+  bool which = (le(wd, 0x0A, 2) & 0x0200) != 0;
+  if ((le(wd, 0x0A, 2) & 0x0100)) { err = tx::ERR_DOC_LOCKED; return false; }   // fEncrypted
+  if (!cfb_stream(raw, which ? "1Table" : "0Table", tb)) { err = tx::ERR_DOC; return false; }
+  uint32_t fc = le(wd, 0x1A2, 4), lcb = le(wd, 0x1A6, 4);
+  if (fc + lcb > tb.size() || lcb < 5) { err = tx::ERR_DOC; return false; }
+  std::string clx = tb.substr(fc, lcb), text;
+  size_t i = 0;
+  while (i < clx.size() && clx[i] == 0x01) i += 3 + le(clx, i + 1, 2);   // Prc: se saltan
+  if (i + 5 > clx.size() || clx[i] != 0x02) { err = tx::ERR_DOC; return false; }
+  uint32_t n = le(clx, i + 1, 4);
+  std::string plc = clx.substr(i + 5, std::min<size_t>(n, clx.size() - i - 5));
+  size_t pieces = plc.size() >= 4 ? (plc.size() - 4) / 12 : 0;
+  for (size_t k = 0; k < pieces; k++) {
+    uint32_t cp0 = le(plc, k * 4, 4), cp1 = le(plc, (k + 1) * 4, 4);
+    uint32_t pfc = le(plc, (pieces + 1) * 4 + k * 8 + 2, 4);
+    if (cp1 < cp0 || cp1 - cp0 > 50000000) continue;
+    bool comp = (pfc & 0x40000000) != 0;
+    size_t len = cp1 - cp0;
+    if (comp) {
+      size_t at = (pfc & 0x3FFFFFFF) / 2;
+      if (at + len <= wd.size()) text += decode(wd.substr(at, len), "1252");
+    } else {
+      size_t at = pfc;
+      for (size_t c = 0; c < len && at + c * 2 + 1 < wd.size(); c++) {
+        unsigned u = (unsigned char)wd[at + c * 2] | ((unsigned char)wd[at + c * 2 + 1] << 8);
+        char buf[8];
+        int m = fl_utf8encode(u, buf);
+        text.append(buf, (size_t)m);
+      }
+    }
+  }
+  // Los campos: se queda su resultado (entre 0x14 y 0x15), sin el código (entre 0x13 y 0x14).
+  std::string clean;
+  std::vector<bool> in_code;
+  for (char ch : text) {
+    if (ch == 0x13) { in_code.push_back(true); continue; }
+    if (ch == 0x14) { if (!in_code.empty()) in_code.back() = false; continue; }
+    if (ch == 0x15) { if (!in_code.empty()) in_code.pop_back(); continue; }
+    if (!in_code.empty() && in_code.back()) continue;
+    clean += ch;
+  }
+  new_docx(d);
+  d.kind = 1;
+  d.body.clear();
+  DTable table;
+  std::vector<std::string> row;
+  std::string cur;
+  bool last_cell = false;
+  auto flush_table = [&]() {
+    if (table.rows.empty()) return;
+    size_t nc = 0;
+    for (auto& r : table.rows) nc = std::max(nc, r.cells.size());
+    std::vector<std::vector<std::string>> rows;
+    for (auto& r : table.rows) {
+      std::vector<std::string> cells;
+      for (auto& c : r.cells) cells.push_back(para_text(c.blocks[0].p, false));
+      cells.resize(nc);
+      rows.push_back(cells);
+    }
+    DBlock b;
+    b.kind = 1;
+    b.t = docx_make_table(rows, std::vector<double>(nc, (d.pw - d.ml - d.mr) / std::max<size_t>(1, nc)), false);
+    d.body.push_back(b);
+    table = DTable();
+  };
+  for (size_t k = 0; k <= clean.size(); k++) {
+    char ch = k < clean.size() ? clean[k] : '\r';
+    if (ch == 0x07) {   // fin de celda; dos seguidos: fin de fila
+      if (last_cell && cur.empty()) {
+        DRow r;
+        for (auto& c : row) {
+          DCell cell;
+          cell.blocks.push_back(docx_text_para(c));
+          r.cells.push_back(cell);
+        }
+        table.rows.push_back(r);
+        row.clear();
+        last_cell = false;
+      } else {
+        row.push_back(cur);
+        cur.clear();
+        last_cell = true;
+      }
+      continue;
+    }
+    if (ch == '\r' || ch == 0x0C) {
+      if (!row.empty() || last_cell) { cur += "\n"; continue; }   // un párrafo dentro de una celda
+      flush_table();
+      if (k < clean.size() || !cur.empty()) d.body.push_back(docx_text_para(cur));
+      cur.clear();
+      continue;
+    }
+    last_cell = false;
+    if (ch == 0x0B) { cur += "\n"; continue; }
+    if (ch == 0x1E) { cur += "-"; continue; }
+    if ((unsigned char)ch < 0x20 && ch != '\t') continue;
+    cur += ch;
+  }
+  flush_table();
+  if (d.body.empty()) d.body.push_back(docx_text_para(""));
+  return true;
+}
+
+// ---- el presupuesto en un documento de Word: datos, resumen por capítulos y totales
+// Con un espacio que no se parte antes de la moneda y del %: «40,39 %» no se corta en dos líneas.
+inline std::string docx_money(double v, const std::string& cur) { return number(v) + (cur.empty() ? "" : cur == "EUR" ? "\xC2\xA0\xE2\x82\xAC" : "\xC2\xA0" + cur); }
+inline std::string docx_pct(double v) {
+  std::string s = pct(v);
+  size_t sp = s.rfind(" %");
+  return sp == std::string::npos ? s : s.substr(0, sp) + "\xC2\xA0%";
+}
+inline void docx_from_budget(Docx& d, const Budget& b) {
+  new_docx(d);
+  d.body.clear();
+  std::string title = docx_style_id(d, "Title"), h1 = docx_style_id(d, "heading 1"), h2 = docx_style_id(d, "heading 2");
+  const Concept* root = b.get(b.root);
+  std::string name = root ? root->name : "";
+  d.body.push_back(docx_text_para(name, title));
+  d.body.push_back(docx_text_para(fmt(tx::DOCX_BUDGET_SUB, {b.owner.empty() ? std::string("—") : b.owner, docx_money(b.total(b.root), b.currency)})));
+  d.body.push_back(docx_text_para(tx::DOCX_BUDGET_H1, h1));
+  d.body.push_back(docx_text_para(tx::DOCX_BUDGET_INTRO));
+  double total = b.total(b.root);
+  std::vector<std::vector<std::string>> rows = {{tx::DOCX_COL_CODE, tx::DOCX_COL_CHAPTER, tx::DOCX_COL_AMOUNT, "%"}};
+  for (auto& l : b.lines(b.root)) {
+    const Concept* c = b.get(l.code);
+    rows.push_back({bare_code(l.code), c ? c->name : "", docx_money(l.amount, ""), docx_pct(total > 0 ? l.amount / total * 100 : 0)});
+  }
+  rows.push_back({"", tx::DOCX_PEM, docx_money(total, ""), docx_pct(100)});
+  double cw = d.pw - d.ml - d.mr;
+  auto bold_last = [](DTable& t) {
+    for (auto& c : t.rows.back().cells)
+      for (auto& bl : c.blocks)
+        for (auto& r : bl.p.runs) r.b = 1;
+  };
+  DBlock tb;
+  tb.kind = 1;
+  tb.t = docx_make_table(rows, {cw * 0.13, cw * 0.54, cw * 0.19, cw * 0.14}, true, {2, 3});
+  bold_last(tb.t);
+  d.body.push_back(tb);
+  d.body.push_back(docx_text_para(""));
+  d.body.push_back(docx_text_para(tx::DOCX_BUDGET_H2, h2));
+  // el cierre, como en el informe del presupuesto (estándar o APU)
+  auto cl = b.closing(total);
+  std::vector<std::vector<std::string>> sum = {{tx::DOCX_COL_CONCEPT, tx::DOCX_COL_AMOUNT}};
+  for (auto& x : cl) sum.push_back({x.label, docx_money(x.v, b.currency)});
+  DBlock sb;
+  sb.kind = 1;
+  sb.t = docx_make_table(sum, {cw * 0.6, cw * 0.4}, true, {1});
+  for (size_t k = 0; k < cl.size(); k++)
+    if (cl[k].strong || k + 1 == cl.size())
+      for (auto& c : sb.t.rows[k + 1].cells)
+        for (auto& bl : c.blocks)
+          for (auto& r : bl.p.runs) r.b = 1;
+  d.body.push_back(sb);
+  d.body.push_back(docx_text_para(""));
+  d.body.push_back(docx_text_para(fmt(tx::DOCX_BUDGET_SIGN, {docx_money(cl.empty() ? total : cl.back().v, b.currency)})));
+  d.version++;
+}
+// DMS_BUDGET_DOCPROBE=archivo: abre un Word, cuenta lo que trae y lo guarda de vuelta (y lo vuelve a abrir).
+inline int doc_probe(const std::string& path) {
+  std::string raw, err;
+  if (!read_file(path, raw)) { std::printf("error read\n"); return 1; }
+  Docx d;
+  bool ok = is_zip(raw) ? read_docx(raw, d, err) : read_doc(raw, d, err);
+  if (!ok) { std::printf("error %s\n", err.c_str()); return 1; }
+  auto ps = docx_paras(d);
+  size_t tables = 0, pics = 0, raws = 0;
+  std::function<void(const std::vector<DBlock>&)> count = [&](const std::vector<DBlock>& bs) {
+    for (auto& b : bs) {
+      if (b.kind == 1) {
+        tables++;
+        for (auto& r : b.t.rows)
+          for (auto& c : r.cells) count(c.blocks);
+      }
+      if (b.kind == 0)
+        for (auto& r : b.p.runs) { pics += r.kind == 1; raws += r.kind == 2; }
+    }
+  };
+  count(d.body);
+  std::string t = docx_text(d);
+  std::printf("paras %zu tables %zu pics %zu raws %zu chars %zu styles %zu nums %zu page %.0fx%.0f\n", ps.size(), tables, pics, raws, t.size(), d.styles.size(), d.nums.size(), d.pw, d.ph);
+  std::string out = write_docx(d);
+  Docx back;
+  bool rt = read_docx(out, back, err);
+  std::printf("roundtrip %d same-text %d\n", rt ? 1 : 0, rt && docx_text(back) == t ? 1 : 0);
+  if (const char* o = std::getenv("DMS_BUDGET_DOCOUT")) write_file(o, out);
+  return 0;
+}
 
 // ---- SQLite: la obra en un archivo .sqlite para compartirla. SQLite viene con
 // el sistema (libsqlite3 en macOS y Linux, winsqlite3.dll en Windows 10 y 11)
@@ -9101,6 +10611,54 @@ inline int selftest(const std::string& tmp) {
     Pdf rp;
     chk(read_file(tmp + "/cert.pdf", raw) && rp.load(raw, e) && rp.page_count() == 1 && pdf_text(rp, 0).find("01.001") != std::string::npos, "pdf: el informe de la app");
   }
+  {
+    // ---- Word: escribir, partir y unir párrafos, borrar, dar formato, guardar y volver a abrir
+    std::string e;
+    Docx d;
+    new_docx(d);
+    chk(docx_paras(d).size() == 1 && docx_text(d) == "\n", "word: un documento nuevo");
+    DPos c = docx_insert(d, {0, 0}, "Hola mundo");
+    chk(c.p == 0 && c.off == 10 && docx_text(d) == "Hola mundo\n", "word: escribir");
+    c = docx_split(d, {0, 4});
+    chk(c.p == 1 && c.off == 0 && docx_paras(d).size() == 2 && para_text(docx_paras(d)[1].p()) == " mundo", "word: Intro parte el párrafo");
+    c = docx_join_prev(d, 1);
+    chk(c.p == 0 && c.off == 4 && docx_paras(d).size() == 1 && docx_text(d) == "Hola mundo\n", "word: borrar al principio une los párrafos");
+    docx_split(d, {0, 10});
+    docx_insert(d, {1, 0}, "Zanja de cimentaci\xC3\xB3n");
+    c = docx_erase(d, {0, 2}, {1, 4});
+    chk(c.p == 0 && c.off == 2 && docx_text(d) == "Hoa de cimentaci\xC3\xB3n\n", "word: borrar entre párrafos");
+    docx_format(d, {0, 0}, {0, 3}, [](DRun& r) { r.b = 1; });
+    chk(docx_all(d, {0, 0}, {0, 3}, 0) && !docx_all(d, {0, 0}, {0, 6}, 0) && docx_paras(d)[0].p().runs.size() == 2, "word: negrita en lo elegido");
+    std::string h1 = docx_style_id(d, "heading 1");
+    docx_paras(d)[0].p().style = h1;
+    docx_paras(d)[0].p().num_id = docx_list_id(d, true);
+    DBlock tb;
+    tb.kind = 1;
+    tb.t = docx_make_table({{"A", "B"}, {"1", "2,50"}}, {200, 200}, true, {1});
+    d.body.push_back(tb);
+    d.body.push_back(docx_text_para("Fin", "", -1, 2));
+    std::string raw = write_docx(d);
+    Docx back;
+    chk(is_zip(raw) && read_docx(raw, back, e), "word: guardar en .docx y abrirlo");
+    auto bp = docx_paras(back);
+    chk(bp.size() == 6 && docx_text(back) == docx_text(d), "word: el mismo texto de vuelta (con la tabla)");
+    chk(!bp.empty() && bp[0].p().style == h1 && bp[0].p().num_id == docx_list_id(back, true) && bp[0].p().runs[0].b == 1 && bp.back().p().align == 2,
+        "word: el estilo, la lista, la negrita y la alineación de vuelta");
+    chk(raw.find("<w:tbl>") != std::string::npos && back.body.size() == 3 && back.body[1].kind == 1 && back.body[1].t.rows.size() == 2, "word: la tabla");
+    // otra vuelta: lo que no se toca sigue igual
+    chk(write_docx(back) == write_docx(back), "word: guardar dos veces da lo mismo");
+    // el presupuesto de la obra en Word
+    Docx pd;
+    docx_from_budget(pd, b);
+    std::string all = docx_text(pd);
+    chk(all.find(b.get(b.root)->name) != std::string::npos && all.find(tx::DOCX_PEM) != std::string::npos && all.find(number(b.total(b.root))) != std::string::npos,
+        "word: el presupuesto de la obra");
+    Docx pb3;
+    chk(read_docx(write_docx(pd), pb3, e) && docx_text(pb3) == all, "word: el presupuesto de vuelta");
+    write_file(tmp + "/presupuesto.docx", write_docx(pd));
+    chk(!read_docx("no es un Word", back, e) && e == tx::ERR_DOCX, "word: un archivo que no lo es");
+    chk(!read_doc("no es un Word", back, e), "word 97: un archivo que no lo es");
+  }
   if (!f) std::printf("selftest ok\n");
   return f ? 1 : 0;
 }
@@ -9246,7 +10804,7 @@ enum Icon {
   I_BANK, I_ADJUST, I_MLINE, I_MSUB, I_MDEL, I_BUDGET, I_SUMMARY, I_EXPAND, I_COLLAPSE, I_PANEL, I_THEME, I_SETTINGS,
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
   I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE,
-  I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_COUNT
+  I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -9494,6 +11052,52 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       fl_draw("PDF", X(2.5), Y(11), S(15), S(7.5), FL_ALIGN_CENTER);
       break;
     }
+    // Word: la hoja con una banda azul y una «W».
+    case I_WORD: {
+      pen(c); doc(5, 2.5, 14, 19);
+      fl_color(c2 == c ? (Fl_Color)0x2563eb00 : c2); RF(2.5, 11, 15, 7.5, 1.2);
+      fl_color(FL_WHITE);
+      fl_font(FL_HELVETICA_BOLD, std::max(5, S(6.5)));
+      fl_draw("W", X(2.5), Y(11), S(15), S(7.5), FL_ALIGN_CENTER);
+      break;
+    }
+    // El formato del texto: B, I, U, ¶ y los títulos, dibujados con letras.
+    case I_BOLD: case I_ITALIC: case I_UNDERLINE: case I_PARA: case I_H1: case I_H2: {
+      const char* t = id == I_BOLD ? "B" : id == I_ITALIC ? "I" : id == I_UNDERLINE ? "U" : id == I_PARA ? "\xC2\xB6" : id == I_H1 ? "T1" : "T2";
+      Fl_Font f = id == I_BOLD || id == I_H1 || id == I_H2 ? FL_TIMES_BOLD : id == I_ITALIC ? FL_TIMES_BOLD_ITALIC : FL_TIMES;
+      fl_color(c);
+      fl_font(f, std::max(6, S(id == I_H1 || id == I_H2 ? 14 : 18)));
+      fl_draw(t, X(1), Y(1), S(22), S(id == I_UNDERLINE ? 18 : 22), FL_ALIGN_CENTER);
+      if (id == I_UNDERLINE) { pen(c2, 1.8); L(7, 20.5, 17, 20.5); }
+      if (id == I_H1 || id == I_H2) { pen(c2, 1.6); L(4, 19.5, 20, 19.5); }
+      break;
+    }
+    // Alinear: cuatro líneas de largos distintos.
+    case I_AL_L: case I_AL_C: case I_AL_R: case I_AL_J: {
+      pen(c, 1.8);
+      double ws[4] = {16, 11, 16, 9};
+      for (int k = 0; k < 4; k++) {
+        double w = id == I_AL_J ? 16 : ws[k], x0 = id == I_AL_L || id == I_AL_J ? 4 : id == I_AL_R ? 20 - w : 12 - w / 2;
+        if (k == 1) pen(c2, 1.8);
+        else pen(c, 1.8);
+        L(x0, 5 + k * 4.5, x0 + w, 5 + k * 4.5);
+      }
+      break;
+    }
+    // Listas: viñetas o números a la izquierda de tres líneas.
+    case I_BULLETS: case I_NUMBERS:
+      for (int k = 0; k < 3; k++) {
+        double yy = 6 + k * 6;
+        if (id == I_BULLETS) { fl_color(c2); DISC(5, yy, 1.6); }
+        else { fl_color(c2); fl_font(FL_HELVETICA_BOLD, std::max(5, S(6))); fl_draw(std::to_string(k + 1).c_str(), X(2.5), Y(yy + 2.2)); }
+        pen(c, 1.8); L(9, yy, 21, yy);
+      }
+      break;
+    // Una tabla: el marco, su cabecera y sus líneas.
+    case I_TABLE:
+      fl_color(c2); RF(3, 4, 18, 5, 1);
+      pen(c); R(3, 4, 18, 16, 1.5); L(3, 9, 21, 9); L(3, 14.5, 21, 14.5); L(9, 4, 9, 20); L(15, 4, 15, 20);
+      break;
     case I_ROT_L: case I_ROT_R: {
       bool l = id == I_ROT_L;
       pen(c); R(l ? 9 : 3, 9, 12, 12, 1.5);
@@ -13534,7 +15138,9 @@ public:
       fl_rect(cx, cy, CW, CH);
       if (Fl_RGB_Image* im = thumb(files[i])) im->draw(cx + (CW - im->w()) / 2, cy + 8 + (CH - 40 - im->h()) / 2);
       else {
-        icon(I_IMAGE, cx + CW / 2 - 16, cy + (CH - 40) / 2 - 8, 32, t.muted);
+        std::string e = ext_of(files[i]);
+        bool word = e == "docx" || e == "doc" || e == "docm";
+        icon(word ? I_WORD : e == "pdf" ? I_PDF : I_IMAGE, cx + CW / 2 - 20, cy + (CH - 40) / 2 - 12, 40, word ? Fl_Color(0x2B579A00) : t.muted);
       }
       fl_color(t.ink);
       std::string n = i < names.size() ? names[i] : base_name(files[i]);
@@ -13823,6 +15429,1070 @@ public:
 };
 
 }  // namespace pb
+// ---- Word en pestañas: el editor (las páginas como en Word, con el cursor, la selección y el formato).
+namespace pb {
+
+class DocView : public Fl_Widget {
+public:
+  struct Seg {
+    int run = -1;            // -1: la viñeta o el número de la lista
+    size_t off0 = 0, off1 = 0;   // los bytes del párrafo que ocupa
+    double x = 0, w = 0;
+    Fl_Font font = FL_HELVETICA;
+    int px = 12;
+    Fl_Color color = FL_BLACK;
+    bool u = false;
+    int pic = -1;
+    double ph = 0;
+    std::string text;
+  };
+  struct Line {
+    int para = 0, page = 0;
+    double y = 0, h = 0, base = 0;   // en la página (px)
+    size_t off0 = 0, off1 = 0;
+    std::vector<Seg> segs;
+    double x0 = 0;                   // dónde empieza el texto (para el cursor de una línea vacía)
+  };
+  struct Box {
+    int page = 0;
+    double x = 0, y = 0, w = 0, h = 0;
+    Fl_Color fill = 0;
+    bool border = true;
+  };
+  Docx* doc = nullptr;
+  DPos caret, anchor;
+  double zoom_ = 1.333;   // px por punto (1,333: el 100 % de Word)
+  bool fit_ = true;
+  double top = 0;         // el desplazamiento vertical (px)
+  std::function<void(int)> before_edit;   // 1 escribir (se agrupa), 0 lo demás
+  std::function<void()> on_change;        // el texto cambió
+  std::function<void()> on_move;          // el cursor o la selección cambió
+  std::unique_ptr<DRun> pending;          // el formato para lo próximo que se escriba
+  std::vector<Line> lines;
+  std::vector<Box> boxes;
+  int pages = 1;
+  int laid_version = -1;
+  double laid_zoom = 0;
+  static const int GAP = 16, BAR = 12;
+  int drag = 0;
+  double want_x = -1;    // la columna que se busca al subir y bajar
+  std::map<int, std::unique_ptr<Fl_RGB_Image>> pic_img;
+  std::map<int, std::vector<unsigned char>> pic_px;
+  DocView(int x, int y, int w, int h) : Fl_Widget(x, y, w, h) {}
+  void changed() {
+    laid_version = -1;
+    pic_img.clear();
+    pic_px.clear();
+    caret = anchor = DPos();
+    pending.reset();
+    top = 0;
+    redraw();
+  }
+  double zoom() const { return fit_ && doc ? std::max(0.3, std::min(2.0, (w() - 2 * GAP - BAR) / doc->pw)) : zoom_; }
+  void set_zoom(double z) {
+    zoom_ = std::max(0.3, std::min(4.0, z));
+    fit_ = false;
+    redraw();
+    if (on_move) on_move();
+  }
+  void fit() {
+    fit_ = true;
+    redraw();
+    if (on_move) on_move();
+  }
+  double page_h() const { return doc ? doc->ph * zoom() : 1000; }
+  double page_w() const { return doc ? doc->pw * zoom() : 800; }
+  double page_top(int p) const { return GAP + p * (page_h() + GAP); }
+  double page_x() const { return x() + std::max((double)GAP, (w() - BAR - page_w()) / 2); }
+  double total_h() const { return page_top(pages) + GAP; }
+  double max_top() const { return std::max(0.0, total_h() - h()); }
+
+  // ---- medir: el documento en líneas y cajas (las celdas)
+  struct Fmt {
+    Fl_Font font;
+    int px;
+    Fl_Color color;
+    bool u;
+    double sz;
+  };
+  Fmt fmt_of(const DPara& p, const DRun& r) const {
+    const DStyle* s = nullptr;
+    auto it = doc->styles.find(p.style.empty() ? doc->def_para : p.style);
+    if (it != doc->styles.end()) s = &it->second;
+    bool b = docx_eff(*doc, p, r, 0), i = docx_eff(*doc, p, r, 1), u = docx_eff(*doc, p, r, 2);
+    double sz = r.sz > 0 ? r.sz : s && s->sz > 0 ? s->sz : doc->def_sz;
+    std::string c = !r.color.empty() ? r.color : s && !s->color.empty() ? s->color : doc->def_color;
+    Fmt f;
+    f.font = FL_HELVETICA + (b ? FL_BOLD : 0) + (i ? FL_ITALIC : 0);
+    f.sz = sz;
+    f.px = std::max(1, (int)std::lround(sz * zoom()));
+    f.color = c.size() == 6 ? fl_rgb_color((uchar)std::strtol(c.substr(0, 2).c_str(), nullptr, 16), (uchar)std::strtol(c.substr(2, 2).c_str(), nullptr, 16),
+                                           (uchar)std::strtol(c.substr(4, 2).c_str(), nullptr, 16))
+                            : (Fl_Color)FL_BLACK;
+    f.u = u;
+    return f;
+  }
+  DStyle para_style(const DPara& p) const {
+    DStyle r;
+    auto it = doc->styles.find(p.style.empty() ? doc->def_para : p.style);
+    if (it != doc->styles.end()) r = it->second;
+    if (r.after < 0) r.after = doc->def_after;
+    if (r.before < 0) r.before = doc->def_before;
+    if (r.line == -1) r.line = doc->def_line;
+    DStyle direct;
+    docx_ppr_into(&p.ppr, direct);
+    if (direct.before >= 0) r.before = direct.before;
+    if (direct.after >= 0) r.after = direct.after;
+    if (direct.line != -1) r.line = direct.line;
+    // la sangría: la de la lista, luego la del párrafo
+    if (p.num_id > 0) {
+      auto n = doc->nums.find(p.num_id);
+      if (n != doc->nums.end()) {
+        auto l = n->second.find(p.ilvl);
+        if (l != n->second.end()) {
+          if (l->second.ind_left >= 0) r.ind_left = l->second.ind_left;
+          if (l->second.ind_first != -999) r.ind_first = l->second.ind_first;
+        }
+      }
+    }
+    if (direct.ind_left >= 0) r.ind_left = direct.ind_left;
+    if (direct.ind_right >= 0) r.ind_right = direct.ind_right;
+    if (direct.ind_first != -999) r.ind_first = direct.ind_first;
+    if (r.ind_left < 0) r.ind_left = 0;
+    if (r.ind_right < 0) r.ind_right = 0;
+    if (r.ind_first == -999) r.ind_first = 0;
+    if (p.align >= 0) r.align = p.align;
+    return r;
+  }
+  struct Ctx {
+    int page = 0;
+    double y = 0;
+    bool paginate = true;
+    std::map<int, std::vector<int>> counters;   // numId → contador por nivel
+    int para = 0;                               // el índice del próximo párrafo (orden de lectura)
+  };
+  double content_top() const { return doc->mt * zoom(); }
+  double content_bottom() const { return (doc->ph - doc->mb) * zoom(); }
+  void new_page(Ctx& c) {
+    c.page++;
+    c.y = content_top();
+    pages = std::max(pages, c.page + 1);
+  }
+  static bool is_page_break(const DRun& r) {
+    if (r.kind != 2 || r.raw.tag != "w:r") return false;
+    for (auto& k : r.raw.kids)
+      if (k.tag == "w:br" && attr(k.at, "w:type") == "page") return true;
+    return false;
+  }
+  void lay_para(DPara& p, double x0, double width, Ctx& c) {
+    DStyle st = para_style(p);
+    double z = zoom();
+    int pi = c.para++;
+    double before = st.before * z, after = st.after * z;
+    if (c.y > content_top() + 0.5 || !c.paginate) c.y += before;
+    double left = x0 + st.ind_left * z, right = x0 + width - st.ind_right * z;
+    double first = left + st.ind_first * z;
+    // la viñeta o el número
+    Seg prefix;
+    bool has_prefix = false;
+    if (p.num_id > 0) {
+      auto n = doc->nums.find(p.num_id);
+      if (n != doc->nums.end()) {
+        auto l = n->second.find(p.ilvl);
+        DNumLvl lv = l != n->second.end() ? l->second : DNumLvl();
+        auto& cnt = c.counters[p.num_id];
+        if ((int)cnt.size() <= p.ilvl) cnt.resize((size_t)p.ilvl + 1, 0);
+        cnt.resize((size_t)p.ilvl + 1);
+        if (cnt[(size_t)p.ilvl] == 0) cnt[(size_t)p.ilvl] = lv.start - 1;
+        cnt[(size_t)p.ilvl]++;
+        std::string t;
+        if (lv.fmt == "bullet") t = docx_bullet(lv.text);
+        else if (lv.fmt != "none") {
+          t = lv.text;
+          for (int k = 0; k <= p.ilvl && k < 9; k++) {
+            std::string key = "%" + std::to_string(k + 1);
+            size_t at = t.find(key);
+            if (at == std::string::npos) continue;
+            DNumLvl lk = n->second.count(k) ? n->second[k] : DNumLvl();
+            int v = k < (int)cnt.size() ? cnt[(size_t)k] : 1;
+            t.replace(at, key.size(), docx_counter(lk.fmt, std::max(1, v)));
+          }
+        }
+        if (!t.empty()) {
+          DRun r0 = para_fmt_at(p, 0);
+          Fmt f = fmt_of(p, r0);
+          prefix.text = t;
+          prefix.font = f.font & ~FL_ITALIC;
+          prefix.px = f.px;
+          prefix.color = f.color;
+          prefix.x = first;
+          fl_font(prefix.font, prefix.px);
+          prefix.w = fl_width(t.c_str());
+          has_prefix = true;
+          // el texto empieza en la sangría (o detrás de la viñeta, si no cabe)
+          first = std::max(left, first + prefix.w + 4 * z);
+        }
+      }
+    }
+    // las piezas: palabras (con sus espacios detrás), tabuladores, saltos e imágenes
+    struct Tok {
+      int run;
+      size_t off0, off1;
+      std::string text;
+      double w;
+      Fmt f;
+      int kind;   // 0 palabra, 1 tab, 2 salto, 3 imagen, 4 salto de página
+      double ph;
+      int pic;
+    };
+    std::vector<Tok> toks;
+    size_t at = 0;
+    for (size_t ri = 0; ri < p.runs.size(); ri++) {
+      DRun& r = p.runs[ri];
+      size_t n = run_len(r);
+      if (r.kind == 1) {
+        double pw = r.pw * z, ph = r.ph * z;
+        if (pw <= 0 || ph <= 0) { pw = 120 * z; ph = 90 * z; }
+        double maxw = right - left;
+        if (pw > maxw && maxw > 10) { ph *= maxw / pw; pw = maxw; }
+        toks.push_back({(int)ri, at, at + 3, "", pw, Fmt(), 3, ph, r.pic});
+      } else if (r.kind == 2 && is_page_break(r)) toks.push_back({(int)ri, at, at, "", 0, Fmt(), 4, 0, -1});
+      else if (r.kind == 0 && !r.text.empty()) {
+        Fmt f = fmt_of(p, r);
+        fl_font(f.font, f.px);
+        const std::string& t = r.text;
+        size_t i = 0;
+        while (i < t.size()) {
+          if (t[i] == '\t' || t[i] == '\n') {
+            toks.push_back({(int)ri, at + i, at + i + 1, std::string(1, t[i]), 0, f, t[i] == '\t' ? 1 : 2, 0, -1});
+            i++;
+            continue;
+          }
+          size_t j = i;
+          while (j < t.size() && t[j] != ' ' && t[j] != '\t' && t[j] != '\n') j++;
+          while (j < t.size() && t[j] == ' ') j++;
+          std::string w = t.substr(i, j - i);
+          toks.push_back({(int)ri, at + i, at + j, w, fl_width(w.c_str()), f, 0, 0, -1});
+          i = j;
+        }
+      }
+      at += n;
+    }
+    // el alto de una línea vacía: el del primer texto o el del estilo
+    DRun r0 = para_fmt_at(p, 0);
+    Fmt f0 = fmt_of(p, r0);
+    auto line_h = [&](int px, double& asc) {
+      fl_font(FL_HELVETICA, px);
+      double hh = fl_height(), d = fl_descent();
+      asc = hh - d;
+      double mult = st.line > 0 ? st.line : 1;
+      if (st.line < 0) return -st.line * z;   // exacto
+      return hh * mult;
+    };
+    size_t k = 0;
+    bool first_line = true;
+    bool page_after = false;
+    do {
+      Line ln;
+      ln.para = pi;
+      double lx = first_line ? first : left, avail = right - lx;
+      ln.x0 = lx;
+      double cx = lx, asc = 0, hgt = 0;
+      ln.off0 = k < toks.size() ? toks[k].off0 : para_len(p);
+      bool broke = false;
+      while (k < toks.size()) {
+        Tok& t = toks[k];
+        if (t.kind == 4) { k++; page_after = true; broke = true; break; }
+        if (t.kind == 2) {
+          Seg s;
+          s.run = t.run; s.off0 = t.off0; s.off1 = t.off1; s.x = cx; s.w = 0; s.font = t.f.font; s.px = t.f.px; s.color = t.f.color;
+          ln.segs.push_back(s);
+          k++;
+          broke = true;
+          break;
+        }
+        double tw = t.w;
+        if (t.kind == 1) {   // al próximo tope de 1,25 cm (36 pt)
+          double step = 36 * z, rel = cx - left;
+          tw = (std::floor(rel / step) + 1) * step - rel;
+          if (tw < 4) tw += step;
+        }
+        // lo que no cabe pasa a la línea siguiente (los espacios del final sí caben)
+        double vis = tw;
+        if (t.kind == 0) {
+          size_t e = t.text.find_last_not_of(' ');
+          if (e != std::string::npos && e + 1 < t.text.size()) {
+            fl_font(t.f.font, t.f.px);
+            vis = fl_width(t.text.substr(0, e + 1).c_str());
+          }
+        }
+        if (cx + vis > lx + avail + 0.5 && !ln.segs.empty()) break;
+        if (cx + vis > lx + avail + 0.5 && ln.segs.empty() && t.kind == 0 && t.text.size() > 1) {
+          // una palabra más larga que la línea: se parte por caracteres
+          fl_font(t.f.font, t.f.px);
+          size_t cut = 0, q = 0;
+          while (q < t.text.size()) {
+            size_t nq = q + (size_t)std::max(1, fl_utf8len1(t.text[q]));
+            if (fl_width(t.text.substr(0, nq).c_str()) > avail) break;
+            q = nq;
+            cut = q;
+          }
+          if (cut == 0) cut = (size_t)std::max(1, fl_utf8len1(t.text[0]));
+          Tok rest = t;
+          rest.text = t.text.substr(cut);
+          rest.off0 = t.off0 + cut;
+          rest.w = fl_width(rest.text.c_str());
+          t.text = t.text.substr(0, cut);
+          t.off1 = t.off0 + cut;
+          t.w = fl_width(t.text.c_str());
+          tw = t.w;
+          toks.insert(toks.begin() + (long)k + 1, rest);
+        }
+        Seg s;
+        s.run = t.run; s.off0 = t.off0; s.off1 = t.off1; s.x = cx; s.w = tw;
+        s.font = t.f.font; s.px = t.f.px; s.color = t.f.color; s.u = t.f.u;
+        s.text = t.kind == 0 ? t.text : "";
+        if (t.kind == 3) {
+          s.pic = t.pic;
+          s.ph = t.ph;
+          hgt = std::max(hgt, t.ph + 2);
+          asc = std::max(asc, t.ph);
+        } else {
+          double a2;
+          hgt = std::max(hgt, line_h(t.f.px, a2));
+          asc = std::max(asc, a2);
+        }
+        ln.segs.push_back(s);
+        cx += tw;
+        k++;
+      }
+      (void)broke;
+      if (ln.segs.empty() || hgt <= 0) {
+        double a2;
+        hgt = std::max(hgt, line_h(f0.px, a2));
+        asc = std::max(asc, a2);
+      }
+      ln.off1 = k < toks.size() ? toks[k].off0 : para_len(p);
+      if (!ln.segs.empty()) ln.off1 = std::max(ln.off1, ln.segs.back().off1);
+      // alinear
+      double used = cx - lx;
+      bool last = k >= toks.size();
+      if (st.align == 1 || st.align == 2) {
+        // sin los espacios del final
+        double trail = 0;
+        if (!ln.segs.empty() && !ln.segs.back().text.empty()) {
+          const Seg& s = ln.segs.back();
+          size_t e = s.text.find_last_not_of(' ');
+          fl_font(s.font, s.px);
+          trail = s.w - (e == std::string::npos ? 0 : fl_width(s.text.substr(0, e + 1).c_str()));
+        }
+        double shift = (avail - (used - trail)) / (st.align == 1 ? 2 : 1);
+        if (shift > 0)
+          for (auto& s : ln.segs) s.x += shift;
+      } else if (st.align == 3 && !last && !broke && ln.segs.size() > 1) {
+        double extra = avail - used;
+        if (extra > 0 && extra < avail * 0.5) {
+          double step = extra / (double)(ln.segs.size() - 1);
+          for (size_t q = 1; q < ln.segs.size(); q++) ln.segs[q].x += step * (double)q;
+        }
+      }
+      if (has_prefix && first_line) {
+        Seg pr = prefix;
+        pr.off0 = pr.off1 = 0;
+        ln.segs.insert(ln.segs.begin(), pr);
+      }
+      // la página
+      if (c.paginate && c.y + hgt > content_bottom() && c.y > content_top() + 0.5) new_page(c);
+      ln.page = c.page;
+      ln.y = c.y;
+      ln.h = hgt;
+      ln.base = hgt - (hgt - asc) * 0.5 - (hgt - asc > 0 ? 0 : 0);
+      // la línea base: el texto pegado abajo, con el espacio extra del interlineado arriba
+      {
+        double a2;
+        double nat = line_h(f0.px, a2);
+        (void)nat;
+        double desc = 0;
+        fl_font(FL_HELVETICA, ln.segs.empty() ? f0.px : std::max(1, ln.segs.back().px));
+        desc = fl_descent();
+        ln.base = hgt - desc - (hgt - (asc + desc)) * 0.25;
+        if (ln.base < asc) ln.base = asc;
+      }
+      lines.push_back(std::move(ln));
+      c.y += hgt;
+      first_line = false;
+      if (page_after && c.paginate) {
+        new_page(c);
+        page_after = false;
+      }
+    } while (k < toks.size());
+    c.y += after;
+  }
+  void lay_blocks(std::vector<DBlock>& bs, double x0, double width, Ctx& c, int depth) {
+    for (auto& b : bs) {
+      if (b.kind == 0) lay_para(b.p, x0, width, c);
+      else if (b.kind == 1) lay_table(b.t, x0, width, c, depth);
+    }
+  }
+  void lay_table(DTable& t, double x0, double width, Ctx& c, int depth) {
+    double z = zoom();
+    double tot = 0;
+    for (double v : t.cols) tot += v;
+    double k = tot * z > width && tot > 0 ? width / (tot * z) : 1;
+    std::vector<double> cx = {x0};
+    for (double v : t.cols) cx.push_back(cx.back() + v * z * k);
+    // el margen de las celdas: el de la tabla (tblCellMar) o el de Word, 108 twips
+    double mar = 5.4;
+    if (const XN* cm = t.tblpr.child("w:tblCellMar")) {
+      const XN* l = cm->child("w:left");
+      if (!l) l = cm->child("w:start");
+      if (l && !l->val("w:w").empty()) mar = std::atof(l->val("w:w").c_str()) / 20;
+    }
+    double pad = mar * z * k, vpad = 1.5 * z;
+    for (auto& row : t.rows) {
+      size_t first_line = lines.size(), first_box = boxes.size();
+      int page0 = c.page;
+      double y0 = c.y, hmax = 0;
+      size_t col = 0;
+      std::vector<std::pair<size_t, double>> cells;   // (caja, alto)
+      for (auto& cell : row.cells) {
+        size_t c1 = std::min(cx.size() - 1, col + (size_t)cell.span);
+        double ax = cx[std::min(col, cx.size() - 1)], bx = cx[c1];
+        Ctx cc = c;
+        cc.paginate = false;
+        cc.y = y0 + vpad;
+        cc.page = page0;
+        Box bx_;
+        bx_.page = page0;
+        bx_.x = ax;
+        bx_.y = y0;
+        bx_.w = bx - ax;
+        bx_.fill = cell.fill.size() == 6 ? fl_rgb_color((uchar)std::strtol(cell.fill.substr(0, 2).c_str(), nullptr, 16), (uchar)std::strtol(cell.fill.substr(2, 2).c_str(), nullptr, 16),
+                                                        (uchar)std::strtol(cell.fill.substr(4, 2).c_str(), nullptr, 16))
+                                         : 0;
+        bx_.border = t.borders;
+        boxes.push_back(bx_);
+        size_t bi = boxes.size() - 1;
+        lay_blocks(cell.blocks, ax + pad, std::max(10.0, bx - ax - 2 * pad), cc, depth + 1);
+        c.para = cc.para;
+        c.counters = cc.counters;
+        double hh = cc.y - y0 + vpad;
+        cells.push_back({bi, hh});
+        hmax = std::max(hmax, hh);
+        col = c1;
+      }
+      hmax = std::max(hmax, 8.0 * z);
+      for (auto& cl : cells) boxes[cl.first].h = hmax;
+      // la fila no cabe: a la página siguiente, entera
+      if (c.paginate && y0 + hmax > content_bottom() && y0 > content_top() + 0.5) {
+        new_page(c);
+        double dy = c.y - y0;
+        for (size_t q = first_line; q < lines.size(); q++) { lines[q].page = c.page; lines[q].y += dy; }
+        for (size_t q = first_box; q < boxes.size(); q++) { boxes[q].page = c.page; boxes[q].y += dy; }
+        y0 = c.y;
+      }
+      c.y = y0 + hmax;
+    }
+    c.y += 4 * z;
+  }
+  void layout() {
+    if (!doc) return;
+    double z = zoom();
+    if (laid_version == doc->version && std::fabs(laid_zoom - z) < 1e-9) return;
+    lines.clear();
+    boxes.clear();
+    pages = 1;
+    Ctx c;
+    c.y = content_top();
+    lay_blocks(doc->body, doc->ml * z, (doc->pw - doc->ml - doc->mr) * z, c, 0);
+    laid_version = doc->version;
+    laid_zoom = z;
+  }
+
+  // ---- del cursor a la pantalla y al revés
+  double seg_x(const Seg& s, size_t off) const {
+    if (off <= s.off0 || s.run < 0) return s.x;
+    if (off >= s.off1) return s.x + s.w;
+    if (s.pic >= 0) return s.x + s.w;
+    fl_font(s.font, s.px);
+    return s.x + fl_width(s.text.substr(0, off - s.off0).c_str());
+  }
+  // La línea de una posición (la última del párrafo que la contiene).
+  int line_of(DPos p) const {
+    int best = -1;
+    for (size_t i = 0; i < lines.size(); i++) {
+      const Line& l = lines[i];
+      if (l.para != p.p) {
+        if (best >= 0) break;
+        continue;
+      }
+      if (best < 0 || p.off >= l.off0) best = (int)i;
+      if (p.off < l.off1) break;
+    }
+    return best;
+  }
+  double x_of(DPos p, int li) const {
+    if (li < 0) return 0;
+    const Line& l = lines[(size_t)li];
+    double x = l.x0;
+    bool any = false;
+    for (auto& s : l.segs) {
+      if (s.run < 0) continue;
+      if (!any) x = s.x;
+      any = true;
+      if (p.off >= s.off0 && p.off <= s.off1) return seg_x(s, p.off);
+      if (p.off > s.off1) x = s.x + s.w;
+    }
+    return x;
+  }
+  DPos pos_in_line(int li, double mx) const {
+    const Line& l = lines[(size_t)li];
+    DPos r{l.para, l.off0};
+    for (auto& s : l.segs) {
+      if (s.run < 0) continue;
+      if (mx < s.x) return {l.para, s.off0};
+      if (mx <= s.x + s.w) {
+        if (s.pic >= 0 || s.text.empty()) return {l.para, mx < s.x + s.w / 2 ? s.off0 : s.off1};
+        fl_font(s.font, s.px);
+        size_t q = 0;
+        double px0 = s.x;
+        while (q < s.text.size()) {
+          size_t nq = q + (size_t)std::max(1, fl_utf8len1(s.text[q]));
+          double px1 = s.x + fl_width(s.text.substr(0, nq).c_str());
+          if (mx < (px0 + px1) / 2) return {l.para, s.off0 + q};
+          px0 = px1;
+          q = nq;
+        }
+        return {l.para, s.off1};
+      }
+      r = {l.para, s.off1};
+    }
+    // tras el final de la línea: antes del espacio o salto que la acaba
+    if (!l.segs.empty() && li + 1 < (int)lines.size() && lines[(size_t)li + 1].para == l.para) {
+      const Seg& s = l.segs.back();
+      if (!s.text.empty() && s.text.back() == ' ' && r.off > s.off0) r.off--;
+      if (s.text.empty() && s.run >= 0 && s.off1 == s.off0 + 1) r.off = s.off0;   // un salto de línea
+    }
+    return r;
+  }
+  // El punto de la pantalla (mx, my) a una posición del texto.
+  DPos hit(int mx, int my) {
+    layout();
+    double dy = my - y() + top;
+    int pg = std::max(0, std::min(pages - 1, (int)((dy - GAP) / (page_h() + GAP))));
+    double py = dy - page_top(pg), px = mx - page_x();
+    int best = -1;
+    double bd = 1e18;
+    for (size_t i = 0; i < lines.size(); i++) {
+      const Line& l = lines[i];
+      if (l.page != pg) continue;
+      // en tablas: la línea de la celda bajo el ratón
+      double lx0 = l.segs.empty() ? l.x0 : std::min(l.x0, l.segs.front().x), lx1 = l.segs.empty() ? l.x0 + 20 : l.segs.back().x + l.segs.back().w + 40;
+      double ddy = py < l.y ? l.y - py : py > l.y + l.h ? py - l.y - l.h : 0;
+      double ddx = px < lx0 - 30 ? lx0 - 30 - px : px > lx1 + 400 ? px - lx1 - 400 : 0;
+      double dd = ddy * 4 + ddx;
+      if (dd < bd) { bd = dd; best = (int)i; }
+    }
+    if (best < 0) return caret;
+    return pos_in_line(best, px);
+  }
+  void show_caret() {
+    layout();
+    int li = line_of(caret);
+    if (li < 0) return;
+    const Line& l = lines[(size_t)li];
+    double y0 = page_top(l.page) + l.y;
+    if (y0 < top + 10) top = y0 - 30;
+    else if (y0 + l.h > top + h() - 10) top = y0 + l.h - h() + 40;
+    top = std::max(0.0, std::min(max_top(), top));
+  }
+  // ---- editar
+  bool has_sel() const { return caret != anchor; }
+  DPos sel_a() const { return anchor < caret ? anchor : caret; }
+  DPos sel_b() const { return anchor < caret ? caret : anchor; }
+  void edited(bool move = true) {
+    pending.reset();
+    if (move) anchor = caret;
+    want_x = -1;
+    show_caret();
+    redraw();
+    if (on_change) on_change();
+  }
+  void moved(bool extend) {
+    if (!extend) anchor = caret;
+    pending.reset();
+    show_caret();
+    redraw();
+    if (on_move) on_move();
+  }
+  void type(const std::string& t) {
+    if (!doc || t.empty()) return;
+    if (before_edit) before_edit(has_sel() ? 0 : 1);
+    std::unique_ptr<DRun> keep = std::move(pending);
+    if (has_sel()) caret = docx_erase(*doc, sel_a(), sel_b());
+    caret = docx_insert(*doc, caret, t, keep.get());
+    edited();
+  }
+  void erase_sel() {
+    if (!has_sel()) return;
+    if (before_edit) before_edit(0);
+    caret = docx_erase(*doc, sel_a(), sel_b());
+    edited();
+  }
+  size_t prev_off(const DPara& p, size_t off) const {
+    std::string t = para_text(p);
+    if (off == 0) return 0;
+    size_t q = off - 1;
+    while (q > 0 && ((unsigned char)t[q] & 0xC0) == 0x80) q--;
+    return q;
+  }
+  size_t next_off(const DPara& p, size_t off) const {
+    std::string t = para_text(p);
+    if (off >= t.size()) return t.size();
+    return off + (size_t)std::max(1, fl_utf8len1(t[off]));
+  }
+  DPara& para(int i) {
+    auto ps = docx_paras(*doc);
+    return ps[(size_t)std::max(0, std::min((int)ps.size() - 1, i))].p();
+  }
+  int para_count() { return (int)docx_paras(*doc).size(); }
+  void backspace() {
+    if (has_sel()) { erase_sel(); return; }
+    if (caret.off == 0) {
+      DPara& p = para(caret.p);
+      // un salto de página al principio del párrafo: se quita él solo
+      if (!p.runs.empty() && is_page_break(p.runs[0])) {
+        if (before_edit) before_edit(0);
+        p.runs.erase(p.runs.begin());
+        doc->version++;
+        edited();
+        return;
+      }
+      if (caret.p == 0) return;
+      if (before_edit) before_edit(0);
+      // al principio de una lista: primero se quita la viñeta
+      if (p.num_id > 0) {
+        p.num_id = 0;
+        doc->version++;
+      } else caret = docx_join_prev(*doc, caret.p);
+      edited();
+      return;
+    }
+    if (before_edit) before_edit(1);
+    size_t q = prev_off(para(caret.p), caret.off);
+    caret = docx_erase(*doc, {caret.p, q}, caret);
+    edited();
+  }
+  void del() {
+    if (has_sel()) { erase_sel(); return; }
+    DPara& p = para(caret.p);
+    if (caret.off >= para_len(p)) {
+      if (caret.p + 1 >= para_count()) return;
+      if (before_edit) before_edit(0);
+      DPos keep = caret;
+      docx_join_prev(*doc, caret.p + 1);
+      caret = keep;
+      edited();
+      return;
+    }
+    if (before_edit) before_edit(1);
+    docx_erase(*doc, caret, {caret.p, next_off(p, caret.off)});
+    edited();
+  }
+  void enter(bool soft) {
+    if (before_edit) before_edit(0);
+    if (has_sel()) caret = docx_erase(*doc, sel_a(), sel_b());
+    if (soft) caret = insert_break();
+    else {
+      // Intro en una línea de lista vacía: se acaba la lista
+      DPara& p = para(caret.p);
+      if (p.num_id > 0 && para_len(p) == 0) {
+        p.num_id = 0;
+        doc->version++;
+      } else caret = docx_split(*doc, caret);
+    }
+    edited();
+  }
+  // ⌘/Ctrl + Intro: un salto de página (el párrafo se parte y el nuevo empieza en la página siguiente)
+  void page_break() {
+    if (before_edit) before_edit(0);
+    if (has_sel()) caret = docx_erase(*doc, sel_a(), sel_b());
+    caret = docx_split(*doc, caret);
+    DRun br;
+    br.kind = 2;
+    br.raw = xn_read("<w:r><w:br w:type=\"page\"/></w:r>").kids[0];
+    para(caret.p).runs.insert(para(caret.p).runs.begin(), br);
+    doc->version++;
+    edited();
+  }
+  DPos insert_break() {
+    auto ps = docx_paras(*doc);
+    DPara& p = ps[(size_t)caret.p].p();
+    size_t off = para_insert(p, caret.off, "\n");
+    doc->version++;
+    return {caret.p, off};
+  }
+  // Mover el cursor: por carácter, palabra, línea, inicio/fin.
+  void move_h(int dir, bool word) {
+    DPara& p = para(caret.p);
+    std::string t = para_text(p);
+    if (dir < 0) {
+      if (caret.off == 0) {
+        if (caret.p > 0) caret = {caret.p - 1, para_len(para(caret.p - 1))};
+        return;
+      }
+      caret.off = prev_off(p, caret.off);
+      if (word) {
+        while (caret.off > 0 && t[caret.off - 1] == ' ') caret.off--;
+        while (caret.off > 0 && t[caret.off - 1] != ' ') caret.off = prev_off(p, caret.off);
+      }
+    } else {
+      if (caret.off >= t.size()) {
+        if (caret.p + 1 < para_count()) caret = {caret.p + 1, 0};
+        return;
+      }
+      caret.off = next_off(p, caret.off);
+      if (word) {
+        while (caret.off < t.size() && t[caret.off] != ' ') caret.off = next_off(p, caret.off);
+        while (caret.off < t.size() && t[caret.off] == ' ') caret.off++;
+      }
+    }
+  }
+  void move_v(int dir) {
+    layout();
+    int li = line_of(caret);
+    if (li < 0) return;
+    if (want_x < 0) want_x = x_of(caret, li);
+    int nl = li + dir;
+    if (nl < 0) { caret = {0, 0}; return; }
+    if (nl >= (int)lines.size()) { caret = {lines.back().para, para_len(para(lines.back().para))}; return; }
+    double wx = want_x;
+    caret = pos_in_line(nl, wx);
+    want_x = wx;
+  }
+  void select_word() {
+    DPara& p = para(caret.p);
+    std::string t = para_text(p);
+    size_t a = caret.off, b = caret.off;
+    auto word = [&](size_t i) { return i < t.size() && t[i] != ' ' && t[i] != '\t' && t[i] != '\n' && t[i] != ',' && t[i] != '.' && t[i] != ';' && t[i] != ':'; };
+    while (a > 0 && word(a - 1)) a--;
+    while (b < t.size() && word(b)) b++;
+    anchor = {caret.p, a};
+    caret = {caret.p, b};
+  }
+  // Buscar desde el cursor (sin mayúsculas ni tildes); lo encontrado queda elegido.
+  bool find_next(const std::string& q) {
+    if (!doc || q.empty()) return false;
+    std::string f = fold(q);
+    auto ps = docx_paras(*doc);
+    int n = (int)ps.size();
+    for (int step = 0; step <= n; step++) {
+      int pi = (sel_b().p + step) % n;
+      std::string t = para_text(ps[(size_t)pi].p());
+      // fold cambia los bytes de los acentos: se busca carácter a carácter
+      size_t from = step == 0 ? sel_b().off : 0;
+      for (size_t i = from; i < t.size(); i += (size_t)std::max(1, fl_utf8len1(t[i]))) {
+        size_t j = i;
+        std::string acc;
+        while (j < t.size() && acc.size() < f.size()) {
+          size_t nj = j + (size_t)std::max(1, fl_utf8len1(t[j]));
+          acc += fold(t.substr(j, nj - j));
+          j = nj;
+        }
+        if (acc == f) {
+          anchor = {pi, i};
+          caret = {pi, j};
+          moved(true);
+          return true;
+        }
+      }
+      if (step == n) break;
+    }
+    return false;
+  }
+  // ---- el formato
+  void toggle(int which) {
+    if (!doc) return;
+    if (!has_sel()) {   // sin selección: para lo próximo que se escriba
+      if (!pending) pending.reset(new DRun(para_fmt_at(para(caret.p), caret.off)));
+      bool on = docx_eff(*doc, para(caret.p), *pending, which);
+      (which == 0 ? pending->b : which == 1 ? pending->i : pending->u) = on ? 0 : 1;
+      pending->link = XN();
+      if (on_move) on_move();
+      return;
+    }
+    if (before_edit) before_edit(0);
+    bool all = docx_all(*doc, sel_a(), sel_b(), which);
+    docx_format(*doc, sel_a(), sel_b(), [&](DRun& r) { (which == 0 ? r.b : which == 1 ? r.i : r.u) = all ? 0 : 1; });
+    edited(false);
+  }
+  bool is_on(int which) {
+    if (!doc) return false;
+    if (pending) return docx_eff(*doc, para(caret.p), *pending, which);
+    if (has_sel()) return docx_all(*doc, sel_a(), sel_b(), which);
+    DPara& p = para(caret.p);
+    return docx_eff(*doc, p, para_fmt_at(p, caret.off), which);
+  }
+  void para_do(const std::function<void(DPara&)>& fn) {
+    if (!doc) return;
+    if (before_edit) before_edit(0);
+    docx_paras_do(*doc, sel_a().p, sel_b().p, fn);
+    edited(false);
+  }
+
+  // ---- los eventos
+  int handle(int e) override {
+    if (!doc) return Fl_Widget::handle(e);
+    switch (e) {
+      case FL_ENTER: case FL_LEAVE: if (window()) window()->cursor(e == FL_ENTER ? FL_CURSOR_INSERT : FL_CURSOR_DEFAULT); return 1;
+      case FL_MOVE: if (window()) window()->cursor(Fl::event_x() >= x() + w() - BAR - 2 ? FL_CURSOR_DEFAULT : FL_CURSOR_INSERT); return 1;
+      case FL_FOCUS: case FL_UNFOCUS: redraw(); return 1;
+      case FL_PUSH: {
+        take_focus();
+        if (Fl::event_x() >= x() + w() - BAR - 2) {   // la barra
+          drag = 2;
+          double th = std::max(30.0, h() * h() / std::max(1.0, total_h()));
+          top = (Fl::event_y() - y() - th / 2) / std::max(1.0, h() - th) * max_top();
+          top = std::max(0.0, std::min(max_top(), top));
+          redraw();
+          return 1;
+        }
+        drag = 1;
+        DPos p = hit(Fl::event_x(), Fl::event_y());
+        caret = p;
+        if (!Fl::event_shift()) anchor = p;
+        if (Fl::event_clicks() == 1) select_word();
+        else if (Fl::event_clicks() >= 2) { anchor = {caret.p, 0}; caret = {caret.p, para_len(para(caret.p))}; }
+        pending.reset();
+        want_x = -1;
+        redraw();
+        if (on_move) on_move();
+        return 1;
+      }
+      case FL_DRAG: {
+        if (drag == 2) {
+          double th = std::max(30.0, h() * h() / std::max(1.0, total_h()));
+          top = (Fl::event_y() - y() - th / 2) / std::max(1.0, h() - th) * max_top();
+          top = std::max(0.0, std::min(max_top(), top));
+          redraw();
+          return 1;
+        }
+        caret = hit(Fl::event_x(), Fl::event_y());
+        if (Fl::event_y() > y() + h() - 10) top = std::min(max_top(), top + 20);
+        if (Fl::event_y() < y() + 10) top = std::max(0.0, top - 20);
+        redraw();
+        if (on_move) on_move();
+        return 1;
+      }
+      case FL_RELEASE: drag = 0; return 1;
+      case FL_MOUSEWHEEL:
+        if (Fl::event_state(FL_COMMAND | FL_CTRL)) { set_zoom(zoom() * (Fl::event_dy() < 0 ? 1.1 : 1 / 1.1)); return 1; }
+        top = std::max(0.0, std::min(max_top(), top + Fl::event_dy() * 48));
+        redraw();
+        return 1;
+      case FL_PASTE: {
+        std::string t = Fl::event_text() ? Fl::event_text() : "";
+        type(t);
+        return 1;
+      }
+      case FL_KEYBOARD: {
+        int k = Fl::event_key();
+        bool cmd = Fl::event_state(FL_COMMAND), sh = Fl::event_shift(), alt = Fl::event_state(FL_ALT);
+        if (cmd) {
+          switch (k) {
+            case 'a': anchor = {0, 0}; caret = {para_count() - 1, para_len(para(para_count() - 1))}; redraw(); if (on_move) on_move(); return 1;
+            case 'c': case 'x': {
+              if (!has_sel()) return 1;
+              std::string t = docx_range_text(*doc, sel_a(), sel_b());
+              Fl::copy(t.c_str(), (int)t.size(), 1);
+              if (k == 'x') erase_sel();
+              return 1;
+            }
+            case 'v': Fl::paste(*this, 1); return 1;
+            case 'b': toggle(0); return 1;
+            case 'i': toggle(1); return 1;
+            case 'u': toggle(2); return 1;
+            case '+': case '=': set_zoom(zoom() * 1.1); return 1;
+            case '-': set_zoom(zoom() / 1.1); return 1;
+            case '0': fit(); return 1;
+            case FL_Enter: case FL_KP_Enter: page_break(); return 1;
+            case FL_Home: caret = {0, 0}; moved(sh); return 1;
+            case FL_End: caret = {para_count() - 1, para_len(para(para_count() - 1))}; moved(sh); return 1;
+            case FL_Left: case FL_Right: break;
+            case FL_Up: caret = {0, 0}; moved(sh); return 1;
+            case FL_Down: caret = {para_count() - 1, para_len(para(para_count() - 1))}; moved(sh); return 1;
+            default: return 0;   // deshacer, guardar…: los atajos del menú
+          }
+        }
+        switch (k) {
+          case FL_Left: case FL_Right:
+            if (has_sel() && !sh) caret = k == FL_Left ? sel_a() : sel_b();
+            else move_h(k == FL_Left ? -1 : 1, alt);
+            if (cmd) {   // ⌘← y ⌘→: al principio y al final de la línea
+              layout();
+              int li = line_of(caret);
+              if (li >= 0) caret = {lines[(size_t)li].para, k == FL_Left ? lines[(size_t)li].off0 : lines[(size_t)li].off1};
+            }
+            want_x = -1;
+            moved(sh);
+            return 1;
+          case FL_Up: case FL_Down: {
+            double keep = want_x;
+            move_v(k == FL_Up ? -1 : 1);
+            if (keep >= 0) want_x = keep;
+            double w2 = want_x;
+            moved(sh);
+            want_x = w2;
+            return 1;
+          }
+          case FL_Home: case FL_End: {
+            layout();
+            int li = line_of(caret);
+            if (li >= 0) caret = {lines[(size_t)li].para, k == FL_Home ? lines[(size_t)li].off0 : std::min(lines[(size_t)li].off1, para_len(para(caret.p)))};
+            moved(sh);
+            return 1;
+          }
+          case FL_Page_Up: case FL_Page_Down: {
+            for (int n = 0; n < 20; n++) move_v(k == FL_Page_Up ? -1 : 1);
+            moved(sh);
+            return 1;
+          }
+          case FL_BackSpace: backspace(); return 1;
+          case FL_Delete: del(); return 1;
+          case FL_Enter: case FL_KP_Enter: enter(sh); return 1;
+          case FL_Tab: type("\t"); return 1;
+          case FL_Escape: if (has_sel()) { anchor = caret; redraw(); if (on_move) on_move(); return 1; } return 0;
+          default: break;
+        }
+        int del_n = 0;
+        if (Fl::compose(del_n)) {
+          std::string t = Fl::event_text() ? Fl::event_text() : "";
+          if (del_n > 0 && caret.off >= (size_t)del_n && !has_sel()) {
+            if (before_edit) before_edit(1);
+            caret = docx_erase(*doc, {caret.p, caret.off - (size_t)del_n}, caret);
+            anchor = caret;
+          }
+          if (!t.empty() && (unsigned char)t[0] >= 32 && t[0] != 127) type(t);
+          else if (del_n > 0) edited();
+          return 1;
+        }
+        return 0;
+      }
+    }
+    return Fl_Widget::handle(e);
+  }
+
+  // ---- dibujar
+  Fl_RGB_Image* pic_image(int i) {
+    auto it = pic_img.find(i);
+    if (it != pic_img.end()) return it->second.get();
+    if (!doc || i < 0 || i >= (int)doc->pics.size()) return nullptr;
+    const Pic& p = doc->pics[(size_t)i];
+    pic_px[i] = p.px;
+    pic_img[i].reset(new Fl_RGB_Image(pic_px[i].data(), p.w, p.h, p.d));
+    return pic_img[i].get();
+  }
+  void draw() override {
+    const Theme& t = T();
+    fl_push_clip(x(), y(), w(), h());
+    fl_color(t.dark ? 0x10131800 : 0xe5e7eb00);
+    fl_rectf(x(), y(), w(), h());
+    if (!doc) { fl_pop_clip(); return; }
+    layout();
+    top = std::max(0.0, std::min(max_top(), top));
+    double px0 = page_x(), pw = page_w(), ph = page_h();
+    int first = std::max(0, (int)((top - GAP) / (ph + GAP))), last = std::min(pages - 1, (int)((top + h()) / (ph + GAP)));
+    for (int p = first; p <= last; p++) {
+      int X = (int)std::lround(px0), Y = (int)std::lround(y() + page_top(p) - top);
+      fl_color(t.dark ? 0x00000000 : 0xcbd5e100);
+      fl_rectf(X + 2, Y + 3, (int)pw, (int)ph);
+      fl_color(FL_WHITE);
+      fl_rectf(X, Y, (int)pw, (int)ph);
+      fl_color(t.border);
+      fl_rect(X, Y, (int)pw, (int)ph);
+    }
+    auto sx = [&](double v) { return (int)std::lround(px0 + v); };
+    auto sy = [&](int page, double v) { return (int)std::lround(y() + page_top(page) - top + v); };
+    // las celdas
+    for (auto& b : boxes) {
+      if (b.page < first || b.page > last) continue;
+      if (b.fill) {
+        fl_color(b.fill);
+        fl_rectf(sx(b.x), sy(b.page, b.y), (int)std::lround(b.w), (int)std::lround(b.h));
+      }
+      if (b.border) {
+        fl_color(0xbfbfbf00);
+        fl_rect(sx(b.x), sy(b.page, b.y), (int)std::lround(b.w) + 1, (int)std::lround(b.h) + 1);
+      }
+    }
+    // la selección
+    DPos a = sel_a(), bsel = sel_b();
+    bool sel = has_sel();
+    int cl = line_of(caret);
+    for (size_t i = 0; i < lines.size(); i++) {
+      const Line& l = lines[i];
+      if (l.page < first || l.page > last) continue;
+      int Y = sy(l.page, l.y);
+      if (Y > y() + h() || Y + l.h < y()) continue;
+      if (sel && l.para >= a.p && l.para <= bsel.p) {
+        size_t from = l.para == a.p ? std::max(a.off, l.off0) : l.off0, to = l.para == bsel.p ? std::min(bsel.off, l.off1) : l.off1;
+        bool whole_end = l.para < bsel.p && to >= l.off1;
+        if (to > from || (whole_end && from <= l.off1)) {
+          double x0 = x_of({l.para, from}, (int)i), x1 = x_of({l.para, to}, (int)i);
+          if (whole_end) x1 += 6;
+          fl_color(Fl::focus() == this ? 0xbfdbfe00 : 0xe5e7eb00);
+          fl_rectf(sx(x0), Y, std::max(2, (int)std::lround(x1 - x0)), (int)std::ceil(l.h));
+        }
+      }
+      for (auto& s : l.segs) {
+        if (s.pic >= 0) {
+          if (Fl_RGB_Image* im = pic_image(s.pic)) {
+            im->scale((int)std::lround(s.w), (int)std::lround(s.ph), 0, 1);
+            im->draw(sx(s.x), Y + (int)std::lround(l.base - s.ph));
+          } else {
+            fl_color(0xd1d5db00);
+            fl_rect(sx(s.x), Y + (int)std::lround(l.base - s.ph), (int)s.w, (int)s.ph);
+          }
+          continue;
+        }
+        if (s.text.empty()) continue;
+        fl_font(s.font, s.px);
+        fl_color(s.color);
+        std::string txt = s.text;
+        fl_draw(txt.c_str(), sx(s.x), Y + (int)std::lround(l.base));
+        if (s.u) {
+          size_t e = txt.find_last_not_of(' ');
+          double uw = e == std::string::npos ? 0 : fl_width(txt.substr(0, e + 1).c_str());
+          fl_line(sx(s.x), Y + (int)std::lround(l.base) + 2, sx(s.x + uw), Y + (int)std::lround(l.base) + 2);
+        }
+      }
+    }
+    // el cursor
+    if (cl >= 0 && !sel && Fl::focus() == this) {
+      const Line& l = lines[(size_t)cl];
+      int cx = sx(x_of(caret, cl)), Y = sy(l.page, l.y);
+      fl_color(t.dark ? FL_WHITE : FL_BLACK);
+      fl_rectf(cx, Y + 1, 2, (int)std::ceil(l.h) - 2);
+    }
+    // la barra
+    if (total_h() > h()) {
+      double th = std::max(30.0, h() * h() / total_h()), ty = y() + 4 + (h() - 8 - th) * (top / std::max(1.0, max_top()));
+      fl_color(t.dark ? 0x2a2f3800 : 0xd1d5db00);
+      fl_rectf(x() + w() - BAR + 2, y() + 4, BAR - 5, h() - 8);
+      fl_color(t.dark ? 0x6b728000 : 0x9ca3af00);
+      fl_rectf(x() + w() - BAR + 2, (int)ty, BAR - 5, (int)th);
+    }
+    fl_pop_clip();
+  }
+  // La página del cursor (para la barra de estado).
+  int caret_page() {
+    layout();
+    int li = line_of(caret);
+    return li < 0 ? 0 : lines[(size_t)li].page;
+  }
+};
+
+}  // namespace pb
 
 // ============================================================ la ventana
 enum Action {
@@ -13836,7 +16506,8 @@ enum Action {
   A_CERT, A_CERT_NEW, A_CERT_PREV, A_CERT_NEXT, A_CERT_EDIT, A_CERT_PROGRESS, A_CERT_REST, A_CERT_DEL, A_REP_CERT, A_REP_CERT_X,
   A_AI, A_AI_NEW, A_AI_SUMMARY, A_AI_REVIEW, A_AI_EXPLAIN, A_AI_SAVE, A_AI_MEMO, A_AI_COPY, A_AI_STOP, A_AI_KEY, A_LICENSE,
   A_BOOK_OPEN, A_BOOK_NEW, A_BOOK_SAVE, A_BOOK_SAVEAS, A_BOOK_SUM, A_SHEET_ADD, A_SHEET_DEL, A_BOOK_LINK, A_LINK_REFRESH, A_MLINK,
-  A_IMG_ROTL, A_IMG_ROTR, A_IMG_FLIPH, A_IMG_FLIPV, A_IMG_CROP, A_IMG_RESIZE, A_IMG_ZOOMIN, A_IMG_ZOOMOUT, A_IMG_FIT, A_IMG_100, A_PIC_DEL, A_PDF_FIND, A_PDF_NEXT, A_PDF_COPY
+  A_IMG_ROTL, A_IMG_ROTR, A_IMG_FLIPH, A_IMG_FLIPV, A_IMG_CROP, A_IMG_RESIZE, A_IMG_ZOOMIN, A_IMG_ZOOMOUT, A_IMG_FIT, A_IMG_100, A_PIC_DEL, A_PDF_FIND, A_PDF_NEXT, A_PDF_COPY, A_DOC_NEW, A_DOC_BUDGET, A_DOC_B, A_DOC_I, A_DOC_U, A_DOC_NORMAL, A_DOC_H1, A_DOC_H2,
+  A_DOC_AL_L, A_DOC_AL_C, A_DOC_AL_R, A_DOC_AL_J, A_DOC_BULLETS, A_DOC_NUMBERS, A_DOC_TABLE, A_DOC_FIND
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI };
 // La pestaña de la cinta de los documentos y la de Vista.
@@ -13869,11 +16540,16 @@ public:
   std::vector<std::unique_ptr<Doc>> docs;
   // Los libros de Excel (y CSV) abiertos en pestañas, detrás de los presupuestos.
   struct BookDoc {
-    int type = 0;   // 0 un libro de Excel, 1 una imagen, 2 un PDF
+    int type = 0;   // 0 un libro de Excel, 1 una imagen, 2 un PDF, 3 un Word
     pb::Book b;
     std::unique_ptr<pb::Pdf> pdf;
     pb::PdfView::State pview;
     std::string pdf_query;
+    std::unique_ptr<pb::Docx> docx;
+    std::vector<std::pair<std::vector<pb::DBlock>, pb::DPos>> dundo, dredo;
+    int last_edit = 0;
+    pb::DPos dcaret, danchor;
+    double dtop = 0;
     pb::Pic pic;
     std::vector<pb::Pic> pundo, predo;
     pb::ImageView::State iview;
@@ -13889,8 +16565,10 @@ public:
   pb::SheetView* sheetv = nullptr;
   pb::ImageView* imgv = nullptr;
   pb::PdfView* pdfv = nullptr;
+  pb::DocView* docv = nullptr;
   bool is_img() { return cur_book >= 0 && books[(size_t)cur_book]->type == 1; }
   bool is_pdf() { return cur_book >= 0 && books[(size_t)cur_book]->type == 2; }
+  bool is_word() { return cur_book >= 0 && books[(size_t)cur_book]->type == 3; }
   // Lo último elegido en un libro: lo que «Asociar a la partida» suma.
   struct LinkSrc {
     bool ok = false;
@@ -13969,6 +16647,7 @@ public:
     if (const char* p = fl_getenv("DMS_BUDGET_BOOKPROBE")) std::exit(pb::book_probe(p));
     if (const char* p = fl_getenv("DMS_BUDGET_IMGCONV")) std::exit(pb::img_convert(p));
     if (const char* p = fl_getenv("DMS_BUDGET_PDFPROBE")) std::exit(pb::pdf_probe(p));
+    if (const char* p = fl_getenv("DMS_BUDGET_DOCPROBE")) std::exit(pb::doc_probe(p));
     if (fl_getenv("DMS_BUDGET_UITEST")) { set_fonts(); std::exit(ui_test()); }
     if (const char* d = fl_getenv("DMS_BUDGET_SHOT")) { set_fonts(); std::exit(shots(d)); }
   }
@@ -14326,6 +17005,11 @@ public:
     pdfv = new pb::PdfView(0, 0, 10, 10);
     pdfv->hide();
     pdfv->on_change = [] { if (self()) self()->status(); };
+    docv = new pb::DocView(0, 0, 10, 10);
+    docv->hide();
+    docv->before_edit = [](int kind) { if (self()) self()->word_before(kind); };
+    docv->on_change = [] { if (self()) self()->word_changed(); };
+    docv->on_move = [] { if (self()) { if (self()->is_word()) self()->K().last_edit = 0; self()->status(); self()->ribbon->redraw(); } };
     pAi = panel(tx::P_AI);
     pAi->begin();
     chatv = new pb::ChatView(0, 0, 10, 10);
@@ -14407,7 +17091,7 @@ public:
         {tx::R_REPORTS,
          {{{pb::I_SUMMARY, A_SUMMARY, tx::B_SUMMARY, blue}, {pb::I_COMPARE, A_COMPARE, tx::B_COMPARE, violet}},
           {{pb::I_APU, A_REP_APU, tx::B_REP_APU, red}, {pb::I_XLSX, A_REP_APU_X, tx::B_REP_APU_X, green}},
-          {{pb::I_PRINT, A_REP_BUD, tx::B_REP_BUD, red}, {pb::I_XLSX, A_REP_BUD_X, tx::B_REP_BUD_X, green}},
+          {{pb::I_PRINT, A_REP_BUD, tx::B_REP_BUD, red}, {pb::I_XLSX, A_REP_BUD_X, tx::B_REP_BUD_X, green}, {pb::I_WORD, A_DOC_BUDGET, tx::B_DOC_BUDGET, blue}},
           {{pb::I_XLSX, A_EXPORT_XLSX, tx::B_XLSX, green}, {pb::I_XLSX, A_EXPORT_P2000, tx::B_P2000, green}, {pb::I_EXPORT, A_EXPORT_BC3, tx::B_EXPORT, teal}}}},
         {tx::R_CERT,
          {{{pb::I_CERT, A_CERT, tx::B_CERT, green}, {pb::I_PLUS, A_CERT_NEW, tx::B_CERT_NEW, blue}, {pb::I_CALENDAR, A_CERT_EDIT, tx::B_CERT_EDIT, orange}},
@@ -14512,8 +17196,8 @@ public:
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
     if (licscr && licscr->visible()) licscr->resize(0, 0, W, H);
     if (cur_book >= 0) {   // un libro o una imagen: ocupa todo
-      Fl_Widget* on = is_img() ? (Fl_Widget*)imgv : is_pdf() ? (Fl_Widget*)pdfv : (Fl_Widget*)sheetv;
-      for (Fl_Widget* v : {(Fl_Widget*)sheetv, (Fl_Widget*)imgv, (Fl_Widget*)pdfv})
+      Fl_Widget* on = is_img() ? (Fl_Widget*)imgv : is_pdf() ? (Fl_Widget*)pdfv : is_word() ? (Fl_Widget*)docv : (Fl_Widget*)sheetv;
+      for (Fl_Widget* v : {(Fl_Widget*)sheetv, (Fl_Widget*)imgv, (Fl_Widget*)pdfv, (Fl_Widget*)docv})
         if (v != on) v->hide();
       on->show();
       place(on, x0, y0, W - 20, ch);
@@ -14523,6 +17207,7 @@ public:
     sheetv->hide();
     imgv->hide();
     pdfv->hide();
+    docv->hide();
     if (mode != M_COMPARE && tree_folded) {
       edgeL->show();
       place(edgeL, x0, y0, tw, ch);
@@ -14716,6 +17401,17 @@ public:
       if (live) imgv->take_focus();
       return;
     }
+    if (K().type == 3) {
+      docv->doc = K().docx.get();
+      docv->changed();
+      docv->caret = K().dcaret;
+      docv->anchor = K().danchor;
+      docv->top = K().dtop;
+      docs_ribbon();
+      refresh(true);
+      if (live) docv->take_focus();
+      return;
+    }
     if (K().type == 2) {
       pdfv->pdf = K().pdf.get();
       pdfv->changed();
@@ -14742,6 +17438,11 @@ public:
     if (cur_book < 0) return;
     if (is_img()) K().iview = imgv->st;
     else if (is_pdf()) K().pview = pdfv->st;
+    else if (is_word()) {
+      K().dcaret = docv->caret;
+      K().danchor = docv->anchor;
+      K().dtop = docv->top;
+    }
     else {
       sheetv->commit();
       K().view = sheetv->st;
@@ -14751,8 +17452,18 @@ public:
   void docs_ribbon() {
     const Fl_Color blue = 0x2563eb00, green = 0x16a34a00, gold = 0xca8a0400, violet = 0x7c3aed00, red = 0xdc262600, teal = 0x0f766e00, gray = 0x64748b00;
     std::vector<std::vector<pb::RButton>> g = {{{pb::I_OPEN, A_BOOK_OPEN, tx::B_BOOK_OPEN, gold}, {pb::I_XLSX, A_BOOK_NEW, tx::B_BOOK_NEW, green},
-                                                {pb::I_SAVE, A_BOOK_SAVE, tx::B_BOOK_SAVE, blue}, {pb::I_SAVEAS, A_BOOK_SAVEAS, tx::B_BOOK_SAVEAS, blue}}};
-    if (is_img()) {
+                                                {pb::I_WORD, A_DOC_NEW, tx::B_DOC_NEW, blue}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_BOOK_SAVE, blue},
+                                                {pb::I_SAVEAS, A_BOOK_SAVEAS, tx::B_BOOK_SAVEAS, blue}}};
+    if (is_word()) {
+      g[0] = {{pb::I_OPEN, A_BOOK_OPEN, tx::B_DOC_OPEN, gold}, {pb::I_WORD, A_DOC_NEW, tx::B_DOC_NEW, blue}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_DOC_SAVE, blue},
+              {pb::I_SAVEAS, A_BOOK_SAVEAS, tx::B_BOOK_SAVEAS, blue}};
+      g.push_back({{pb::I_BOLD, A_DOC_B, tx::B_DOC_B, gray}, {pb::I_ITALIC, A_DOC_I, tx::B_DOC_I, gray}, {pb::I_UNDERLINE, A_DOC_U, tx::B_DOC_U, gray}});
+      g.push_back({{pb::I_PARA, A_DOC_NORMAL, tx::B_DOC_NORMAL, gray}, {pb::I_H1, A_DOC_H1, tx::B_DOC_H1, blue}, {pb::I_H2, A_DOC_H2, tx::B_DOC_H2, blue}});
+      g.push_back({{pb::I_AL_L, A_DOC_AL_L, tx::B_DOC_AL_L, gray}, {pb::I_AL_C, A_DOC_AL_C, tx::B_DOC_AL_C, gray}, {pb::I_AL_R, A_DOC_AL_R, tx::B_DOC_AL_R, gray},
+                   {pb::I_AL_J, A_DOC_AL_J, tx::B_DOC_AL_J, gray}});
+      g.push_back({{pb::I_BULLETS, A_DOC_BULLETS, tx::B_DOC_BULLETS, violet}, {pb::I_NUMBERS, A_DOC_NUMBERS, tx::B_DOC_NUMBERS, violet}, {pb::I_TABLE, A_DOC_TABLE, tx::B_DOC_TABLE, green}});
+      g.push_back({{pb::I_SEARCH, A_DOC_FIND, tx::B_PDF_FIND, blue}, {pb::I_LINK, A_BOOK_LINK, tx::B_PIC_LINK, violet}});
+    } else if (is_img()) {
       g.push_back({{pb::I_ROT_L, A_IMG_ROTL, tx::B_IMG_ROTL, blue}, {pb::I_ROT_R, A_IMG_ROTR, tx::B_IMG_ROTR, blue}, {pb::I_FLIP_H, A_IMG_FLIPH, tx::B_IMG_FLIPH, violet},
                    {pb::I_FLIP_V, A_IMG_FLIPV, tx::B_IMG_FLIPV, violet}, {pb::I_CROP, A_IMG_CROP, tx::B_IMG_CROP, green}, {pb::I_RESIZE, A_IMG_RESIZE, tx::B_IMG_RESIZE, teal}});
       g.push_back({{pb::I_ZOOM_IN, A_IMG_ZOOMIN, tx::B_IMG_ZOOMIN, gray}, {pb::I_ZOOM_OUT, A_IMG_ZOOMOUT, tx::B_IMG_ZOOMOUT, gray}, {pb::I_FIT, A_IMG_FIT, tx::B_IMG_FIT, gray},
@@ -14794,7 +17505,7 @@ public:
   }
   void close_book(int k) {
     if (k < 0 || k >= (int)books.size() || !ask_save_book(k)) return;
-    if (cur_book == k && !is_img() && !is_pdf()) sheetv->commit();
+    if (cur_book == k && !is_img() && !is_pdf() && !is_word()) sheetv->commit();
     books.erase(books.begin() + k);
     if (cur_book == k) {
       cur_book = -1;
@@ -14803,12 +17514,15 @@ public:
       imgv->changed();
       pdfv->pdf = nullptr;
       pdfv->changed();
+      docv->doc = nullptr;
+      docv->changed();
       docs_ribbon();
       if (ribbon->cur == RT_DOCS) ribbon->cur = 1;
     } else if (cur_book > k) {
       cur_book--;
       if (is_img()) imgv->pic = &K().pic;
       else if (is_pdf()) pdfv->pdf = K().pdf.get();
+      else if (is_word()) docv->doc = K().docx.get();
       else sheetv->bk = &K().b;
     }
     refresh(true);
@@ -14824,6 +17538,19 @@ public:
       d.type = 1;
       d.kind = pb::upper(ext) == "JPG" || pb::upper(ext) == "JPEG" ? 1 : pb::upper(ext) == "PNG" ? 0 : 2;   // bmp y gif se guardan en PNG
       return pb::load_pic(raw, d.pic, err);
+    }
+    // Word: un zip con word/document.xml, o el .doc de 97-2003 (con su WordDocument)
+    std::string ue = pb::upper(ext), wd;
+    if ((pb::is_zip(raw) && raw.find("word/document.xml") != std::string::npos) || ue == "DOCX" || ue == "DOCM") {
+      d.type = 3;
+      d.docx = std::make_unique<pb::Docx>();
+      return pb::read_docx(raw, *d.docx, err);
+    }
+    if ((raw.compare(0, 4, "\xD0\xCF\x11\xE0") == 0 && pb::cfb_stream(raw, "WordDocument", wd)) || ue == "DOC") {
+      d.type = 3;
+      d.kind = 1;
+      d.docx = std::make_unique<pb::Docx>();
+      return pb::read_doc(raw, *d.docx, err);
     }
     if (pb::is_pdf_data(raw) || pb::upper(ext) == "PDF") {
       d.type = 2;
@@ -14847,6 +17574,7 @@ public:
     const BookDoc& nb = *books.back();
     message = nb.type == 1   ? pb::fmt(tx::MSG_IMG_OPENED, {nb.name, std::to_string(nb.pic.w), std::to_string(nb.pic.h)})
               : nb.type == 2 ? pb::fmt(tx::MSG_PDF_OPENED, {nb.name, std::to_string(nb.pdf->page_count())})
+              : nb.type == 3 ? pb::fmt(nb.kind == 1 ? tx::MSG_DOC_OPENED97 : tx::MSG_DOC_OPENED, {nb.name, std::to_string(pb::docx_paras(*nb.docx).size())})
                              : pb::fmt(tx::MSG_BOOK_OPENED, {nb.name, std::to_string(nb.b.sheets.size())});
     status();
     return true;
@@ -14865,6 +17593,7 @@ public:
     if (cur_book < 0) return false;
     if (is_img()) return save_image(as);
     if (is_pdf()) return save_pdf_copy();
+    if (is_word()) return save_word(as);
     sheetv->commit();
     BookDoc& d = K();
     std::string path = d.path;
@@ -14968,6 +17697,148 @@ public:
     if (v) image_resize_to(v);
   }
   // La imagen de delante, a la partida elegida en la obra: una foto más de la partida.
+  // ---- Word: nuevo, desde la obra, guardar, deshacer y el formato
+  void new_word() {
+    auto d = std::make_unique<BookDoc>();
+    d->type = 3;
+    d->docx = std::make_unique<pb::Docx>();
+    pb::new_docx(*d->docx);
+    d->name = pb::fmt(tx::DOC_NEW_NAME, {std::to_string(++untitled_book)});
+    books.push_back(std::move(d));
+    show_book((int)books.size() - 1);
+  }
+  void budget_word() {
+    if (!has_doc()) return;
+    commit_edits();
+    auto d = std::make_unique<BookDoc>();
+    d->type = 3;
+    d->docx = std::make_unique<pb::Docx>();
+    pb::docx_from_budget(*d->docx, B());
+    const pb::Concept* r = B().get(B().root);
+    d->name = pb::fmt(tx::DOC_BUDGET_NAME, {pb::safe_name(r ? r->name : D().name)});
+    d->dirty = true;
+    books.push_back(std::move(d));
+    show_book((int)books.size() - 1);
+    message = pb::fmt(tx::MSG_DOC_BUDGET, {K().name});
+    status();
+  }
+  bool save_word_to(const std::string& path) {
+    BookDoc& d = K();
+    if (!pb::write_file(path, pb::write_docx(*d.docx))) { fail(pb::fmt(tx::ERR_WRITE, {path})); return false; }
+    d.path = path;
+    d.name = pb::base_name(path);
+    d.kind = 0;
+    d.docx->kind = 0;
+    d.dirty = false;
+    message = pb::fmt(tx::MSG_DOC_SAVED, {d.name});
+    refresh(true);
+    return true;
+  }
+  bool save_word(bool as) {
+    BookDoc& d = K();
+    std::string path = d.path;
+    if (as || path.empty() || d.kind == 1) {
+      DlgSave.title(tx::DLG_DOC_SAVE);
+      DlgSave.filter(tx::FILTER_DOCX);
+      DlgSave.filename((pb::strip_ext(d.name) + ".docx").c_str());
+      path = DlgSave.execute();
+      if (path.empty()) return false;
+      if (pb::upper(pb::ext_of(path)) != "DOCX") path += ".docx";
+    }
+    return save_word_to(path);
+  }
+  // Antes de cambiar el documento: la foto para deshacer (lo que se escribe seguido va junto).
+  void word_before(int kind) {
+    if (!is_word()) return;
+    BookDoc& d = K();
+    if (kind == 1 && d.last_edit == 1) return;
+    d.dundo.push_back({d.docx->body, docv->caret});
+    if (d.dundo.size() > 80) d.dundo.erase(d.dundo.begin());
+    d.dredo.clear();
+    d.last_edit = kind;
+  }
+  void word_changed() {
+    if (!is_word()) return;
+    K().dirty = true;
+    message.clear();
+    refresh(false);
+  }
+  void word_undo(bool redo_it) {
+    BookDoc& d = K();
+    auto& from = redo_it ? d.dredo : d.dundo;
+    auto& to = redo_it ? d.dundo : d.dredo;
+    if (from.empty()) return;
+    to.push_back({d.docx->body, docv->caret});
+    d.docx->body = from.back().first;
+    docv->caret = docv->anchor = from.back().second;
+    from.pop_back();
+    d.docx->version++;
+    d.dirty = true;
+    d.last_edit = 0;
+    // el cursor dentro de lo que hay
+    int np = (int)pb::docx_paras(*d.docx).size();
+    if (docv->caret.p >= np) docv->caret = docv->anchor = {np - 1, 0};
+    docv->caret.off = docv->anchor.off = std::min(docv->caret.off, pb::para_len(docv->para(docv->caret.p)));
+    message = redo_it ? tx::MSG_REDO : tx::MSG_UNDO;
+    docv->show_caret();
+    docv->redraw();
+    refresh(false);
+  }
+  // El estilo de los párrafos elegidos: el normal, o un título (por su nombre, el id lo pone el documento).
+  void word_style(const char* name) {
+    std::string id = name ? pb::docx_style_id(*K().docx, name) : "";
+    std::string def = K().docx->def_para;
+    docv->para_do([&](pb::DPara& p) {
+      p.style = id == def ? "" : id;
+      // el formato directo del tamaño y del color lo pone el estilo
+      for (auto& r : p.runs)
+        if (r.kind == 0) { r.sz = 0; r.color.clear(); r.b = -1; }
+    });
+  }
+  void word_list(bool numbered) {
+    int want = pb::docx_list_id(*K().docx, numbered);
+    bool all = true;
+    auto ps = pb::docx_paras(*K().docx);
+    for (int k = docv->sel_a().p; k <= docv->sel_b().p; k++) all = all && ps[(size_t)k].p().num_id == want;
+    docv->para_do([&](pb::DPara& p) {
+      p.num_id = all ? 0 : want;
+      p.ilvl = 0;
+    });
+  }
+  // Una tabla de 3 × 3 detrás del párrafo del cursor (en el cuerpo).
+  void word_table() {
+    BookDoc& d = K();
+    auto ps = pb::docx_paras(*d.docx);
+    pb::PRef r = ps[(size_t)std::min((int)ps.size() - 1, docv->caret.p)];
+    if (r.depth > 0) { fail(tx::ERR_DOC_TABLE_IN); return; }
+    word_before(0);
+    double cw = d.docx->pw - d.docx->ml - d.docx->mr;
+    pb::DBlock t;
+    t.kind = 1;
+    t.t = pb::docx_make_table({{tx::DOC_TABLE_H1, tx::DOC_TABLE_H2, tx::DOC_TABLE_H3}, {"", "", ""}, {"", "", ""}}, {cw / 3, cw / 3, cw / 3}, true);
+    r.c->insert(r.c->begin() + (long)r.i + 1, t);
+    r.c->insert(r.c->begin() + (long)r.i + 2, pb::docx_text_para(""));
+    d.docx->version++;
+    // el cursor, en la primera celda de la segunda fila (la primera lleva los títulos)
+    docv->caret = docv->anchor = {docv->caret.p + 4, 0};
+    docv->edited();
+  }
+  void word_find() {
+    std::string q = K().pdf_query;
+    if (live) {
+      const char* r = fl_input("%s", q.c_str(), tx::ASK_DOC_FIND);
+      if (!r) return;
+      q = r;
+    }
+    word_find_text(q);
+  }
+  bool word_find_text(const std::string& q) {
+    K().pdf_query = pb::trim(q);
+    bool ok = docv->find_next(K().pdf_query);
+    message = ok ? "" : pb::fmt(tx::MSG_PDF_NOTFOUND, {K().pdf_query});
+    status();
+    return ok;
+  }
   // Un PDF no se cambia: «Guardar como» deja una copia donde se elija.
   bool save_pdf_copy() {
     BookDoc& d = K();
@@ -15356,12 +18227,12 @@ public:
     for (auto& x : books) {
       doctabs->names.push_back(x->name);
       doctabs->dirty.push_back(x->dirty);
-      doctabs->icons.push_back(x->type == 1 ? pb::I_IMAGE : x->type == 2 ? pb::I_PDF : pb::I_XLSX);
+      doctabs->icons.push_back(x->type == 1 ? pb::I_IMAGE : x->type == 2 ? pb::I_PDF : x->type == 3 ? pb::I_WORD : pb::I_XLSX);
     }
     doctabs->cur = cur_book >= 0 ? (int)docs.size() + cur_book : cur;
     doctabs->redraw();
     const pb::Concept* r = B().get(B().root);
-    header->title = cur_book >= 0 ? pb::fmt(is_img() ? tx::HEAD_IMG : is_pdf() ? tx::HEAD_PDF : tx::HEAD_BOOK, {app_name(), books[(size_t)cur_book]->name}) : pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
+    header->title = cur_book >= 0 ? pb::fmt(is_img() ? tx::HEAD_IMG : is_pdf() ? tx::HEAD_PDF : is_word() ? tx::HEAD_DOC : tx::HEAD_BOOK, {app_name(), books[(size_t)cur_book]->name}) : pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
     copy_label(win_title().c_str());
     filling = false;
     lay();
@@ -15381,6 +18252,16 @@ public:
       st = " " + pb::fmt(tx::ST_PDF, {std::to_string(pdfv->page() + 1), std::to_string(K().pdf->page_count()), std::to_string((int)std::lround(pdfv->zoom() * 100))});
       if (!pdfv->hits.empty())
         st += "     " + pb::fmt(tx::ST_PDF_HITS, {K().pdf_query, std::to_string(pdfv->hit_cur + 1), std::to_string(pdfv->hits.size())});
+    } else if (is_word()) {
+      std::string all = pb::docx_text(*K().docx);
+      size_t words = 0;
+      bool in = false;
+      for (char ch : all) {
+        bool sp = ch == ' ' || ch == '\n' || ch == '\t';
+        if (!sp && !in) words++;
+        in = !sp;
+      }
+      st = " " + pb::fmt(tx::ST_DOC, {std::to_string(docv->caret_page() + 1), std::to_string(docv->pages), std::to_string(words), std::to_string((int)std::lround(docv->zoom() / 1.333 * 100))});
     } else if (cur_book >= 0) {
       const pb::XRange x = sheetv->sel();
       int n = 0;
@@ -17241,12 +20122,16 @@ public:
     switch (a) {
       case A_BOOK_OPEN: case A_BOOK_NEW: return true;
       case A_BOOK_SAVE: return cur_book >= 0 && !is_pdf();
+      case A_DOC_NEW: return true;
+      case A_DOC_BUDGET: return has_doc();
+      case A_DOC_B: case A_DOC_I: case A_DOC_U: case A_DOC_NORMAL: case A_DOC_H1: case A_DOC_H2: case A_DOC_AL_L: case A_DOC_AL_C: case A_DOC_AL_R: case A_DOC_AL_J:
+      case A_DOC_BULLETS: case A_DOC_NUMBERS: case A_DOC_TABLE: case A_DOC_FIND: return is_word();
       case A_BOOK_SAVEAS: return cur_book >= 0;
-      case A_BOOK_SUM: case A_SHEET_ADD: return cur_book >= 0 && !is_img() && !is_pdf();
-      case A_SHEET_DEL: return cur_book >= 0 && !is_img() && !is_pdf() && books[(size_t)cur_book]->b.sheets.size() > 1;
-      case A_BOOK_LINK: return is_img() || is_pdf() ? !K().path.empty() : cur_book >= 0 && link_src.ok;
+      case A_BOOK_SUM: case A_SHEET_ADD: return cur_book >= 0 && !is_img() && !is_pdf() && !is_word();
+      case A_SHEET_DEL: return cur_book >= 0 && !is_img() && !is_pdf() && !is_word() && books[(size_t)cur_book]->b.sheets.size() > 1;
+      case A_BOOK_LINK: return is_img() || is_pdf() || is_word() ? !K().path.empty() : cur_book >= 0 && link_src.ok;
       case A_IMG_ROTL: case A_IMG_ROTR: case A_IMG_FLIPH: case A_IMG_FLIPV: case A_IMG_RESIZE: return is_img();
-      case A_IMG_ZOOMIN: case A_IMG_ZOOMOUT: case A_IMG_FIT: case A_IMG_100: return is_img() || is_pdf();
+      case A_IMG_ZOOMIN: case A_IMG_ZOOMOUT: case A_IMG_FIT: case A_IMG_100: return is_img() || is_pdf() || is_word();
       case A_PDF_FIND: case A_PDF_COPY: return is_pdf();
       case A_PDF_NEXT: return is_pdf() && pdfv->hits.size() > 1;
       case A_IMG_CROP: { int a, b2, c, d; return is_img() && imgv->selection(a, b2, c, d); }
@@ -17256,8 +20141,8 @@ public:
     if (cur_book >= 0) {   // con un libro delante, solo lo que vale para él
       switch (a) {
         case A_NEW: case A_OPEN: case A_SAMPLE: case A_LOCK: case A_PIN: case A_PREFS: case A_THEME: case A_LICENSE: case A_SAVE: case A_SAVEAS: return true;
-        case A_UNDO: return is_pdf() ? false : is_img() ? !K().pundo.empty() : !books[(size_t)cur_book]->undo.empty();
-        case A_REDO: return is_pdf() ? false : is_img() ? !K().predo.empty() : !books[(size_t)cur_book]->redo.empty();
+        case A_UNDO: return is_pdf() ? false : is_word() ? !K().dundo.empty() : is_img() ? !K().pundo.empty() : !books[(size_t)cur_book]->undo.empty();
+        case A_REDO: return is_pdf() ? false : is_word() ? !K().dredo.empty() : is_img() ? !K().predo.empty() : !books[(size_t)cur_book]->redo.empty();
         default: return false;
       }
     }
@@ -17355,8 +20240,8 @@ public:
         break;
       }
       case A_SAMPLE: open_sample(); break;
-      case A_UNDO: if (is_img()) image_undo(false); else if (cur_book >= 0) book_undo(false); else undo(false); break;
-      case A_REDO: if (is_img()) image_undo(true); else if (cur_book >= 0) book_undo(true); else undo(true); break;
+      case A_UNDO: if (is_word()) word_undo(false); else if (is_img()) image_undo(false); else if (cur_book >= 0) book_undo(false); else undo(false); break;
+      case A_REDO: if (is_word()) word_undo(true); else if (is_img()) image_undo(true); else if (cur_book >= 0) book_undo(true); else undo(true); break;
       case A_BOOK_OPEN: {
         DlgOpen.title(tx::DLG_BOOK_OPEN);
         DlgOpen.filter(tx::FILTER_BOOK);
@@ -17371,7 +20256,7 @@ public:
       case A_SHEET_ADD: add_sheet(); break;
       case A_SHEET_DEL: del_sheet(); break;
       case A_BOOK_LINK:
-        if (is_img() || is_pdf()) {
+        if (is_img() || is_pdf() || is_word()) {
           std::string p = K().path;
           leave_to_budget();
           add_pic_to_item(p);
@@ -17386,13 +20271,30 @@ public:
       case A_IMG_FLIPV: image_edit(pb::flip_v); break;
       case A_IMG_CROP: image_crop(); break;
       case A_IMG_RESIZE: image_resize(); break;
-      case A_IMG_ZOOMIN: if (is_pdf()) pdfv->set_zoom(pdfv->zoom() * 1.25); else imgv->set_zoom(imgv->zoom() * 1.25); break;
-      case A_IMG_ZOOMOUT: if (is_pdf()) pdfv->set_zoom(pdfv->zoom() * 0.8); else imgv->set_zoom(imgv->zoom() * 0.8); break;
-      case A_IMG_FIT: if (is_pdf()) pdfv->fit(); else imgv->fit(); break;
-      case A_IMG_100: if (is_pdf()) pdfv->set_zoom(1); else imgv->set_zoom(1); break;
+      case A_IMG_ZOOMIN: if (is_word()) docv->set_zoom(docv->zoom() * 1.25); else if (is_pdf()) pdfv->set_zoom(pdfv->zoom() * 1.25); else imgv->set_zoom(imgv->zoom() * 1.25); break;
+      case A_IMG_ZOOMOUT: if (is_word()) docv->set_zoom(docv->zoom() * 0.8); else if (is_pdf()) pdfv->set_zoom(pdfv->zoom() * 0.8); else imgv->set_zoom(imgv->zoom() * 0.8); break;
+      case A_IMG_FIT: if (is_word()) docv->fit(); else if (is_pdf()) pdfv->fit(); else imgv->fit(); break;
+      case A_IMG_100: if (is_word()) docv->set_zoom(1.333); else if (is_pdf()) pdfv->set_zoom(1); else imgv->set_zoom(1); break;
       case A_PDF_FIND: pdf_find(); break;
       case A_PDF_NEXT: pdfv->next_hit(true); break;
       case A_PDF_COPY: pdf_copy(); break;
+      case A_DOC_NEW: new_word(); break;
+      case A_DOC_BUDGET: budget_word(); break;
+      case A_DOC_B: docv->toggle(0); break;
+      case A_DOC_I: docv->toggle(1); break;
+      case A_DOC_U: docv->toggle(2); break;
+      case A_DOC_NORMAL: word_style(nullptr); break;
+      case A_DOC_H1: word_style("heading 1"); break;
+      case A_DOC_H2: word_style("heading 2"); break;
+      case A_DOC_AL_L: case A_DOC_AL_C: case A_DOC_AL_R: case A_DOC_AL_J: {
+        int al = a - A_DOC_AL_L;
+        docv->para_do([&](pb::DPara& p) { p.align = al; });
+        break;
+      }
+      case A_DOC_BULLETS: word_list(false); break;
+      case A_DOC_NUMBERS: word_list(true); break;
+      case A_DOC_TABLE: word_table(); break;
+      case A_DOC_FIND: word_find(); break;
       case A_MLINK: add_link_line(); break;
       case A_LINK_REFRESH: if (cur_book >= 0) leave_to_budget(); refresh_links(true, false); break;
       case A_CHAPTER: new_chapter(false); break;
@@ -18188,7 +21090,7 @@ public:
         {tx::MP_SETTINGS, A_SETTINGS}, {tx::MP_PREFS, A_PREFS}, {tx::MP_CALC, A_CALC}, {tx::MP_REP_APU, A_REP_APU}, {tx::MP_REP_APU_X, A_REP_APU_X}, {tx::MP_REP_BUD, A_REP_BUD},
         {tx::MP_REP_BUD_X, A_REP_BUD_X}, {tx::MP_CERT, A_CERT}, {tx::MP_REP_CERT, A_REP_CERT}, {tx::MP_REP_CERT_X, A_REP_CERT_X},
         {tx::MP_AI, A_AI}, {tx::MP_AI_KEY, A_AI_KEY}, {tx::MP_LICENSE, A_LICENSE},
-        {tx::MP_BOOK_OPEN, A_BOOK_OPEN}, {tx::MP_BOOK_NEW, A_BOOK_NEW}};
+        {tx::MP_BOOK_OPEN, A_BOOK_OPEN}, {tx::MP_BOOK_NEW, A_BOOK_NEW}, {tx::MP_DOC_NEW, A_DOC_NEW}, {tx::MP_DOC_BUDGET, A_DOC_BUDGET}};
     for (auto& [p, a] : map)
       if (item == p) {
         if (can(a)) act(a);
@@ -18517,6 +21419,20 @@ public:
       render_to(dir + "/pdf.png");
       act(A_BOOK_LINK);
       close_book(0);
+      message.clear();
+    }
+    // El presupuesto en Word, con el título del capítulo elegido.
+    {
+      act(A_DOC_BUDGET);
+      docv->set_zoom(1.05);
+      docv->caret = {2, 0};
+      docv->anchor = {2, pb::para_len(docv->para(2))};
+      docv->top = 0;
+      message.clear();
+      status();
+      render_to(dir + "/word.png");
+      K().dirty = false;
+      close_book((int)books.size() - 1);
       message.clear();
     }
     // Una foto de la obra en su pestaña, con un rectángulo para recortar, y las fotos de la partida.
@@ -19363,6 +22279,92 @@ public:
       chk(!open_book(tmp + "/roto.pdf") && books.empty(), "pdf: uno roto no se abre");
       undo(false);
       bottom_tab = 0;
+      message.clear();
+      render_to("");
+    }
+    // Word: uno nuevo, escribir, formato, deshacer, guardar y abrir; el presupuesto en Word y añadirlo a la partida.
+    {
+      int nd = (int)docs.size();
+      int sample = 0;
+      for (int k = 0; k < nd; k++)
+        if (docs[(size_t)k]->b.get("03.01.002")) { sample = k; break; }
+      pick_tab(sample);
+      size_t nb = books.size();
+      act(A_DOC_NEW);
+      render_to("");
+      chk(books.size() == nb + 1 && is_word() && docv->visible() && !sheetv->visible() && !pdfv->visible() && doctabs->icons.back() == pb::I_WORD, "word: uno nuevo en su pestaña");
+      bool bold_btn = false, sum_btn = false;
+      for (auto& g : ribbon->tabs[RT_DOCS].groups)
+        for (auto& bt : g) { bold_btn = bold_btn || bt.action == A_DOC_B; sum_btn = sum_btn || bt.action == A_BOOK_SUM; }
+      chk(bold_btn && !sum_btn && can(A_BOOK_SAVE) && !can(A_UNDO), "word: la cinta con sus botones");
+      docv->type("Memoria");
+      docv->enter(false);
+      docv->type("La obra");
+      docv->type(" empieza");
+      chk(pb::docx_text(*K().docx) == "Memoria\nLa obra empieza\n" && docv->caret == (pb::DPos{1, 15}) && K().dirty, "word: escribir e Intro");
+      chk(K().dundo.size() == 3, "word: lo escrito seguido se deshace junto");
+      act(A_UNDO);
+      chk(pb::docx_text(*K().docx) == "Memoria\n\n" && can(A_REDO), "word: deshacer");
+      act(A_REDO);
+      chk(pb::docx_text(*K().docx) == "Memoria\nLa obra empieza\n", "word: rehacer");
+      docv->caret = {0, 0};
+      docv->anchor = {0, 7};
+      act(A_DOC_H1);
+      chk(docv->para(0).style == pb::docx_style_id(*K().docx, "heading 1"), "word: Título 1");
+      docv->caret = docv->anchor = {1, 3};
+      docv->select_word();
+      act(A_DOC_B);
+      chk(docv->is_on(0) && pb::docx_range_text(*K().docx, docv->sel_a(), docv->sel_b()) == "obra", "word: negrita en la palabra");
+      act(A_DOC_AL_C);
+      act(A_DOC_BULLETS);
+      chk(docv->para(1).align == 1 && docv->para(1).num_id == pb::docx_list_id(*K().docx, false), "word: centrar y viñetas");
+      act(A_DOC_TABLE);
+      chk(K().docx->body.size() == 4 && K().docx->body[2].kind == 1 && docv->caret.p == 5, "word: una tabla detrás del párrafo");
+      docv->type("Excavaci\xC3\xB3n");
+      chk(pb::para_text(docv->para(5)) == "Excavaci\xC3\xB3n" && pb::para_text(docv->para(2)) == tx::DOC_TABLE_H1, "word: escribir en una celda");
+      {
+        docv->layout();
+        int pages0 = docv->pages, np = docv->para_count();
+        pb::DPos keep = docv->caret;
+        docv->caret = docv->anchor = {1, pb::para_len(docv->para(1))};
+        docv->page_break();
+        docv->layout();
+        chk(docv->pages == pages0 + 1 && docv->para_count() == np + 1, "word: salto de página");
+        docv->backspace();
+        docv->layout();
+        chk(docv->pages == pages0 && docv->para_count() == np + 1 && pb::para_len(docv->para(2)) == 0, "word: quitar el salto de página");
+        docv->backspace();   // la viñeta (el párrafo nuevo sigue en la lista)
+        docv->backspace();
+        chk(docv->para_count() == np, "word: y unir el párrafo");
+        docv->caret = docv->anchor = keep;
+      }
+      chk(word_find_text("empieza") && pb::docx_range_text(*K().docx, docv->sel_a(), docv->sel_b()) == "empieza", "word: buscar");
+      chk(!word_find_text("no-esta") && message == pb::fmt(tx::MSG_PDF_NOTFOUND, {"no-esta"}), "word: lo que no está");
+      std::string wp = tmp + "/memoria.docx";
+      chk(save_word_to(wp) && !K().dirty && K().name == "memoria.docx", "word: guardar");
+      std::string text = pb::docx_text(*K().docx);
+      close_book((int)books.size() - 1);
+      chk(open_book(wp) && is_word() && pb::docx_text(*K().docx) == text && pb::docx_paras(*K().docx)[1].p().num_id != 0, "word: abrirlo de nuevo");
+      chk(std::string(Status->text()).find(pb::fmt(tx::ST_DOC, {"1", "1", "8", std::to_string((int)std::lround(docv->zoom() / 1.333 * 100))})) != std::string::npos, "word: página, palabras y zoom en la barra de estado");
+      // añadir a la partida
+      pick_tab(sample);
+      go({"03#", "03.01#"}, "03.01.004");
+      pick_tab(nd + (int)books.size() - 1);
+      chk(is_word() && can(A_BOOK_LINK), "word: se puede añadir a la partida");
+      act(A_BOOK_LINK);
+      const pb::Concept* cx = B().get("03.01.004");
+      chk(cx && std::find(cx->pics.begin(), cx->pics.end(), wp) != cx->pics.end(), "word: añadido a la partida");
+      undo(false);
+      close_book((int)books.size() - 1);
+      close_book((int)books.size() - 1);
+      // el presupuesto en Word
+      pick_tab(sample);
+      act(A_DOC_BUDGET);
+      chk(is_word() && K().dirty && pb::docx_text(*K().docx).find(pb::number(B().total(B().root))) != std::string::npos, "word: el presupuesto de la obra");
+      close_book((int)books.size() - 1);
+      pb::write_file(tmp + "/roto.docx", "PK\x03\x04 nada");
+      message.clear();
+      chk(!open_book(tmp + "/roto.docx") && books.size() == nb, "word: uno roto no se abre");
       message.clear();
       render_to("");
     }

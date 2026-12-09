@@ -1127,8 +1127,8 @@ export const budgetEs: Manual = {
     // ------------------------------------------------------------------ 12
     {
       slug: "documentos-excel",
-      title: "Documentos: Excel, imágenes y PDF",
-      summary: "Abrir, editar y crear libros de Excel (xlsx, xls) y CSV, ver y retocar imágenes y leer PDF, en pestañas junto a la obra; llevar la suma de unas celdas a la medición de una partida, y las fotos y los PDF a la partida.",
+      title: "Documentos: Excel, Word, imágenes y PDF",
+      summary: "Abrir, editar y crear libros de Excel (xlsx, xls) y CSV, abrir, editar y crear documentos de Word (docx, doc), ver y retocar imágenes y leer PDF, en pestañas junto a la obra; llevar la suma de unas celdas a la medición de una partida, y las fotos y los documentos a la partida.",
       sections: [
         {
           id: "abrir-libro",
@@ -1142,7 +1142,7 @@ export const budgetEs: Manual = {
               type: "table",
               head: ["Botón", "Qué hace"],
               rows: [
-                ["**Abrir documento**", "Abre un **.xlsx** o **.xlsm** (con sus hojas, fórmulas, anchos de columna y formatos de número), un **.xls** de Excel 97-2003 (con sus valores) o un **.csv** (con «;», «,» o tabulador, en UTF-8 o Windows-1252). También en **Archivo → Abrir documento (Excel, imagen, PDF)…**."],
+                ["**Abrir documento**", "Abre un **.xlsx** o **.xlsm** (con sus hojas, fórmulas, anchos de columna y formatos de número), un **.xls** de Excel 97-2003 (con sus valores) o un **.csv** (con «;», «,» o tabulador, en UTF-8 o Windows-1252). También en **Archivo → Abrir documento (Excel, Word, imagen, PDF)…**."],
                 ["**Nuevo libro**", "Un libro vacío con una hoja."],
                 ["**Guardar libro**", "Guarda el xlsx o el CSV en su sitio. Un .xls o un libro nuevo se guarda como **.xlsx** donde elija."],
                 ["**Guardar como**", "Lo guarda como .xlsx con otro nombre."],
@@ -1307,32 +1307,88 @@ export const budgetEs: Manual = {
           ],
         },
         {
-          id: "fotos-partida",
-          title: "Las fotos y los PDF de una partida",
+          id: "word",
+          title: "Word: abrir, editar y crear documentos",
           blocks: [
             {
               type: "p",
-              text: "Cada partida (y cada capítulo o recurso) puede llevar sus fotos, planos y PDF: el estado de la obra, un detalle constructivo, la ficha técnica de un material o la oferta de un proveedor.",
+              text: "**Abrir documento** abre también documentos de **Word** en su propia pestaña, con el icono azul: la memoria, el pliego de condiciones, una carta al cliente o el acta de replanteo. Las páginas se ven como al imprimirlas (tamaño del papel, márgenes, saltos de página) y se escribe directamente en ellas.",
+            },
+            {
+              type: "table",
+              head: ["Formato", "Qué se hace"],
+              rows: [
+                ["**.docx** (y .docm)", "Abrir, editar y guardar. Lo que la app no sabe cambiar (encabezados y pies, comentarios, campos, cuadros de texto, gráficos…) se guarda tal cual, sin perderse."],
+                ["**.doc** (Word 97-2003)", "Abrir y editar su texto, con sus párrafos y tablas; al guardar se convierte en **.docx**."],
+              ],
+            },
+            {
+              type: "p",
+              text: "La pestaña **Documentos** de la cinta cambia a los botones de Word:",
+            },
+            {
+              type: "table",
+              head: ["Botón", "Qué hace"],
+              rows: [
+                ["**Nuevo Word**", "Un documento en blanco, en A4 y con sus estilos (también **Archivo → Nuevo documento de Word**)."],
+                ["**Guardar, Guardar como**", "Guarda el **.docx** (⌘/Ctrl + S); «Guardar como» elige otro nombre."],
+                ["**Negrita, Cursiva, Subrayado**", "En lo seleccionado o en lo que se escriba a continuación (⌘/Ctrl + B, I, U)."],
+                ["**Normal, Título 1, Título 2**", "El estilo de los párrafos elegidos: los títulos usan los estilos del propio documento, así que en Word salen en el índice."],
+                ["**Izquierda, Centrar, Derecha, Justificar**", "La alineación de los párrafos elegidos."],
+                ["**Viñetas, Numerar**", "Una lista con viñetas o numerada (otra vez, la quita)."],
+                ["**Tabla**", "Una tabla de tres columnas detrás del párrafo, con su fila de títulos; el cursor queda en la primera celda."],
+                ["**Buscar**", "Busca una palabra sin distinguir mayúsculas ni tildes y la selecciona; otra vez, la siguiente."],
+                ["**Añadir a la partida**", "Añade el documento guardado a la partida elegida, como un PDF o una foto."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("word"),
+              alt: "El presupuesto de la obra en Word en su pestaña, con el título de un capítulo seleccionado",
+              caption: "**Informes → Presupuesto en Word**: el presupuesto de la obra en un documento de Word, con el resumen por capítulos y el de gastos generales, beneficio e IVA, listo para completar.",
+            },
+            {
+              type: "p",
+              text: "**Presupuesto en Word** (en la pestaña **Informes** y en el menú **Informes**) hace un documento con el nombre de la obra, el propietario, el resumen por capítulos (importe y peso de cada uno) y el cierre del presupuesto (el mismo que el del informe, estándar o APU). Es el punto de partida de la memoria o de la oferta: se completa en la pestaña y se guarda como cualquier **.docx**.",
+            },
+            {
+              type: "ul",
+              items: [
+                "Se escribe como en Word: Intro parte el párrafo, Mayús + Intro hace un salto de línea, ⌘/Ctrl + Intro un salto de página; las flechas, Inicio/Fin, Re Pág/Av Pág y Alt (⌥) + flecha (de palabra en palabra) mueven el cursor, y con Mayús seleccionan. Doble clic selecciona una palabra.",
+                "Copiar, cortar y pegar texto (⌘/Ctrl + C, X, V) con otras apps; ⌘/Ctrl + A selecciona todo; **Deshacer** y **Rehacer** recuerdan los últimos cambios (lo escrito seguido se deshace de una vez).",
+                "Se ven las imágenes, las tablas (con celdas unidas y sombreadas), las listas, las tabulaciones y los saltos de página. El texto se dibuja con las fuentes del sistema, así que una línea puede partirse en otro sitio que en Word; el archivo guardado es el mismo.",
+                "⌘/Ctrl + rueda y ⌘/Ctrl + `+` y `-` cambian el zoom; ⌘/Ctrl + `0` lo ajusta al ancho. La barra de estado dice la página, el número de palabras y el zoom.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "fotos-partida",
+          title: "Las fotos y los documentos de una partida",
+          blocks: [
+            {
+              type: "p",
+              text: "Cada partida (y cada capítulo o recurso) puede llevar sus fotos, planos, PDF y documentos de Word: el estado de la obra, un detalle constructivo, la ficha técnica de un material, la oferta de un proveedor o un acta.",
             },
             {
               type: "ol",
               items: [
                 "Elija la partida en la obra.",
-                "Abra la imagen o el PDF en **Documentos → Abrir documento** (una imagen nueva, guárdela antes).",
+                "Abra la imagen, el PDF o el Word en **Documentos → Abrir documento** (uno nuevo, guárdelo antes).",
                 "Pulse **Añadir a la partida**.",
               ],
             },
             {
               type: "img",
               src: shot("item-pics"),
-              alt: "La pestaña Imágenes y PDF de una partida con un PDF y una foto en miniatura",
-              caption: "Abajo, la pestaña **Imágenes y PDF** de la partida: el presupuesto en PDF (su primera página) y una foto, en miniatura.",
+              alt: "La pestaña Imágenes y documentos de una partida con un PDF y una foto en miniatura",
+              caption: "Abajo, la pestaña **Imágenes y documentos** de la partida: el presupuesto en PDF (su primera página) y una foto, en miniatura.",
             },
             {
               type: "ul",
               items: [
                 "Doble clic (o Intro) en una miniatura la abre en su pestaña; **Supr** la quita de la partida (el archivo sigue en su sitio). Se puede deshacer.",
-                "La obra guarda la ruta de cada archivo en el **.sqlite** (tabla `concept_picture`) y en **BC3**: las imágenes en el registro `~G` y los PDF en el `~F` (documentos), que también se leen. Si la obra cambia de carpeta, los archivos se buscan junto a ella.",
+                "La obra guarda la ruta de cada archivo en el **.sqlite** (tabla `concept_picture`) y en **BC3**: las imágenes en el registro `~G` y los PDF y los Word en el `~F` (documentos), que también se leen. Si la obra cambia de carpeta, los archivos se buscan junto a ella.",
               ],
             },
           ],
@@ -1460,6 +1516,8 @@ export const budgetEs: Manual = {
                 ["⌘ / Ctrl + rueda", "Zoom del Gantt"],
                 ["Intro, Tab, F2, Supr, flechas", "En la hoja de un libro: editar y moverse como en Excel"],
                 ["Intro / F3, Re Pág / Av Pág, Inicio / Fin", "En un PDF: el próximo resultado de Buscar y pasar de página"],
+                ["⌘/Ctrl + B, I, U", "En un Word: negrita, cursiva y subrayado"],
+                ["Mayús + Intro, ⌘/Ctrl + Intro", "En un Word: salto de línea y salto de página"],
               ],
             },
           ],

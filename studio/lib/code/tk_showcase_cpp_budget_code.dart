@@ -644,6 +644,13 @@ struct Plan {
   std::vector<EvPoint> ev;                // el valor ganado en cada fecha de estado
 };
 
+// Una certificación: su fecha, su nombre y la cantidad certificada en el periodo («PADRE\\PARTIDA»).
+struct Cert {
+  int day = 0;
+  std::string name;
+  std::map<std::string, double> q;
+};
+
 struct Budget {
   std::string owner, program, version = "FIEBDC-3/2020", charset = "ANSI", currency = "EUR", source;
   double ci = 0, gg = 13, bi = 6, iva = 21, margin = 15;
@@ -652,7 +659,9 @@ struct Budget {
   // administración, imprevistos y utilidad; el IVA sobre la utilidad o sobre todo).
   int calc = 0;
   double adm = 10, imp = 5, uti = 5;
-  bool iva_u = true;   // el CI se suma al precio de cada partida (como en el BC3 del que vino)
+  bool iva_u = true;
+  std::vector<Cert> certs;      // las certificaciones, en orden
+  double retention = 5;         // retención de garantía (%) sobre lo certificado sin IVA   // el CI se suma al precio de cada partida (como en el BC3 del que vino)
   std::map<std::string, Concept> c;
   std::vector<std::string> order;
   std::map<std::string, Measure> m;   // «PADRE\HIJO»
@@ -995,6 +1004,15 @@ struct Budget {
       nm[mkey(a == from ? to : a, b == from ? to : b)] = me;
     }
     m = nm;
+    for (auto& ce : certs) {
+      std::map<std::string, double> nq;
+      for (auto& [k, v] : ce.q) {
+        size_t sl = k.find('\\');
+        std::string a = k.substr(0, sl), b = k.substr(sl + 1);
+        nq[mkey(a == from ? to : a, b == from ? to : b)] = v;
+      }
+      ce.q = nq;
+    }
     if (root == from) root = to;
     touch();
     return true;
@@ -1877,6 +1895,128 @@ inline void sample_plan(Budget& b) {
     if (!a.summary && p.t.count(a.code)) p.t[a.code].ac = a.cost * p.t[a.code].done / 100 * 1.06;
   record_ev(b);
   p.t["05.001"].deadline = cal.date(s.end - 5);
+}
+// ---- la certificación de obra: lo ejecutado en cada periodo, a origen, anterior y actual
+// Cada certificación guarda la cantidad certificada en ese periodo de cada partida
+// («PADRE\PARTIDA», la misma partida puede ir en dos capítulos). Se valora al precio
+// del presupuesto y se cierra como él (estándar o APU), con la retención de garantía.
+struct CertRow {
+  std::string parent, code;
+  int depth = 0;
+  bool group = false;
+  double qty = 0, price = 0;                  // del presupuesto (la cantidad, por las veces que entra su capítulo)
+  double prev = 0, now = 0, origin = 0;       // cantidades: anterior, actual y a origen
+  double a_budget = 0, a_prev = 0, a_now = 0, a_origin = 0;   // importes
+};
+inline double cert_qty(const Budget& b, size_t k, const std::string& key) {
+  if (k >= b.certs.size()) return 0;
+  auto it = b.certs[k].q.find(key);
+  return it == b.certs[k].q.end() ? 0 : it->second;
+}
+inline double cert_prev(const Budget& b, size_t k, const std::string& key) {
+  double s = 0;
+  for (size_t i = 0; i < k && i < b.certs.size(); i++) s += cert_qty(b, i, key);
+  return s;
+}
+// Las filas de la certificación «k»: capítulos con su suma y partidas con sus cantidades.
+inline std::vector<CertRow> cert_rows(const Budget& b, size_t k) {
+  std::vector<CertRow> out;
+  std::function<void(const std::string&, double, int, CertRow*)> walk = [&](const std::string& code, double mult, int depth, CertRow* sum) {
+    if (depth > 40) return;
+    for (auto& l : b.lines(code)) {
+      if (is_group(l.kind)) {
+        size_t at = out.size();
+        CertRow g;
+        g.parent = code;
+        g.code = l.code;
+        g.depth = depth;
+        g.group = true;
+        out.push_back(g);
+        CertRow tot;
+        walk(l.code, mult * l.qty, depth + 1, &tot);
+        CertRow& gg = out[at];
+        gg.a_budget = round2(tot.a_budget);
+        gg.a_prev = round2(tot.a_prev);
+        gg.a_now = round2(tot.a_now);
+        gg.a_origin = round2(tot.a_origin);
+        if (sum) { sum->a_budget += gg.a_budget; sum->a_prev += gg.a_prev; sum->a_now += gg.a_now; sum->a_origin += gg.a_origin; }
+        continue;
+      }
+      if (l.kind == K_PCT) continue;   // un % suelto en un capítulo no se certifica
+      CertRow r;
+      r.parent = code;
+      r.code = l.code;
+      r.depth = depth;
+      r.qty = l.qty * mult;
+      r.price = l.price;
+      std::string key = Budget::mkey(code, l.code);
+      r.prev = cert_prev(b, k, key);
+      r.now = cert_qty(b, k, key);
+      r.origin = r.prev + r.now;
+      r.a_budget = round2(r.qty * r.price);
+      r.a_prev = round2(r.prev * r.price);
+      r.a_now = round2(r.now * r.price);
+      r.a_origin = round2(r.a_prev + r.a_now);
+      if (sum) { sum->a_budget += r.a_budget; sum->a_prev += r.a_prev; sum->a_now += r.a_now; sum->a_origin += r.a_origin; }
+      out.push_back(r);
+    }
+  };
+  walk(b.root, 1, 0, nullptr);
+  return out;
+}
+struct CertTotals {
+  double budget = 0, prev = 0, now = 0, origin = 0;
+};
+inline CertTotals cert_totals(const std::vector<CertRow>& rows) {
+  CertTotals t;
+  for (auto& r : rows)
+    if (r.depth == 0) { t.budget += r.a_budget; t.prev += r.a_prev; t.now += r.a_now; t.origin += r.a_origin; }
+  t.budget = round2(t.budget);
+  t.prev = round2(t.prev);
+  t.now = round2(t.now);
+  t.origin = round2(t.origin);
+  return t;
+}
+// El cierre de una certificación: el del presupuesto (estándar o APU) sobre lo certificado,
+// la retención de garantía sobre el importe sin IVA y lo que queda a percibir.
+inline std::vector<TRow> cert_closing(const Budget& b, double base) {
+  auto r = b.closing(base);
+  double sub = r.size() >= 3 ? r[r.size() - 3].v : base, total = r.empty() ? base : r.back().v;
+  double ret = round2(sub * b.retention / 100);
+  auto pc = [](double v) { return number(v, std::fabs(v - std::round(v)) < 1e-9 ? 0 : 2); };
+  r.push_back({fmt(tx::CT_RETENTION, {pc(b.retention)}), -ret});
+  r.push_back({tx::CT_NET, round2(total - ret), true});
+  return r;
+}
+// Certificar según el avance de la programación: a origen, la cantidad × el % hecho.
+inline int cert_from_progress(Budget& b, size_t k) {
+  if (k >= b.certs.size()) return 0;
+  int n = 0;
+  for (auto& r : cert_rows(b, k)) {
+    if (r.group || b.kind(r.code) != K_ITEM) continue;
+    auto it = b.plan.t.find(r.code);
+    double done = it == b.plan.t.end() ? 0 : it->second.done;
+    double want = r.qty * done / 100 - r.prev;
+    std::string key = Budget::mkey(r.parent, r.code);
+    if (std::fabs(want) < 1e-9) { b.certs[k].q.erase(key); continue; }
+    b.certs[k].q[key] = round2(want * 1000) / 1000;
+    n++;
+  }
+  return n;
+}
+// Certificar todo lo que falta (la última certificación cierra la obra).
+inline int cert_rest(Budget& b, size_t k) {
+  if (k >= b.certs.size()) return 0;
+  int n = 0;
+  for (auto& r : cert_rows(b, k)) {
+    if (r.group) continue;
+    double want = r.qty - r.prev;
+    std::string key = Budget::mkey(r.parent, r.code);
+    if (std::fabs(want) < 1e-9) { b.certs[k].q.erase(key); continue; }
+    b.certs[k].q[key] = want;
+    n++;
+  }
+  return n;
 }
 
 // ---- BC3 (FIEBDC-3): leer
@@ -3661,6 +3801,72 @@ inline Report report_budget(const Budget& b) {
   return r;
 }
 
+// La certificación «k»: lo anterior, lo actual y lo de origen de cada partida, por capítulos,
+// con el cierre de lo actual y de lo de origen (retención de garantía y líquido a percibir).
+inline Report report_cert(const Budget& b, size_t k) {
+  Report r;
+  const Concept* root = b.get(b.root);
+  const Cert* c = k < b.certs.size() ? &b.certs[k] : nullptr;
+  r.title = fmt(tx::CT_TITLE_N, {std::to_string(k + 1)}) + (c && !c->name.empty() ? "  ·  " + c->name : "");
+  r.sub = (root ? root->name : b.root) + "  ·  " + (b.owner.empty() ? "" : b.owner + "  ·  ") + (c && c->day ? show_date(c->day) : report_date());
+  r.sheet = tx::CT_SHEET;
+  r.heads = {tx::RH_CODE, tx::RH_NAME, tx::CT_R_UNIT, tx::CT_H_PREV, tx::CT_H_NOW, tx::CT_H_ORIGIN, tx::RH_PRICE, tx::CT_R_A_NOW, tx::CT_R_A_ORIGIN};
+  r.w = {10, 33, 5, 9, 9, 9, 9, 12, 12};
+  r.right = {false, false, false, true, true, true, true, true, true};
+  auto rows = cert_rows(b, k);
+  std::vector<size_t> open;   // los capítulos abiertos, para cerrar su total
+  auto close_to = [&](int depth) {
+    while (!open.empty() && rows[open.back()].depth >= depth) {
+      const CertRow& g = rows[open.back()];
+      r.rows.push_back({RS_SUB, {rt(""), rt(fmt(tx::RP_CH_TOTAL, {bare_code(g.code)})), rt(""), rt(""), rt(""), rt(""), rt(""), rn(g.a_now), rn(g.a_origin)}});
+      open.pop_back();
+    }
+  };
+  for (size_t i = 0; i < rows.size(); i++) {
+    const CertRow& x = rows[i];
+    close_to(x.depth);
+    const Concept* y = b.get(x.code);
+    if (x.group) {
+      r.rows.push_back({RS_GROUP, {rt(bare_code(x.code)), rt(y ? y->name : "")}});
+      open.push_back(i);
+      continue;
+    }
+    if (std::fabs(x.origin) < 1e-9) continue;   // solo lo que ya tiene algo certificado
+    r.rows.push_back({RS_NORMAL, {rt(bare_code(x.code)), rt(y ? y->name : ""), rt(y ? y->unit : ""), rn(x.prev, 2), rn(x.now, 2), rn(x.origin, 2), rn(x.price),
+                                  rn(x.a_now), rn(x.a_origin)}});
+  }
+  close_to(0);
+  // Los capítulos sin nada certificado no se quedan con su cabecera sola.
+  std::vector<RRow> kept;
+  for (size_t i = 0; i < r.rows.size(); i++) {
+    if (r.rows[i].st == RS_GROUP) {
+      // Un capítulo vacío: su cabecera va seguida de su total en 0 (y de otros vacíos).
+      size_t j = i + 1;
+      int depth = 1;
+      bool any = false;
+      while (j < r.rows.size() && depth > 0) {
+        if (r.rows[j].st == RS_GROUP) depth++;
+        else if (r.rows[j].st == RS_SUB) depth--;
+        else any = true;
+        j++;
+      }
+      if (!any) { i = j - 1; continue; }
+    }
+    kept.push_back(r.rows[i]);
+  }
+  r.rows = kept;
+  CertTotals t = cert_totals(rows);
+  r.rows.push_back({RS_BLANK, {}});
+  r.rows.push_back({RS_GROUP, {rt(""), rt(tx::CT_CLOSING), rt(""), rt(""), rt(""), rt(""), rt(""), rt(tx::CT_R_A_NOW), rt(tx::CT_R_A_ORIGIN)}});
+  auto cn = cert_closing(b, t.now), co = cert_closing(b, t.origin);
+  for (size_t i = 0; i < cn.size(); i++)
+    r.rows.push_back({i + 1 == cn.size() ? RS_TOTAL : cn[i].strong ? RS_SUB : RS_NORMAL,
+                      {rt(""), rt(cn[i].label), rt(""), rt(""), rt(""), rt(""), rt(""), rn(cn[i].v), rn(co[i].v)}});
+  r.rows.push_back({RS_BLANK, {}});
+  r.rows.push_back({RS_TEXT, {rt(fmt(tx::CT_PROGRESS, {number(t.budget > 0 ? t.origin * 100 / t.budget : 0, 2), number(t.budget) + (b.currency == "EUR" ? " €" : " " + b.currency)}))}});
+  return r;
+}
+
 // ---- en Excel
 inline std::string xlsx_book(const std::string& sheet_name, const std::string& sheet, const std::string& styles) {
   std::string name = xml_esc(sheet_name);
@@ -3985,7 +4191,10 @@ const char* const DB_SCHEMA =
     "CREATE TABLE earned_value(day TEXT PRIMARY KEY, pv REAL, ev REAL, ac REAL);"
     // El APU: el rendimiento de cada partida, la base de cada % y la cuadrilla de cada línea.
     "CREATE TABLE apu_item(code TEXT PRIMARY KEY, yield REAL, pct_base TEXT);"
-    "CREATE TABLE apu_line(parent TEXT NOT NULL, seq INTEGER, child TEXT NOT NULL, crew REAL);";
+    "CREATE TABLE apu_line(parent TEXT NOT NULL, seq INTEGER, child TEXT NOT NULL, crew REAL);"
+    // Las certificaciones: cada una con su fecha y lo certificado de cada partida en el periodo.
+    "CREATE TABLE certification(seq INTEGER PRIMARY KEY, day TEXT, name TEXT);"
+    "CREATE TABLE certification_line(seq INTEGER NOT NULL, parent TEXT NOT NULL, child TEXT NOT NULL, qty REAL);";
 // En la base, los vínculos y desfases con nombres fijos (no se traducen).
 inline const char* link_key(int t) {
   static const char* const k[4] = {"FS", "SS", "FF", "SF"};
@@ -4028,7 +4237,7 @@ inline bool save_db(const Budget& b, const std::string& path, std::string& err) 
         {"ci", plain(b.ci)}, {"gg", plain(b.gg)}, {"bi", plain(b.bi)}, {"iva", plain(b.iva)}, {"margin", plain(b.margin)},
         {"ci_mode", b.ci_mode ? "1" : "0"}, {"source", b.source}, {"saved", today_ddmmyyyy()},
         {"calc", b.calc == 1 ? "apu" : "standard"}, {"aiu_admin", plain(b.adm)}, {"aiu_contingency", plain(b.imp)}, {"aiu_profit", plain(b.uti)},
-        {"vat_on_profit", b.iva_u ? "1" : "0"}};
+        {"vat_on_profit", b.iva_u ? "1" : "0"}, {"retention", plain(b.retention)}};
     const Plan& p = b.plan;
     std::string hol;
     for (int d : p.holidays) hol += (hol.empty() ? "" : ",") + iso_date(d);
@@ -4088,6 +4297,25 @@ inline bool save_db(const Budget& b, const std::string& path, std::string& err) 
         put(st);
       }
     }
+  });
+  run("INSERT INTO certification VALUES(?,?,?)", [&](void* st) {
+    for (size_t i = 0; i < b.certs.size(); i++) {
+      q.bind_double(st, 1, (double)(i + 1));
+      q.bind_text(st, 2, iso_date(b.certs[i].day));
+      q.bind_text(st, 3, b.certs[i].name);
+      put(st);
+    }
+  });
+  run("INSERT INTO certification_line VALUES(?,?,?,?)", [&](void* st) {
+    for (size_t i = 0; i < b.certs.size(); i++)
+      for (auto& [k, v] : b.certs[i].q) {
+        size_t sl = k.find('\\');
+        q.bind_double(st, 1, (double)(i + 1));
+        q.bind_text(st, 2, k.substr(0, sl));
+        q.bind_text(st, 3, k.substr(sl + 1));
+        q.bind_double(st, 4, v);
+        put(st);
+      }
   });
   run("INSERT INTO apu_item VALUES(?,?,?)", [&](void* st) {
     for (auto& code : b.order) {
@@ -4232,6 +4460,7 @@ inline bool load_db(const std::string& path, Budget& out, std::string& err) {
   num(meta["aiu_contingency"], b.imp);
   num(meta["aiu_profit"], b.uti);
   if (!meta["vat_on_profit"].empty()) b.iva_u = meta["vat_on_profit"] == "1";
+  num(meta["retention"], b.retention);
   // La programación (las obras guardadas antes no la tienen: se lee si está).
   auto iso = [](const std::string& s) {
     int y = 0, m = 0, d = 0;
@@ -4297,6 +4526,17 @@ inline bool load_db(const std::string& path, Budget& out, std::string& err) {
     for (int k = 0; k < 4; k++) l.f[k] = col(st, 5 + k);
     l.formula = col(st, 9);
     b.m[Budget::mkey(col(st, 0), col(st, 1))].lines.push_back(l);
+  });
+  // Las certificaciones (las obras guardadas antes no las tienen).
+  optional("SELECT seq, day, name FROM certification ORDER BY seq", [&](void* st) {
+    Cert c;
+    c.day = iso(col(st, 1));
+    c.name = col(st, 2);
+    b.certs.push_back(c);
+  });
+  optional("SELECT seq, parent, child, qty FROM certification_line", [&](void* st) {
+    size_t i = (size_t)q.column_double(st, 0);
+    if (i >= 1 && i <= b.certs.size()) b.certs[i - 1].q[Budget::mkey(col(st, 1), col(st, 2))] = q.column_double(st, 3);
   });
   // El APU (las obras guardadas antes no lo tienen).
   optional("SELECT code, yield, pct_base FROM apu_item", [&](void* st) {
@@ -4793,6 +5033,54 @@ inline int selftest(const std::string& tmp) {
     a.gg = 13; a.bi = 6; a.iva = 21;
     chk(close_to(a.closing(1000).back().v, 1439.9) && a.closing(1000).size() == 6, "estándar: PEM, GG, BI e IVA");
   }
+  {
+    // La certificación de obra: anterior, actual y a origen, al precio del presupuesto.
+    Budget c;
+    chk(parse_bc3(SAMPLE, c, err), "certificación: el ejemplo");
+    c.retention = 5;
+    c.certs.push_back({days_from_civil(2026, 10, 31), "Octubre", {}});
+    std::string k1 = Budget::mkey("01#", "01.001");
+    Line l1;
+    c.line_in("01#", "01.001", l1);
+    c.certs[0].q[k1] = l1.qty / 2;
+    c.certs.push_back({days_from_civil(2026, 11, 30), "Noviembre", {}});
+    auto rows = cert_rows(c, 1);
+    const CertRow* r1 = nullptr;
+    for (auto& r : rows)
+      if (r.code == "01.001") r1 = &r;
+    chk(r1 && close_to(r1->prev, l1.qty / 2) && r1->now == 0 && close_to(r1->a_prev, round2(l1.qty / 2 * l1.price)), "certificación: lo anterior");
+    CertTotals t0 = cert_totals(rows);
+    chk(std::fabs(t0.budget - c.total(c.root)) < 0.05, "certificación: el presupuesto entero");
+    int n = cert_rest(c, 1);
+    CertTotals t1 = cert_totals(cert_rows(c, 1));
+    chk(n > 5 && std::fabs(t1.origin - t1.budget) < 0.06 && std::fabs(t1.now + t1.prev - t1.origin) < 0.02, "certificación: todo lo pendiente cierra la obra");
+    auto cl = cert_closing(c, 1000);
+    // Estándar: 1000 + 13 % + 6 % = 1190; IVA 10 % (el del ejemplo) = 119 → 1309; retención 5 % de 1190 = 59,50 → 1249,50
+    chk(cl.size() == 8 && close_to(cl[6].v, -59.5) && close_to(cl[7].v, 1249.5), "certificación: retención y líquido");
+    // Según el avance de la programación.
+    c.certs.push_back({0, "Diciembre", {}});
+    c.certs[1].q.clear();
+    c.plan.t["01.002"].done = 50;
+    Line l2;
+    c.line_in("01#", "01.002", l2);
+    chk(cert_from_progress(c, 2) >= 1 && close_to(cert_qty(c, 2, Budget::mkey("01#", "01.002")), l2.qty / 2), "certificación: según el avance");
+    // En SQLite, igual; y al cambiar un código, la certificación lo sigue.
+    Budget back;
+    std::string db = tmp + "/cert.sqlite";
+    chk(save_db(c, db, err) && load_db(db, back, err), "certificación: guardar y abrir en SQLite");
+    chk(back.certs.size() == 3 && back.certs[0].name == "Octubre" && back.certs[0].day == c.certs[0].day && close_to(back.retention, 5) &&
+            close_to(cert_qty(back, 0, k1), l1.qty / 2) && back.certs[2].q == c.certs[2].q,
+        "certificación: las tres, con sus cantidades");
+    std::string e2;
+    chk(back.rename("01.001", "01.001B", e2) && close_to(cert_qty(back, 0, Budget::mkey("01#", "01.001B")), l1.qty / 2), "certificación: sigue al código nuevo");
+    Report rc = report_cert(c, 0);
+    std::string pdf = report_pdf(rc);
+    bool has = false;
+    for (auto& r : rc.rows) has = has || (r.c.size() > 1 && r.c[0].s == "01.001");
+    chk(has && rc.rows.back().st == RS_TEXT && pdf.compare(0, 8, "%PDF-1.4") == 0, "certificación: el informe");
+    write_file(tmp + "/cert.pdf", pdf);
+    write_file(tmp + "/cert.xlsx", report_xlsx(rc));
+  }
   if (!f) std::printf("selftest ok\n");
   return f ? 1 : 0;
 }
@@ -4937,7 +5225,7 @@ enum Icon {
   I_DUP, I_COPY, I_PASTE, I_DELETE, I_UP, I_DOWN, I_MARGIN, I_RECALC, I_MATERIAL, I_LABOR, I_EQUIP, I_SUB, I_PCT,
   I_BANK, I_ADJUST, I_MLINE, I_MSUB, I_MDEL, I_BUDGET, I_SUMMARY, I_EXPAND, I_COLLAPSE, I_PANEL, I_THEME, I_SETTINGS,
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
-  I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_COUNT
+  I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -5139,6 +5427,11 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       fl_color(c2); RF(7, 5.8, 10, 2.6, 0.5);
       pen(c); L(7, 11, 17, 11); L(7, 13.5, 17, 13.5);
       pen(c2, 2); L(11, 17.5, 17, 17.5);
+      break;
+    // La certificación: una hoja con su marca de visto bueno.
+    case I_CERT:
+      pen(c); R(4.5, 3, 15, 18, 2); L(7.5, 7.5, 16.5, 7.5); L(7.5, 10.5, 13, 10.5);
+      pen(c2, 2.2); L(8.5, 15.5, 11, 18); L(11, 18, 16.5, 12.5);
       break;
     // Las preferencias: tres reguladores.
     case I_PREFS:
@@ -5781,14 +6074,11 @@ public:
     redraw();
   }
   int col_of(int C) const { return checks ? C - 1 : C; }   // columna de datos (-1: la casilla)
-  // Lo que pide cada columna para no cortar nada: la palabra más larga del
-  // título y la celda más ancha (con la insignia, la sangría y la flecha).
+  // Lo que pide cada columna para no cortar nada: el título entero (se pinta
+  // en una línea) y la celda más ancha (con la insignia, la sangría y la flecha).
   int need(size_t c) const {
     fl_font(FL_HELVETICA_BOLD, 12);
-    int w = 0;
-    std::istringstream words(cols[c].title);
-    for (std::string word; words >> word;) w = std::max(w, (int)fl_width(word.c_str()));
-    w += 16;
+    int w = (int)fl_width(cols[c].title.c_str()) + 18;
     for (auto& r : data) {
       int x = 16;
       if ((int)c == indent_col() && (r.indent || r.expander >= 0)) x += r.indent * 16 + 16;
@@ -6529,6 +6819,11 @@ public:
     row(tx::S_PROFIT, money(sale - pem, b->currency), yy, false, sale >= pem ? 0x16a34a00 : 0xdc262600);
     row(tx::S_MARGIN, pct(pem > 0 ? (sale / pem - 1) * 100 : 0), yy);
     row(tx::S_HOURS, fmt(tx::S_HOURS_V, {number(hours[0], 1), number(hours[1], 1)}), yy);
+    // Lo certificado a origen (en la última certificación).
+    if (!b->certs.empty()) {
+      CertTotals ct = cert_totals(cert_rows(*b, b->certs.size() - 1));
+      row(fmt(tx::S_CERT, {std::to_string(b->certs.size())}), money(ct.origin, b->currency) + "  (" + number(ct.budget > 0 ? ct.origin * 100 / ct.budget : 0, 1) + " %)", yy);
+    }
     // A la derecha: en qué se va el dinero y los capítulos.
     int RX = X + colw + 48, RW = x() + w() - RX - 24, ry = Y;
     head(tx::S_NATURE, RX, ry, RW);
@@ -7197,9 +7492,10 @@ enum Action {
   A_VIEW_BUDGET, A_SUMMARY, A_COMPARE, A_COPYTO, A_EXPAND, A_COLLAPSE, A_PANEL, A_THEME, A_SETTINGS, A_SWAP,
   A_LOCK, A_PIN, A_PREFS, A_EXPORT_P2000, A_CALC, A_TOOLS, A_REP_APU, A_REP_APU_X, A_REP_BUD, A_REP_BUD_X,
   A_GANTT, A_SCHEDULE, A_CHAIN, A_CALENDAR, A_CRIT, A_ONLYCRIT, A_ZOOM_IN, A_ZOOM_OUT, A_BASELINE, A_CLEARBASE,
-  A_STATUS, A_UPDATE, A_LEVEL, A_UNLEVEL, A_XML_EXPORT, A_XML_IMPORT
+  A_STATUS, A_UPDATE, A_LEVEL, A_UNLEVEL, A_XML_EXPORT, A_XML_IMPORT,
+  A_CERT, A_CERT_NEW, A_CERT_PREV, A_CERT_NEXT, A_CERT_EDIT, A_CERT_PROGRESS, A_CERT_REST, A_CERT_DEL, A_REP_CERT, A_REP_CERT_X
 };
-enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT };
+enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT };
 
 class Form1 : public FormDesign {
 public:
@@ -7212,6 +7508,7 @@ public:
     int line = -1;                   // la línea elegida en ese capítulo
     std::set<std::string> closed;    // capítulos cerrados en el árbol
     std::set<std::string> opened;    // partidas abiertas en el árbol (cerradas al empezar)
+    int cert = -1;                   // la certificación que se ve (-1: la última)
   };
   // Una fila de la vista comparativa.
   struct Node {
@@ -7257,7 +7554,9 @@ public:
   pb::Summary* summary = nullptr;
   pb::Ghost* ghost = nullptr;
   // La programación.
-  pb::Panel *pGantt = nullptr, *pPlan = nullptr;
+  pb::Panel *pGantt = nullptr, *pPlan = nullptr, *pCert = nullptr;
+  pb::Grid* certgrid = nullptr;
+  std::vector<pb::CertRow> crows;
   pb::Grid *ggrid = nullptr, *ficha = nullptr, *resgrid = nullptr;
   pb::Gantt* gantt = nullptr;
   pb::FlatTabs* ptabs = nullptr;
@@ -7433,7 +7732,8 @@ public:
     ribbon->on_tab = [](int t) {
       if (!self() || !self()->has_doc()) return;
       if (t == 4 && self()->mode != M_GANTT) self()->set_mode(M_GANTT);   // Programación
-      else if ((t == 1 || t == 2) && self()->mode == M_GANTT) self()->set_mode(M_BUDGET);
+      else if (t == 6 && self()->mode != M_CERT) self()->set_mode(M_CERT);   // Certificación
+      else if ((t == 1 || t == 2) && (self()->mode == M_GANTT || self()->mode == M_CERT)) self()->set_mode(M_BUDGET);
     };
     ribbon->enabled = [](int a) { return self() ? self()->can(a) : false; };
     ribbon->checked = [](int a) { return self() ? self()->checked(a) : false; };
@@ -7590,6 +7890,11 @@ public:
     reschart = new pb::ResChart(0, 0, 10, 10);
     scurve = new pb::SCurve(0, 0, 10, 10);
     pPlan->end();
+    pCert = panel(tx::P_CERT);
+    pCert->begin();
+    certgrid = new pb::Grid(0, 0, 10, 10);
+    certgrid->on_edit = [](int r, int c, const std::string& v) { if (self()) self()->edit_cert(r, c, v); };
+    pCert->end();
     WorkHost->end();
     WorkHost->resizable(nullptr);
 
@@ -7644,6 +7949,11 @@ public:
           {{pb::I_APU, A_REP_APU, tx::B_REP_APU, red}, {pb::I_XLSX, A_REP_APU_X, tx::B_REP_APU_X, green}},
           {{pb::I_PRINT, A_REP_BUD, tx::B_REP_BUD, red}, {pb::I_XLSX, A_REP_BUD_X, tx::B_REP_BUD_X, green}},
           {{pb::I_XLSX, A_EXPORT_XLSX, tx::B_XLSX, green}, {pb::I_XLSX, A_EXPORT_P2000, tx::B_P2000, green}, {pb::I_EXPORT, A_EXPORT_BC3, tx::B_EXPORT, teal}}}},
+        {tx::R_CERT,
+         {{{pb::I_CERT, A_CERT, tx::B_CERT, green}, {pb::I_PLUS, A_CERT_NEW, tx::B_CERT_NEW, blue}, {pb::I_CALENDAR, A_CERT_EDIT, tx::B_CERT_EDIT, orange}},
+          {{pb::I_UP, A_CERT_PREV, tx::B_CERT_PREV, gray}, {pb::I_DOWN, A_CERT_NEXT, tx::B_CERT_NEXT, gray}},
+          {{pb::I_PROGRESS, A_CERT_PROGRESS, tx::B_CERT_PROGRESS, teal}, {pb::I_ITEM, A_CERT_REST, tx::B_CERT_REST, violet}, {pb::I_DELETE, A_CERT_DEL, tx::B_CERT_DEL, red}},
+          {{pb::I_PRINT, A_REP_CERT, tx::B_REP_CERT, red}, {pb::I_XLSX, A_REP_CERT_X, tx::B_REP_CERT_X, green}}}},
         {tx::R_VIEW,
          {{{pb::I_BUDGET, A_VIEW_BUDGET, tx::B_VIEW_BUDGET, blue}, {pb::I_BANK, A_BANK, tx::B_BANK, teal}, {pb::I_SUMMARY, A_SUMMARY, tx::B_SUMMARY, blue},
            {pb::I_GANTT, A_GANTT, tx::B_GANTT, blue},
@@ -7689,7 +7999,7 @@ public:
     tree->selection_color(t.sel);
     tree->item_labelfgcolor(t.ink);
     tree->item_labelbgcolor(t.card);
-    for (pb::Grid* gr : {grid, meas, decomp, props, bank, cmpA, cmpB, ggrid, ficha, resgrid}) gr->theme();
+    for (pb::Grid* gr : {grid, meas, decomp, props, bank, cmpA, cmpB, ggrid, ficha, resgrid, certgrid}) gr->theme();
     gantt->sync();
     text->color(t.card);
     text->textcolor(t.ink);
@@ -7727,7 +8037,7 @@ public:
     edgeL->hide();
     edgeR->hide();
     for (Fl_Widget* p : {(Fl_Widget*)pTree, (Fl_Widget*)pMain, (Fl_Widget*)pRight, (Fl_Widget*)pBottom, (Fl_Widget*)pBank, (Fl_Widget*)pSum, (Fl_Widget*)pCmpA, (Fl_Widget*)pCmpB,
-                          (Fl_Widget*)pGantt, (Fl_Widget*)pPlan}) p->hide();
+                          (Fl_Widget*)pGantt, (Fl_Widget*)pPlan, (Fl_Widget*)pCert}) p->hide();
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
     if (mode != M_COMPARE && tree_folded) {
       edgeL->show();
@@ -7800,6 +8110,10 @@ public:
         place(reschart, x1 + 2 + lw, iy, rest - lw - 3, ih);
       } else { scurve->show(); place(scurve, x1 + 1, iy, rest - 2, ih); }
       ptabs->cur = plan_tab;
+    } else if (mode == M_CERT) {
+      pCert->show();
+      place(pCert, x1, y0, rest, ch);
+      place(certgrid, x1 + 1, y0 + 40, rest - 2, ch - 46);
     } else if (mode == M_SUMMARY) {
       pSum->show();
       place(pSum, x1, y0, rest, ch);
@@ -7911,7 +8225,7 @@ public:
     refresh(true);
   }
   void commit_edits() {
-    for (pb::Grid* g : {grid, meas, decomp, props, bank})
+    for (pb::Grid* g : {grid, meas, decomp, props, bank, certgrid})
       if (g && g->editing) g->commit(false);
   }
   void fail(const std::string& e) {
@@ -7951,6 +8265,7 @@ public:
     if (mode == M_SUMMARY) summary->refresh(&B(), D().path.empty() ? "" : pb::base_name(D().path));
     if (mode == M_COMPARE) fill_compare();
     if (mode == M_GANTT) fill_gantt();
+    if (mode == M_CERT) fill_cert();
     doctabs->names.clear();
     doctabs->dirty.clear();
     for (auto& x : docs) {
@@ -9290,6 +9605,121 @@ public:
     status();
     return true;
   }
+  // ---- la certificación de obra
+  int cert_k() {
+    if (!has_doc() || B().certs.empty()) return -1;
+    int k = D().cert;
+    return k < 0 || k >= (int)B().certs.size() ? (int)B().certs.size() - 1 : k;
+  }
+  void fill_cert() {
+    const pb::Budget& b = B();
+    int k = cert_k();
+    std::vector<pb::Col> cols = {{tx::COL_CODE, 9, false, pb::E_NONE},     {tx::COL_NAME, 19, false, pb::E_NONE},   {tx::COL_UNIT, 4, false, pb::E_NONE},
+                                 {tx::CT_C_BUDGET, 11, true, pb::E_NONE},   {tx::COL_PRICE, 8, true, pb::E_NONE},    {tx::CT_H_PREV, 8, true, pb::E_NONE},
+                                 {tx::CT_H_NOW, 8, true, pb::E_NUM},        {tx::CT_H_ORIGIN, 8, true, pb::E_NUM},   {tx::CT_C_PCT, 8, true, pb::E_NUM},
+                                 {tx::CT_H_A_NOW, 12, true, pb::E_NONE},   {tx::CT_H_A_ORIGIN, 12, true, pb::E_NONE}};
+    std::vector<pb::Row> rows;
+    crows.clear();
+    if (k >= 0) {
+      crows = pb::cert_rows(b, (size_t)k);
+      for (size_t i = 0; i < crows.size(); i++) {
+        const pb::CertRow& x = crows[i];
+        const pb::Concept* y = b.get(x.code);
+        pb::Row r;
+        r.tag = (int)i;
+        r.indent = x.depth;
+        r.kind = y ? y->kind : pb::K_OTHER;
+        r.glyph = true;
+        if (x.group) {
+          r.bold = true;
+          r.cells = {pb::Budget::bare(x.code), y ? y->name : "", "", "", "", "", "", "", x.a_budget > 0 ? pb::number(x.a_origin * 100 / x.a_budget, 1) : "",
+                     pb::number(x.a_now), pb::number(x.a_origin)};
+          r.ro = {6, 7, 8};
+        } else {
+          r.cells = {x.code, y ? y->name : "", y ? y->unit : "", pb::qty(x.qty), pb::number(x.price), x.prev != 0 ? pb::qty(x.prev) : "", x.now != 0 ? pb::qty(x.now) : "",
+                     x.origin != 0 ? pb::qty(x.origin) : "", x.qty != 0 && x.origin != 0 ? pb::number(x.origin * 100 / x.qty, 1) : "", x.a_now != 0 ? pb::number(x.a_now) : "",
+                     x.a_origin != 0 ? pb::number(x.a_origin) : ""};
+          r.muted = x.origin == 0;
+          if (x.origin > x.qty + 1e-6) r.red = {7, 8};   // más de lo presupuestado
+        }
+        rows.push_back(r);
+      }
+      pb::CertTotals t = pb::cert_totals(crows);
+      auto cn = pb::cert_closing(b, t.now), co = pb::cert_closing(b, t.origin);
+      for (size_t i = 0; i < cn.size(); i++) {
+        pb::Row r;
+        r.total = cn[i].strong;
+        r.muted = !cn[i].strong;
+        r.cells = {"", cn[i].label, "", "", "", "", "", "", "", pb::number(cn[i].v), pb::number(co[i].v)};
+        r.ro = {6, 7, 8};
+        rows.push_back(r);
+      }
+      const pb::Cert& c = b.certs[(size_t)k];
+      pCert->right = pb::fmt(tx::CT_HEAD, {std::to_string(k + 1), std::to_string(b.certs.size()), c.day ? pb::show_date(c.day) : "—", c.name,
+                                           pb::money(t.origin, b.currency), pb::number(t.budget > 0 ? t.origin * 100 / t.budget : 0, 1)});
+    } else
+      pCert->right = "";
+    certgrid->set(cols, rows, tx::CT_EMPTY);
+    pCert->redraw();
+  }
+  void edit_cert(int r, int c, const std::string& v) {
+    int k = cert_k();
+    if (k < 0 || r < 0 || r >= (int)certgrid->data.size()) return;
+    int i = certgrid->data[(size_t)r].tag;
+    if (i < 0 || i >= (int)crows.size() || crows[(size_t)i].group) return;
+    pb::CertRow x = crows[(size_t)i];
+    double n = 0;
+    if (pb::trim(v).empty()) n = 0;
+    else if (!pb::user_num(v, n)) { fail(tx::ERR_NUMBER); return; }
+    double now = c == 6 ? n : c == 7 ? n - x.prev : c == 8 ? x.qty * n / 100 - x.prev : x.now;
+    before();
+    std::string key = pb::Budget::mkey(x.parent, x.code);
+    if (std::fabs(now) < 1e-9) B().certs[(size_t)k].q.erase(key);
+    else B().certs[(size_t)k].q[key] = now;
+    after(tx::MSG_CHANGED);
+  }
+  void new_cert() {
+    before();
+    pb::Cert c;
+    c.day = B().plan.status ? B().plan.status : pb::today_day();
+    c.name = pb::fmt(tx::CT_NAME_N, {std::to_string(B().certs.size() + 1)});
+    B().certs.push_back(c);
+    D().cert = (int)B().certs.size() - 1;
+    ribbon->cur = 6;
+    mode = M_CERT;
+    after(pb::fmt(tx::MSG_CERT_NEW, {std::to_string(B().certs.size())}));
+  }
+  bool set_cert_data(const std::string& day, const std::string& name, const std::string& ret) {
+    int k = cert_k(), d = 0;
+    double rp = 0;
+    if (k < 0) return false;
+    if (!pb::trim(day).empty() && !(d = pb::parse_date(day))) { fail(tx::ERR_DATE); return false; }
+    if (!pb::user_num(ret, rp) || rp < 0 || rp > 100) { fail(tx::ERR_NUMBER); return false; }
+    before();
+    B().certs[(size_t)k].day = d;
+    B().certs[(size_t)k].name = pb::trim(name);
+    B().retention = rp;
+    after(tx::MSG_CHANGED);
+    return true;
+  }
+  void edit_cert_data() {
+    int k = cert_k();
+    if (k < 0) return;
+    const pb::Cert& c = B().certs[(size_t)k];
+    std::vector<Field> f = {{tx::CT_F_DATE, c.day ? pb::show_date(c.day) : ""}, {tx::CT_F_NAME, c.name}, {tx::CT_F_RET, pb::number(B().retention, 2, false)}};
+    if (form(tx::CT_F_TITLE, f)) set_cert_data(f[0].value, f[1].value, f[2].value);
+  }
+  bool export_cert(bool pdf, const std::string& p0) {
+    commit_edits();
+    int k = cert_k();
+    if (k < 0) return false;
+    std::string ext = pdf ? ".pdf" : ".xlsx", p = pb::ends_with(pb::fold(p0), ext.c_str()) ? p0 : p0 + ext;
+    pb::Report r = pb::report_cert(B(), (size_t)k);
+    if (!pb::write_file(p, pdf ? pb::report_pdf(r) : pb::report_xlsx(r))) { fail(pb::fmt(tx::ERR_WRITE, {p})); return false; }
+    message = pb::fmt(tx::MSG_REPORT, {pb::base_name(p)});
+    status();
+    return true;
+  }
   // Los informes «APU formato estándar» y «Presupuesto formato estándar», en PDF o en Excel.
   bool export_report(bool apu, bool pdf, const std::string& p0) {
     commit_edits();
@@ -9462,6 +9892,10 @@ public:
       case A_COMPARE: return docs.size() > 1 || mode == M_COMPARE;
       case A_SUBCHAPTER: case A_CHAPTER: case A_ITEM: return mode == M_BUDGET;
       case A_CLEARBASE: return B().plan.base != 0;
+      case A_CERT_PREV: return cert_k() > 0;
+      case A_CERT_NEXT: return cert_k() >= 0 && cert_k() + 1 < (int)B().certs.size();
+      case A_CERT_EDIT: case A_CERT_PROGRESS: case A_CERT_REST: case A_REP_CERT: case A_REP_CERT_X: return cert_k() >= 0;
+      case A_CERT_DEL: return !B().certs.empty();
       case A_UNLEVEL: {
         for (auto& [k, t] : B().plan.t)
           if (t.lvl) return true;
@@ -9483,6 +9917,7 @@ public:
       case A_CLEARBASE: return false;
       case A_THEME: return dark;
       case A_CALC: return has_doc() && B().calc == 1;
+      case A_CERT: return mode == M_CERT;
       default: return false;
     }
   }
@@ -9573,6 +10008,35 @@ public:
       }
       case A_PIN: ask_pin(); break;
       case A_PREFS: prefs(); break;
+      case A_CERT: ribbon->cur = 6; set_mode(mode == M_CERT ? M_BUDGET : M_CERT); break;
+      case A_CERT_NEW: new_cert(); break;
+      case A_CERT_PREV: case A_CERT_NEXT:
+        D().cert = std::max(0, cert_k() + (a == A_CERT_NEXT ? 1 : -1));
+        if (mode != M_CERT) mode = M_CERT;
+        refresh(false);
+        break;
+      case A_CERT_EDIT: edit_cert_data(); break;
+      case A_CERT_PROGRESS: case A_CERT_REST: {
+        before();
+        int n = a == A_CERT_PROGRESS ? pb::cert_from_progress(B(), (size_t)cert_k()) : pb::cert_rest(B(), (size_t)cert_k());
+        after(pb::fmt(a == A_CERT_PROGRESS ? tx::MSG_CERT_PROGRESS : tx::MSG_CERT_REST, {std::to_string(n)}));
+        break;
+      }
+      case A_CERT_DEL:
+        before();
+        B().certs.pop_back();
+        D().cert = (int)B().certs.size() - 1;
+        after(tx::MSG_CERT_DELETED);
+        break;
+      case A_REP_CERT: case A_REP_CERT_X: {
+        bool pdf = a == A_REP_CERT;
+        DlgSave.title(tx::DLG_REP_CERT);
+        DlgSave.filter(pdf ? tx::FILTER_PDF : tx::FILTER_XLSX);
+        DlgSave.filename(D().name + " - " + pb::fmt(tx::CT_FILE_N, {std::to_string(cert_k() + 1)}) + (pdf ? ".pdf" : ".xlsx"));
+        std::string p = DlgSave.execute();
+        if (!p.empty()) export_cert(pdf, p);
+        break;
+      }
       case A_RECALC:
         before();
         for (auto& [k, me] : B().m) {
@@ -10266,7 +10730,7 @@ public:
         {tx::MP_COPY, A_COPY}, {tx::MP_PASTE, A_PASTE}, {tx::MP_DUP, A_DUP}, {tx::MP_DELETE, A_DELETE}, {tx::MP_BUDGET, A_VIEW_BUDGET},
         {tx::MP_BANK, A_BANK}, {tx::MP_SUMMARY, A_SUMMARY}, {tx::MP_COMPARE, A_COMPARE}, {tx::MP_GANTT, A_GANTT}, {tx::MP_THEME, A_THEME}, {tx::MP_PANEL, A_PANEL}, {tx::MP_LOCK, A_LOCK}, {tx::MP_PIN, A_PIN},
         {tx::MP_SETTINGS, A_SETTINGS}, {tx::MP_PREFS, A_PREFS}, {tx::MP_CALC, A_CALC}, {tx::MP_REP_APU, A_REP_APU}, {tx::MP_REP_APU_X, A_REP_APU_X}, {tx::MP_REP_BUD, A_REP_BUD},
-        {tx::MP_REP_BUD_X, A_REP_BUD_X}};
+        {tx::MP_REP_BUD_X, A_REP_BUD_X}, {tx::MP_CERT, A_CERT}, {tx::MP_REP_CERT, A_REP_CERT}, {tx::MP_REP_CERT_X, A_REP_CERT_X}};
     for (auto& [p, a] : map)
       if (item == p) {
         if (can(a)) act(a);
@@ -10445,6 +10909,27 @@ public:
       ribbon->cur = 1;
       bottom_tab = 0;
       right_tab = 0;
+      set_mode(M_BUDGET);
+    }
+    // La certificación: la primera según el avance y la segunda con lo de noviembre.
+    {
+      size_t nu = D().undo.size();
+      new_cert();
+      B().certs.back().name = tx::CT_SHOT_1;
+      pb::cert_from_progress(B(), 0);
+      new_cert();
+      B().certs.back().name = tx::CT_SHOT_2;
+      B().certs.back().day = B().certs[0].day + 30;
+      for (auto& x : pb::cert_rows(B(), 1))
+        if (!x.group && (x.code == "02.002" || x.code == "03.01.002" || x.code == "04.001" || x.code == "01.002"))
+          B().certs.back().q[pb::Budget::mkey(x.parent, x.code)] = pb::round2(std::max(0.0, std::min(x.qty * 0.35, x.qty - x.prev)));
+      B().touch();
+      ribbon->cur = 6;
+      set_mode(M_CERT);
+      render_to(dir + "/cert.png");
+      pb::write_file(dir + "/cert-report.pdf", pb::report_pdf(pb::report_cert(B(), 1)));
+      while (D().undo.size() > nu) undo(false);
+      ribbon->cur = 1;
       set_mode(M_BUDGET);
     }
     // DMS_BUDGET_SHOT_OPEN=archivo: un presupuesto de verdad, abierto en su primer capítulo.
@@ -10891,6 +11376,39 @@ public:
           "APU: el AIU en los datos de la obra");
       for (int i = 0; i < 6; i++) undo(false);
       chk(B().calc == 0 && close_to(B().total(B().root), std_total) && B().get("02.002")->kids.size() == nk, "APU: deshacer");
+    }
+    // La certificación de obra: nueva, lo actual a mano, a origen, %, según el avance, todo lo pendiente.
+    {
+      set_mode(M_BUDGET);
+      act(A_CERT_NEW);
+      chk(mode == M_CERT && B().certs.size() == 1 && cert_k() == 0 && !certgrid->data.empty(), "certificación: nueva");
+      int r = -1;
+      for (size_t i = 0; i < certgrid->data.size(); i++)
+        if (certgrid->data[i].tag >= 0 && crows[(size_t)certgrid->data[i].tag].code == "01.002") r = (int)i;
+      chk(r >= 0, "certificación: la partida en la tabla");
+      edit_cert(r, 6, "2");
+      chk(close_to(pb::cert_qty(B(), 0, pb::Budget::mkey("01#", "01.002")), 2), "certificación: lo actual");
+      act(A_CERT_NEW);
+      edit_cert(r, 7, "5");
+      chk(B().certs.size() == 2 && close_to(pb::cert_qty(B(), 1, pb::Budget::mkey("01#", "01.002")), 3), "certificación: a origen menos lo anterior");
+      edit_cert(r, 8, "100");
+      chk(close_to(pb::cert_qty(B(), 1, pb::Budget::mkey("01#", "01.002")), 4), "certificación: el % a origen");
+      chk(set_cert_data("30/11/2026", "Noviembre", "10") && B().certs[1].name == "Noviembre" && close_to(B().retention, 10), "certificación: fecha, nombre y retención");
+      act(A_CERT_PREV);
+      chk(cert_k() == 0 && can(A_CERT_NEXT) && !can(A_CERT_PREV), "certificación: ir a la anterior");
+      act(A_CERT_NEXT);
+      act(A_CERT_REST);
+      pb::CertTotals t = pb::cert_totals(crows);
+      chk(std::fabs(t.origin - t.budget) < 0.1, "certificación: todo lo pendiente");
+      std::string cp = tmp + "/ui-cert";
+      std::string raw;
+      chk(export_cert(true, cp) && export_cert(false, cp) && pb::read_file(cp + ".pdf", raw) && raw.compare(0, 5, "%PDF-") == 0, "certificación: PDF y Excel");
+      act(A_CERT_DEL);
+      chk(B().certs.size() == 1, "certificación: eliminar la última");
+      for (int i = 0; i < 8; i++) undo(false);
+      chk(B().certs.empty(), "certificación: deshacer");
+      set_mode(M_BUDGET);
+      ribbon->cur = 1;
     }
     // Cerrar pestañas (sin preguntar en las pruebas).
     size_t n = docs.size();

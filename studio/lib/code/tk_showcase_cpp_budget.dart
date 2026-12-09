@@ -72,6 +72,9 @@ TkExample tkCppBudget(String Function(String) t) {
   item('MP_REP_BUD', o(markTrc('obra', 'Presupuesto formato estándar (PDF)…')), o(markTrc('obra', 'Informes')));
   item('MP_REP_BUD_X', o(markTrc('obra', 'Presupuesto formato estándar (Excel)…')), o(markTrc('obra', 'Informes')));
   item('MP_PREFS', o(markTrc('obra', 'Preferencias…')), o(markTrc('obra', 'Ver')));
+  item('MP_CERT', o(markTrc('obra', 'Certificación')), o(markTrc('obra', 'Ver')));
+  item('MP_REP_CERT', o(markTrc('obra', 'Certificación (PDF)…')), o(markTrc('obra', 'Informes')));
+  item('MP_REP_CERT_X', o(markTrc('obra', 'Certificación (Excel)…')), o(markTrc('obra', 'Informes')));
   lines.add(o(markTrc('obra', 'Ayuda')));
   item('MP_ABOUT', o(markTrc('obra', 'Acerca de Presupuestos de obra')), o(markTrc('obra', 'Ayuda')));
   final texts = <String, String>{
@@ -603,6 +606,50 @@ TkExample tkCppBudget(String Function(String) t) {
     'MSG_PREFS': o(markTrc('obra', 'Preferencias guardadas')),
     'MSG_LANG_NEXT': o(markTrc('obra', 'Preferencias guardadas: el idioma cambia al volver a abrir la app')),
     'B_PREFS': o(markTrc('obra', 'Prefe-\nrencias')),
+    'R_CERT': o(markTrc('obra', 'Certificación')),
+    'P_CERT': o(markTrc('obra', 'Certificación de obra')),
+    'B_CERT': o(markTrc('obra', 'Ver certi-\nficación')),
+    'B_CERT_NEW': o(markTrc('obra', 'Nueva certi-\nficación')),
+    'B_CERT_EDIT': o(markTrc('obra', 'Fecha y\nretención')),
+    'B_CERT_PREV': o(markTrc('obra', 'Anterior')),
+    'B_CERT_NEXT': o(markTrc('obra', 'Siguiente')),
+    'B_CERT_PROGRESS': o(markTrc('obra', 'Según el\navance')),
+    'B_CERT_REST': o(markTrc('obra', 'Todo lo\npendiente')),
+    'B_CERT_DEL': o(markTrc('obra', 'Eliminar\nla última')),
+    'B_REP_CERT': o(markTrc('obra', 'Certificación\nPDF')),
+    'B_REP_CERT_X': o(markTrc('obra', 'Certificación\nExcel')),
+    'MSG_CERT_NEW': o(markTrc('obra', 'Certificación nº {0} creada: escriba lo ejecutado en la columna Actual')),
+    'MSG_CERT_PROGRESS': o(markTrc('obra', 'Certificado según el avance de la programación: {0} partidas')),
+    'MSG_CERT_REST': o(markTrc('obra', 'Certificado todo lo pendiente: {0} partidas')),
+    'MSG_CERT_DELETED': o(markTrc('obra', 'Última certificación eliminada')),
+    'DLG_REP_CERT': o(markTrc('obra', 'Certificación de obra')),
+    'CT_FILE_N': o(markTrc('obra', 'Certificación {0}')),
+    'CT_C_BUDGET': o(markTrc('obra', 'Cant. presup.')),
+    'CT_H_PREV': o(markTrc('obra', 'Anterior')),
+    'CT_H_NOW': o(markTrc('obra', 'Actual')),
+    'CT_H_ORIGIN': o(markTrc('obra', 'A origen')),
+    'CT_C_PCT': o(markTrc('obra', '% origen')),
+    'CT_H_A_NOW': o(markTrc('obra', 'Importe actual')),
+    'CT_H_A_ORIGIN': o(markTrc('obra', 'Importe a origen')),
+    'CT_HEAD': o(markTrc('obra', 'Nº {0} de {1}  ·  {2}  ·  {3}  ·  a origen {4} ({5} %)')),
+    'CT_EMPTY': o(markTrc('obra', 'No hay certificaciones: pulse «Nueva certificación» en la pestaña Certificación.')),
+    'CT_NAME_N': o(markTrc('obra', 'Certificación {0}')),
+    'CT_F_TITLE': o(markTrc('obra', 'Datos de la certificación')),
+    'CT_F_DATE': o(markTrc('obra', 'Fecha')),
+    'CT_F_NAME': o(markTrc('obra', 'Nombre')),
+    'CT_F_RET': o(markTrc('obra', 'Retención de garantía (%)')),
+    'CT_TITLE_N': o(markTrc('obra', 'Certificación nº {0}')),
+    'CT_SHEET': o(markTrc('obra', 'Certificación')),
+    'CT_CLOSING': o(markTrc('obra', 'Resumen de la certificación')),
+    'CT_PROGRESS': o(markTrc('obra', 'Certificado a origen: {0} % del presupuesto ({1})')),
+    'CT_RETENTION': o(markTrc('obra', 'Retención de garantía ({0} %)')),
+    'CT_NET': o(markTrc('obra', 'Líquido a percibir')),
+    'S_CERT': o(markTrc('obra', 'Certificado ({0} cert.)')),
+    'CT_SHOT_1': o(markTrc('obra', 'Octubre')),
+    'CT_SHOT_2': o(markTrc('obra', 'Noviembre')),
+    'CT_R_UNIT': o(markTrc('obra', 'Ud')),
+    'CT_R_A_NOW': o(markTrc('obra', 'Imp. actual')),
+    'CT_R_A_ORIGIN': o(markTrc('obra', 'Imp. origen')),
   };
   final consts = [
     for (final MapEntry(:key, :value) in texts.entries)

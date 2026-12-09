@@ -10,7 +10,7 @@ export const budgetEn: Manual = {
   ui: {
     title: "Construction Budgets",
     subtitle:
-      "Full manual: budget, measurements, resources, construction scheduling and tracking, with BC3, BIM30 Excel, Template 2000 and SQLite",
+      "Full manual: budget, measurements, resources, construction scheduling, tracking and certification, with BC3, BIM30 Excel, Template 2000 and SQLite",
     intro:
       "How to use the construction budget app made with DMarlon Studio in C++: every ribbon tab, every panel and every file format, with examples on the sample project.",
     contents: "Contents",
@@ -782,6 +782,132 @@ export const budgetEn: Manual = {
     },
     // ------------------------------------------------------------------ 9
     {
+      slug: "certification",
+      title: "Work certification",
+      summary: "Certify the work done each period: previous, current and to date, the retention and the net amount payable, with their reports.",
+      sections: [
+        {
+          id: "what-is-certification",
+          title: "What a certification is",
+          blocks: [
+            {
+              type: "p",
+              text: "A **certification** is the valued statement of the work done in a period (usually a month) that is sent to the client to be paid. Each certification only stores the quantity of each item done in its period; from that the app works out the **previous** amount (the sum of the earlier certifications), the **current** one and the amount **to date**, and values them at the budget price.",
+            },
+            {
+              type: "p",
+              text: "Everything happens on the **Certification** tab of the ribbon, which opens its own view. Certification works the same in standard and in APU budgets: the summary at the bottom uses the same closing as the budget.",
+            },
+            {
+              type: "img",
+              src: shot("cert"),
+              alt: "The work certification view",
+              caption: "Certification no. 2: previous, current and to date for each item, with the amounts and the summary.",
+            },
+          ],
+        },
+        {
+          id: "new-certification",
+          title: "Creating and browsing certifications",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "**New certification** adds the next one, dated on the schedule status date (or today) and named «Certification N». The view moves to it.",
+                "**Previous** and **Next** browse the certifications; the header shows which one it is (No. 2 of 2), its date, its name and the amount certified to date with its percentage of the budget.",
+                "**Date and retention** changes the date and the name of the certification (for example «November») and the retention percentage of the project.",
+                "**Delete the last** removes the last certification. It is always the last one, so the previous amounts of the others do not change.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "certification-columns",
+          title: "The columns: previous, current and to date",
+          blocks: [
+            {
+              type: "table",
+              head: ["Column", "What it is"],
+              rows: [
+                ["**Budget qty**", "The quantity of the item in the budget (its measurement)."],
+                ["**Price**", "The price of the item in the budget: the certification is valued with it."],
+                ["**Previous**", "What earlier certifications certified."],
+                ["**Current**", "What was done in this period. You type it here."],
+                ["**To date**", "Previous + current. You can type it too: the app works out the current amount."],
+                ["**% done**", "The quantity certified to date over the budget quantity. Type 60 and the item stands at 60 %."],
+                ["**Current amt.** and **Amt. to date**", "The quantities times the price. Chapters add up the amounts of their items."],
+              ],
+            },
+            {
+              type: "p",
+              text: "You can type in any of the three editable columns (**Current**, **To date** or **% done**): the others are recalculated. An empty cell or a zero leaves the item uncertified in the period. As everywhere in the program, **Undo** takes the change back.",
+            },
+          ],
+        },
+        {
+          id: "quick-certification",
+          title: "From progress and all that remains",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "**From progress** certifies in the period what the schedule tracking says: to date, the budget quantity times the **physical %** of each task, minus the previous amount. The certification comes from the same progress as the earned value.",
+                "**All that remains** certifies what each item still lacks to reach 100 %: it is the final certification that closes the project.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "certification-summary",
+          title: "The summary: retention and net amount payable",
+          blocks: [
+            {
+              type: "p",
+              text: "Below the items, the certification summary shows two columns of amounts, the period and to date, with the same closing as the budget (material execution, overheads, industrial profit and VAT in the standard type; direct cost, administration, contingencies, profit and VAT in APU) and two more lines:",
+            },
+            {
+              type: "ul",
+              items: [
+                "**Retention**: the percentage the client holds back until the work is handed over (5 % by default), on the base before VAT.",
+                "**Net amount payable**: the total with VAT minus the retention. It is what gets paid.",
+              ],
+            },
+            {
+              type: "p",
+              text: "The project **Summary** (View tab) adds a line with the amount certified to date when there are certifications.",
+            },
+          ],
+        },
+        {
+          id: "certification-reports",
+          title: "Certification reports",
+          blocks: [
+            {
+              type: "p",
+              text: "**Certification PDF** and **Certification Excel** (also in the Reports menu) print the certification on screen: code, description, unit, previous, current, to date, price and amounts, only for the certified items, with the chapters and their sums, the summary with the retention and the net amount payable, and the percentage certified to date. The PDF repeats the header on every page and numbers the pages; the Excel file keeps the title row frozen.",
+            },
+            {
+              type: "img",
+              src: shot("cert-report"),
+              alt: "The certification report in PDF",
+              caption: "The first page of certification no. 2 in PDF.",
+            },
+          ],
+        },
+        {
+          id: "certification-sqlite",
+          title: "Where it is saved",
+          blocks: [
+            {
+              type: "p",
+              text: "Certifications are saved with the project in its **.sqlite** file (tables `certification` and `certification_line`), with the retention among the project data. If an item code changes, its certifications follow it. BC3 and BIM30 Excel do not carry certifications: to share them, send the `.sqlite` file or the reports.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 10
+    {
       slug: "reports-view",
       title: "Reports and view",
       summary: "The project summary, dark mode, language, the PIN lock and preferences.",
@@ -870,7 +996,7 @@ export const budgetEn: Manual = {
         },
       ],
     },
-    // ------------------------------------------------------------------ 10
+    // ------------------------------------------------------------------ 11
     {
       slug: "shortcuts",
       title: "Shortcuts and FAQ",

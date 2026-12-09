@@ -3928,8 +3928,18 @@ msgstr "% of cost"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "% origen"
+msgstr "% done"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "/jornada"
 msgstr "/day"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "A origen"
+msgstr "To date"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4050,6 +4060,11 @@ msgstr "Activity"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Actual"
+msgstr "Current"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Actualizar según\n"
 "lo programado"
@@ -4100,6 +4115,11 @@ msgstr "Width (Y)"
 msgctxt "obra"
 msgid "Anchura"
 msgstr "Width"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Anterior"
+msgstr "Previous"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4326,6 +4346,11 @@ msgstr "Cancel"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cant. presup."
+msgstr "Budget qty"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Cantidad"
 msgstr "Quantity"
 
@@ -4358,6 +4383,79 @@ msgstr "Chapter: its dates come from its items."
 msgctxt "obra"
 msgid "Cerrar el presupuesto"
 msgstr "Close the budget"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Certificación"
+msgstr "Certification"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Certificación\n"
+"Excel"
+msgstr ""
+"Certification\n"
+"Excel"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Certificación\n"
+"PDF"
+msgstr ""
+"Certification\n"
+"PDF"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Certificación (Excel)…"
+msgstr "Certification (Excel)…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Certificación (PDF)…"
+msgstr "Certification (PDF)…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Certificación de obra"
+msgstr "Work certification"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Certificación nº {0}"
+msgstr "Certification no. {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Certificación nº {0} creada: escriba lo ejecutado en la columna Actual"
+msgstr "Certification no. {0} created: enter what was done in the Current column"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Certificación {0}"
+msgstr "Certification {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Certificado ({0} cert.)"
+msgstr "Certified ({0} cert.)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Certificado a origen: {0} % del presupuesto ({1})"
+msgstr "Certified to date: {0} % of the budget ({1})"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Certificado según el avance de la programación: {0} partidas"
+msgstr "Certified from the schedule progress: {0} items"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Certificado todo lo pendiente: {0} partidas"
+msgstr "Certified everything that remains: {0} items"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4535,6 +4633,11 @@ msgid ""
 msgstr ""
 "Project\n"
 "data"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Datos de la certificación"
+msgstr "Certification data"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4768,6 +4871,15 @@ msgstr "Delete"
 msgctxt "obra"
 msgid ""
 "Eliminar\n"
+"la última"
+msgstr ""
+"Delete\n"
+"the last"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Eliminar\n"
 "línea"
 msgstr ""
 "Delete\n"
@@ -4946,6 +5058,11 @@ msgstr "FF"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Fecha"
+msgstr "Date"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Fecha de\n"
 "estado"
@@ -4977,6 +5094,15 @@ msgstr "Constraint date"
 msgctxt "obra"
 msgid "Fecha límite"
 msgstr "Deadline"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Fecha y\n"
+"retención"
+msgstr ""
+"Date and\n"
+"retention"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5147,6 +5273,16 @@ msgstr "Language"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Imp. actual"
+msgstr "Period"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Imp. origen"
+msgstr "To date"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "ImpPres"
 msgstr "Amount"
 
@@ -5197,6 +5333,16 @@ msgstr "Import a schedule (XML)"
 msgctxt "obra"
 msgid "Importe"
 msgstr "Amount"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importe a origen"
+msgstr "Amt. to date"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importe actual"
+msgstr "Current amt."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5306,6 +5452,11 @@ msgstr "Baseline cleared"
 msgctxt "obra"
 msgid "Línea base guardada"
 msgstr "Baseline saved"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Líquido a percibir"
+msgstr "Net amount payable"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5503,6 +5654,11 @@ msgstr "Don't save"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No hay certificaciones: pulse «Nueva certificación» en la pestaña Certificación."
+msgstr "There are no certifications: press «New certification» on the Certification tab."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No hay recursos de este tipo."
 msgstr "There are no resources of this kind."
 
@@ -5563,12 +5719,26 @@ msgstr "Note"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Noviembre"
+msgstr "November"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Nueva\n"
 "partida"
 msgstr ""
 "New\n"
 "item"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Nueva certi-\n"
+"ficación"
+msgstr ""
+"New certi-\n"
+"fication"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5591,6 +5761,11 @@ msgstr "New budget"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Nº {0} de {1}  ·  {2}  ·  {3}  ·  a origen {4} ({5} %)"
+msgstr "No. {0} of {1}  ·  {2}  ·  {3}  ·  to date {4} ({5} %)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "OBRA"
 msgstr "PROJ"
 
@@ -5608,6 +5783,11 @@ msgstr "Project"
 msgctxt "obra"
 msgid "Obra en SQLite|*.sqlite"
 msgstr "SQLite project|*.sqlite"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Octubre"
+msgstr "October"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6086,8 +6266,23 @@ msgstr "Summary"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Resumen de la certificación"
+msgstr "Certification summary"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Resumen de la obra"
 msgstr "Project summary"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Retención de garantía (%)"
+msgstr "Retention (%)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Retención de garantía ({0} %)"
+msgstr "Retention ({0} %)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6120,6 +6315,15 @@ msgstr "Site tracking"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Según el\n"
+"avance"
+msgstr ""
+"From\n"
+"progress"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Sesión bloqueada"
 msgstr "Session locked"
 
@@ -6127,6 +6331,11 @@ msgstr "Session locked"
 msgctxt "obra"
 msgid "Sesión desbloqueada"
 msgstr "Session unlocked"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Siguiente"
+msgstr "Next"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6255,6 +6464,15 @@ msgstr "Calculation type for new projects"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Todo lo\n"
+"pendiente"
+msgstr ""
+"All that\n"
+"remains"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Todos"
 msgstr "All"
 
@@ -6352,6 +6570,15 @@ msgstr "Sale"
 msgctxt "obra"
 msgid "Ver"
 msgstr "View"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Ver certi-\n"
+"ficación"
+msgstr ""
+"View certi-\n"
+"fication"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6567,6 +6794,11 @@ msgstr "Budget tree (WBS)"
 msgctxt "obra"
 msgid "Ítem"
 msgstr "Item"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Última certificación eliminada"
+msgstr "Last certification deleted"
 
 #: lib/code/tk_showcase_cpp_capture.dart
 msgid "(sin comentario)"

@@ -10,7 +10,7 @@ export const budgetEs: Manual = {
   ui: {
     title: "Presupuestos de obra",
     subtitle:
-      "Manual completo: presupuesto, mediciones, recursos, programación de obra y seguimiento, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
+      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento y certificación, con BC3, Excel BIM30, Plantilla 2000 y SQLite",
     intro:
       "Cómo se usa la app de presupuestos de obra hecha con DMarlon Studio en C++: cada pestaña de la cinta, cada panel y cada formato de archivo, con ejemplos sobre la obra de muestra.",
     contents: "Contenido",
@@ -782,6 +782,132 @@ export const budgetEs: Manual = {
     },
     // ------------------------------------------------------------------ 9
     {
+      slug: "certificacion",
+      title: "Certificación de obra",
+      summary: "Certificar lo ejecutado cada periodo: anterior, actual y a origen, la retención de garantía y el líquido a percibir, con sus informes.",
+      sections: [
+        {
+          id: "que-es-certificar",
+          title: "Qué es una certificación",
+          blocks: [
+            {
+              type: "p",
+              text: "Una **certificación** es la relación valorada de lo ejecutado en un periodo (normalmente un mes) que se presenta al cliente para cobrarlo. Cada certificación guarda solo la cantidad ejecutada en su periodo de cada partida; la app calcula a partir de ahí lo **anterior** (la suma de las certificaciones previas), lo **actual** y lo **a origen**, y lo valora al precio del presupuesto.",
+            },
+            {
+              type: "p",
+              text: "Todo se hace en la pestaña **Certificación** de la cinta, que abre su propia vista. La certificación funciona igual en los presupuestos estándar y en los de tipo APU: el resumen de abajo usa el mismo cierre que el presupuesto.",
+            },
+            {
+              type: "img",
+              src: shot("cert"),
+              alt: "La vista de la certificación de obra",
+              caption: "La certificación nº 2: anterior, actual y a origen de cada partida, con los importes y el resumen.",
+            },
+          ],
+        },
+        {
+          id: "nueva-certificacion",
+          title: "Crear y recorrer certificaciones",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "**Nueva certificación** añade la siguiente, con la fecha de estado de la programación (o la de hoy) y el nombre «Certificación N». La vista pasa a ella.",
+                "**Anterior** y **Siguiente** recorren las certificaciones; la cabecera muestra cuál es (Nº 2 de 2), su fecha, su nombre y lo certificado a origen con su porcentaje del presupuesto.",
+                "**Fecha y retención** cambia la fecha y el nombre de la certificación (por ejemplo, «Noviembre») y el porcentaje de retención de garantía de la obra.",
+                "**Eliminar la última** quita la última certificación. Se quita siempre la última para que lo anterior de las demás no cambie.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "columnas-certificacion",
+          title: "Las columnas: anterior, actual y a origen",
+          blocks: [
+            {
+              type: "table",
+              head: ["Columna", "Qué es"],
+              rows: [
+                ["**Cant. presup.**", "La cantidad de la partida en el presupuesto (su medición)."],
+                ["**Precio**", "El precio de la partida en el presupuesto: la certificación se valora con él."],
+                ["**Anterior**", "Lo certificado en las certificaciones previas."],
+                ["**Actual**", "Lo ejecutado en este periodo. Se escribe aquí."],
+                ["**A origen**", "Anterior + actual. También se puede escribir: la app calcula el actual."],
+                ["**% origen**", "Lo certificado a origen sobre la cantidad presupuestada. Escriba un 60 y la partida queda al 60 %."],
+                ["**Importe actual** e **Importe a origen**", "Las cantidades por el precio. Los capítulos suman los importes de sus partidas."],
+              ],
+            },
+            {
+              type: "p",
+              text: "Se puede escribir en cualquiera de las tres columnas editables (**Actual**, **A origen** o **% origen**): las otras se recalculan. Una celda vacía o un cero deja la partida sin certificar en el periodo. Como en todo el programa, **Deshacer** devuelve el cambio.",
+            },
+          ],
+        },
+        {
+          id: "certificar-rapido",
+          title: "Según el avance y todo lo pendiente",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "**Según el avance** certifica en el periodo lo que dice el seguimiento de la programación: a origen, la cantidad presupuestada por el **% físico** de cada tarea, menos lo anterior. Así la certificación sale del mismo avance que el valor ganado.",
+                "**Todo lo pendiente** certifica lo que le falta a cada partida para llegar al 100 %: es la certificación final, que cierra la obra.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "resumen-certificacion",
+          title: "El resumen: retención y líquido a percibir",
+          blocks: [
+            {
+              type: "p",
+              text: "Debajo de las partidas, el resumen de la certificación muestra dos columnas de importes, la del periodo y la de a origen, con el mismo cierre del presupuesto (ejecución material, gastos generales, beneficio industrial e IVA en el estándar; costo directo, administración, imprevistos, utilidad e IVA en el APU) y dos líneas más:",
+            },
+            {
+              type: "ul",
+              items: [
+                "**Retención de garantía**: el porcentaje que el cliente retiene hasta la recepción de la obra (un 5 % por defecto), sobre la base antes del IVA.",
+                "**Líquido a percibir**: el total con IVA menos la retención. Es lo que se cobra.",
+              ],
+            },
+            {
+              type: "p",
+              text: "El **Resumen** de la obra (pestaña Vista) añade una línea con lo certificado a origen cuando hay certificaciones.",
+            },
+          ],
+        },
+        {
+          id: "informes-certificacion",
+          title: "Informes de la certificación",
+          blocks: [
+            {
+              type: "p",
+              text: "**Certificación PDF** y **Certificación Excel** (también en el menú Informes) imprimen la certificación que se está viendo: código, descripción, unidad, anterior, actual, a origen, precio e importes, solo de las partidas certificadas, con los capítulos y su suma, el resumen con la retención y el líquido a percibir, y el porcentaje certificado a origen. El PDF repite la cabecera en cada página y numera las páginas; el Excel deja fija la fila de títulos.",
+            },
+            {
+              type: "img",
+              src: shot("cert-report"),
+              alt: "El informe de la certificación en PDF",
+              caption: "La primera página de la certificación nº 2 en PDF.",
+            },
+          ],
+        },
+        {
+          id: "certificacion-sqlite",
+          title: "Dónde se guarda",
+          blocks: [
+            {
+              type: "p",
+              text: "Las certificaciones se guardan con la obra en su archivo **.sqlite** (tablas `certification` y `certification_line`), con la retención entre los datos de la obra. Si cambia el código de una partida, sus certificaciones la siguen. BC3 y Excel BIM30 no llevan certificaciones: para compartirlas, envíe el `.sqlite` o los informes.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 10
+    {
       slug: "informes-vista",
       title: "Informes y vista",
       summary: "El resumen de la obra, el modo oscuro, el idioma, el bloqueo con PIN y las preferencias.",
@@ -870,7 +996,7 @@ export const budgetEs: Manual = {
         },
       ],
     },
-    // ------------------------------------------------------------------ 10
+    // ------------------------------------------------------------------ 11
     {
       slug: "atajos",
       title: "Atajos y preguntas frecuentes",

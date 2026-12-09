@@ -2058,6 +2058,24 @@ double sub = round2(base + a + i + u), tax = round2((iva_u ? u : sub) * iva / 10
 // El informe en PDF, escrito a mano: Helvetica de las 14 fuentes base, en WinAnsi.
 ops += "BT /F2 8 Tf " + f(x) + " " + f(y) + " Td " + pdf_str(to_ansi(text)) + " Tj ET\n";`;
 
+const pbCert = String.raw`// Certificación: cada una guarda lo de su periodo; lo anterior es la suma de las previas.
+inline double cert_prev(const Budget& b, size_t k, const std::string& key) {
+  double s = 0;
+  for (size_t i = 0; i < k && i < b.certs.size(); i++) s += cert_qty(b, i, key);
+  return s;
+}
+// Según el avance: a origen, la cantidad por el % físico de la tarea, menos lo anterior.
+double want = r.qty * done / 100 - r.prev;
+// El cierre de la certificación: el del presupuesto, la retención y el líquido.
+inline std::vector<TRow> cert_closing(const Budget& b, double base) {
+  auto r = b.closing(base);
+  double sub = r.size() >= 3 ? r[r.size() - 3].v : base, total = r.empty() ? base : r.back().v;
+  double ret = round2(sub * b.retention / 100);
+  r.push_back({fmt(tx::CT_RETENTION, {pc(b.retention)}), -ret});
+  r.push_back({tx::CT_NET, round2(total - ret), true});
+  return r;
+}`;
+
 const pbForward = String.raw`// Hacia delante.
 for (int j : order) {
   Act& a = s.rows[(size_t)j];
@@ -3291,6 +3309,11 @@ const es: Record<string, DemoMade> = {
         title: "8. El APU y los informes en PDF",
         text: "En el cálculo APU, cada partida guarda su rendimiento y cada línea su cuadrilla; la cantidad sale de cuadrilla × jornada ÷ rendimiento, y la herramienta menor es un % que solo cuenta la mano de obra. El cierre suma el AIU (administración, imprevistos y utilidad) y el IVA sobre la utilidad. Los informes «APU formato estándar» y «Presupuesto formato estándar» se arman una vez como filas y se escriben en Excel (SpreadsheetML) o en PDF, escrito a mano sin bibliotecas: páginas A4, la tabla con su cabecera en cada página y el pie con el número de página.",
         code: { file: "Form1.cpp", text: pbApu },
+      },
+      {
+        title: "9. La certificación de obra",
+        text: "Cada certificación guarda solo la cantidad de su periodo por partida, con la clave «capítulo\\partida» (la misma partida puede ir en dos capítulos). Lo anterior es la suma de las certificaciones previas, lo actual lo que se escribe y lo a origen la suma de los dos; todo se valora al precio del presupuesto y se cierra igual que él, con la retención de garantía y el líquido a percibir. Según el avance toma el % físico del seguimiento de la programación; el informe usa las mismas filas que el APU, en PDF o Excel.",
+        code: { file: "Form1.cpp", text: pbCert },
       },
     ],
   },
@@ -4587,6 +4610,11 @@ const en: Record<string, DemoMade> = {
         title: "8. APU and the PDF reports",
         text: "In the APU calculation, each item keeps its yield and each line its crew; the quantity is crew × working day ÷ yield, and minor tools are a % that only counts labor. The closing adds AIU (administration, contingencies and profit) and VAT on the profit. The «APU standard format» and «Budget standard format» reports are built once as rows and written to Excel (SpreadsheetML) or to PDF, written by hand with no libraries: A4 pages, the table with its header on every page and the footer with the page number.",
         code: { file: "Form1.cpp", text: pbApu },
+      },
+      {
+        title: "9. Work certification",
+        text: "Each certification only stores the quantity of its period per item, keyed «chapter\\item» (the same item can sit in two chapters). The previous amount is the sum of the earlier certifications, the current one is what you type and the amount to date is both added; everything is valued at the budget price and closed like the budget, with the retention and the net amount payable. From progress takes the physical % of the schedule tracking; the report uses the same rows as the APU one, as PDF or Excel.",
+        code: { file: "Form1.cpp", text: pbCert },
       },
     ],
   },

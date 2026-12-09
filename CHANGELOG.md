@@ -3,6 +3,12 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.164 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **certificación de obra**. Nueva pestaña **Certificación** en la cinta con su vista: cada certificación guarda lo ejecutado en su periodo y la app calcula lo **anterior**, lo **actual** y lo **a origen** de cada partida, con su % e importes al precio del presupuesto; se escribe en Actual, A origen o % origen. **Según el avance** certifica con el % físico del seguimiento de la programación y **Todo lo pendiente** cierra la obra. El resumen sigue el cierre del presupuesto (estándar o APU) y añade la **retención de garantía** y el **líquido a percibir**; fecha, nombre y retención en «Fecha y retención». Informe **Certificación** en PDF y Excel, el Resumen muestra lo certificado a origen y todo se guarda en SQLite y se deshace.
+- Las columnas de las tablas piden el ancho de su título entero, para que no se corte.
+- Su manual en PDF trae el capítulo «Certificación de obra», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.163 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: configuración local en `presupuestos.cfg` con el **idioma**, el **tipo de cálculo de las obras nuevas** (Estándar o APU) y el **PIN de bloqueo cifrado** con PBKDF2-HMAC-SHA256 (sal al azar de 16 bytes y 100.000 vueltas; nunca el PIN), además del modo oscuro y los paneles. Nueva ventana **Preferencias** (Vista y menú Ver). Un PIN guardado con la versión anterior sigue valiendo y pasa al formato nuevo al desbloquear.

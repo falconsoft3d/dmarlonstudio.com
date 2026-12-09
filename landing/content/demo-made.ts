@@ -2292,6 +2292,31 @@ void edit_item_qty(const std::string& v) {
   after(tx::MSG_CHANGED);
 }
 `;
+const pbStart = String.raw`// Al cerrar el último presupuesto no se crea otro: queda la pantalla de inicio.
+void close_doc(int i) {
+  if (i < 0 || i >= (int)docs.size() || !ask_save(i)) return;
+  docs.erase(docs.begin() + i);
+  if (docs.empty()) {
+    cur = -1;                 // has_doc() es falso: nada lee D() ni B()
+    mode = M_BUDGET;
+    refresh(true);            // el árbol se vacía y lay() enseña la pantalla de inicio
+    return;
+  }
+  ...
+}
+// Sin presupuesto, la cinta y los menús solo dejan crear o abrir (y los documentos,
+// que no se enlazan a ninguna partida).
+bool can(int a) {
+  if (!has_doc()) {
+    switch (a) {
+      case A_NEW: case A_OPEN: case A_SAMPLE: case A_BOOK_OPEN: case A_BOOK_NEW: /* … */ return true;
+      case A_LINK_DIR: case A_LINK_FILE: case A_BOOK_LINK: /* … */ return false;
+      default: if (cur_book < 0) return false;   // con un libro delante, lo que vale para él
+    }
+  }
+  ...
+}
+`;
 const pbPdfNote = String.raw`// Guardar las notas: una actualización incremental al final del mismo archivo. Lo que
 // había no se toca; la página se reescribe con su /Annots y la nueva tabla apunta a /Prev.
 out = raw;                                        // el PDF tal cual
@@ -3672,6 +3697,11 @@ const es: Record<string, DemoMade> = {
         text: "Fl_Table pinta primero los widgets que lleva dentro y después todas las celdas, así que el cuadro de edición quedaba debajo de la celda que se estaba cambiando: se veía un recuadro en blanco. Ahora la tabla lo vuelve a pintar al final y, en esa celda, solo dibuja el borde. El teclado saltaba al buscador porque, al recolocar los paneles, se escondía el que tenía el foco y FLTK se lo daba al primer campo de la ventana; ahora se guarda quién lo tenía y se le devuelve. La cantidad de la línea que enseña el panel de abajo (la elegida o, dentro de una partida, la propia partida) va en la cabecera de ese panel: se cambia ahí con deshacer, y si sale de las mediciones solo se lee. La tabla de arriba guarda siempre las mismas columnas y títulos que en un capítulo: el margen de la partida da el precio y el importe de venta de cada recurso.",
         code: { file: "Form1.cpp", text: pbGridEdit },
       },
+      {
+        title: "21. Sin presupuesto: la pantalla de inicio",
+        text: "La app ya no crea una obra al arrancar ni al cerrar la última: la lista de presupuestos puede quedar vacía. Todo lo que lee el presupuesto pregunta antes si hay uno (has_doc), el árbol y las tablas se vacían y la colocación de los paneles enseña en su lugar una pantalla de inicio dibujada en código, con cuatro tarjetas que llaman a las mismas acciones que la cinta. La cinta y los menús pasan por can(): sin presupuesto, solo crear y abrir, y los libros y documentos, que se abren igual pero no se enlazan a ninguna partida.",
+        code: { file: "Form1.cpp", text: pbStart },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -5028,6 +5058,11 @@ const en: Record<string, DemoMade> = {
         title: "20. Editing a cell and the item quantity",
         text: "Fl_Table draws the widgets it holds first and then every cell, so the edit box ended up under the cell being changed: you saw a blank white box. Now the table draws it again at the end and, in that cell, only draws the border. Keystrokes jumped to the search box because laying out the panels hid the one with the focus, and FLTK gave it to the first field in the window; now it remembers who had it and gives it back. The quantity of the line shown in the bottom panel (the selected one or, inside an item, the item itself) sits in that panel's header: it is changed there with undo, and when it comes from the measurements it is read-only. The top table always keeps the same columns and titles as in a chapter: the item margin gives the sale price and sale amount of each resource.",
         code: { file: "Form1.cpp", text: pbGridEdit },
+      },
+      {
+        title: "21. No budget: the start screen",
+        text: "The app no longer creates a project on startup or when the last one is closed: the list of budgets can be empty. Everything that reads the budget first asks whether there is one (has_doc), the tree and the tables are emptied and the panel layout shows instead a start screen drawn in code, with four cards that call the same actions as the ribbon. The ribbon and the menus go through can(): with no budget, only create and open, plus workbooks and documents, which open as usual but are not linked to any item.",
+        code: { file: "Form1.cpp", text: pbStart },
       },
     ],
   },

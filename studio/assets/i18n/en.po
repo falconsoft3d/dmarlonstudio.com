@@ -4121,6 +4121,11 @@ msgstr "Open the sample"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Abrir presupuesto"
+msgstr "Open budget"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Abrir un documento"
 msgstr "Open a document"
 
@@ -5016,6 +5021,11 @@ msgstr "Direct cost"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cree un presupuesto nuevo, abra uno guardado (SQLite, BC3 o Excel) o pruebe con el ejemplo. También puede abrir un documento suelto."
+msgstr "Create a new budget, open a saved one (SQLite, BC3 or Excel) or try the sample. You can also open a single document."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Crítica: retrasarla retrasa la obra"
 msgstr "Critical: delaying it delays the project"
 
@@ -5699,6 +5709,11 @@ msgstr "Standard"
 msgctxt "obra"
 msgid "Excel {0}!{1} · {2}"
 msgstr "Excel {0}!{1} · {2}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Excel, Word, PowerPoint, PDF o una imagen, en su pestaña."
+msgstr "Excel, Word, PowerPoint, PDF or an image, in its tab."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6856,6 +6871,11 @@ msgstr "Don't save"
 msgctxt "obra"
 msgid "No hay certificaciones: pulse «Nueva certificación» en la pestaña Certificación."
 msgstr "There are no certifications: press «New certification» on the Certification tab."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No hay ningún presupuesto abierto"
+msgstr "No budget is open"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8112,6 +8132,11 @@ msgstr "No maximum"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Sin presupuesto abierto"
+msgstr "No budget open"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "SmartArt"
 msgstr "SmartArt"
 
@@ -8353,6 +8378,21 @@ msgstr "A PowerPoint 97-2003 file cannot be changed: save it as .pptx from Power
 msgctxt "obra"
 msgid "Un capítulo no puede ir dentro de una partida."
 msgstr "A chapter cannot go inside an item."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Un edificio de 12 viviendas con mediciones, BIM, programación y certificación."
+msgstr "A 12-home building with measurements, BIM, scheduling and certification."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Una obra guardada en SQLite o un BC3 o Excel de otro programa (⌘/Ctrl + O)."
+msgstr "A project saved in SQLite, or a BC3 or Excel file from another program (⌘/Ctrl + O)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Una obra vacía para empezar con sus capítulos y partidas (⌘/Ctrl + N)."
+msgstr "An empty project to start with its chapters and items (⌘/Ctrl + N)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

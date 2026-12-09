@@ -14588,6 +14588,92 @@ public:
   }
 };
 
+// ---- sin ningún presupuesto abierto: la pantalla de inicio
+// Un título y unas tarjetas: presupuesto nuevo, abrir uno, el ejemplo o un documento.
+class StartScreen : public Fl_Widget {
+public:
+  struct Card {
+    int icon;
+    std::string title, text;
+  };
+  std::string title, sub;
+  std::vector<Card> cards;
+  std::function<void(int)> on_pick;
+  int hover = -1;
+  StartScreen(int x, int y, int w, int h) : Fl_Widget(x, y, w, h) {}
+  // Dónde va cada tarjeta (en una fila; si no cabe, en dos).
+  void card_box(int i, int& X, int& Y, int& W, int& H) const {
+    int n = (int)cards.size(), cw = 210, gap = 16, per = n;
+    while (per > 1 && per * cw + (per - 1) * gap > w() - 40) per--;
+    int rows = (n + per - 1) / std::max(1, per);
+    int row = i / per, col = i % per, in_row = std::min(per, n - row * per);
+    int total = in_row * cw + (in_row - 1) * gap;
+    int top = y() + std::max(150, (h() - (rows * 150 + 120)) / 2) + 90;
+    X = x() + (w() - total) / 2 + col * (cw + gap);
+    Y = top + row * (138 + gap);
+    W = cw;
+    H = 138;
+  }
+  int card_at(int ex, int ey) const {
+    for (int i = 0; i < (int)cards.size(); i++) {
+      int X, Y, W, H;
+      card_box(i, X, Y, W, H);
+      if (ex >= X && ex < X + W && ey >= Y && ey < Y + H) return i;
+    }
+    return -1;
+  }
+  void draw() override {
+    const Theme& t = T();
+    fl_color(t.win);
+    fl_rectf(x(), y(), w(), h());
+    int X0, Y0, W0, H0;
+    card_box(0, X0, Y0, W0, H0);
+    icon(I_CUBE, x() + w() / 2 - 22, Y0 - 150, 44, t.accent, t.win);
+    fl_font(FL_HELVETICA_BOLD, 22);
+    fl_color(t.ink);
+    fl_draw(title.c_str(), x(), Y0 - 98, w(), 30, FL_ALIGN_CENTER);
+    fl_font(FL_HELVETICA, 14);
+    fl_color(t.muted);
+    fl_draw(sub.c_str(), x() + 40, Y0 - 64, w() - 80, 40, FL_ALIGN_CENTER | FL_ALIGN_WRAP);
+    for (int i = 0; i < (int)cards.size(); i++) {
+      int X, Y, W, H;
+      card_box(i, X, Y, W, H);
+      const Card& c = cards[(size_t)i];
+      fl_color(i == hover ? mix(t.card, t.accent, 0.08f) : t.card);
+      fl_rounded_rectf(X, Y, W, H, 8);
+      fl_color(i == hover ? t.accent : t.border);
+      fl_rounded_rect(X, Y, W, H, 8);
+      icon(c.icon, X + 18, Y + 18, 30, t.accent, t.ink2);
+      fl_font(FL_HELVETICA_BOLD, 14);
+      fl_color(t.ink);
+      fl_draw(fit(c.title, W - 36).c_str(), X + 18, Y + 58, W - 36, 22, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+      fl_font(FL_HELVETICA, 12);
+      fl_color(t.muted);
+      fl_draw(c.text.c_str(), X + 18, Y + 82, W - 36, H - 90, FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
+    }
+  }
+  int handle(int e) override {
+    switch (e) {
+      case FL_ENTER: case FL_MOVE: {
+        int h2 = card_at(Fl::event_x(), Fl::event_y());
+        if (h2 != hover) { hover = h2; redraw(); }
+        if (window()) window()->cursor(hover >= 0 ? FL_CURSOR_HAND : FL_CURSOR_DEFAULT);
+        return 1;
+      }
+      case FL_LEAVE:
+        if (hover >= 0) { hover = -1; redraw(); }
+        if (window()) window()->cursor(FL_CURSOR_DEFAULT);
+        return 1;
+      case FL_PUSH: {
+        int i = card_at(Fl::event_x(), Fl::event_y());
+        if (i >= 0 && on_pick) on_pick(i);
+        return 1;
+      }
+      default: return Fl_Widget::handle(e);
+    }
+  }
+};
+
 // ---- un panel plegado: una franja en el borde con su nombre en vertical; un clic lo abre
 class Edge : public Fl_Widget {
 public:
@@ -21840,6 +21926,7 @@ public:
   pb::Hinted<DmsEntry>* topSearch = nullptr;
   pb::Tree* tree = nullptr;
   pb::QtyBar* qbar = nullptr;
+  pb::StartScreen* start = nullptr;   // sin ningún presupuesto abierto
   pb::Grid *grid = nullptr, *meas = nullptr, *decomp = nullptr, *props = nullptr, *bank = nullptr, *cmpA = nullptr, *cmpB = nullptr;
   pb::FlatTabs *rtabs = nullptr, *btabs = nullptr;
   pb::BimView* bim = nullptr;
@@ -22062,7 +22149,12 @@ public:
     build_ribbon();
     ribbon->on_action = [](int a) { if (self()) self()->act(a); };
     ribbon->on_tab = [](int t) {
-      if (!self() || !self()->has_doc()) return;
+      if (!self()) return;
+      if (!self()->has_doc()) {   // sin presupuesto: Documentos lleva al último libro; lo demás, a la pantalla de inicio
+        if (t == RT_DOCS && self()->cur_book < 0 && !self()->books.empty()) self()->show_book((int)self()->books.size() - 1);
+        else if (t != RT_DOCS && t != 0 && t != RT_VIEW && self()->cur_book >= 0) self()->leave_to_budget();
+        return;
+      }
       // Documentos: el último libro abierto; las pestañas del presupuesto vuelven a él.
       if (t == RT_DOCS) {
         if (self()->cur_book < 0 && !self()->books.empty()) self()->show_book((int)self()->books.size() - 1);
@@ -22313,6 +22405,16 @@ public:
     chatv->on_chip = [](int a) { if (self() && self()->can(a)) self()->act(a); };
     chatv->on_stop = [] { if (self()) self()->ai_stop(); };
     pAi->end();
+    start = new pb::StartScreen(0, 0, 10, 10);
+    start->title = tx::START_TITLE;
+    start->sub = tx::START_SUB;
+    start->cards = {{pb::I_NEW, tx::START_NEW, tx::START_NEW_D}, {pb::I_OPEN, tx::START_OPEN, tx::START_OPEN_D},
+                    {pb::I_SAMPLE, tx::START_SAMPLE, tx::START_SAMPLE_D}, {pb::I_XLSX, tx::START_DOC, tx::START_DOC_D}};
+    start->on_pick = [](int i) {
+      static const int acts[] = {A_NEW, A_OPEN, A_SAMPLE, A_BOOK_OPEN};
+      if (self() && i >= 0 && i < 4 && self()->can(acts[i])) self()->act(acts[i]);
+    };
+    start->hide();
     WorkHost->end();
     pb::ai_sink() = [](const pb::AiEvent& e) { if (self()) self()->ai_event(e); };
     if (live) Fl::lock();   // la IA contesta desde otro hilo (Fl::awake)
@@ -22489,6 +22591,7 @@ public:
                           (Fl_Widget*)pGantt, (Fl_Widget*)pPlan, (Fl_Widget*)pCert, (Fl_Widget*)pAi}) p->hide();
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
     if (licscr && licscr->visible()) licscr->resize(0, 0, W, H);
+    start->hide();
     if (cur_book >= 0) {   // un libro o una imagen: ocupa todo
       Fl_Widget* on = is_img() ? (Fl_Widget*)imgv : is_pdf() ? (Fl_Widget*)pdfv : is_word() ? (Fl_Widget*)docv : is_ppt() ? (Fl_Widget*)slv : is_folder() ? (Fl_Widget*)fldv : (Fl_Widget*)sheetv;
       for (Fl_Widget* v : {(Fl_Widget*)sheetv, (Fl_Widget*)imgv, (Fl_Widget*)pdfv, (Fl_Widget*)docv, (Fl_Widget*)slv, (Fl_Widget*)fldv})
@@ -22504,6 +22607,12 @@ public:
     docv->hide();
     slv->hide();
     fldv->hide();
+    if (!has_doc()) {   // ningún presupuesto abierto: la pantalla de inicio
+      start->show();
+      place(start, x0, y0, W - 20, ch);
+      redraw();
+      return;
+    }
     if (mode != M_COMPARE && tree_folded) {
       edgeL->show();
       place(edgeL, x0, y0, tw, ch);
@@ -22665,8 +22774,10 @@ public:
     docs.erase(docs.begin() + i);
     if (cmp_src == i) cmp_src = -1;
     else if (cmp_src > i) cmp_src--;
-    if (docs.empty()) {
-      new_doc();
+    if (docs.empty()) {   // el último: queda la pantalla de inicio (o los documentos abiertos)
+      cur = -1;
+      mode = M_BUDGET;
+      refresh(true);
       return;
     }
     if (cur >= i) cur = std::max(0, cur - 1);
@@ -24257,19 +24368,24 @@ public:
     if (d.line >= (int)clines.size()) d.line = (int)clines.size() - 1;
   }
   void refresh(bool all = true) {
-    if (!has_doc()) return;
     filling = true;
-    fix_selection();
-    if (all) fill_tree();
-    fill_main();
-    fill_bottom();
-    fill_right();
-    if (mode == M_BANK) fill_bank();
-    if (mode == M_SUMMARY) summary->refresh(&B(), D().path.empty() ? "" : pb::base_name(D().path));
-    if (mode == M_COMPARE) fill_compare();
-    if (mode == M_GANTT) fill_gantt();
-    if (mode == M_CERT) fill_cert();
-    if (mode == M_AI) fill_ai();
+    if (has_doc()) {
+      fix_selection();
+      if (all) fill_tree();
+      fill_main();
+      fill_bottom();
+      fill_right();
+      if (mode == M_BANK) fill_bank();
+      if (mode == M_SUMMARY) summary->refresh(&B(), D().path.empty() ? "" : pb::base_name(D().path));
+      if (mode == M_COMPARE) fill_compare();
+      if (mode == M_GANTT) fill_gantt();
+      if (mode == M_CERT) fill_cert();
+      if (mode == M_AI) fill_ai();
+    } else {   // sin presupuesto: nada que enseñar en el árbol ni en las tablas
+      mode = M_BUDGET;
+      tree->clear_children(tree->root());
+      clines.clear();
+    }
     doctabs->names.clear();
     doctabs->dirty.clear();
     doctabs->icons.clear();
@@ -24285,17 +24401,25 @@ public:
     }
     doctabs->cur = cur_book >= 0 ? (int)docs.size() + cur_book : cur;
     doctabs->redraw();
-    const pb::Concept* r = B().get(B().root);
-    header->title = cur_book >= 0 ? pb::fmt(is_img() ? tx::HEAD_IMG : is_pdf() ? tx::HEAD_PDF : is_word() ? tx::HEAD_DOC : is_ppt() ? tx::HEAD_PPT : is_folder() ? tx::HEAD_DIR : tx::HEAD_BOOK, {app_name(), books[(size_t)cur_book]->name}) : pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
+    const pb::Concept* r = has_doc() ? B().get(B().root) : nullptr;
+    header->title = !has_doc() && cur_book < 0 ? app_name() : cur_book >= 0 ? pb::fmt(is_img() ? tx::HEAD_IMG : is_pdf() ? tx::HEAD_PDF : is_word() ? tx::HEAD_DOC : is_ppt() ? tx::HEAD_PPT : is_folder() ? tx::HEAD_DIR : tx::HEAD_BOOK, {app_name(), books[(size_t)cur_book]->name}) : pb::fmt(tx::HEAD_TITLE, {app_name(), r ? r->name : D().name});
     copy_label(win_title().c_str());
     filling = false;
     lay();
     status();
   }
   void status() {
-    if (!has_doc()) return;
-    double t = B().total(B().root), s = B().sale_total(B().root);
-    std::string st = " " + pb::fmt(tx::ST_TOTALS, {pb::money(t, B().currency), pb::money(s, B().currency), pb::pct(t > 0 ? (s / t - 1) * 100 : 0)});
+    if (!has_doc() && cur_book < 0) {   // la pantalla de inicio
+      std::string st = std::string(" ") + tx::ST_NO_DOC;
+      if (!message.empty()) st += "     ·     " + message;
+      Status->text(st);
+      return;
+    }
+    std::string st;
+    if (has_doc()) {
+      double t = B().total(B().root), s = B().sale_total(B().root);
+      st = " " + pb::fmt(tx::ST_TOTALS, {pb::money(t, B().currency), pb::money(s, B().currency), pb::pct(t > 0 ? (s / t - 1) * 100 : 0)});
+    }
     if (mode == M_COMPARE) st = std::string(" ") + tx::ST_COMPARE;
     if (is_img()) {
       const pb::Pic& p = K().pic;
@@ -26602,6 +26726,7 @@ public:
     }
   }
   void search() {
+    if (!has_doc()) return;
     std::string q = pb::fold(pb::trim(Search->value()));
     if (q.empty()) return;
     if (q != last_query) {
@@ -26626,7 +26751,14 @@ public:
 
   // ---- las acciones de la cinta y del menú
   bool can(int a) {
-    if (!has_doc()) return a == A_NEW || a == A_OPEN || a == A_SAMPLE || a == A_LICENSE || a == A_BOOK_OPEN || a == A_BOOK_NEW;
+    if (!has_doc()) {   // sin presupuesto: crear o abrir uno, y los documentos (que no se enlazan a ninguna partida)
+      switch (a) {
+        case A_NEW: case A_OPEN: case A_SAMPLE: case A_LICENSE: case A_BOOK_OPEN: case A_BOOK_NEW: case A_DOC_NEW: case A_DIR_OPENDIR:
+        case A_THEME: case A_PREFS: case A_LOCK: case A_PIN: case A_AI_KEY: case A_AI_MCP: return true;
+        case A_LINK_DIR: case A_LINK_FILE: case A_BOOK_LINK: case A_LINK_REFRESH: case A_DIR_LINKFILE: case A_DIR_AI: case A_DOC_BUDGET: case A_PPT_BUDGET: return false;
+        default: if (cur_book < 0) return false;
+      }
+    }
     switch (a) {
       case A_BOOK_OPEN: case A_BOOK_NEW: return true;
       case A_BOOK_SAVE: return cur_book >= 0 && !is_folder() && !(is_ppt() && K().kind == 2) && (!is_pdf() || K().dirty);
@@ -26726,7 +26858,7 @@ public:
     ribbon->redraw();
   }
   void act(int a) {
-    if (!has_doc() && a != A_NEW && a != A_OPEN && a != A_SAMPLE) return;
+    if (!has_doc() && !can(a)) return;
     message.clear();
     switch (a) {
       case A_NEW: new_doc(); break;
@@ -27507,9 +27639,7 @@ public:
 #ifdef __APPLE__
     fl_open_callback([](const char* p) { if (self() && p) self()->open_path(p); });
 #endif
-    new_doc();
-    open_sample();
-    lay();
+    refresh(true);   // sin presupuesto: la pantalla de inicio (nuevo, abrir, el ejemplo o un documento)
   }
   // ---- el bloqueo con PIN: tapa la ventana hasta que se escribe el PIN
   // (guarda un resumen con sal, no el PIN; bloquea la pantalla, no cifra la obra).
@@ -28197,6 +28327,14 @@ public:
     lock();
     render_to(dir + "/lock.png");
     unlock("2468");
+    // Sin ningún presupuesto abierto: la pantalla de inicio.
+    while (!books.empty()) close_book((int)books.size() - 1);
+    while (!docs.empty()) close_doc((int)docs.size() - 1);
+    Search->value("");
+    ribbon->cur = 0;
+    message.clear();
+    refresh(true);
+    render_to(dir + "/start.png");
     std::printf("shots ok %s\n", dir.c_str());
     return 0;
   }
@@ -29506,6 +29644,34 @@ public:
     close_doc((int)n - 1);
     chk(docs.size() == n - 1, "cerrar una pestaña");
     render_to("");
+    // Sin presupuestos: al cerrar el último no se crea otro; queda la pantalla de inicio.
+    {
+      while (!books.empty()) close_book((int)books.size() - 1);
+      while (!docs.empty()) close_doc((int)docs.size() - 1);
+      lay();
+      chk(docs.empty() && !has_doc() && start->visible() && !pTree->visible() && !pMain->visible() && !pBottom->visible(), "inicio: sin presupuestos, la pantalla de inicio");
+      chk(header->title == app_name() && std::string(Status->text()).find(tx::ST_NO_DOC) != std::string::npos && win_title().find(" — ") == std::string::npos,
+          "inicio: el título y la barra de estado sin obra");
+      chk(can(A_NEW) && can(A_OPEN) && can(A_SAMPLE) && can(A_BOOK_OPEN) && !can(A_SAVE) && !can(A_DELETE) && !can(A_EXPORT_BC3) && !can(A_LINK_DIR) && !can(A_GANTT),
+          "inicio: solo crear o abrir");
+      for (int a : {A_SAVE, A_DELETE, A_EXPORT_BC3, A_GANTT, A_UNDO, A_CHAPTER, A_ITEM, A_SUMMARY, A_BANK}) act(a);   // no hacen nada (ni se rompen)
+      Search->value("hormigón");
+      search();
+      ribbon->on_tab(4);
+      chk(docs.empty() && mode == M_BUDGET, "inicio: lo demás no hace nada");
+      render_to(tmp + "/start.png");
+      // Un libro sin presupuesto: se ve solo; al cerrarlo, vuelve la pantalla de inicio.
+      new_book();
+      chk(cur_book == 0 && !has_doc() && sheetv->visible() && !start->visible() && can(A_BOOK_SAVEAS) && !can(A_BOOK_LINK), "inicio: un libro sin presupuesto");
+      close_book(0);
+      chk(books.empty() && start->visible(), "inicio: al cerrarlo, la pantalla de inicio");
+      // Las tarjetas: el ejemplo y un presupuesto nuevo.
+      start->on_pick(2);
+      chk(docs.size() == 1 && has_doc() && D().name == tx::SAMPLE_DOC && !start->visible() && pTree->visible(), "inicio: abrir el ejemplo desde la tarjeta");
+      close_doc(0);
+      start->on_pick(0);
+      chk(docs.size() == 1 && has_doc() && B().get(B().root) && B().get(B().root)->kids.empty() && pMain->visible(), "inicio: presupuesto nuevo desde la tarjeta");
+    }
     if (!f) std::printf("uitest ok\n");
     return f ? 1 : 0;
   }

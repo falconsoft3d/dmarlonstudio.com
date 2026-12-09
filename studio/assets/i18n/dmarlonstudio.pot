@@ -4074,6 +4074,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Abrir presupuesto"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Abrir un documento"
 msgstr ""
 
@@ -4943,6 +4948,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cree un presupuesto nuevo, abra uno guardado (SQLite, BC3 o Excel) o pruebe con el ejemplo. También puede abrir un documento suelto."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Crítica: retrasarla retrasa la obra"
 msgstr ""
 
@@ -5602,6 +5612,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Excel {0}!{1} · {2}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Excel, Word, PowerPoint, PDF o una imagen, en su pestaña."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6706,6 +6721,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "No hay certificaciones: pulse «Nueva certificación» en la pestaña Certificación."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No hay ningún presupuesto abierto"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7920,6 +7940,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Sin presupuesto abierto"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "SmartArt"
 msgstr ""
 
@@ -8152,6 +8177,21 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Un capítulo no puede ir dentro de una partida."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Un edificio de 12 viviendas con mediciones, BIM, programación y certificación."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Una obra guardada en SQLite o un BC3 o Excel de otro programa (⌘/Ctrl + O)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Una obra vacía para empezar con sus capítulos y partidas (⌘/Ctrl + N)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

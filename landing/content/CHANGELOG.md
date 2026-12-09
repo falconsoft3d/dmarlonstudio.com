@@ -3,6 +3,12 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.178 — 2026-12-09
+
+- **Presupuestos de obra (C++)**: **ya no abre presupuestos por su cuenta**. Al arrancar no carga el ejemplo ni crea una obra vacía, y al cerrar la pestaña del último presupuesto no aparece otro «Presupuesto N»: queda la nueva **pantalla de inicio**, con cuatro tarjetas: **Nuevo presupuesto**, **Abrir presupuesto** (SQLite, BC3 o Excel), **Abrir el ejemplo** y **Abrir un documento** (Excel, Word, PowerPoint, PDF o una imagen).
+- Sin presupuesto, la cinta y los menús solo dejan crear o abrir (y el tema, las preferencias, la clave de la IA, los servidores MCP, la licencia y el bloqueo); la barra de estado dice «Sin presupuesto abierto». Los libros y documentos se abren y se editan igual en su pestaña, aunque no se enlazan a ninguna partida hasta que haya un presupuesto; al cerrarlos, vuelve la pantalla de inicio.
+- Su manual en PDF lo explica en «Primeros pasos», con una captura nueva de la pantalla de inicio en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+
 ## 1.0.177 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **la tabla de arriba no cambia nunca**. En un capítulo, dentro de una partida o dentro de un recurso, las columnas son las mismas y con los mismos títulos: Concepto, Código, Nombre, Ud, **Cantidad**, Costo, Importe, Margen, Precio, Importe venta y Enlace BIM. Dentro de una partida, la columna ya no pasa a llamarse Rendimiento: en Cantidad va lo que entra de cada recurso en una unidad de la partida, y el rendimiento sigue abajo, en la pestaña **Descomposición**.

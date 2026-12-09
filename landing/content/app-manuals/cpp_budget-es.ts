@@ -87,7 +87,7 @@ export const budgetEs: Manual = {
             {
               type: "ol",
               items: [
-                "Abra la app. La primera vez ve una obra vacía; en **Inicio › Abrir el ejemplo** (o **Archivo › Abrir el ejemplo**) se carga el **Edificio Las Acacias**, un edificio de 12 viviendas con cinco capítulos, mediciones, enlaces BIM y una programación de obra ya seguida.",
+                "Abra la app. Sin ningún presupuesto abierto ve la **pantalla de inicio**: **Nuevo presupuesto**, **Abrir presupuesto** (SQLite, BC3 o Excel), **Abrir el ejemplo** o **Abrir un documento** (Excel, Word, PowerPoint, PDF o una imagen). El ejemplo es el **Edificio Las Acacias**, un edificio de 12 viviendas con cinco capítulos, mediciones, enlaces BIM y una programación de obra ya seguida.",
                 "Pulse un capítulo en el árbol: la tabla muestra sus líneas. Haga doble clic en una partida para entrar en ella y ver su descompuesto.",
                 "Cambie una cantidad o un precio escribiendo en la tabla: todo se recalcula al momento, hasta el total de la obra.",
                 "Guarde con **Inicio › Guardar** (⌘S / Ctrl+S): la obra va a un archivo `.sqlite`.",
@@ -96,6 +96,16 @@ export const budgetEs: Manual = {
             {
               type: "note",
               text: "Todo lo que cambia se puede deshacer con **Deshacer** (⌘Z / Ctrl+Z) y rehacer con **Rehacer** (⇧⌘Z / Ctrl+Y).",
+            },
+            {
+              type: "img",
+              src: shot("start"),
+              alt: "La pantalla de inicio sin ningún presupuesto abierto",
+              caption: "Sin presupuesto abierto: crear uno, abrir uno guardado, el ejemplo o un documento.",
+            },
+            {
+              type: "p",
+              text: "La app no crea presupuestos por su cuenta: al abrirla no hay ninguno y, al cerrar la pestaña del último, vuelve la pantalla de inicio. Mientras tanto, la cinta solo deja crear o abrir; los libros y documentos se pueden abrir y editar igual, aunque no se pueden enlazar a una partida hasta que haya un presupuesto.",
             },
           ],
         },

@@ -87,7 +87,7 @@ export const budgetEn: Manual = {
             {
               type: "ol",
               items: [
-                "Open the app. The first time you see an empty project; **Home › Open the sample** (or **File › Open the sample**) loads the **Las Acacias building**, a building with 12 homes, five chapters, measurements, BIM links and a construction schedule that is already being tracked.",
+                "Open the app. With no budget open you see the **start screen**: **New budget**, **Open budget** (SQLite, BC3 or Excel), **Open the sample** or **Open a document** (Excel, Word, PowerPoint, PDF or an image). The sample is the **Las Acacias building**, a building with 12 homes, five chapters, measurements, BIM links and a construction schedule that is already being tracked.",
                 "Click a chapter in the tree: the table shows its lines. Double-click an item to go into it and see its breakdown.",
                 "Change a quantity or a price by typing in the table: everything is recalculated at once, up to the project total.",
                 "Save with **Home › Save** (⌘S / Ctrl+S): the project goes into a `.sqlite` file.",
@@ -96,6 +96,16 @@ export const budgetEn: Manual = {
             {
               type: "note",
               text: "Every change can be undone with **Undo** (⌘Z / Ctrl+Z) and redone with **Redo** (⇧⌘Z / Ctrl+Y).",
+            },
+            {
+              type: "img",
+              src: shot("start"),
+              alt: "The start screen with no budget open",
+              caption: "With no budget open: create one, open a saved one, the sample or a document.",
+            },
+            {
+              type: "p",
+              text: "The app does not create budgets on its own: when it opens there is none and, when you close the tab of the last one, the start screen comes back. Meanwhile the ribbon only lets you create or open; workbooks and documents can still be opened and edited, although they cannot be linked to an item until there is a budget.",
             },
           ],
         },

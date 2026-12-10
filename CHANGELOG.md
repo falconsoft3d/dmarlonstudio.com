@@ -3,6 +3,11 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.189 — 2026-12-10
+
+- **Presupuestos de obra (C++)**: la **base de precios al lado del presupuesto**. **Base al lado** (en Presupuesto, Base de precios y Vista) la pone a la derecha, de arriba abajo, con su árbol, su buscador y una ficha estrecha (precio por unidad, mano de obra y rendimiento por jornada); se oculta con el mismo botón y la app lo recuerda. **Arrastre** una partida o un capítulo de la base a un capítulo del árbol del presupuesto (entra al final), a una partida (entra detrás, en su capítulo) o a la tabla; un recurso, a una partida. El destino se marca mientras arrastra y se deshace como todo lo demás.
+- Su manual en PDF explica la base al lado y el arrastre en «La base de precios».
+
 ## 1.0.188 — 2026-12-10
 
 - **Presupuestos de obra (C++)**: nueva pestaña **Base de precios**. Abre aparte una obra (`.b30`), un **BC3** o un Excel como **base de conceptos** (también la obra abierta o la base del ejemplo; varias a la vez, que se vuelven a abrir solas), con un árbol de capítulos y partidas y un buscador por código o descripción. Cada partida enseña su **ficha**: dónde está, código, naturaleza, descripción, **precio por unidad**, la **mano de obra** en horas por unidad, lo que rinde el oficio principal en una **jornada** de 8 horas y el **descompuesto por grupos** (mano de obra, equipo, materiales, otros) con subtotales y coste directo. **Copiar al presupuesto** (o un doble clic) lleva un capítulo o una partida, con todo su descompuesto, al capítulo que se ve, y un recurso a la partida elegida; los recursos que ya están iguales se usan, y se deshace. Funciona sin ninguna obra abierta: al copiar se crea una.

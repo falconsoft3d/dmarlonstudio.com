@@ -4381,6 +4381,11 @@ msgstr "Dragging {0} (with measurements and BIM links)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Arrastrando {0}: suéltela sobre un capítulo del árbol, junto a una partida o en la tabla"
+msgstr "Dragging {0}: drop it on a chapter of the tree, next to an item or on the table"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Arrastrar y soltar activado: copie capítulos o partidas completas, con sus mediciones y referencias BIM."
 msgstr "Drag and drop on: copy whole chapters or items, with their measurements and BIM references."
 
@@ -4388,6 +4393,11 @@ msgstr "Drag and drop on: copy whole chapters or items, with their measurements 
 msgctxt "obra"
 msgid "Arrastre sobre la imagen para elegir lo que quiere conservar y vuelva a pulsar Recortar."
 msgstr "Drag over the image to select what you want to keep and press Crop again."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Arrastre una partida a un capítulo del árbol del presupuesto (o un recurso a una partida)"
+msgstr "Drag an item onto a chapter of the budget tree (or a resource onto an item)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4503,6 +4513,15 @@ msgstr "Price bank"
 msgctxt "obra"
 msgid "Base"
 msgstr "Database"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Base al\n"
+"lado"
+msgstr ""
+"Database\n"
+"alongside"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5844,6 +5863,11 @@ msgstr "Choose an item to see where it is in the building"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Elija una partida y arrástrela a un capítulo del árbol de la izquierda, o pulse Copiar para llevarla al capítulo que se ve."
+msgstr "Pick an item and drag it onto a chapter of the tree on the left, or click Copy to bring it into the chapter shown."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Eliminado"
 msgstr "Deleted"
 
@@ -6930,6 +6954,16 @@ msgstr "The URL of a server on the internet must start with https://"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "La base de precios, al lado: abra una base en la pestaña Base de precios"
+msgstr "The price database alongside: open a database on the Price database tab"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La base de precios, al lado: arrastre sus partidas a los capítulos del árbol"
+msgstr "The price database alongside: drag its items onto the chapters of the tree"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "La carpeta está vacía (o no se puede leer)."
 msgstr "The folder is empty (or cannot be read)."
 
@@ -7501,6 +7535,11 @@ msgstr "Neither Claude Desktop nor Claude Code has MCP servers in its configurat
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ninguna base abierta. En la pestaña Base de precios abra una obra o un BC3 (o la base del ejemplo) y volverá a verse aquí."
+msgstr "No database open. On the Price database tab open a project or a BC3 file (or the sample database) and it will show here too."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Ningún archivo de la carpeta dice «{0}»."
 msgstr "No file in the folder contains «{0}»."
 
@@ -7603,6 +7642,11 @@ msgstr "«{0}» cannot be found. Was it moved, renamed or is it on a disconnecte
 msgctxt "obra"
 msgid "No se encuentra: {0}"
 msgstr "Not found: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se ha copiado: suelte sobre un capítulo o una partida del árbol del presupuesto, o en la tabla."
+msgstr "Nothing copied: drop on a chapter or an item of the budget tree, or on the table."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9533,6 +9577,11 @@ msgstr "An empty project with its chapters, items and resources."
 msgctxt "obra"
 msgid "Una obra vacía para empezar con sus capítulos y partidas."
 msgstr "An empty project to start with its chapters and items."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Una partida o un capítulo van en un capítulo: suéltelo sobre un capítulo o junto a otra partida."
+msgstr "An item or a chapter goes into a chapter: drop it on a chapter or next to another item."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

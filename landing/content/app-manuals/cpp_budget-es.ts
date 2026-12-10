@@ -759,6 +759,35 @@ export const budgetEs: Manual = {
           ],
         },
         {
+          id: "base-al-lado",
+          title: "La base al lado del presupuesto (arrastrar)",
+          blocks: [
+            {
+              type: "p",
+              text: "**Base al lado** (en las pestañas **Presupuesto**, **Base de precios** y **Vista**) pone la base de precios a la derecha del presupuesto, de arriba abajo, en lugar del visor: su árbol con el buscador y, debajo, la ficha estrecha de lo elegido (precio por unidad, mano de obra y rendimiento por jornada). Se oculta con el mismo botón o con el icono de su título, y la app recuerda si la dejó abierta.",
+            },
+            {
+              type: "img",
+              src: shot("pdb-side"),
+              alt: "El presupuesto con la base de precios a la derecha y un capítulo marcado al arrastrar",
+              caption: "Arrastrando la zapata 02.001 desde la base: el capítulo «Instalaciones» del árbol queda marcado como destino.",
+            },
+            {
+              type: "table",
+              head: ["Suéltela sobre…", "Qué pasa"],
+              rows: [
+                ["Un **capítulo** (o la obra) del árbol", "La partida o el capítulo arrastrado entra al final de ese capítulo, con una unidad."],
+                ["Una **partida** del árbol", "La partida arrastrada entra justo detrás, en el mismo capítulo. Un recurso arrastrado entra dentro de esa partida."],
+                ["La **tabla** de partidas", "Entra en el capítulo que se ve (un recurso, en la partida en la que ha entrado)."],
+              ],
+            },
+            {
+              type: "p",
+              text: "Mientras arrastra, el nodo de destino se marca en azul y la barra de estado dice dónde soltar. Al soltar, el capítulo de destino queda elegido con la línea nueva; **Deshacer** la quita. El botón **Copiar** de la ficha hace lo mismo sin arrastrar, en el capítulo que se ve.",
+            },
+          ],
+        },
+        {
           id: "base-ejemplo",
           title: "Ejemplo: una zapata desde la base del ejemplo",
           blocks: [

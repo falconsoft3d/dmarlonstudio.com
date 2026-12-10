@@ -113,7 +113,7 @@ const es: Record<string, DemoFeature[]> = {
       flow: [
         "Abra una base: una obra guardada, un BC3 de un banco de precios, la obra abierta o la base del ejemplo.",
         "Busque y elija la partida: la ficha enseña su precio, su mano de obra en horas por unidad y su descompuesto por grupos.",
-        "Pulse «Copiar al presupuesto» (o haga doble clic): entra en el capítulo que se ve, con sus recursos, y se deshace como todo lo demás.",
+        "Pulse «Copiar al presupuesto», haga doble clic o, con la base al lado del presupuesto, arrástrela al capítulo que quiera: entra con sus recursos y se deshace como todo lo demás.",
       ],
       items: [
         {
@@ -148,6 +148,17 @@ const es: Record<string, DemoFeature[]> = {
           ],
           image: "pdb-copied",
           alt: "El presupuesto con la zapata copiada y sus seis recursos",
+        },
+        {
+          title: "Al lado del presupuesto, para arrastrar",
+          text: "Base al lado pone la base a la derecha del presupuesto, con su árbol y una ficha estrecha. Arrastre una partida a un capítulo del árbol (entra al final), a otra partida (entra detrás) o a la tabla; un recurso, a una partida. El destino se marca mientras arrastra.",
+          points: [
+            "Se muestra y se oculta con un botón; la app lo recuerda",
+            "El capítulo de destino queda elegido con la línea nueva",
+            "Deshacer quita lo que se soltó",
+          ],
+          image: "pdb-side",
+          alt: "El presupuesto con la base de precios a la derecha y un capítulo marcado al arrastrar",
         },
       ],
       manual: "El manual en PDF lo explica en su capítulo «La base de precios», con un ejemplo paso a paso.",
@@ -250,7 +261,7 @@ const en: Record<string, DemoFeature[]> = {
       flow: [
         "Open a database: a saved project, a BC3 file from a price bank, the open project or the sample database.",
         "Search and pick the item: the card shows its price, its labor in hours per unit and its breakdown by group.",
-        "Click “Copy to budget” (or double-click): it goes into the chapter shown, with its resources, and undoes like everything else.",
+        "Click “Copy to budget”, double-click or, with the database alongside the budget, drag it onto the chapter you want: it comes in with its resources and undoes like everything else.",
       ],
       items: [
         {
@@ -285,6 +296,17 @@ const en: Record<string, DemoFeature[]> = {
           ],
           image: "pdb-copied",
           alt: "The budget with the copied footing and its six resources",
+        },
+        {
+          title: "Alongside the budget, to drag from",
+          text: "Database alongside puts the database on the right of the budget, with its tree and a narrow card. Drag an item onto a chapter of the tree (it goes at the end), onto another item (it goes after it) or onto the table; a resource, onto an item. The target is highlighted while you drag.",
+          points: [
+            "Shown and hidden with one button; the app remembers it",
+            "The target chapter is picked with the new line",
+            "Undo removes what you dropped",
+          ],
+          image: "pdb-side",
+          alt: "The budget with the price database on the right and a chapter highlighted while dragging",
         },
       ],
       manual: "The PDF manual explains it in its chapter “The price database”, with a step-by-step example.",

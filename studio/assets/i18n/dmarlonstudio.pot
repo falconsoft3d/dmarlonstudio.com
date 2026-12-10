@@ -4329,12 +4329,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Arrastrando {0}: suéltela sobre un capítulo del árbol, junto a una partida o en la tabla"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Arrastrar y soltar activado: copie capítulos o partidas completas, con sus mediciones y referencias BIM."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Arrastre sobre la imagen para elegir lo que quiere conservar y vuelva a pulsar Recortar."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Arrastre una partida a un capítulo del árbol del presupuesto (o un recurso a una partida)"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4444,6 +4454,13 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Base"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Base al\n"
+"lado"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5752,6 +5769,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Elija una partida y arrástrela a un capítulo del árbol de la izquierda, o pulse Copiar para llevarla al capítulo que se ve."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Eliminado"
 msgstr ""
 
@@ -6784,6 +6806,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "La base de precios, al lado: abra una base en la pestaña Base de precios"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La base de precios, al lado: arrastre sus partidas a los capítulos del árbol"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "La carpeta está vacía (o no se puede leer)."
 msgstr ""
 
@@ -7335,6 +7367,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ninguna base abierta. En la pestaña Base de precios abra una obra o un BC3 (o la base del ejemplo) y volverá a verse aquí."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Ningún archivo de la carpeta dice «{0}»."
 msgstr ""
 
@@ -7436,6 +7473,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "No se encuentra: {0}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se ha copiado: suelte sobre un capítulo o una partida del árbol del presupuesto, o en la tabla."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -9311,6 +9353,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Una obra vacía para empezar con sus capítulos y partidas."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Una partida o un capítulo van en un capítulo: suéltelo sobre un capítulo o junto a otra partida."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

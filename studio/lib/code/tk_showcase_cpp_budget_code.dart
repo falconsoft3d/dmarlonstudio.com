@@ -15568,9 +15568,48 @@ class Tree : public Fl_Tree {
 public:
   std::function<void(const std::string&)> on_drop;
   std::function<void(Fl_Tree_Item*)> on_menu;   // clic derecho sobre un nodo
+  // Arrastrar desde este árbol a otro sitio de la ventana: 0 empieza, 1 se mueve, 2 se suelta.
+  std::function<void(int)> on_drag;
+  int push_x = 0, push_y = 0;
+  bool armed = false, dragging = false;
+  Fl_Tree_Item* drop_hi = nullptr;   // el nodo sobre el que se soltaría (se pinta marcado)
   Tree(int x, int y, int w, int h) : Fl_Tree(x, y, w, h) {}
   int inner_right() const { return _tix + _tiw; }   // sin barra horizontal: nada pasa de aquí
+  // El nodo bajo el ratón (solo si está dentro del árbol).
+  Fl_Tree_Item* item_at_mouse() {
+    if (!Fl::event_inside(_tix, _tiy, _tiw, _tih)) return nullptr;
+    return (Fl_Tree_Item*)find_clicked();
+  }
+  void set_drop(Fl_Tree_Item* it) {
+    if (it == drop_hi) return;
+    drop_hi = it;
+    redraw();
+  }
   int handle(int e) override {
+    if (on_drag) {
+      if (e == FL_PUSH && Fl::event_button() == FL_LEFT_MOUSE) {
+        push_x = Fl::event_x();
+        push_y = Fl::event_y();
+        armed = true;
+        dragging = false;
+      } else if (e == FL_DRAG && armed) {
+        if (!dragging && std::abs(Fl::event_x() - push_x) + std::abs(Fl::event_y() - push_y) > 8) {
+          dragging = true;
+          on_drag(0);
+        }
+        if (dragging) {
+          on_drag(1);
+          return 1;
+        }
+      } else if (e == FL_RELEASE && armed) {
+        armed = false;
+        if (dragging) {
+          dragging = false;
+          on_drag(2);
+          return 1;
+        }
+      }
+    }
     if (e == FL_DND_ENTER || e == FL_DND_DRAG || e == FL_DND_RELEASE) return 1;
     if (e == FL_PUSH && Fl::event_button() == FL_RIGHT_MOUSE && on_menu) {
       Fl_Tree_Item* it = find_clicked();
@@ -15613,6 +15652,12 @@ public:
       fl_color(t.accent);
       fl_rectf(tree()->x() + 2, Y + 2, 3, H - 4);
     }
+    if (((Tree*)tree())->drop_hi == this) {   // aquí se soltaría lo que se arrastra
+      fl_color(mix(t.card, t.accent, 0.18f));
+      fl_rectf(X - 2, Y, W + 2, H);
+      fl_color(t.accent);
+      fl_rect(X - 2, Y, W + 2, H);
+    }
     std::string label = kind == K_ROOT ? name : "[" + Budget::bare(code) + "] " + name;
     fl_font(is_group(kind) && depth() <= 2 ? FL_HELVETICA_BOLD : FL_HELVETICA, 13);
     fl_color(sel ? t.ink : t.ink2);
@@ -15643,6 +15688,7 @@ class PdbCard : public Fl_Widget {
 public:
   std::string crumbs, code, tag, title, text, price, unit, button, empty;
   Kind kind = K_ITEM;
+  bool compact = false;   // en el panel de al lado del presupuesto: estrecha, el precio bajo el título
   std::vector<std::pair<std::string, std::string>> boxes;   // título y valor
   std::function<void()> on_copy;
   int bx = 0, by = 0, bw = 0, bh = 0;   // el botón, donde se pintó
@@ -15678,6 +15724,11 @@ public:
     fl_rounded_rectf(X + cw + 12, Y + 1, tw, 18, 9);
     fl_color(t.dark ? mix(kc, FL_WHITE, 0.3f) : kc);
     fl_draw(tag.c_str(), X + cw + 12, Y + 1, tw, 18, FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+    if (compact) {
+      draw_compact(X, Y + 26, W);
+      fl_pop_clip();
+      return;
+    }
     // El precio, arriba a la derecha; el botón, debajo.
     fl_font(FL_HELVETICA_BOLD, 26);
     int pw = (int)fl_width(price.c_str());
@@ -15756,6 +15807,57 @@ public:
     fl_color(t.border);
     fl_xyline(x(), y() + h() - 1, x() + w());
     fl_pop_clip();
+  }
+  // Estrecha: el título en dos líneas, el precio con el botón a su derecha y las cajas abajo.
+  void draw_compact(int X, int Y, int W) {
+    const Theme& t = T();
+    fl_font(FL_HELVETICA_BOLD, 14);
+    fl_color(t.ink);
+    int hw = W, hh = 0;
+    fl_measure(title.c_str(), hw, hh, 0);
+    hh = std::min(hh, 2 * fl_height());
+    fl_draw(title.c_str(), X, Y, W, hh, FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_WRAP | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+    Y += hh + 8;
+    if (!price.empty()) {
+      fl_font(FL_HELVETICA_BOLD, 19);
+      int pw = (int)fl_width(price.c_str());
+      fl_color(t.ink);
+      fl_draw(price.c_str(), X, Y, pw + 2, 28, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+      fl_font(FL_HELVETICA, 12);
+      fl_color(t.muted);
+      fl_draw(unit.c_str(), X + pw + 6, Y + 4, 80, 22, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    }
+    if (!button.empty()) {
+      fl_font(FL_HELVETICA_BOLD, 12);
+      bw = (int)fl_width(button.c_str()) + 22;
+      bh = 28;
+      bx = X + W - bw;
+      by = Y;
+      fl_color(hot ? mix(t.accent, FL_BLACK, 0.15f) : t.accent);
+      fl_rounded_rectf(bx, by, bw, bh, 6);
+      fl_color(FL_WHITE);
+      fl_draw(button.c_str(), bx, by, bw, bh, FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+    }
+    Y += 38;
+    int bxx = X, boxy = Y;
+    for (auto& [k, v] : boxes) {
+      fl_font(FL_HELVETICA_BOLD, 13);
+      int vw = (int)fl_width(v.c_str());
+      fl_font(FL_HELVETICA_BOLD, 9);
+      int kw = (int)fl_width(k.c_str());
+      int ww = std::max(vw, kw) + 20;
+      if (bxx + ww > X + W || boxy + 44 > y() + h()) break;
+      fl_color(t.alt);
+      fl_rounded_rectf(bxx, boxy, ww, 44, 6);
+      fl_color(t.border);
+      fl_rounded_rect(bxx, boxy, ww, 44, 6);
+      fl_color(t.muted);
+      fl_draw(k.c_str(), bxx + 10, boxy + 4, ww - 14, 16, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+      fl_font(FL_HELVETICA_BOLD, 13);
+      fl_color(t.ink);
+      fl_draw(v.c_str(), bxx + 10, boxy + 20, ww - 14, 20, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+      bxx += ww + 6;
+    }
   }
   bool on_button() const { return bw > 0 && Fl::event_inside(bx, by, bw, bh); }
   int handle(int e) override {
@@ -22623,7 +22725,7 @@ enum Action {
   A_CAD, A_CAD_NEW, A_CAD_OPEN, A_CAD_SAVE, A_CAD_LINE, A_CAD_PLINE, A_CAD_RECT, A_CAD_CIRCLE, A_CAD_ARC, A_CAD_TEXT, A_CAD_DIM,
   A_CAD_MOVE, A_CAD_COPY, A_CAD_ROTATE, A_CAD_MIRROR, A_CAD_OFFSET, A_CAD_ERASE, A_CAD_DIST, A_CAD_AREA, A_CAD_LINK, A_CAD_JSON, A_CAD_FIT,
   A_CAD_WALL, A_CAD_DOOR, A_CAD_WINDOW, A_CAD_ROOM, A_CAD_FLIP, A_CAD_3D, A_CAD_CUT, A_CAD_MAT, A_CAD_RENDER,
-  A_PDB_OPEN, A_PDB_SAMPLE, A_PDB_DOC, A_PDB_CLOSE, A_PDB_COPY
+  A_PDB_OPEN, A_PDB_SAMPLE, A_PDB_DOC, A_PDB_CLOSE, A_PDB_COPY, A_PDB_SIDE
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI, M_CAD };
 // Las pestañas de la cinta del plano (CAD), de la base de precios, de los documentos y de Vista.
@@ -22766,7 +22868,11 @@ public:
   int pdb_cur = -1, pdb_idx = -1;       // la base del concepto elegido y su posición en el capítulo de arriba
   std::vector<std::string> pdb_path;    // de la raíz al concepto elegido (vacío: la raíz)
   std::set<std::string> pdb_open;       // capítulos abiertos en el árbol («base:código»)
-  pb::Panel *pPdbTree = nullptr, *pPdb = nullptr;
+  pb::Panel *pPdbTree = nullptr, *pPdb = nullptr, *pPdbSide = nullptr;
+  bool pdb_side = false;                // la base de precios a la derecha del presupuesto (presupuestos.cfg: pdb_side=)
+  pb::Hinted<Fl_Input>* pdbsSearch = nullptr;
+  pb::Tree* pdbsTree = nullptr;
+  pb::PdbCard* pdbsCard = nullptr;
   pb::Hinted<Fl_Input>* pdbSearch = nullptr;
   pb::Tree* pdbTree = nullptr;
   pb::PdbCard* pdbCard = nullptr;
@@ -22907,6 +23013,7 @@ public:
   std::string pdb_config_text() const {
     std::string o;
     for (size_t i = 0; i < pdb_paths.size(); i++) o += "pdb." + std::to_string(i) + "=" + pdb_paths[i] + "\n";
+    if (pdb_side) o += "pdb_side=1\n";
     return o;
   }
   std::string ai_config_text() const {
@@ -22942,6 +23049,7 @@ public:
         if (pb::starts_with(k, "pdb.") && !v.empty()) pd[std::atoi(k.c_str() + 4)] = v;
       pdb_paths.clear();
       for (auto& [i, v] : pd) pdb_paths.push_back(v);
+      pdb_side = kv["pdb_side"] == "1";
     }
     // El idioma lo decide al abrir el menú Idioma / Language (el archivo «lang» de las demos):
     // aquí queda el de la app abierta.
@@ -23375,7 +23483,7 @@ public:
     pdbTree->selectmode(FL_TREE_SELECT_SINGLE);
     pdbTree->item_reselect_mode(FL_TREE_SELECTABLE_ALWAYS);
     pdbTree->box(FL_FLAT_BOX);
-    pdbTree->callback([](Fl_Widget*, void*) { if (self()) self()->pdb_tree_event(); });
+    pdbTree->callback([](Fl_Widget* w, void*) { if (self()) self()->pdb_tree_event((pb::Tree*)w); });
     pdbTree->on_drop = [](const std::string& p) { if (self()) self()->pdb_open_path(p); };
     pPdbTree->end();
     pPdb = panel(tx::P_PDB);
@@ -23385,6 +23493,39 @@ public:
     pdbGrid = new pb::Grid(0, 0, 10, 10);
     pdbGrid->on_activate = [](int r) { if (self()) self()->pdb_grid_open(r); };
     pPdb->end();
+    // La base al lado del presupuesto: su árbol (de él se arrastra a los capítulos) y la ficha.
+    pPdbSide = panel(tx::P_PDB_SIDE);
+    pPdbSide->icons = {pb::I_FOLD_R};
+    pPdbSide->on_icon = [](int) { if (self()) self()->act(A_PDB_SIDE); };
+    pPdbSide->begin();
+    pdbsSearch = new pb::Hinted<Fl_Input>(0, 0, 10, 10);
+    pdbsSearch->hint = tx::PDB_HINT;
+    pdbsSearch->box(FL_FLAT_BOX);
+    pdbsSearch->textsize(13);
+    pdbsSearch->when(FL_WHEN_CHANGED);
+    pdbsSearch->callback([](Fl_Widget*, void*) { if (self()) self()->pdb_fill_tree(); });
+    pdbsTree = new pb::Tree(0, 0, 10, 10);
+    pdbsTree->showroot(0);
+    pdbsTree->item_labelsize(13);
+    pdbsTree->linespacing(0);
+    pdbsTree->usericonmarginleft(0);
+    pdbsTree->connectorstyle(FL_TREE_CONNECTOR_NONE);
+    {
+      static pb::PlusMinusIcon side_open_i(true), side_closed_i(false);
+      pdbsTree->openicon(&side_closed_i);
+      pdbsTree->closeicon(&side_open_i);
+    }
+    pdbsTree->selectmode(FL_TREE_SELECT_SINGLE);
+    pdbsTree->item_reselect_mode(FL_TREE_SELECTABLE_ALWAYS);
+    pdbsTree->box(FL_FLAT_BOX);
+    pdbsTree->tooltip(tx::PDB_SIDE_TIP);
+    pdbsTree->callback([](Fl_Widget* w, void*) { if (self()) self()->pdb_tree_event((pb::Tree*)w); });
+    pdbsTree->on_drop = [](const std::string& p) { if (self()) self()->pdb_open_path(p); };
+    pdbsTree->on_drag = [](int phase) { if (self()) self()->pdb_drag(phase); };
+    pdbsCard = new pb::PdbCard(0, 0, 10, 10);
+    pdbsCard->compact = true;
+    pdbsCard->on_copy = [] { if (self()) self()->act(A_PDB_COPY); };
+    pPdbSide->end();
     start = new pb::StartScreen(0, 0, 10, 10);
     start->title = tx::START_TITLE;
     start->sub = tx::START_SUB;
@@ -23430,6 +23571,10 @@ public:
     apply_license();
     size_range(1100, 700);
     apply_theme();
+    if (pdb_side) {   // la base al lado, como se dejó
+      pdb_load_saved();
+      pdb_fill();
+    }
   }
   void build_ribbon() {
     using pb::RButton;
@@ -23446,6 +23591,7 @@ public:
           {{pb::I_UP, A_UP, tx::B_UP, gray}, {pb::I_DOWN, A_DOWN, tx::B_DOWN, gray}},
           {{pb::I_COMPARE, A_COMPARE, tx::B_COMPARE, violet}, {pb::I_RECALC, A_RECALC, tx::B_RECALC, teal}, {pb::I_MARGIN, A_MARGIN, tx::B_MARGIN, green}},
           {{pb::I_APU, A_CALC, tx::B_CALC, orange}, {pb::I_APU, A_REP_APU, tx::B_REP_APU, red}},
+          {{pb::I_PANEL, A_PDB_SIDE, tx::B_PDB_SIDE, teal}},
           {{pb::I_XLSX, A_EXPORT_XLSX, tx::B_XLSX, green}, {pb::I_EXPORT, A_EXPORT_BC3, tx::B_EXPORT, teal}}}},
         {tx::R_MEAS,
          {{{pb::I_MLINE, A_MLINE, tx::B_MLINE, green}, {pb::I_MSUB, A_MSUB, tx::B_MSUB, blue}, {pb::I_MDEL, A_MDEL, tx::B_MDEL, red}},
@@ -23504,7 +23650,7 @@ public:
           {{pb::I_JSON, A_CAD_JSON, tx::B_CAD_JSON, gold}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
         {tx::R_PDB,
          {{{pb::I_OPEN, A_PDB_OPEN, tx::B_PDB_OPEN, gold}, {pb::I_BUDGET, A_PDB_DOC, tx::B_PDB_DOC, blue}, {pb::I_SAMPLE, A_PDB_SAMPLE, tx::B_PDB_SAMPLE, orange}},
-          {{pb::I_COPY, A_PDB_COPY, tx::B_PDB_COPY, green}},
+          {{pb::I_COPY, A_PDB_COPY, tx::B_PDB_COPY, green}, {pb::I_PANEL, A_PDB_SIDE, tx::B_PDB_SIDE, teal}},
           {{pb::I_CLOSE, A_PDB_CLOSE, tx::B_PDB_CLOSE, red}}}},
         {tx::R_DOCS,
          {{{pb::I_OPEN, A_BOOK_OPEN, tx::B_BOOK_OPEN, gold}, {pb::I_XLSX, A_BOOK_NEW, tx::B_BOOK_NEW, green}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_BOOK_SAVE, blue},
@@ -23516,7 +23662,7 @@ public:
            {pb::I_GANTT, A_GANTT, tx::B_GANTT, blue},
            {pb::I_COMPARE, A_COMPARE, tx::B_COMPARE, violet}},
           {{pb::I_EXPAND, A_EXPAND, tx::B_EXPAND, gray}, {pb::I_COLLAPSE, A_COLLAPSE, tx::B_COLLAPSE, gray}},
-          {{pb::I_PANEL, A_PANEL, tx::B_PANEL, blue}, {pb::I_THEME, A_THEME, tx::B_THEME, violet}, {pb::I_SETTINGS, A_SETTINGS, tx::B_SETTINGS, gray}},
+          {{pb::I_PANEL, A_PANEL, tx::B_PANEL, blue}, {pb::I_PANEL, A_PDB_SIDE, tx::B_PDB_SIDE, teal}, {pb::I_THEME, A_THEME, tx::B_THEME, violet}, {pb::I_SETTINGS, A_SETTINGS, tx::B_SETTINGS, gray}},
           {{pb::I_LOCK, A_LOCK, tx::B_LOCK, gray}, {pb::I_KEY, A_PIN, tx::B_PIN, gray}, {pb::I_PREFS, A_PREFS, tx::B_PREFS, teal}}}},
     };
   }
@@ -23557,15 +23703,19 @@ public:
     tree->item_labelfgcolor(t.ink);
     tree->item_labelbgcolor(t.card);
     for (pb::Grid* gr : {grid, meas, decomp, props, bank, cmpA, cmpB, ggrid, ficha, resgrid, certgrid, fldv->grid, pdbGrid}) gr->theme();
-    pdbSearch->color(t.input);
-    pdbSearch->textcolor(t.ink);
-    pdbSearch->cursor_color(t.ink);
-    pdbSearch->edge = t.border;
-    pdbSearch->hint_color = t.muted;
-    pdbTree->color(t.card);
-    pdbTree->selection_color(t.sel);
-    pdbTree->item_labelfgcolor(t.ink);
-    pdbTree->item_labelbgcolor(t.card);
+    for (pb::Hinted<Fl_Input>* in : {pdbSearch, pdbsSearch}) {
+      in->color(t.input);
+      in->textcolor(t.ink);
+      in->cursor_color(t.ink);
+      in->edge = t.border;
+      in->hint_color = t.muted;
+    }
+    for (pb::Tree* tr : {pdbTree, pdbsTree}) {
+      tr->color(t.card);
+      tr->selection_color(t.sel);
+      tr->item_labelfgcolor(t.ink);
+      tr->item_labelbgcolor(t.card);
+    }
     gantt->sync();
     text->color(t.card);
     text->textcolor(t.ink);
@@ -23612,7 +23762,7 @@ public:
     edgeL->hide();
     edgeR->hide();
     for (Fl_Widget* p : {(Fl_Widget*)pTree, (Fl_Widget*)pMain, (Fl_Widget*)pRight, (Fl_Widget*)pBottom, (Fl_Widget*)pBank, (Fl_Widget*)pSum, (Fl_Widget*)pCmpA, (Fl_Widget*)pCmpB,
-                          (Fl_Widget*)pGantt, (Fl_Widget*)pPlan, (Fl_Widget*)pCert, (Fl_Widget*)pAi, (Fl_Widget*)pCad, (Fl_Widget*)pPdbTree, (Fl_Widget*)pPdb}) p->hide();
+                          (Fl_Widget*)pGantt, (Fl_Widget*)pPlan, (Fl_Widget*)pCert, (Fl_Widget*)pAi, (Fl_Widget*)pCad, (Fl_Widget*)pPdbTree, (Fl_Widget*)pPdb, (Fl_Widget*)pPdbSide}) p->hide();
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
     if (licscr && licscr->visible()) licscr->resize(0, 0, W, H);
     if (aboutscr && aboutscr->visible()) aboutscr->resize(0, 0, W, H);
@@ -23664,13 +23814,24 @@ public:
     }
     int x1 = x0 + tw + 8, rest = W - 10 - x1;
     if (mode == M_BUDGET) {
+      int sw = pdb_side ? std::min(460, std::max(330, rest * 30 / 100)) : 0, brest = pdb_side ? rest - sw - 8 : rest;
+      if (pdb_side) {
+        int sx = x1 + brest + 8, kh = 212;
+        pPdbSide->show();
+        place(pPdbSide, sx, y0, sw, ch);
+        place(pdbsSearch, sx + 12, y0 + 44, sw - 24, 30);
+        place(pdbsTree, sx + 3, y0 + 82, sw - 6, ch - 90 - kh);
+        place(pdbsCard, sx + 1, y0 + ch - kh - 4, sw - 2, kh);
+      }
       int bh = std::max(210, std::min(310, ch * 38 / 100)), th = ch - bh - 8;
-      int rw = show_panel ? std::min(380, std::max(280, rest * 26 / 100)) : 30;
-      int mw = rest - rw - 8;
+      // La base de precios al lado: ocupa la derecha de arriba abajo (en lugar del visor).
+      int rw = show_panel ? std::min(380, std::max(280, brest * 26 / 100)) : 30;
+      int mw = pdb_side ? brest : brest - rw - 8;
       pMain->show();
       place(pMain, x1, y0, mw, th);
       place(grid, x1 + 1, y0 + 40, mw - 2, th - 46);
-      if (!show_panel) {
+      if (pdb_side) {
+      } else if (!show_panel) {
         edgeR->show();
         place(edgeR, x1 + mw + 8, y0, rw, th);
       } else {
@@ -23691,19 +23852,19 @@ public:
       }
       pBottom->show();
       int by = y0 + th + 8;
-      place(pBottom, x1, by, rest, bh);
-      place(btabs, x1 + 1, by + 40, rest - 2, 34);
+      place(pBottom, x1, by, brest, bh);
+      place(btabs, x1 + 1, by + 40, brest - 2, 34);
       {   // la cantidad, a la derecha del título del panel
         fl_font(FL_HELVETICA_BOLD, 14);
         int tw = (int)fl_width(pBottom->title.c_str()) + 40;
-        place(qbar, x1 + tw, by + 4, rest - tw - 14, 32);
+        place(qbar, x1 + tw, by + 4, brest - tw - 14, 32);
         qbar->place();
       }
       for (Fl_Widget* g : {(Fl_Widget*)meas, (Fl_Widget*)decomp, (Fl_Widget*)props, (Fl_Widget*)text, (Fl_Widget*)pics}) {
-        place(g, x1 + 1, by + 76, rest - 2, bh - 82);
+        place(g, x1 + 1, by + 76, brest - 2, bh - 82);
         g->hide();
       }
-      if (text) place(text, x1 + 14, by + 84, rest - 28, bh - 96);
+      if (text) place(text, x1 + 14, by + 84, brest - 28, bh - 96);
       Fl_Widget* show[5] = {meas, decomp, props, text, pics};
       show[std::max(0, std::min(4, bottom_tab))]->show();
       btabs->cur = bottom_tab;
@@ -27935,7 +28096,7 @@ public:
       if (pdb_match(b, k.code, q, depth + 1)) return true;
     return false;
   }
-  void pdb_add_tree(Fl_Tree_Item* parent, int db, const std::string& code, const std::vector<std::string>& path, const std::string& q, int depth) {
+  void pdb_add_tree(pb::Tree* tr, Fl_Tree_Item* parent, int db, const std::string& code, const std::vector<std::string>& path, const std::string& q, int depth) {
     const pb::Budget& b = pdbs[(size_t)db]->b;
     const pb::Concept* x = b.get(code);
     if (!x || depth > 30) return;
@@ -27946,7 +28107,7 @@ public:
       bool grp = pb::is_group(y->kind);
       auto p2 = path;
       p2.push_back(c);
-      auto* it = new pb::Item(pdbTree, c);
+      auto* it = new pb::Item(tr, c);
       it->usericon(row_icon());
       it->kind = y->kind;
       it->name = y->name;
@@ -27955,9 +28116,9 @@ public:
       it->idx = (int)k;
       it->leaf = !grp;
       it->amount = grp ? "" : pb::number(b.unit(c));
-      parent->add(pdbTree->prefs(), c.c_str(), it);
+      parent->add(tr->prefs(), c.c_str(), it);
       if (grp) {
-        pdb_add_tree(it, db, c, p2, q, depth + 1);
+        pdb_add_tree(tr, it, db, c, p2, q, depth + 1);
         if (q.empty() && !pdb_open.count(std::to_string(db) + ":" + c)) it->close();
         else it->open();
       }
@@ -27971,36 +28132,42 @@ public:
       if (auto* f = pdb_find(it->child(i), db, path)) return f;
     return nullptr;
   }
+  // Los dos árboles de las bases: el de su pestaña y el de al lado del presupuesto.
   void pdb_fill_tree() {
+    pdb_fill_one(pdbTree, pdbSearch);
+    pdb_fill_one(pdbsTree, pdbsSearch);
+  }
+  void pdb_fill_one(pb::Tree* tr, pb::Hinted<Fl_Input>* search) {
     bool was = filling;
     filling = true;
-    std::string q = pb::fold(pb::trim(pdbSearch->value()));
-    pdbTree->clear_children(pdbTree->root());
+    std::string q = pb::fold(pb::trim(search->value()));
+    tr->clear_children(tr->root());
+    tr->drop_hi = nullptr;
     for (size_t i = 0; i < pdbs.size(); i++) {
       auto& d = *pdbs[i];
-      auto* it = new pb::Item(pdbTree, d.b.root);
+      auto* it = new pb::Item(tr, d.b.root);
       it->usericon(row_icon());
       it->kind = pb::K_ROOT;
       it->name = d.name;
       it->db = (int)i;
       it->amount = std::to_string(pdb_count(d.b, true));
-      pdbTree->root()->add(pdbTree->prefs(), d.name.c_str(), it);
-      pdb_add_tree(it, (int)i, d.b.root, {}, q, 0);
+      tr->root()->add(tr->prefs(), d.name.c_str(), it);
+      pdb_add_tree(tr, it, (int)i, d.b.root, {}, q, 0);
       it->open();
     }
-    if (pb::Item* sel = pdb_find(pdbTree->root(), pdb_cur, pdb_path)) {
+    if (pb::Item* sel = pdb_find(tr->root(), pdb_cur, pdb_path)) {
       for (Fl_Tree_Item* p = sel->parent(); p; p = p->parent()) p->open();
-      pdbTree->select_only(sel, 0);
-      if (!pdbTree->displayed(sel)) pdbTree->show_item_middle(sel);
+      tr->select_only(sel, 0);
+      if (!tr->displayed(sel)) tr->show_item_middle(sel);
     }
-    pdbTree->redraw();
+    tr->redraw();
     filling = was;
   }
-  void pdb_tree_event() {
-    auto* it = dynamic_cast<pb::Item*>(pdbTree->callback_item());
+  void pdb_tree_event(pb::Tree* tr) {
+    auto* it = dynamic_cast<pb::Item*>(tr->callback_item());
     if (!it || filling) return;
     std::string key = std::to_string(it->db) + ":" + it->code;
-    switch (pdbTree->callback_reason()) {
+    switch (tr->callback_reason()) {
       case FL_TREE_REASON_OPENED: pdb_open.insert(key); break;
       case FL_TREE_REASON_CLOSED: pdb_open.erase(key); break;
       case FL_TREE_REASON_SELECTED:
@@ -28010,6 +28177,12 @@ public:
         pdb_idx = it->idx;
         message.clear();
         pdb_fill_card();
+        if (tr == pdbsTree) {   // el otro árbol elige lo mismo
+          bool was = filling;
+          filling = true;
+          if (pb::Item* o = pdb_find(pdbTree->root(), pdb_cur, pdb_path)) pdbTree->select_only(o, 0);
+          filling = was;
+        }
         status();
         ribbon->redraw();
         // Doble clic en una partida o un recurso: al presupuesto.
@@ -28051,6 +28224,7 @@ public:
     const pb::Concept* x = d ? d->b.get(pdb_code()) : nullptr;
     if (!x) {
       pdbGrid->set(cols, rows, "");
+      pdb_side_card();
       pdbCard->redraw();
       pPdb->redraw();
       return;
@@ -28170,6 +28344,7 @@ public:
       pdbGrid->set(cols, rows, x->kind == pb::K_ITEM ? tx::PDB_NO_DECOMP : tx::PDB_RES_NOTE);
     }
     if (pPdb->visible()) lay();   // la ficha es más alta si lleva texto
+    pdb_side_card();
     pdbCard->redraw();
     pPdb->redraw();
   }
@@ -28179,13 +28354,13 @@ public:
   bool pdb_copy() {
     PriceDb* d = pdb();
     if (!d || pdb_path.empty() || pdb_idx < 0) { fail(tx::PDB_ERR_PICK); return false; }
-    std::string code = pdb_code(), parent = pdb_parent();
-    const pb::Concept* x = d->b.get(code);
+    const pb::Concept* x = d->b.get(pdb_code());
     if (!x) { fail(tx::PDB_ERR_PICK); return false; }
     bool res = !pb::is_group(x->kind) && x->kind != pb::K_ITEM;
     if (!has_doc()) {   // sin presupuesto: uno nuevo
+      int keep = ribbon->cur;
       new_doc();
-      ribbon->cur = RT_PDB;
+      ribbon->cur = keep;
     }
     commit_edits();
     std::string to;
@@ -28196,6 +28371,19 @@ public:
       auto gp = group_path();
       to = gp.empty() ? B().root : gp.back();
     }
+    return pdb_copy_into(to, -1);
+  }
+  // Lo elegido en la base, a «to» (un capítulo, o una partida si es un recurso) en la posición «at».
+  bool pdb_copy_into(const std::string& to, int at) {
+    PriceDb* d = pdb();
+    if (!d || pdb_path.empty() || pdb_idx < 0 || !has_doc()) { fail(tx::PDB_ERR_PICK); return false; }
+    std::string code = pdb_code(), parent = pdb_parent();
+    const pb::Concept* x = d->b.get(code);
+    if (!x) { fail(tx::PDB_ERR_PICK); return false; }
+    bool res = !pb::is_group(x->kind) && x->kind != pb::K_ITEM;
+    if (res && pb::is_group(B().kind(to))) { fail(tx::PDB_ERR_RES); return false; }
+    if (!res && !pb::is_group(B().kind(to))) { fail(tx::PDB_ERR_TO_ITEM); return false; }
+    commit_edits();
     pb::Clip clip = pb::copy(d->b, parent, {pdb_idx});
     if (clip.empty()) { fail(tx::PDB_ERR_PICK); return false; }
     if (!res) {   // la cantidad de la otra obra no vale aquí: una unidad, sin sus mediciones
@@ -28205,7 +28393,7 @@ public:
     size_t had = B().c.size();
     std::string err;
     before();
-    int n = pb::paste(B(), clip, to, -1, err);
+    int n = pb::paste(B(), clip, to, at, err);
     if (!n) {
       D().undo.pop_back();
       fail(err);
@@ -28213,9 +28401,131 @@ public:
     }
     int added = (int)(B().c.size() - had);
     const pb::Concept* tc = B().get(to);
-    if (chap() == to && tc) D().line = (int)tc->kids.size() - 1;
+    if (chap() == to && tc) D().line = at < 0 ? (int)tc->kids.size() - 1 : at;
     after(pb::fmt(tx::PDB_MSG_COPIED, {pb::Budget::bare(code), tc ? tc->name : to, std::to_string(added)}));
     return true;
+  }
+  // ---- la base al lado del presupuesto
+  void pdb_toggle_side(bool on) {
+    if (!has_doc()) return;
+    commit_edits();
+    if (on && !pdb_loaded) pdb_load_saved();
+    pdb_side = on;
+    if (on) {
+      if (ribbon->cur == RT_PDB || ribbon->cur == RT_CAD || ribbon->cur == RT_ARCH || ribbon->cur == RT_DOCS) ribbon->cur = 1;
+      if (cur_book >= 0) leave_to_budget();
+      mode = M_BUDGET;
+      pdb_fill();
+      message = pdbs.empty() ? tx::PDB_SIDE_EMPTY_MSG : tx::PDB_SIDE_MSG;
+    }
+    save_config();
+    refresh(false);
+    ribbon->redraw();
+  }
+  // El nodo del árbol del presupuesto que está bajo el ratón y lo que se haría allí:
+  // un capítulo recibe partidas y capítulos al final; una partida, los recursos (o la
+  // partida que se arrastra va detrás de ella, en su capítulo).
+  struct PdbDrop {
+    pb::Item* hi = nullptr;
+    std::string to;
+    int at = -1;
+    std::vector<std::string> path;   // el capítulo de destino, para elegirlo después
+  };
+  PdbDrop pdb_drop_at(pb::Item* it) {
+    PdbDrop r;
+    PriceDb* d = pdb();
+    if (!it || !d || !has_doc() || pdb_path.empty()) return r;
+    pb::Kind sk = d->b.kind(pdb_code());
+    bool res = !pb::is_group(sk) && sk != pb::K_ITEM;
+    if (it->kind == pb::K_ROOT || pb::is_group(it->kind)) {
+      if (res) return r;
+      r.to = it->kind == pb::K_ROOT ? B().root : it->code;
+      r.path = it->path;
+    } else if (it->kind == pb::K_ITEM) {
+      if (res) {
+        r.to = it->code;
+        r.path = it->path;
+      } else {
+        int idx = tree_index(it);
+        r.to = tree_parent(it);
+        r.at = idx < 0 ? -1 : idx + 1;
+        r.path.assign(it->path.begin(), it->path.end() - 1);
+      }
+    } else if (res && it->path.size() >= 2) {   // sobre un recurso: a su partida
+      r.to = it->path[it->path.size() - 2];
+      r.path.assign(it->path.begin(), it->path.end() - 1);
+    } else
+      return r;
+    if (!B().get(r.to)) return PdbDrop();
+    r.hi = it;
+    return r;
+  }
+  bool pdb_drop(const PdbDrop& t) {
+    if (t.to.empty()) return false;
+    D().chap = t.path;
+    fix_selection();
+    D().line = -1;
+    return pdb_copy_into(t.to, t.at);
+  }
+  void pdb_drag(int phase) {
+    if (!has_doc() || pdb_path.empty()) return;
+    auto target = [&]() -> PdbDrop {
+      if (tree->visible_r()) {
+        if (pb::Item* it = dynamic_cast<pb::Item*>(tree->item_at_mouse())) return pdb_drop_at(it);
+      }
+      if (grid->visible_r() && Fl::event_inside(grid)) {   // en la tabla: al capítulo que se ve
+        PdbDrop r;
+        PriceDb* d = pdb();
+        pb::Kind sk = d ? d->b.kind(pdb_code()) : pb::K_OTHER;
+        bool res = !pb::is_group(sk) && sk != pb::K_ITEM;
+        if (res ? inside_item() : !inside_item()) {
+          r.to = chap();
+          r.path = D().chap;
+        } else if (!res) {
+          auto gp = group_path();
+          r.to = gp.empty() ? B().root : gp.back();
+          r.path = gp;
+        }
+        return r;
+      }
+      return PdbDrop();
+    };
+    if (phase == 0) {
+      message = pb::fmt(tx::PDB_DRAG_MSG, {pb::Budget::bare(pdb_code())});
+      status();
+      return;
+    }
+    PdbDrop t = target();
+    if (phase == 1) {
+      tree->set_drop(t.hi);
+      fl_cursor(t.to.empty() ? FL_CURSOR_DEFAULT : FL_CURSOR_HAND);
+      return;
+    }
+    tree->set_drop(nullptr);
+    fl_cursor(FL_CURSOR_DEFAULT);
+    if (t.to.empty()) {
+      message = tx::PDB_DRAG_NONE;
+      status();
+      return;
+    }
+    pdb_drop(t);
+  }
+  // La ficha de al lado: la misma que la de la pestaña, estrecha.
+  void pdb_side_card() {
+    pb::PdbCard& a = *pdbCard;
+    pb::PdbCard& b = *pdbsCard;
+    b.crumbs = a.crumbs;
+    b.code = a.code;
+    b.tag = a.tag;
+    b.title = a.title;
+    b.text = a.text;
+    b.price = a.price;
+    b.unit = a.unit;
+    b.button = a.button.empty() ? "" : tx::PDB_COPY_SHORT;
+    b.kind = a.kind;
+    b.boxes = a.boxes;
+    b.empty = pdbs.empty() ? tx::PDB_SIDE_EMPTY : tx::PDB_SIDE_PICK;
+    b.redraw();
   }
   bool export_bc3(const std::string& p) {
     commit_edits();
@@ -29290,6 +29600,7 @@ public:
       case A_PDB_DOC: return has_doc();
       case A_PDB_CLOSE: return pdb() != nullptr;
       case A_PDB_COPY: return pdb() != nullptr && !pdb_path.empty() && pdb_idx >= 0;
+      case A_PDB_SIDE: return has_doc();
       default: break;
     }
     if (!has_doc()) {   // sin presupuesto: crear o abrir uno, y los documentos (que no se enlazan a ninguna partida)
@@ -29383,7 +29694,8 @@ public:
       case A_BANK: return mode == M_BANK;
       case A_SUMMARY: return mode == M_SUMMARY;
       case A_COMPARE: return mode == M_COMPARE;
-      case A_PANEL: return show_panel && mode == M_BUDGET;
+      case A_PANEL: return show_panel && mode == M_BUDGET && !pdb_side;
+      case A_PDB_SIDE: return pdb_side && mode == M_BUDGET && ribbon->cur != RT_PDB && has_doc();
       case A_GANTT: return mode == M_GANTT;
       case A_CRIT: return crit_on;
       case A_ONLYCRIT: return only_crit;
@@ -29460,6 +29772,7 @@ public:
       case A_PDB_DOC: pdb_from_doc(); break;
       case A_PDB_CLOSE: pdb_close(); break;
       case A_PDB_COPY: pdb_copy(); break;
+      case A_PDB_SIDE: pdb_toggle_side(!(pdb_side && ribbon->cur != RT_PDB && mode == M_BUDGET)); break;
       case A_CAD: open_cad(); break;
       case A_CAD_NEW: new_plan(); break;
       case A_CAD_OPEN: {
@@ -31074,6 +31387,25 @@ public:
       status();
       render_to(dir + "/pdb-copied.png");
       close_doc(cur);
+      // al lado del presupuesto, arrastrando la partida a un capítulo del árbol
+      pdb_path = best;
+      pdb_idx = best_idx;
+      ribbon->cur = 1;
+      mode = M_BUDGET;
+      pdb_side = true;
+      switch_doc(0);
+      D().chap.clear();
+      D().line = -1;
+      refresh(true);
+      pdb_fill();
+      fill_tree();
+      if (B().get(B().root)->kids.size() > 2)
+        if (pb::Item* ch = find_tree(tree->root(), {B().get(B().root)->kids[2].code})) tree->set_drop(ch);
+      message = pb::fmt(tx::PDB_DRAG_MSG, {pb::Budget::bare(best.back())});
+      status();
+      render_to(dir + "/pdb-side.png");
+      tree->set_drop(nullptr);
+      pdb_side = false;
       pdbs.clear();
       pdb_cur = -1;
       pdb_path.clear();
@@ -33096,6 +33428,57 @@ public:
       // Doble clic en una fila del capítulo: se elige en el árbol.
       pdb_grid_open(0);
       chk(pdb_path.size() == 2 && pdb_path[1] == sb.get(ch0)->kids[0].code && pdb_idx == 0, "base: doble clic en una fila la elige");
+      // La base al lado del presupuesto: mostrar, soltar en un capítulo o junto a una partida, ocultar.
+      {
+        ribbon->cur = 1;
+        ribbon->on_tab(1);
+        mode = M_BUDGET;
+        act(A_PDB_SIDE);
+        lay();
+        chk(pdb_side && checked(A_PDB_SIDE) && pPdbSide->visible() && pdbsTree->visible() && pdbsCard->visible() && pMain->visible() && !pRight->visible() &&
+                pPdbSide->x() >= pMain->x() + pMain->w() && pPdbSide->x() + pPdbSide->w() <= w() && pBottom->x() + pBottom->w() <= pPdbSide->x(),
+            "al lado: la base a la derecha del presupuesto, de arriba abajo");
+        chk(pdbsTree->root()->children() == (int)pdbs.size(), "al lado: el árbol con las bases");
+        pdb_path = ipath;
+        pdb_idx = iidx;
+        pdb_fill();
+        chk(pdbsCard->code == pb::Budget::bare(icode) && pdbsCard->compact && pdbsCard->button == tx::PDB_COPY_SHORT && !pdbsCard->boxes.empty(), "al lado: la ficha estrecha");
+        fill_tree();
+        pb::Item* chItem = find_tree(tree->root(), {got});
+        PdbDrop t = pdb_drop_at(chItem);
+        size_t nk2 = chItem ? B().get(got)->kids.size() : 0;
+        chk(chItem && t.to == got && t.at == -1 && t.hi == chItem && pdb_drop(t) && B().get(got)->kids.size() == nk2 + 1 && B().get(got)->kids.back().qty == 1 &&
+                D().chap == std::vector<std::string>{got} && D().line == (int)nk2,
+            "al lado: soltar una partida en un capítulo");
+        fill_tree();
+        pb::Item* itItem = find_tree(tree->root(), {icode});
+        PdbDrop t2 = pdb_drop_at(itItem);
+        size_t nr = B().get(B().root)->kids.size();
+        chk(itItem && t2.to == B().root && t2.at == 1 && pdb_drop(t2) && B().get(B().root)->kids.size() == nr + 1 && B().get(B().root)->kids[1].code != icode,
+            "al lado: soltar junto a una partida la pone detrás");
+        pdb_path.push_back(rcode);
+        pdb_idx = 0;
+        fill_tree();
+        chItem = find_tree(tree->root(), {got});
+        itItem = find_tree(tree->root(), {icode});
+        chk(chItem && pdb_drop_at(chItem).to.empty(), "al lado: un recurso no va en un capítulo");
+        PdbDrop t3 = pdb_drop_at(itItem);
+        size_t ni = B().get(icode)->kids.size();
+        chk(t3.to == icode && pdb_drop(t3) && B().get(icode)->kids.size() == ni + 1, "al lado: un recurso, a la partida");
+        act(A_UNDO);
+        chk(B().get(icode)->kids.size() == ni, "al lado: se deshace");
+        chk(!pdb_copy_into(got, -1) && message == tx::PDB_ERR_RES, "al lado: el recurso en un capítulo se dice");
+        act(A_PDB_SIDE);
+        lay();
+        chk(!pdb_side && !pPdbSide->visible() && (pRight->visible() || edgeR->visible()), "al lado: se oculta y vuelve el visor");
+        pdb_side = true;
+        std::string ct2 = config_text();
+        pdb_side = false;
+        parse_config(ct2);
+        chk(pdb_side, "al lado: se recuerda en la configuración");
+        pdb_side = false;
+        pdb_paths = {":sample"};
+      }
       // La obra abierta como base, otra desde un BC3 (una sola vez) y cerrar.
       act(A_PDB_DOC);
       chk(pdbs.size() == 2 && pdb_cur == 1 && pdbs[1]->name == D().name && pdbs[1]->b.get(icode), "base: la obra abierta, como base");

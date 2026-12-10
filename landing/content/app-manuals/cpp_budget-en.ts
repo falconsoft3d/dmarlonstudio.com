@@ -759,6 +759,35 @@ export const budgetEn: Manual = {
           ],
         },
         {
+          id: "pdb-alongside",
+          title: "The database alongside the budget (drag and drop)",
+          blocks: [
+            {
+              type: "p",
+              text: "**Database alongside** (on the **Budget**, **Price database** and **View** tabs) puts the price database on the right of the budget, top to bottom, instead of the viewer: its tree with the search box and, below it, the narrow card of what is picked (unit price, labor and output per day). Hide it with the same button or the icon on its title; the app remembers whether you left it open.",
+            },
+            {
+              type: "img",
+              src: shot("pdb-side"),
+              alt: "The budget with the price database on the right and a chapter highlighted while dragging",
+              caption: "Dragging footing 02.001 from the database: the tree's “Instalaciones” chapter is highlighted as the target.",
+            },
+            {
+              type: "table",
+              head: ["Drop it on…", "What happens"],
+              rows: [
+                ["A **chapter** (or the project) in the tree", "The dragged item or chapter goes at the end of that chapter, with one unit."],
+                ["An **item** in the tree", "The dragged item goes right after it, in the same chapter. A dragged resource goes inside that item."],
+                ["The items **table**", "It goes into the chapter shown (a resource, into the item you are inside)."],
+              ],
+            },
+            {
+              type: "p",
+              text: "While you drag, the target node is highlighted in blue and the status bar says where to drop. When you drop, the target chapter is picked with the new line; **Undo** removes it. The **Copy** button on the card does the same without dragging, into the chapter shown.",
+            },
+          ],
+        },
+        {
           id: "pdb-example",
           title: "Example: a footing from the sample database",
           blocks: [

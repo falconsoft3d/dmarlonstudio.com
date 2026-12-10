@@ -1041,7 +1041,7 @@ inline Scene3 cad_scene(const CadPlan& pl, double cut = 0) {
       continue;
     }
     bool soft = x.type == CE_CIRCLE || x.type == CE_ARC;
-    auto face = [&](std::vector<V3> q, V3 n, bool two, bool cap, int mat = MAT_OBJ) {
+    auto face = [&](std::vector<V3> q, V3 n, bool two, bool cap, int mat = MAT_OBJ, unsigned edges = ~0u) {
       Face3 f;
       f.p = std::move(q);
       f.n = n;
@@ -1050,6 +1050,7 @@ inline Scene3 cad_scene(const CadPlan& pl, double cut = 0) {
       f.soft = soft && !cap;
       f.cap = cap;
       f.mat = mat;
+      f.edges = edges;
       if (f.soft) f.edges = 1u | 4u;
       if (mat == MAT_OBJ) f.mk = cad_mat_index(x.mat);
       s.add(std::move(f));
@@ -1058,10 +1059,20 @@ inline Scene3 cad_scene(const CadPlan& pl, double cut = 0) {
       double a2 = 0;
       for (size_t i = 0; i < p.size(); i++) a2 += ccross(p[i], p[(i + 1) % p.size()]);
       if (a2 < 0) std::reverse(p.begin(), p.end());   // en sentido antihorario: las normales, hacia fuera
-      for (size_t i = 0; i < p.size(); i++) {
-        CPt a = p[i], b = p[(i + 1) % p.size()], d = b - a;
+      // un contorno curvo (muchos tramos que apenas giran, como un casco): sin la arista vertical en esos vértices
+      size_t np = p.size();
+      std::vector<char> smooth(np, 0);
+      if (np >= 8)
+        for (size_t i = 0; i < np; i++) {
+          CPt u = p[i] - p[(i + np - 1) % np], w = p[(i + 1) % np] - p[i];
+          double lu = std::hypot(u.x, u.y), lw = std::hypot(w.x, w.y);
+          smooth[i] = lu > 1e-12 && lw > 1e-12 && cdot(u, w) / (lu * lw) > std::cos(20 * CAD_PI / 180);
+        }
+      for (size_t i = 0; i < np; i++) {
+        CPt a = p[i], b = p[(i + 1) % np], d = b - a;
         if (std::hypot(d.x, d.y) < 1e-12) continue;
-        face({v3(a, z0), v3(b, z0), v3(b, z1), v3(a, z1)}, vunit({d.y, -d.x, 0}), false, false);
+        unsigned ed = 1u | 4u | (smooth[(i + 1) % np] ? 0u : 2u) | (smooth[i] ? 0u : 8u);
+        face({v3(a, z0), v3(b, z0), v3(b, z1), v3(a, z1)}, vunit({d.y, -d.x, 0}), false, false, MAT_OBJ, ed);
       }
       std::vector<V3> t, b;
       for (auto& q : p) t.push_back(v3(q, z1));

@@ -492,7 +492,7 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "**Vista 3D** (en las pestañas **Plano** y **Arquitectura**, o la orden `3D`) enseña el plano en tres dimensiones: los **muros** con su altura y sus huecos (mochetas, dinteles y alféizares), las **puertas** con su hoja, las **ventanas** con su vidrio, y los demás objetos con altura (forjados, zapatas, vaciados) a su **cota**, con el color de su capa o de su **material**. Lo que no tiene altura queda como líneas en el suelo.",
+              text: "**Vista 3D** (en las pestañas **Plano** y **Arquitectura**, o la orden `3D`) enseña el plano en tres dimensiones: los **muros** con su altura y sus huecos (mochetas, dinteles y alféizares), las **puertas** con su hoja, las **ventanas** con su vidrio, y los demás objetos con altura (forjados, zapatas, vaciados) a su **cota**, con el color de su capa o de su **material**. Lo que no tiene altura queda como líneas en el suelo. Los contornos curvos (un círculo, una elipse, el casco de un barco dibujado como polilínea de muchos puntos) se ven **lisos**: entre dos tramos que giran poco no se dibuja arista vertical.",
             },
             {
               type: "img",

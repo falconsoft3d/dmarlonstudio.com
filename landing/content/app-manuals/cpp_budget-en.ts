@@ -492,7 +492,7 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "**3D view** (on the **Plan** and **Architecture** tabs, or the `3D` command) shows the plan in three dimensions: **walls** with their height and openings (reveals, lintels and sills), **doors** with their leaf, **windows** with their glass, and the other objects with a height (slabs, footings, excavations) at their **elevation**, in their layer's colour or their **material**. What has no height stays as lines on the floor.",
+              text: "**3D view** (on the **Plan** and **Architecture** tabs, or the `3D` command) shows the plan in three dimensions: **walls** with their height and openings (reveals, lintels and sills), **doors** with their leaf, **windows** with their glass, and the other objects with a height (slabs, footings, excavations) at their **elevation**, in their layer's colour or their **material**. What has no height stays as lines on the floor. Curved outlines (a circle, an ellipse, a boat hull drawn as a polyline with many points) look **smooth**: no vertical edge is drawn between two segments that turn only slightly.",
             },
             {
               type: "img",

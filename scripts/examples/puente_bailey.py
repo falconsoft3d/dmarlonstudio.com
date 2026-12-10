@@ -579,7 +579,7 @@ meta = {"slug": SLUG, "name": NAME, "lang": LANG, "b30": B30, "dirs": D_, "plans
         "docs_text": T("la memoria descriptiva y de cálculo (Word) y el cálculo barra a barra (Excel)", "the project description and calculations (Word) and the member-by-member analysis (Excel)"),
         "built": {"ground": round(L * ROAD, 2)},
         "areas": [[T("Calzada del puente", "Bridge roadway"), round(L * ROAD, 2)], [T("Rampas de acceso", "Approach ramps"), round(2 * 14.1 * 4.0, 2)],
-                  [T("Luz entre apoyos", "Span between bearings") + " (m)", round(L, 2)]]}
+                  [T("Luz entre apoyos", "Span between bearings"), round(L, 2), "m"]]}
 json.dump(meta, open(os.path.join(OUT, "meta.json"), "w"), ensure_ascii=False, indent=1)
 
 if len(sys.argv) > 3 and sys.argv[3] == "build2":

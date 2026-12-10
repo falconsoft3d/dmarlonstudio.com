@@ -35378,6 +35378,23 @@ public:
         chk(jn == 2 && jp.e.size() == 2 && jp.e[0].mat == "stone" && jp.e[1].mat.empty(), "material: el JSON lo pone (y no admite uno que no existe)");
         jn = pb::cad_json_apply(jp, R"({"ops":[{"op":"set","sel":{"ids":[1,2]},"mt":"wood"}]})", js, jm);
         chk(jn >= 0 && jp.e[0].mat == "wood" && jp.e[1].mat == "wood", "material: set con mt");
+        {   // un contorno curvo extruido (un casco, un círculo de muchos lados) va sin aristas verticales; un rectángulo, con las suyas
+          pb::CadPlan cp;
+          std::set<int> cs;
+          std::string cm, pts;
+          for (int k = 0; k < 36; k++) pts += std::string(k ? "," : "") + "[" + pb::plain(3 * std::cos(k * 10 * pb::CAD_PI / 180), 4) + "," + pb::plain(2 * std::sin(k * 10 * pb::CAD_PI / 180), 4) + "]";
+          pb::cad_json_apply(cp, "{\"ops\":[{\"op\":\"add\",\"entities\":[{\"t\":\"polyline\",\"cl\":true,\"hz\":1,\"p\":[" + pts + "]},"
+                                 "{\"t\":\"polyline\",\"cl\":true,\"hz\":1,\"p\":[[10,0],[12,0],[12,1],[10,1]]}]}]}", cs, cm);
+          pb::Scene3 cs3 = pb::cad_scene(cp);
+          int curved = 0, curved_v = 0, rect_v = 0;
+          for (auto& f : cs3.f) {
+            if (f.cap) continue;
+            bool v = (f.edges & 2u) || (f.edges & 8u);
+            if (cp.e.size() == 2 && f.owner == cp.e[0].id) { curved++; if (v) curved_v++; }
+            else if (v) rect_v++;
+          }
+          chk(cp.e.size() == 2 && curved == 36 && curved_v == 0 && rect_v == 4, "vista 3D: un contorno curvo sale liso (sin aristas verticales) y un rectángulo con sus esquinas");
+        }
         {   // tejados a cuatro aguas: una polilínea cerrada con pendiente
           pb::CadPlan rp;
           std::set<int> rjs;

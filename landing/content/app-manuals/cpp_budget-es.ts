@@ -304,7 +304,7 @@ export const budgetEs: Manual = {
     {
       slug: "plano",
       title: "El plano (CAD)",
-      summary: "Un CAD dentro de la obra: para qué sirve, dibujar y editar en 2D, muros, puertas y ventanas, capas, DXF, DWG y JSON, y objetos que miden las partidas, con un ejemplo paso a paso.",
+      summary: "Un CAD dentro de la obra: para qué sirve, dibujar y editar en 2D, muros, puertas y ventanas, la vista 3D, capas, DXF, DWG y JSON, y objetos que miden las partidas, con un ejemplo paso a paso.",
       sections: [
         {
           id: "plano-que-es",
@@ -358,6 +358,7 @@ export const budgetEs: Manual = {
                 ["**Medir** y **Área**", "La distancia entre dos puntos, o el área y el perímetro de un contorno."],
                 ["**Vincular a la partida**", "Lo elegido mide la partida del árbol (ver más abajo)."],
                 ["**Dibujar con JSON**", "Pegar un dibujo en JSON, el mismo formato que escribe una IA."],
+                ["**Vista 3D** y **Corte a 1,5 m**", "El plano en 3D, entero o cortado para ver por dentro (ver «La vista 3D»)."],
                 ["**Encajar**", "Ver todo el plano."],
               ],
             },
@@ -383,6 +384,7 @@ export const budgetEs: Manual = {
                 ["`5`", "Una distancia hacia donde está el ratón (o el radio, el ángulo o el factor que se pida)."],
                 ["`C`", "En una línea o polilínea, cierra el contorno."],
                 ["`Z`, `U`, `TODO`", "Encajar, deshacer y elegir todo."],
+                ["`3D`, `2D`, `CORTE`", "La vista 3D, volver a la planta y cortar a 1,5 m."],
               ],
             },
             {
@@ -429,6 +431,41 @@ export const budgetEs: Manual = {
             {
               type: "p",
               text: "Si el hueco no cabe (el tramo es más corto o pisa otro hueco), la app lo dice y no lo pone. Al elegir un muro, **Lo elegido** muestra su espesor, su altura y cuántas puertas y ventanas tiene; si se pulsó sobre un hueco, también su tamaño.",
+            },
+          ],
+        },
+        {
+          id: "plano-3d",
+          title: "La vista 3D",
+          blocks: [
+            {
+              type: "p",
+              text: "**Vista 3D** (en las pestañas **Plano** y **Arquitectura**, o la orden `3D`) enseña el plano en tres dimensiones: los **muros** con su altura y sus huecos (mochetas, dinteles y alféizares), las **puertas** con su hoja, las **ventanas** con su vidrio, y los demás objetos con altura (forjados, zapatas, vaciados) a su **cota**, con el color de su capa. Lo que no tiene altura queda como líneas en el suelo.",
+            },
+            {
+              type: "img",
+              src: shot("cad-3d"),
+              alt: "La planta tipo del ejemplo en 3D: las fachadas con las ventanas de sus cuatro plantas sobre el vaciado del sótano",
+              caption: "El ejemplo en 3D: las fachadas con sus ventanas, el forjado y, debajo, el vaciado del sótano y las zapatas. La fachada de la partida elegida sale resaltada.",
+            },
+            {
+              type: "table",
+              head: ["Con el ratón", "Qué hace"],
+              rows: [["Arrastrar", "Girar alrededor del modelo."], ["⇧ + arrastrar, el botón central o espacio + arrastrar", "Desplazar la vista."], ["Rueda", "Acercar y alejar."], ["Clic", "Elegir el objeto (con ⇧, añadirlo o quitarlo): se puede vincular a la partida como en planta."], ["**Encajar** (`Z`)", "Ver todo el modelo."]],
+            },
+            {
+              type: "p",
+              text: "**Corte a 1,5 m** corta el edificio a esa altura, como un plano de planta, para ver por dentro las habitaciones, los tabiques y las puertas; lo cortado sale en gris oscuro. Vuelva a pulsarlo para ver el edificio entero.",
+            },
+            {
+              type: "img",
+              src: shot("cad-3d-cut"),
+              alt: "El ejemplo cortado a 1,5 m: las viviendas, el núcleo, los tabiques y las puertas",
+              caption: "Cortado a 1,5 m: las cuatro viviendas, el núcleo y las puertas de entrada.",
+            },
+            {
+              type: "note",
+              text: "La vista 3D sale del mismo plano: al cambiar un muro, una puerta o una capa en planta, cambia en 3D. Para dibujar se vuelve a la planta con `2D`, con **Vista 3D** otra vez o con cualquier orden de dibujo.",
             },
           ],
         },

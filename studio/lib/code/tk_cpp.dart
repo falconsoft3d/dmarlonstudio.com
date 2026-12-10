@@ -738,6 +738,19 @@ inline std::string str(int v) { return std::to_string(v); }
 
 inline std::vector<DmsTimer*> dms_start_timers;
 
+/// La ventana principal de la app (la abre dms_run).
+inline Fl_Window*& dms_main_window() {
+  static Fl_Window* w = nullptr;
+  return w;
+}
+
+/// El siguiente aviso (fl_message, fl_choice, fl_input…) sale centrado sobre la ventana
+/// de la app, o sobre el diálogo abierto, y no donde está el ratón.
+inline void dms_center_ask() {
+  Fl_Window* w = Fl::modal() ? Fl::modal() : dms_main_window();
+  if (w && w->shown()) fl_message_position(w);
+}
+
 /// La ventana: title, message, ask, close.
 class DmsForm : public Fl_Double_Window {
 public:
@@ -755,8 +768,8 @@ public:
     if (!img) return;
     if (auto* rgb = dynamic_cast<const Fl_RGB_Image*>(img->image())) icon(rgb);
   }
-  void message(const std::string& text) { fl_message("%s", text.c_str()); }
-  bool ask(const std::string& question) { return fl_choice("%s", "No", "Sí", nullptr, question.c_str()) == 1; }
+  void message(const std::string& text) { dms_center_ask(); fl_message("%s", text.c_str()); }
+  bool ask(const std::string& question) { dms_center_ask(); return fl_choice("%s", "No", "Sí", nullptr, question.c_str()) == 1; }
   void close() { hide(); }
   void on_close(std::function<void()> fn) { close_ = std::move(fn); }
   void on_create(std::function<void()> fn) { create_ = std::move(fn); }
@@ -782,7 +795,9 @@ template <class F>
 int dms_run(int argc, char** argv) {
   fl_register_images();
   Fl::scheme("gtk+");
+  fl_message_hotspot(0);   // los avisos, centrados (no junto al ratón)
   F* form = new F();
+  dms_main_window() = form;
   // (El show de FLTK, aunque la clase tenga un método show propio.)
   static_cast<Fl_Window*>(form)->show(argc, argv);
   form->created();

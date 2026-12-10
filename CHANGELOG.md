@@ -3,6 +3,14 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.185 — 2026-12-10
+
+- **Presupuestos de obra (C++)**: **vista 3D** del plano. El botón **Vista 3D** (en las pestañas Plano y Arquitectura, o la orden `3D`) enseña los muros con su altura y sus huecos (mochetas, dinteles y alféizares), las puertas con su hoja, las ventanas con su vidrio translúcido, los forjados y las zapatas a su cota, y lo demás con altura extruido con el color de su capa. Se gira arrastrando, se desplaza con ⇧ o el botón central y se acerca con la rueda; un clic elige el objeto, que se puede vincular a una partida igual que en planta, y la partida elegida se resalta también en 3D. **Corte a 1,5 m** corta el edificio para ver la planta por dentro, con lo cortado en gris oscuro. `2D` (o cualquier orden de dibujo) vuelve a la planta.
+- La imagen se hace con un z-buffer (cada píxel con su profundidad), al doble de tamaño y reducida para que los bordes salgan suaves; al girar va a tamaño normal para ir más rápido.
+- El ejemplo: las fachadas tienen las ventanas de sus cuatro plantas, el forjado queda bajo la cota 0 y el vaciado del sótano y las zapatas por debajo (las mediciones no cambian salvo la fachada, que descuenta ahora sus 16 ventanas).
+- **Destino C++**: los avisos (guardar cambios, borrar, preguntas) salen centrados sobre la ventana de la app y no donde está el ratón.
+- Su manual en PDF trae la sección «La vista 3D», con capturas nuevas en español e inglés.
+
 ## 1.0.184 — 2026-12-10
 
 - **Presupuestos de obra (C++)**: **muros, puertas y ventanas** en el CAD de la obra (segunda fase, como en ERPSqlite). La pestaña nueva **Arquitectura** de la cinta dibuja **muros** con espesor y altura (esquinas en inglete; un número cambia el espesor y `H` la altura), **habitaciones** de cuatro muros de una vez, **puertas** (de una hoja, de dos, correderas o de garaje, con su hoja y su giro) y **ventanas** (con su marco, vidrio y antepecho), que se ponen con un clic sobre el muro, del lado al que abren. Los huecos van dentro del muro: se mueven, copian, giran y deshacen con él; un clic sobre uno lo elige para **voltearlo** o **quitarlo** sin tocar el muro. Órdenes nuevas: `MU`/`WALL`, `PU`/`DOOR`, `VE`/`WINDOW`, `HAB`/`ROOM` y `F`.

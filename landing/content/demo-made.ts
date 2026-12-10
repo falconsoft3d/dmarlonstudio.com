@@ -2399,6 +2399,24 @@ class AboutSheet : public Fl_Group {
 // Ayuda → Acerca de
 else if (item == tx::MP_ABOUT) show_about();
 `;
+const pb3d = String.raw`// La vista 3D con un z-buffer: cada píxel guarda 1/profundidad y solo se pinta lo que
+// queda delante. Los triángulos se recortan antes por el plano cercano de la cámara.
+auto tri = [&](SP a, SP b, SP c, unsigned col, int owner, bool glass) {
+  double area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  if (std::fabs(area) < 1e-12) return;
+  for (int y = y0; y <= y1; y++)
+    for (int x = x0; x <= x1; x++) {
+      double w0 = ..., w1 = ..., w2 = 1 - w0 - w1;      // coordenadas baricéntricas
+      if (w0 < 0 || w1 < 0 || w2 < 0) continue;          // fuera del triángulo
+      float iz = (float)(w0 * a.iz + w1 * b.iz + w2 * c.iz);
+      size_t k = (size_t)y * W + x;
+      if (iz <= zb[k]) continue;                         // hay algo delante
+      if (glass) { px[k] = mix_rgb(px[k], col, 0.5); continue; }   // el vidrio, translúcido
+      px[k] = col; zb[k] = iz; id[k] = owner;            // el objeto de cada píxel: elegir con un clic
+    }
+};
+`;
+
 const pbArch = String.raw`// Un muro guarda sus huecos: a [at] metros del inicio del eje. Lo que se ve en planta son
 // las dos caras cortadas en cada hueco, las jambas y el símbolo de la puerta o la ventana.
 inline std::vector<std::vector<CPt>> wall_prims(const CadEnt& x) {
@@ -3866,6 +3884,11 @@ const es: Record<string, DemoMade> = {
         text: "La pestaña Arquitectura añade al CAD los muros del módulo de arquitectura de ERPSqlite: un tipo de objeto nuevo con su eje, su espesor, su altura y sus huecos. Las caras se calculan con las esquinas en inglete y se cortan en cada puerta o ventana; el contorno sirve para elegirlo, forzar a sus esquinas y la ventana de selección, así que mover, girar, simetría o deshacer funcionan sin código aparte (la simetría solo da la vuelta al lado al que abren). Al medir, el muro descuenta sus huecos y las partidas de puertas o ventanas los cuentan. El JSON usa el mismo «xd» que ERPSqlite. Las pruebas escriben un muro con su espesor y su altura, ponen una puerta y una ventana con clics, comprueban que un hueco que pisa otro no entra, miden la cara sin huecos, voltean y quitan la puerta, dibujan una habitación y leen el muro desde JSON y desde la obra guardada.",
         code: { file: "Form1.cpp", text: pbArch },
       },
+      {
+        title: "28. La vista 3D",
+        text: "La escena sale del plano, como en la vista 3D de ERPSqlite: cada muro da sus caras cortadas en franjas por los huecos (también los que van uno encima de otro), con mochetas, dintel, alféizar y la hoja o el vidrio; lo demás con altura se extruye a su cota. Pintar las caras de la más lejana a la más cercana fallaba en un edificio (las mochetas se veían a través de la fachada), así que se pinta con un z-buffer al doble de tamaño y se reduce; el mismo búfer dice qué objeto hay en cada píxel para elegir con un clic. Las pruebas cuentan las caras de un muro con su puerta, comprueban que su cara mide lo mismo que la medición sin el hueco, que al cortar no queda nada por encima y que los botones y las órdenes 3D, 2D y CORTE cambian de vista.",
+        code: { file: "Form1.cpp", text: pb3d },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -5257,6 +5280,11 @@ const en: Record<string, DemoMade> = {
         title: "27. Walls, doors and windows",
         text: "The Architecture tab adds the walls of the ERPSqlite architecture module to the CAD: a new object type with its axis, thickness, height and openings. The faces are computed with mitred corners and cut at each door or window; the outline is used to pick it, to snap to its corners and for window selection, so move, rotate, mirror and undo work with no extra code (mirror just flips the side the openings swing to). When measuring, the wall subtracts its openings and door or window items count them. The JSON uses the same \"xd\" as ERPSqlite. The tests type a wall with its thickness and height, place a door and a window with clicks, check that an opening overlapping another is refused, measure the face without openings, flip and remove the door, draw a room and read the wall back from JSON and from the saved project.",
         code: { file: "Form1.cpp", text: pbArch },
+      },
+      {
+        title: "28. The 3D view",
+        text: "The scene comes from the plan, as in ERPSqlite's 3D view: each wall gives its faces cut into strips by the openings (also stacked ones), with reveals, lintel, sill and the leaf or the glass; everything else with a height is extruded at its elevation. Painting the faces from the farthest to the nearest failed on a building (the reveals showed through the facade), so it is painted with a z-buffer at double size and scaled down; the same buffer tells which object is on each pixel to select with a click. The tests count the faces of a wall with its door, check that its face measures the same as the measurement without the opening, that nothing is left above the cut and that the buttons and the 3D, 2D and CUT commands switch views.",
+        code: { file: "Form1.cpp", text: pb3d },
       },
     ],
   },

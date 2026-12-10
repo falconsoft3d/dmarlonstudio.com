@@ -246,6 +246,15 @@ inline std::vector<std::vector<WOpen>> wall_open_by_seg(const CadEnt& x, const s
   for (auto& v : o) std::sort(v.begin(), v.end(), [](const WOpen& a, const WOpen& b) { return a.s0 < b.s0; });
   return o;
 }
+// Los tramos sin muro en planta: los huecos de un tramo juntos (los que van uno encima de otro, una vez).
+inline std::vector<std::pair<double, double>> wall_gaps(const std::vector<WOpen>& v) {
+  std::vector<std::pair<double, double>> o;
+  for (auto& w : v) {
+    if (!o.empty() && w.s0 <= o.back().second + 1e-9) o.back().second = std::max(o.back().second, w.s1);
+    else o.push_back({w.s0, w.s1});
+  }
+  return o;
+}
 // El contorno del muro (para elegirlo, la caja, el forzado y la ventana de selección).
 inline std::vector<CPt> wall_outline(const CadEnt& x) {
   auto segs = wall_segs(x);
@@ -325,9 +334,9 @@ inline std::vector<std::vector<CPt>> wall_prims(const CadEnt& x) {
       const auto& face = f == 0 ? L[i] : R[i];
       double off = f == 0 ? h : -h;
       CPt from = face.first;
-      for (auto& w : ops[i]) {
-        out.push_back({from, at(w.s0, off)});
-        from = at(w.s1, off);
+      for (auto& [s0, s1] : wall_gaps(ops[i])) {
+        out.push_back({from, at(s0, off)});
+        from = at(s1, off);
       }
       out.push_back({from, face.second});
     }
@@ -355,10 +364,10 @@ inline std::vector<std::vector<CPt>> wall_solid(const CadEnt& x) {
     const WSeg& g = segs[i];
     auto at = [&](double s, double off) { return g.a + g.u * s + g.n * off; };
     CPt l0 = L[i].first, r0 = R[i].first;
-    for (auto& w : ops[i]) {
-      out.push_back({l0, at(w.s0, h), at(w.s0, -h), r0});
-      l0 = at(w.s1, h);
-      r0 = at(w.s1, -h);
+    for (auto& [s0, s1] : wall_gaps(ops[i])) {
+      out.push_back({l0, at(s0, h), at(s0, -h), r0});
+      l0 = at(s1, h);
+      r0 = at(s1, -h);
     }
     out.push_back({l0, L[i].second, R[i].second, r0});
   }
@@ -675,6 +684,232 @@ inline void cad_segments(const CadEnt& x, std::vector<std::pair<CPt, CPt>>& out)
   auto pts = cad_path(x, loop, 48);
   for (size_t i = 1; i < pts.size(); i++) out.push_back({pts[i - 1], pts[i]});
   if (loop && pts.size() > 2) out.push_back({pts.back(), pts[0]});
+}
+
+// ---- el modelo en 3D (como la vista 3D del CAD de ERPSqlite): caras planas con su normal,
+// sacadas de los objetos con altura; los muros, con sus huecos, mochetas, dinteles y alféizares
+struct V3 {
+  double x = 0, y = 0, z = 0;
+};
+inline V3 operator+(V3 a, V3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+inline V3 operator-(V3 a, V3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+inline V3 operator*(V3 a, double k) { return {a.x * k, a.y * k, a.z * k}; }
+inline double vdot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+inline V3 vcross(V3 a, V3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+inline double vlen(V3 a) { return std::sqrt(vdot(a, a)); }
+inline V3 vunit(V3 a) {
+  double l = vlen(a);
+  return l < 1e-12 ? a : a * (1 / l);
+}
+// Los materiales: el del objeto (el color de su capa), el muro, lo cortado, madera, metal y vidrio.
+enum CadMat { MAT_OBJ, MAT_WALL, MAT_CUT, MAT_WOOD, MAT_METAL, MAT_GLASS };
+struct Face3 {
+  std::vector<V3> p;
+  V3 n;
+  int owner = 0, mat = MAT_OBJ;
+  bool two = false;    // se ve por las dos caras (superficies sueltas, hojas y vidrios)
+  bool soft = false;   // de un círculo o un arco (solo se marcan sus aristas de arriba y abajo)
+  bool cap = false;    // tapa horizontal (puede ser cóncava)
+  unsigned edges = ~0u;   // el bit i: la arista i (de p[i] a p[i+1]) se marca
+};
+struct Line3 {
+  V3 a, b;
+  int owner = 0;
+};
+struct Scene3 {
+  std::vector<Face3> f;
+  std::vector<Line3> l;
+  V3 lo{1e300, 1e300, 1e300}, hi{-1e300, -1e300, -1e300};
+  bool ok() const { return lo.x <= hi.x; }
+  void grow(V3 q) {
+    lo = {std::min(lo.x, q.x), std::min(lo.y, q.y), std::min(lo.z, q.z)};
+    hi = {std::max(hi.x, q.x), std::max(hi.y, q.y), std::max(hi.z, q.z)};
+  }
+  void add(Face3 x) {
+    for (auto& q : x.p) grow(q);
+    f.push_back(std::move(x));
+  }
+  void line(V3 a, V3 b, int owner) {
+    grow(a);
+    grow(b);
+    l.push_back({a, b, owner});
+  }
+};
+inline V3 v3(CPt p, double z) { return {p.x, p.y, z}; }
+// Las caras de un muro hasta [cut] (0: entero). Los huecos de un tramo se cortan en franjas:
+// en cada franja, lo macizo es lo que no tapa ningún hueco (también si van uno encima de otro).
+inline void wall_faces3(const CadEnt& x, double cut, Scene3& s) {
+  auto segs = wall_segs(x);
+  if (segs.empty() || x.height == 0) return;
+  double z0 = std::min(x.elev, x.elev + x.height), top = std::max(x.elev, x.elev + x.height);
+  double z1 = cut > 0 ? std::min(top, cut) : top;
+  if (z1 <= z0 + 1e-9) return;
+  int top_mat = z1 < top - 1e-9 ? MAT_CUT : MAT_WALL;
+  double h = x.wt / 2;
+  auto L = wall_face(x, segs, 1), R = wall_face(x, segs, -1);
+  auto by = wall_open_by_seg(x, segs);
+  auto add = [&](std::vector<V3> p, V3 n, int mat = MAT_WALL, bool two = false, unsigned edges = ~0u) {
+    Face3 f;
+    f.p = std::move(p);
+    f.n = n;
+    f.owner = x.id;
+    f.mat = mat;
+    f.two = two;
+    f.edges = edges;
+    s.add(std::move(f));
+  };
+  auto clampz = [&](double z) { return std::max(z0, std::min(z1, z)); };
+  for (size_t i = 0; i < segs.size(); i++) {
+    const WSeg& g = segs[i];
+    auto at = [&](double t, double off) { return g.a + g.u * t + g.n * off; };
+    struct Hole {
+      double s0, s1, zb, zt;
+      int i;
+    };
+    std::vector<Hole> hs;
+    for (auto& w : by[i]) {
+      const CadOpening& o = x.ops[(size_t)w.i];
+      double zb = clampz(x.elev + o.sill), zt = clampz(x.elev + o.sill + o.h);
+      if (w.s1 - w.s0 > 1e-9 && zt > zb + 1e-9) hs.push_back({w.s0, w.s1, zb, zt, w.i});
+    }
+    std::vector<double> cuts{0, g.len};
+    for (auto& o : hs) { cuts.push_back(o.s0); cuts.push_back(o.s1); }
+    std::sort(cuts.begin(), cuts.end());
+    cuts.erase(std::unique(cuts.begin(), cuts.end(), [](double a, double b) { return std::fabs(a - b) < 1e-9; }), cuts.end());
+    V3 nl{g.n.x, g.n.y, 0}, nr{-g.n.x, -g.n.y, 0};
+    for (size_t k = 0; k + 1 < cuts.size(); k++) {
+      double a = cuts[k], b = cuts[k + 1];
+      if (b - a < 1e-9) continue;
+      bool first = k == 0, last = k + 2 == cuts.size();
+      CPt la = first ? L[i].first : at(a, h), lb = last ? L[i].second : at(b, h);
+      CPt ra = first ? R[i].first : at(a, -h), rb = last ? R[i].second : at(b, -h);
+      // lo que tapan los huecos en esta franja, de abajo arriba
+      std::vector<std::pair<double, double>> iv;
+      for (auto& o : hs)
+        if (o.s0 <= a + 1e-9 && o.s1 >= b - 1e-9) iv.push_back({o.zb, o.zt});
+      std::sort(iv.begin(), iv.end());
+      double z = z0;
+      // las aristas de lado solo en los extremos del tramo: entre franjas, la cara sigue
+      unsigned ea = first ? 8u : 0u, eb = last ? 2u : 0u, ra2 = first ? 2u : 0u, rb2 = last ? 8u : 0u;
+      auto solid = [&](double za, double zb2) {
+        add({v3(la, za), v3(lb, za), v3(lb, zb2), v3(la, zb2)}, nl, MAT_WALL, false, 1u | 4u | ea | eb);
+        add({v3(rb, za), v3(ra, za), v3(ra, zb2), v3(rb, zb2)}, nr, MAT_WALL, false, 1u | 4u | ra2 | rb2);
+      };
+      for (auto& [lo, hi2] : iv) {
+        if (lo > z + 1e-9) solid(z, lo);
+        z = std::max(z, hi2);
+      }
+      if (z1 > z + 1e-9) solid(z, z1);
+      unsigned ends = (first ? 8u : 0u) | (last ? 2u : 0u);
+      if (z < z1 - 1e-9) add({v3(la, z1), v3(lb, z1), v3(rb, z1), v3(ra, z1)}, {0, 0, 1}, top_mat, false, 1u | 4u | ends);   // arriba
+      if (z0 > 1e-9 && (iv.empty() || iv.front().first > z0 + 1e-9))
+        add({v3(ra, z0), v3(rb, z0), v3(lb, z0), v3(la, z0)}, {0, 0, -1}, MAT_WALL, false, 1u | 4u | ends);   // abajo, si está en alto
+    }
+    // cada hueco: sus mochetas, el dintel, el alféizar y lo que lo cierra (hoja o vidrio)
+    V3 un{g.u.x, g.u.y, 0};
+    for (auto& o : hs) {
+      const CadOpening& op = x.ops[(size_t)o.i];
+      add({v3(at(o.s0, h), o.zb), v3(at(o.s0, -h), o.zb), v3(at(o.s0, -h), o.zt), v3(at(o.s0, h), o.zt)}, un);
+      add({v3(at(o.s1, -h), o.zb), v3(at(o.s1, h), o.zb), v3(at(o.s1, h), o.zt), v3(at(o.s1, -h), o.zt)}, un * -1);
+      if (o.zt < z1 - 1e-9) add({v3(at(o.s0, h), o.zt), v3(at(o.s1, h), o.zt), v3(at(o.s1, -h), o.zt), v3(at(o.s0, -h), o.zt)}, {0, 0, -1});
+      if (o.zb > z0 + 1e-9) add({v3(at(o.s0, -h), o.zb), v3(at(o.s1, -h), o.zb), v3(at(o.s1, h), o.zb), v3(at(o.s0, h), o.zb)}, {0, 0, 1});
+      int mat = op.door ? (op.op == "garage" ? MAT_METAL : MAT_WOOD) : MAT_GLASS;
+      add({v3(at(o.s0, 0), o.zb), v3(at(o.s1, 0), o.zb), v3(at(o.s1, 0), o.zt), v3(at(o.s0, 0), o.zt)}, nl, mat, true);
+    }
+  }
+  // los extremos de un muro abierto
+  if (!(x.closed && segs.size() > 2)) {
+    V3 u0{segs.front().u.x, segs.front().u.y, 0}, u1{segs.back().u.x, segs.back().u.y, 0};
+    add({v3(R.front().first, z0), v3(L.front().first, z0), v3(L.front().first, z1), v3(R.front().first, z1)}, u0 * -1);
+    add({v3(L.back().second, z0), v3(R.back().second, z0), v3(R.back().second, z1), v3(L.back().second, z1)}, u1);
+  }
+}
+// Una tapa (que puede ser cóncava) en triángulos, por orejas: los índices de sus vértices.
+inline std::vector<int> cad_triangulate(const std::vector<V3>& p) {
+  std::vector<int> out, idx;
+  int n = (int)p.size();
+  if (n < 3) return out;
+  double a2 = 0;
+  for (int i = 0; i < n; i++) a2 += p[i].x * p[(i + 1) % n].y - p[(i + 1) % n].x * p[i].y;
+  for (int i = 0; i < n; i++) idx.push_back(a2 >= 0 ? i : n - 1 - i);   // en sentido antihorario
+  auto cr = [&](int a, int b, int c) { return (p[b].x - p[a].x) * (p[c].y - p[a].y) - (p[b].y - p[a].y) * (p[c].x - p[a].x); };
+  int guard = 0;
+  while (idx.size() > 3 && guard++ < 10000) {
+    bool cut = false;
+    for (size_t i = 0; i < idx.size(); i++) {
+      int a = idx[(i + idx.size() - 1) % idx.size()], b = idx[i], c = idx[(i + 1) % idx.size()];
+      if (cr(a, b, c) <= 1e-12) continue;   // no es una oreja (vértice entrante)
+      bool inside = false;
+      for (int q : idx) {
+        if (q == a || q == b || q == c) continue;
+        if (cr(a, b, q) >= 0 && cr(b, c, q) >= 0 && cr(c, a, q) >= 0) { inside = true; break; }
+      }
+      if (inside) continue;
+      out.insert(out.end(), {a, b, c});
+      idx.erase(idx.begin() + (long)i);
+      cut = true;
+      break;
+    }
+    if (!cut) break;   // un polígono raro: el resto, en abanico
+  }
+  for (size_t i = 1; i + 1 < idx.size(); i++) out.insert(out.end(), {idx[0], idx[i], idx[i + 1]});
+  return out;
+}
+// La escena de un plano: lo que se ve (capas encendidas), hasta la altura [cut] si se corta.
+// Lo que no tiene altura queda como líneas en su cota.
+inline Scene3 cad_scene(const CadPlan& pl, double cut = 0) {
+  Scene3 s;
+  for (auto& x : pl.e) {
+    if (!pl.shown(x) || x.type == CE_TEXT || x.type == CE_DIM || x.type == CE_POINT) continue;
+    if (x.type == CE_WALL && x.height != 0) { wall_faces3(x, cut, s); continue; }
+    bool loop;
+    auto p = x.type == CE_WALL ? x.p : cad_path(x, loop, 48);
+    if (x.type == CE_WALL) loop = x.closed && p.size() > 2;
+    if (p.size() < 2) continue;
+    double z0 = std::min(x.elev, x.elev + x.height), top = std::max(x.elev, x.elev + x.height);
+    double z1 = cut > 0 ? std::min(top, cut) : top;
+    if (x.height == 0 || x.type == CE_WALL || z1 <= z0 + 1e-9) {
+      if (cut > 0 && z0 > cut) continue;
+      for (size_t i = 1; i < p.size(); i++) s.line(v3(p[i - 1], z0), v3(p[i], z0), x.id);
+      if (loop) s.line(v3(p.back(), z0), v3(p[0], z0), x.id);
+      continue;
+    }
+    bool soft = x.type == CE_CIRCLE || x.type == CE_ARC;
+    auto face = [&](std::vector<V3> q, V3 n, bool two, bool cap, int mat = MAT_OBJ) {
+      Face3 f;
+      f.p = std::move(q);
+      f.n = n;
+      f.owner = x.id;
+      f.two = two;
+      f.soft = soft && !cap;
+      f.cap = cap;
+      f.mat = mat;
+      if (f.soft) f.edges = 1u | 4u;
+      s.add(std::move(f));
+    };
+    if (loop) {
+      double a2 = 0;
+      for (size_t i = 0; i < p.size(); i++) a2 += ccross(p[i], p[(i + 1) % p.size()]);
+      if (a2 < 0) std::reverse(p.begin(), p.end());   // en sentido antihorario: las normales, hacia fuera
+      for (size_t i = 0; i < p.size(); i++) {
+        CPt a = p[i], b = p[(i + 1) % p.size()], d = b - a;
+        if (std::hypot(d.x, d.y) < 1e-12) continue;
+        face({v3(a, z0), v3(b, z0), v3(b, z1), v3(a, z1)}, vunit({d.y, -d.x, 0}), false, false);
+      }
+      std::vector<V3> t, b;
+      for (auto& q : p) t.push_back(v3(q, z1));
+      for (size_t i = p.size(); i-- > 0;) b.push_back(v3(p[i], z0));
+      face(t, {0, 0, 1}, false, true, z1 < top - 1e-9 ? MAT_CUT : MAT_OBJ);
+      face(b, {0, 0, -1}, false, true);
+    } else {
+      for (size_t i = 1; i < p.size(); i++) {
+        CPt a = p[i - 1], b = p[i], d = b - a;
+        if (std::hypot(d.x, d.y) < 1e-12) continue;
+        face({v3(a, z0), v3(b, z0), v3(b, z1), v3(a, z1)}, vunit({d.y, -d.x, 0}), true, false);
+      }
+    }
+  }
+  return s;
 }
 
 // ---- medir para el presupuesto: qué se mide según la unidad de la partida
@@ -1341,12 +1576,14 @@ inline CadPlan cad_sample() {
     x.closed = closed;
     return pl.add(x);
   };
-  auto rect = [&](const std::string& layer, double x0, double y0, double w, double h, double height, const std::string& bim) {
-    return add(CE_PLINE, layer, {{x0, y0}, {x0 + w, y0}, {x0 + w, y0 + h}, {x0, y0 + h}}, height, bim, true);
+  auto rect = [&](const std::string& layer, double x0, double y0, double w, double h, double height, const std::string& bim, double elev = 0) {
+    int id = add(CE_PLINE, layer, {{x0, y0}, {x0 + w, y0}, {x0 + w, y0 + h}, {x0, y0 + h}}, height, bim, true);
+    pl.find(id)->elev = elev;
+    return id;
   };
-  // El sótano (vaciado) y el forjado de la planta
-  rect(tx::CAD_L_FOUND, -3.2, 0.7, 32.4, 18.6, 3.2, "IFC_10021");
-  rect(tx::CAD_L_STRUCT, 0, 0, 26, 20, 0.3, "IFC_10201");
+  // El sótano (vaciado, bajo el forjado) y el forjado de la planta (su cara de arriba, en la cota 0)
+  rect(tx::CAD_L_FOUND, -3.2, 0.7, 32.4, 18.6, 3.2, "IFC_10021", -3.5);
+  rect(tx::CAD_L_STRUCT, 0, 0, 26, 20, 0.3, "IFC_10201", -0.3);
   // Muros (con espesor) y sus huecos: a [at] metros del inicio del eje
   auto wall = [&](const std::string& layer, std::vector<CPt> p, double th, double height, const std::string& bim, bool closed,
                   std::vector<CadOpening> ops) {
@@ -1361,27 +1598,37 @@ inline CadPlan cad_sample() {
     x.ops = std::move(ops);
     return pl.add(x);
   };
-  auto win = [](double at) { CadOpening o; o.door = false; o.op = "double"; o.at = at; o.w = 1.2; o.h = 1.2; o.sill = 0.9; return o; };
+  auto win = [](double at, int floor = 0) {
+    CadOpening o; o.door = false; o.op = "double"; o.at = at; o.w = 1.2; o.h = 1.2; o.sill = 0.9 + 3.1 * floor; return o;
+  };
+  // Las ventanas de una fachada en sus cuatro plantas (de 3,10 m), una encima de otra
+  auto floors = [&](std::vector<double> ats) {
+    std::vector<CadOpening> o;
+    for (double a : ats)
+      for (int f = 0; f < 4; f++) o.push_back(win(a, f));
+    std::stable_sort(o.begin(), o.end(), [](const CadOpening& a, const CadOpening& b) { return a.at < b.at; });
+    return o;
+  };
   auto door = [](double at, double w, int side, bool hinge_end = false) {
     CadOpening o;
     o.at = at; o.w = w; o.h = w >= 0.9 ? 2.10 : 2.03; o.side = side; o.hinge_end = hinge_end;
     return o;
   };
   // Fachadas de 30 cm: principal (sur), posterior (norte) y laterales, con las ventanas de la planta
-  wall(tx::CAD_L_FACADE, {{0, 0}, {26, 0}}, 0.3, 12.5, "IFC_10601", false, {win(3), win(9), win(17), win(23)});
-  wall(tx::CAD_L_FACADE, {{26, 20}, {0, 20}}, 0.3, 12.5, "IFC_10602", false, {win(3), win(9), win(17), win(23)});
-  wall(tx::CAD_L_FACADE, {{26, 0}, {26, 20}}, 0.3, 12.5, "IFC_10603", false, {win(4), win(16)});
-  wall(tx::CAD_L_FACADE, {{0, 20}, {0, 0}}, 0.3, 12.5, "IFC_10603", false, {win(4), win(16)});
+  wall(tx::CAD_L_FACADE, {{0, 0}, {26, 0}}, 0.3, 12.5, "IFC_10601", false, floors({3, 9, 17, 23}));
+  wall(tx::CAD_L_FACADE, {{26, 20}, {0, 20}}, 0.3, 12.5, "IFC_10602", false, floors({3, 9, 17, 23}));
+  wall(tx::CAD_L_FACADE, {{26, 0}, {26, 20}}, 0.3, 12.5, "IFC_10603", false, floors({4, 16}));
+  wall(tx::CAD_L_FACADE, {{0, 20}, {0, 0}}, 0.3, 12.5, "IFC_10603", false, floors({4, 16}));
   // Zapatas: 12 de 2,20 (Z1) en el perímetro y 8 de 1,80 (Z2) dentro
   for (int i = 0; i < 4; i++)
     for (int j : {0, 1, 2}) {
       double cx = 1.5 + i * 7.66, cy = j == 0 ? 1.5 : j == 1 ? 10 : 18.5;
-      rect(tx::CAD_L_FOUND, cx - 1.1, cy - 1.1, 2.2, 2.2, 0.8, "IFC_10110");
+      rect(tx::CAD_L_FOUND, cx - 1.1, cy - 1.1, 2.2, 2.2, 0.8, "IFC_10110", -4.3);   // bajo el sótano
     }
   for (int i = 0; i < 4; i++)
     for (int j : {0, 1}) {
       double cx = 5.3 + i * 5.1, cy = j == 0 ? 6 : 14;
-      rect(tx::CAD_L_FOUND, cx - 0.9, cy - 0.9, 1.8, 1.8, 0.7, "IFC_10111");
+      rect(tx::CAD_L_FOUND, cx - 0.9, cy - 0.9, 1.8, 1.8, 0.7, "IFC_10111", -4.2);
     }
   // Tabiques de 10 cm entre viviendas y el pasillo, con la puerta de entrada de cada vivienda
   wall(tx::CAD_L_WALLS, {{0.15, 8.5}, {11, 8.5}}, 0.1, 2.7, "", false, {door(9.2, 0.925, -1)});
@@ -1882,6 +2129,8 @@ public:
   double wall_th = 0.2, wall_hz = 2.7, door_w = 0.825, win_w = 1.2;
   int op_wall = 0, op_idx = -1;           // el hueco elegido (con un clic sobre él): Supr lo quita
   bool height_next = false;               // «H»: el número que sigue es la altura de los muros
+  bool v3d = false, cut3d = false;        // la vista 3D y el corte (a cut_h metros)
+  double cut_h = 1.5;
   std::string prompt, pending_text;
   // El panel BIM: el título de la partida y sus identificadores (abajo, en una tarjeta).
   std::string card_title;
@@ -1896,6 +2145,7 @@ public:
   int SY(double wy) const { return (int)std::lround(y() + h() / 2.0 - (wy - cy) * sc); }
   CPt W(int sx, int sy) const { return {cx + (sx - x() - w() / 2.0) / sc, cy - (sy - y() - h() / 2.0) / sc}; }
   void fit() {
+    if (v3d && !ro) { fit3(); redraw(); return; }
     if (!pl) { sc = 20; cx = cy = 0; return; }
     CBox b = cad_extents(*pl);
     if (!b.ok()) { sc = 20; cx = cy = 0; redraw(); return; }
@@ -1924,6 +2174,11 @@ public:
 
   // ---- la orden en curso y lo que pide
   void set_prompt() {
+    if (v3d) {
+      prompt = tx::CAD_P_3D;
+      if (on_prompt) on_prompt();
+      return;
+    }
     static const char* const first[CT_COUNT] = {tx::CAD_P_SELECT, tx::CAD_P_LINE1, tx::CAD_P_PLINE1, tx::CAD_P_RECT1, tx::CAD_P_CIRC1, tx::CAD_P_ARC1,
                                                 tx::CAD_P_TEXT1, tx::CAD_P_DIM1, tx::CAD_P_POINT, tx::CAD_P_BASE, tx::CAD_P_BASE, tx::CAD_P_BASE,
                                                 tx::CAD_P_BASE, tx::CAD_P_MIR1, tx::CAD_P_OFF1, tx::CAD_P_DIST1, tx::CAD_P_AREA,
@@ -1957,6 +2212,10 @@ public:
     if (on_prompt) on_prompt();
   }
   void start(int t) {
+    if (v3d && t != CT_SELECT) {   // se dibuja en planta
+      v3d = false;
+      if (window() && inside) window()->cursor(FL_CURSOR_NONE);
+    }
     finish_area_if_any();
     tool = t;
     pts.clear();
@@ -2421,6 +2680,9 @@ public:
     }
     auto it = tools.find(u);
     if (it != tools.end()) { start(it->second); return true; }
+    if (u == "3D" || u == "VISTA3D" || u == "ORBITA" || u == "3DORBIT") { set_3d(true); return true; }
+    if (u == "2D" || u == "PLANTA" || u == "PLAN") { set_3d(false); return true; }
+    if (u == "CORTE" || u == "CUT" || u == "SECCION" || u == "SECTION") { set_cut(!cut3d); return true; }
     if (u == "F" || u == "FLIP" || u == "VOLTEAR") { if (!flip_opening()) say(tx::CAD_M_NOOPEN); return true; }
     if ((u == "H" || u == "ALTURA" || u == "HEIGHT") && (tool == CT_WALL || tool == CT_ROOM)) { height_next = true; say(tx::CAD_M_ASK_H); return true; }
     if (u == "E" || u == "B" || u == "ERASE" || u == "BORRA" || u == "BORRAR" || u == "SUPR") { erase_sel(); return true; }
@@ -2714,6 +2976,7 @@ public:
     fl_line_style(0);
   }
   void draw() override {
+    if (v3d && !ro) { draw3d(); return; }
     const Theme& t = T();
     if (sc <= 0) fit();
     fl_push_clip(x(), y(), w(), h());
@@ -2832,8 +3095,330 @@ public:
     fl_pop_clip();
   }
 
+  // ---- la vista 3D: una cámara que gira alrededor de un punto (como la del CAD de ERPSqlite) y
+  // las caras pintadas de la más lejana a la más cercana, en trozos para que se tapen bien
+  bool fitted3 = false;
+  const CadPlan* pl3 = nullptr;            // el plano para el que se encajó la cámara
+  V3 tg3;
+  double dist3 = 50, yaw3 = -2.356, pitch3 = 0.5;
+  const double fov3 = 45 * CAD_PI / 180;
+  int drag3 = 0;                          // 1 girar, 2 desplazar
+  bool moved3 = false;
+  double yaw0 = 0, pitch0 = 0;
+  V3 tg0;
+  std::vector<int> ids3;                  // el objeto de cada píxel de la última imagen, para elegir con un clic
+  int w3 = 0, h3 = 0;
+  double cut_z() const { return pl ? cut_h / pl->unit_m() : cut_h; }
+  V3 eye3() const {
+    return tg3 + V3{std::cos(pitch3) * std::cos(yaw3), std::cos(pitch3) * std::sin(yaw3), std::sin(pitch3)} * dist3;
+  }
+  void axes3(V3& f, V3& r, V3& u) const {
+    f = vunit(tg3 - eye3());
+    r = vcross(f, {0, 0, 1});
+    if (vlen(r) < 1e-9) r = {1, 0, 0};
+    r = vunit(r);
+    u = vcross(r, f);
+  }
+  double focal3() const { return h() / 2.0 / std::tan(fov3 / 2); }
+  void fit3() {
+    fitted3 = true;
+    pl3 = pl;
+    if (!pl) return;
+    Scene3 s = cad_scene(*pl, cut3d ? cut_z() : 0);
+    if (!s.ok()) { tg3 = {0, 0, 0}; dist3 = 50 / pl->unit_m(); return; }
+    tg3 = (s.lo + s.hi) * 0.5;
+    double r = std::max(vlen(s.hi - s.lo) / 2, 1.0 / pl->unit_m());
+    double fh = fov3 * std::min(1.0, w() / std::max(1.0, (double)h()));   // si es más alta que ancha, el ancho manda
+    dist3 = r / std::sin(fh / 2) * 1.02;
+  }
+  void set_3d(bool on) {
+    if (on == v3d) return;
+    if (on) { pts.clear(); boxing = false; tool = CT_SELECT; step = 0; }
+    v3d = on;
+    if (on && (!fitted3 || pl3 != pl)) fit3();
+    if (window() && inside) window()->cursor(on ? FL_CURSOR_DEFAULT : FL_CURSOR_NONE);
+    set_prompt();
+    redraw();
+  }
+  void set_cut(bool on) {
+    cut3d = on;
+    if (!v3d) set_3d(true);
+    set_prompt();
+    redraw();
+  }
+  // Las coordenadas de cámara (derecha, arriba, profundidad) de los puntos, recortadas por el plano cercano.
+  std::vector<V3> cam_clip(const std::vector<V3>& pts3, V3 e, V3 f, V3 r, V3 u, double nearz) const {
+    std::vector<V3> c, out;
+    for (auto& p : pts3) { V3 v = p - e; c.push_back({vdot(v, r), vdot(v, u), vdot(v, f)}); }
+    for (size_t i = 0; i < c.size(); i++) {
+      V3 a = c[i], b = c[(i + 1) % c.size()];
+      bool ain = a.z >= nearz, bin = b.z >= nearz;
+      if (ain) out.push_back(a);
+      if (ain != bin) out.push_back(a + (b - a) * ((nearz - a.z) / (b.z - a.z)));
+    }
+    return out;
+  }
+  // La imagen 3D con un z-buffer (cada píxel guarda su profundidad, como una tarjeta gráfica):
+  // al doble de tamaño y reducida, para que los bordes salgan suaves (al girar, a tamaño normal).
+  static unsigned mix_rgb(unsigned a, unsigned b, double k) {
+    auto ch = [&](int s) { return (unsigned)std::lround(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k) << s; };
+    return ch(16) | ch(8) | ch(0);
+  }
+  void draw3d() {
+    const Theme& t = T();
+    bool fast = drag3 && moved3;
+    int ss = fast ? 1 : 2, W = w() * ss, H = h() * ss;
+    if (W <= 0 || H <= 0) return;
+    unsigned sky0 = t.dark ? 0x1d2430u : 0xe6eef8u, sky1 = t.dark ? 0x12161cu : 0xfcfdfeu;
+    std::vector<unsigned> px((size_t)W * H);
+    std::vector<float> zb((size_t)W * H, 0.f);   // 1/profundidad (0: nada)
+    std::vector<int> id((size_t)W * H, 0);
+    for (int j = 0; j < H; j++) {   // el cielo: un degradado hacia el horizonte
+      unsigned c = mix_rgb(sky0, sky1, (double)j / H);
+      std::fill(px.begin() + (long)j * W, px.begin() + (long)(j + 1) * W, c);
+    }
+    Scene3 s;
+    V3 e, f, r, u;
+    double fo = 1, nearz = 1e-4;
+    if (pl) {
+      if (!fitted3 || pl3 != pl) fit3();
+      s = cad_scene(*pl, cut3d ? cut_z() : 0);
+      e = eye3();
+      axes3(f, r, u);
+      fo = focal3() * ss;
+      nearz = std::max(1e-4, dist3 * 0.002);
+    }
+    auto cam = [&](V3 p) { V3 v = p - e; return V3{vdot(v, r), vdot(v, u), vdot(v, f)}; };
+    struct SP { double x, y, iz; };
+    auto proj = [&](V3 c) { return SP{W / 2.0 + c.x * fo / c.z, H / 2.0 - c.y * fo / c.z, 1.0 / c.z}; };
+    // un triángulo: opaco (escribe la profundidad) o vidrio (mezcla, sin escribirla)
+    auto tri = [&](SP a, SP b, SP c, unsigned col, int owner, bool glass) {
+      double area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+      if (std::fabs(area) < 1e-12) return;
+      int x0 = std::max(0, (int)std::floor(std::min({a.x, b.x, c.x}))), x1 = std::min(W - 1, (int)std::ceil(std::max({a.x, b.x, c.x})));
+      int y0 = std::max(0, (int)std::floor(std::min({a.y, b.y, c.y}))), y1 = std::min(H - 1, (int)std::ceil(std::max({a.y, b.y, c.y})));
+      for (int y = y0; y <= y1; y++) {
+        double py = y + 0.5;
+        for (int x = x0; x <= x1; x++) {
+          double qx = x + 0.5;
+          double w0 = ((b.x - qx) * (c.y - py) - (b.y - py) * (c.x - qx)) / area;
+          double w1 = ((c.x - qx) * (a.y - py) - (c.y - py) * (a.x - qx)) / area;
+          double w2 = 1 - w0 - w1;
+          if (w0 < -1e-7 || w1 < -1e-7 || w2 < -1e-7) continue;
+          float iz = (float)(w0 * a.iz + w1 * b.iz + w2 * c.iz);
+          size_t k = (size_t)y * W + x;
+          if (iz <= zb[k]) continue;
+          if (glass) { px[k] = mix_rgb(px[k], col, 0.5); id[k] = owner; continue; }
+          px[k] = col;
+          zb[k] = iz;
+          id[k] = owner;
+        }
+      }
+    };
+    // un polígono convexo: recortado por el plano cercano y en abanico
+    auto poly = [&](const std::vector<V3>& q, unsigned col, int owner, bool glass) {
+      auto cc = cam_clip(q, e, f, r, u, nearz);
+      if (cc.size() < 3) return;
+      SP a = proj(cc[0]);
+      for (size_t i = 1; i + 1 < cc.size(); i++) tri(a, proj(cc[i]), proj(cc[i + 1]), col, owner, glass);
+    };
+    // una línea en 3D: con [depth], solo lo que no tapa nada (con un poco de margen); [thick] al doble
+    auto line = [&](V3 a0, V3 b0, unsigned col, bool depth) {
+      V3 a = cam(a0), b = cam(b0);
+      if (a.z < nearz && b.z < nearz) return;
+      if (a.z < nearz) a = a + (b - a) * ((nearz - a.z) / (b.z - a.z));
+      if (b.z < nearz) b = b + (a - b) * ((nearz - b.z) / (a.z - b.z));
+      SP p = proj(a), q = proj(b);
+      if (std::fabs(p.x) > 1e6 || std::fabs(p.y) > 1e6 || std::fabs(q.x) > 1e6 || std::fabs(q.y) > 1e6) return;
+      int n = std::max(1, (int)std::ceil(std::max(std::fabs(q.x - p.x), std::fabs(q.y - p.y))));
+      for (int i = 0; i <= n; i++) {
+        double k = (double)i / n;
+        double X = p.x + (q.x - p.x) * k, Y = p.y + (q.y - p.y) * k;
+        float iz = (float)(p.iz + (q.iz - p.iz) * k);
+        for (int dy = 0; dy < ss; dy++)
+          for (int dx = 0; dx < ss; dx++) {
+            int xi = (int)X + dx, yi = (int)Y + dy;
+            if (xi < 0 || yi < 0 || xi >= W || yi >= H) continue;
+            size_t m = (size_t)yi * W + xi;
+            if (depth && iz * 1.0015f < zb[m]) continue;
+            px[m] = col;
+          }
+      }
+    };
+    const unsigned glow = 0x06b6d4, acc = (unsigned)(t.accent >> 8);
+    auto tint = [&](unsigned c, int owner) {
+      if (sel.count(owner)) return mix_rgb(c, acc, 0.5);
+      if (hi.count(owner)) return mix_rgb(c, glow, 0.3);
+      return c;
+    };
+    auto rgb_of = [&](Fl_Color c) { return (unsigned)(c >> 8); };
+    if (pl && grid && s.ok()) {   // el suelo: una rejilla en la cota 0 (debajo de todo)
+      double span = std::max(s.hi.x - s.lo.x, s.hi.y - s.lo.y), want = span / 16, step_g = 1;
+      double p10 = std::pow(10, std::floor(std::log10(std::max(1e-9, want))));
+      for (double k : {1.0, 2.0, 5.0, 10.0})
+        if (k * p10 >= want) { step_g = k * p10; break; }
+      double m = span * 0.15;
+      double gx0 = std::floor((s.lo.x - m) / step_g) * step_g, gx1 = std::ceil((s.hi.x + m) / step_g) * step_g;
+      double gy0 = std::floor((s.lo.y - m) / step_g) * step_g, gy1 = std::ceil((s.hi.y + m) / step_g) * step_g;
+      unsigned gc = mix_rgb(sky1, rgb_of(t.ink), t.dark ? 0.16 : 0.1);
+      for (double gx = gx0; gx <= gx1 + 1e-9; gx += step_g) line({gx, gy0, 0}, {gx, gy1, 0}, gc, false);
+      for (double gy = gy0; gy <= gy1 + 1e-9; gy += step_g) line({gx0, gy, 0}, {gx1, gy, 0}, gc, false);
+    }
+    V3 sun = vunit({std::cos(rad(38)) * std::cos(rad(125)), std::cos(rad(38)) * std::sin(rad(125)), std::sin(rad(38))});
+    struct Edge { V3 a, b; unsigned c; };
+    std::vector<Edge> edges;
+    for (int pass = 0; pass < 2 && pl; pass++)   // primero lo opaco y después los vidrios
+      for (auto& fc : s.f) {
+        bool glass = fc.mat == MAT_GLASS;
+        if (fc.p.size() < 3 || glass != (pass == 1)) continue;
+        V3 n = fc.n;
+        bool front = vdot(n, e - fc.p[0]) > 0;
+        if (!front && !fc.two) continue;   // de espaldas: no se ve
+        if (!front) n = n * -1;
+        unsigned base;
+        switch (fc.mat) {
+          case MAT_WALL: base = 0xebe6dc; break;
+          case MAT_CUT: base = 0x5b6270; break;
+          case MAT_WOOD: base = 0xa8703f; break;
+          case MAT_METAL: base = 0x9aa4ae; break;
+          case MAT_GLASS: base = 0x7fc4ea; break;
+          default: {
+            const CadEnt* x0 = pl->find(fc.owner);
+            int aci = x0 ? pl->color_of(*x0) : 7;
+            base = aci == 7 ? 0xc4c8ce : mix_rgb(aci_rgb(aci), 0xffffff, 0.62);
+          }
+        }
+        base = tint(base, fc.owner);
+        double lam = std::max(0.0, vdot(n, sun)), k = 0.62 + 0.38 * lam;
+        if (n.z > 0.9) k = std::max(k, 0.93);   // lo de arriba, con luz
+        unsigned col = mix_rgb(0, base, k);
+        if (fc.cap) {   // una tapa: en triángulos (puede ser cóncava)
+          auto tr = cad_triangulate(fc.p);
+          for (size_t i = 0; i + 2 < tr.size(); i += 3) poly({fc.p[(size_t)tr[i]], fc.p[(size_t)tr[i + 1]], fc.p[(size_t)tr[i + 2]]}, col, fc.owner, glass);
+        } else poly(fc.p, col, fc.owner, glass);
+        unsigned ec = mix_rgb(col, 0, 0.45);
+        for (size_t i = 0; i < fc.p.size(); i++)
+          if (i >= 32 || (fc.edges >> i & 1u)) edges.push_back({fc.p[i], fc.p[(i + 1) % fc.p.size()], ec});
+      }
+    for (auto& ed : edges) line(ed.a, ed.b, ed.c, true);
+    if (pl)
+      for (auto& ln : s.l) {   // lo que no tiene altura, en su cota
+        const CadEnt* x0 = pl->find(ln.owner);
+        line(ln.a, ln.b, tint(rgb_of(x0 ? ent_color(pl->color_of(*x0)) : t.ink), ln.owner), true);
+      }
+    // reducir a su tamaño y pintar
+    w3 = w();
+    h3 = h();
+    std::vector<unsigned char> out((size_t)w3 * h3 * 3);
+    ids3.assign((size_t)w3 * h3, 0);
+    for (int y = 0; y < h3; y++)
+      for (int x = 0; x < w3; x++) {
+        unsigned R = 0, G = 0, B = 0;
+        for (int dy = 0; dy < ss; dy++)
+          for (int dx = 0; dx < ss; dx++) {
+            unsigned c = px[(size_t)(y * ss + dy) * W + (x * ss + dx)];
+            R += c >> 16 & 255; G += c >> 8 & 255; B += c & 255;
+          }
+        size_t o = ((size_t)y * w3 + x) * 3;
+        int n = ss * ss;
+        out[o] = (unsigned char)(R / n); out[o + 1] = (unsigned char)(G / n); out[o + 2] = (unsigned char)(B / n);
+        ids3[(size_t)y * w3 + x] = id[(size_t)(y * ss + ss / 2) * W + (x * ss + ss / 2)];
+      }
+    fl_push_clip(x(), y(), w(), h());
+    fl_draw_image(out.data(), x(), y(), w3, h3, 3);
+    // la brújula de los ejes, abajo a la izquierda
+    if (pl) {
+      int ox = x() + 34, oy = y() + h() - 34;
+      struct Ax { V3 d; Fl_Color c; const char* n; } ax[3] = {{{1, 0, 0}, 0xef444400, "X"}, {{0, 1, 0}, 0x22c55e00, "Y"}, {{0, 0, 1}, 0x3b82f600, "Z"}};
+      fl_font(FL_HELVETICA_BOLD, 10);
+      for (auto& a : ax) {
+        double qx = vdot(a.d, r) * 20, qy = -vdot(a.d, u) * 20;
+        fl_color(a.c);
+        fl_line_style(FL_SOLID | FL_CAP_ROUND, 2);
+        fl_line(ox, oy, ox + (int)qx, oy + (int)qy);
+        fl_line_style(0);
+        fl_draw(a.n, ox + (int)(qx * 1.35) - 3, oy + (int)(qy * 1.35) + 4);
+      }
+    }
+    // arriba: qué se ve
+    {
+      std::string chip = cut3d ? tx::CAD_3D_CHIP_CUT : tx::CAD_3D_CHIP;
+      fl_font(FL_HELVETICA, 11);
+      int cw = (int)fl_width(chip.c_str()) + 22;
+      fl_color(t.card);
+      fl_rounded_rectf(x() + 12, y() + 10, cw, 24, 5);
+      fl_color(t.border);
+      fl_rounded_rect(x() + 12, y() + 10, cw, 24, 5);
+      fl_color(t.ink2);
+      fl_draw(chip.c_str(), x() + 23, y() + 10, cw - 14, 24, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    }
+    fl_pop_clip();
+  }
+  // El objeto bajo el ratón en la vista 3D (el del píxel de la última imagen).
+  int pick3(int sx, int sy) const {
+    int X = sx - x(), Y = sy - y();
+    if (X < 0 || Y < 0 || X >= w3 || Y >= h3 || ids3.size() != (size_t)w3 * h3) return 0;
+    return ids3[(size_t)Y * w3 + X];
+  }
+  int handle3d(int e) {
+    switch (e) {
+      case FL_ENTER: inside = true; if (window()) window()->cursor(FL_CURSOR_DEFAULT); return 1;
+      case FL_MOVE: inside = true; return 1;
+      case FL_MOUSEWHEEL:
+        dist3 = std::max(1e-3, std::min(1e9, dist3 * std::pow(1.15, Fl::event_dy())));
+        redraw();
+        return 1;
+      case FL_PUSH: {
+        if (Fl::visible_focus()) take_focus();
+        int b = Fl::event_button();
+        mx0 = Fl::event_x();
+        my0 = Fl::event_y();
+        moved3 = false;
+        if (b == FL_RIGHT_MOUSE) return 1;
+        drag3 = b == FL_MIDDLE_MOUSE || Fl::event_shift() || Fl::event_key(' ') ? 2 : 1;
+        yaw0 = yaw3;
+        pitch0 = pitch3;
+        tg0 = tg3;
+        return 1;
+      }
+      case FL_DRAG: {
+        int dx = Fl::event_x() - mx0, dy = Fl::event_y() - my0;
+        if (!moved3 && std::abs(dx) + std::abs(dy) < 4) return 1;
+        moved3 = true;
+        if (drag3 == 1) {
+          yaw3 = yaw0 - dx * 0.008;
+          pitch3 = std::max(0.02, std::min(CAD_PI / 2 - 0.001, pitch0 + dy * 0.008));
+        } else if (drag3 == 2) {
+          V3 f, r, u;
+          axes3(f, r, u);
+          double k = dist3 / focal3();
+          tg3 = tg0 - r * (dx * k) + u * (dy * k);
+        }
+        redraw();
+        return 1;
+      }
+      case FL_RELEASE:
+        if (!moved3 && drag3 == 1) {   // un clic: elegir (con ⇧, añadir o quitar)
+          int id = pick3(Fl::event_x(), Fl::event_y());
+          op_idx = -1;
+          if (Fl::event_shift()) { if (id && !sel.erase(id)) sel.insert(id); }
+          else if (id) sel = {id};
+          else sel.clear();
+          selected();
+        }
+        drag3 = 0;
+        if (moved3) redraw();   // al soltar, la imagen fina
+        return 1;
+      default: return -1;
+    }
+  }
+
   // ---- el ratón y el teclado
   int handle(int e) override {
+    if (v3d && !ro && pl) {
+      int r = handle3d(e);
+      if (r >= 0) return r;
+    }
     switch (e) {
       case FL_ENTER:
         inside = true;

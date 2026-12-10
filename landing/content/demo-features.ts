@@ -25,7 +25,7 @@ const es: Record<string, DemoFeature[]> = {
       tag: "El plano (CAD)",
       title: "Un CAD dentro de la obra que mide las partidas",
       intro:
-        "La obra lleva sus planos dentro, en el mismo archivo .b30 y con deshacer como todo lo demás. Se dibujan como en cualquier programa de CAD, con líneas, muros, puertas y ventanas, o se abren de un DXF, un DWG o un JSON. Después, cada objeto se vincula a una partida y su medición sale del plano: si el plano cambia, la medición y el importe cambian con él. El visor BIM de la derecha del presupuesto es este mismo plano.",
+        "La obra lleva sus planos dentro, en el mismo archivo .b30 y con deshacer como todo lo demás. Se dibujan como en cualquier programa de CAD, con líneas, muros, puertas y ventanas, o se abren de un DXF, un DWG o un JSON, y se ven en 3D. Después, cada objeto se vincula a una partida y su medición sale del plano: si el plano cambia, la medición y el importe cambian con él. El visor BIM de la derecha del presupuesto es este mismo plano.",
       flowTitle: "De la planta a la partida, en cuatro pasos",
       flow: [
         "Abra un plano (DXF, DWG o JSON), dibújelo en la pestaña Plano o Arquitectura, o abra el ejemplo.",
@@ -55,6 +55,17 @@ const es: Record<string, DemoFeature[]> = {
           ],
           image: "arch",
           alt: "La planta tipo de cerca: muros con espesor, puertas con su giro y ventanas en la fachada",
+        },
+        {
+          title: "El edificio en 3D",
+          text: "Vista 3D enseña el mismo plano en tres dimensiones: los muros con su altura y sus huecos, las puertas con su hoja, las ventanas con su vidrio y los forjados y las zapatas a su cota. Se gira arrastrando, se acerca con la rueda y un clic elige el objeto para vincularlo a una partida. Corte a 1,5 m lo abre como una maqueta para ver las habitaciones por dentro.",
+          points: [
+            "Sale del mismo plano: lo que cambia en planta cambia en 3D",
+            "La partida elegida se resalta también en 3D",
+            "Al cortar, lo cortado sale en gris oscuro, como en una sección",
+          ],
+          image: "cad-3d",
+          alt: "La planta tipo del ejemplo en 3D: las fachadas con las ventanas de sus cuatro plantas",
         },
         {
           title: "La medición sale del plano",
@@ -91,7 +102,7 @@ const en: Record<string, DemoFeature[]> = {
       tag: "The plan (CAD)",
       title: "A CAD inside the project that measures the items",
       intro:
-        "The project carries its plans inside, in the same .b30 file and with undo like everything else. You draw them as in any CAD program, with lines, walls, doors and windows, or open them from a DXF, DWG or JSON file. Then each object is linked to an item and its measurement comes from the plan: if the plan changes, the measurement and the amount change with it. The BIM viewer on the right of the budget is this same plan.",
+        "The project carries its plans inside, in the same .b30 file and with undo like everything else. You draw them as in any CAD program, with lines, walls, doors and windows, or open them from a DXF, DWG or JSON file, and see them in 3D. Then each object is linked to an item and its measurement comes from the plan: if the plan changes, the measurement and the amount change with it. The BIM viewer on the right of the budget is this same plan.",
       flowTitle: "From the floor plan to the item, in four steps",
       flow: [
         "Open a plan (DXF, DWG or JSON), draw it on the Plan or Architecture tab, or open the sample.",
@@ -121,6 +132,17 @@ const en: Record<string, DemoFeature[]> = {
           ],
           image: "arch",
           alt: "The typical floor up close: walls with thickness, doors with their swing and windows on the facade",
+        },
+        {
+          title: "The building in 3D",
+          text: "3D view shows the same plan in three dimensions: walls with their height and openings, doors with their leaf, windows with their glass, and slabs and footings at their elevation. Drag to orbit, zoom with the wheel, and a click selects the object to link it to an item. Cut at 1.5 m opens it like a model to see the rooms inside.",
+          points: [
+            "It comes from the same plan: what changes in plan changes in 3D",
+            "The selected item is highlighted in 3D too",
+            "When cut, what is cut shows in dark grey, as in a section",
+          ],
+          image: "cad-3d",
+          alt: "The sample typical floor in 3D: the facades with the windows of their four floors",
         },
         {
           title: "The measurement comes from the plan",

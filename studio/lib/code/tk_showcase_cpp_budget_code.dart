@@ -13788,7 +13788,7 @@ enum Icon {
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
   I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE,
   I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_PPT, I_PRESENT, I_FOLDER, I_FILE, I_MARKER, I_STICKY, I_FRAME, I_COLORS,
-  I_CAD, I_LINE, I_PLINE, I_RECT, I_CIRCLE, I_ARC, I_TEXT, I_DIM, I_MOVE, I_ROTATE, I_MIRROR, I_OFFSET, I_DIST, I_AREA, I_JSON, I_WALL, I_DOOR, I_WINDOW, I_ROOM, I_FLIP, I_COUNT
+  I_CAD, I_LINE, I_PLINE, I_RECT, I_CIRCLE, I_ARC, I_TEXT, I_DIM, I_MOVE, I_ROTATE, I_MIRROR, I_OFFSET, I_DIST, I_AREA, I_JSON, I_WALL, I_DOOR, I_WINDOW, I_ROOM, I_FLIP, I_VIEW3D, I_SECTION, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -14151,6 +14151,20 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       pen(c, 1.6); fl_rect(X(2), Y(9), X(22) - X(2), Y(15) - Y(9));
       L(6, 9, 6, 15); L(18, 9, 18, 15);
       pen(c2, 1.6); L(6, 12, 18, 12);
+      break;
+    // La vista 3D: un cubo en perspectiva.
+    case I_VIEW3D:
+      pen(c, 1.7);
+      fl_begin_loop(); fl_vertex(X(12), Y(3)); fl_vertex(X(20.5), Y(7.5)); fl_vertex(X(12), Y(12)); fl_vertex(X(3.5), Y(7.5)); fl_end_loop();
+      L(3.5, 7.5, 3.5, 16.5); L(20.5, 7.5, 20.5, 16.5); L(3.5, 16.5, 12, 21); L(20.5, 16.5, 12, 21);
+      pen(c2, 1.7); L(12, 12, 12, 21);
+      break;
+    // El corte: un muro cortado por un plano horizontal.
+    case I_SECTION:
+      pen(c, 1.6);
+      fl_begin_loop(); fl_vertex(X(5), Y(11)); fl_vertex(X(19), Y(11)); fl_vertex(X(19), Y(20)); fl_vertex(X(5), Y(20)); fl_end_loop();
+      L(9, 11, 9, 15); L(15, 11, 15, 15);
+      pen(c2, 1.6); L(2, 8, 22, 8); L(2, 8, 5, 5.5); L(22, 8, 19, 5.5);
       break;
     // Una habitación: cuatro muros y la puerta.
     case I_ROOM:
@@ -22172,7 +22186,7 @@ enum Action {
   A_PDF_HL, A_PDF_NOTE, A_PDF_BOX, A_PDF_COLOR, A_PDF_NOTE_DEL, A_PDF_NOTES_COPY,
   A_CAD, A_CAD_NEW, A_CAD_OPEN, A_CAD_SAVE, A_CAD_LINE, A_CAD_PLINE, A_CAD_RECT, A_CAD_CIRCLE, A_CAD_ARC, A_CAD_TEXT, A_CAD_DIM,
   A_CAD_MOVE, A_CAD_COPY, A_CAD_ROTATE, A_CAD_MIRROR, A_CAD_OFFSET, A_CAD_ERASE, A_CAD_DIST, A_CAD_AREA, A_CAD_LINK, A_CAD_JSON, A_CAD_FIT,
-  A_CAD_WALL, A_CAD_DOOR, A_CAD_WINDOW, A_CAD_ROOM, A_CAD_FLIP
+  A_CAD_WALL, A_CAD_DOOR, A_CAD_WINDOW, A_CAD_ROOM, A_CAD_FLIP, A_CAD_3D, A_CAD_CUT
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI, M_CAD };
 // Las pestañas de la cinta del plano (CAD), de los documentos y de Vista.
@@ -22808,7 +22822,11 @@ public:
       self()->ribbon->redraw();
     };
     cadv->on_move = [] { if (self()) self()->cad_coords(); };
-    cadv->on_prompt = [] { if (self()) self()->cad_prompt(); };
+    cadv->on_prompt = [] {
+      if (!self()) return;
+      self()->cad_prompt();
+      self()->ribbon->redraw();   // Vista 3D y Corte, marcados o no
+    };
     cadv->on_message = [](const std::string& m) {
       if (!self()) return;
       self()->message = m;
@@ -22822,6 +22840,7 @@ public:
     };
     cadv->ask_text = [](std::string& s) {
       if (!self() || !self()->live) return false;
+      dms_center_ask();
       const char* r = fl_input("%s", "", tx::CAD_ASK_TEXT);
       if (!r || !*r) return false;
       s = r;
@@ -22944,6 +22963,7 @@ public:
           {{pb::I_MOVE, A_CAD_MOVE, tx::B_CAD_MOVE, violet}, {pb::I_COPY, A_CAD_COPY, tx::B_CAD_COPY, violet}, {pb::I_ROTATE, A_CAD_ROTATE, tx::B_CAD_ROTATE, violet},
            {pb::I_MIRROR, A_CAD_MIRROR, tx::B_CAD_MIRROR, violet}, {pb::I_OFFSET, A_CAD_OFFSET, tx::B_CAD_OFFSET, violet}, {pb::I_DELETE, A_CAD_ERASE, tx::B_CAD_ERASE, red}},
           {{pb::I_DIST, A_CAD_DIST, tx::B_CAD_DIST, teal}, {pb::I_AREA, A_CAD_AREA, tx::B_CAD_AREA, teal}, {pb::I_LINK, A_CAD_LINK, tx::B_CAD_LINK, green}},
+          {{pb::I_VIEW3D, A_CAD_3D, tx::B_CAD_3D, blue}, {pb::I_SECTION, A_CAD_CUT, tx::B_CAD_CUT, orange}},
           {{pb::I_JSON, A_CAD_JSON, tx::B_CAD_JSON, gold}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
         {tx::R_ARCH,
          {{{pb::I_WALL, A_CAD_WALL, tx::B_CAD_WALL, orange}, {pb::I_ROOM, A_CAD_ROOM, tx::B_CAD_ROOM, orange}},
@@ -22951,6 +22971,7 @@ public:
            {pb::I_DELETE, A_CAD_ERASE, tx::B_CAD_ERASE, red}},
           {{pb::I_MOVE, A_CAD_MOVE, tx::B_CAD_MOVE, violet}, {pb::I_COPY, A_CAD_COPY, tx::B_CAD_COPY, violet}, {pb::I_MIRROR, A_CAD_MIRROR, tx::B_CAD_MIRROR, violet}},
           {{pb::I_DIM, A_CAD_DIM, tx::B_CAD_DIM, orange}, {pb::I_AREA, A_CAD_AREA, tx::B_CAD_AREA, teal}, {pb::I_LINK, A_CAD_LINK, tx::B_CAD_LINK, green}},
+          {{pb::I_VIEW3D, A_CAD_3D, tx::B_CAD_3D, blue}, {pb::I_SECTION, A_CAD_CUT, tx::B_CAD_CUT, orange}},
           {{pb::I_JSON, A_CAD_JSON, tx::B_CAD_JSON, gold}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
         {tx::R_DOCS,
          {{{pb::I_OPEN, A_BOOK_OPEN, tx::B_BOOK_OPEN, gold}, {pb::I_XLSX, A_BOOK_NEW, tx::B_BOOK_NEW, green}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_BOOK_SAVE, blue},
@@ -23235,6 +23256,7 @@ public:
   }
   bool ask_save(int i) {
     if (!live || i < 0 || i >= (int)docs.size() || !docs[(size_t)i]->dirty) return true;
+    dms_center_ask();
     int r = fl_choice("%s", tx::BTN_CANCEL, tx::BTN_DISCARD, tx::BTN_SAVE, pb::fmt(tx::ASK_SAVE, {docs[(size_t)i]->name}).c_str());
     if (r == 0) return false;
     if (r == 2) {
@@ -23426,6 +23448,7 @@ public:
   }
   bool ask_save_book(int k) {
     if (!live || !books[(size_t)k]->dirty) return true;
+    dms_center_ask();
     int r = fl_choice("%s", tx::BTN_CANCEL, tx::BTN_DISCARD, tx::BTN_SAVE, pb::fmt(tx::ASK_SAVE, {books[(size_t)k]->name}).c_str());
     if (r == 0) return false;
     if (r == 2) {
@@ -23665,6 +23688,7 @@ public:
   }
   void image_resize() {
     if (!live || !is_img()) return;
+    dms_center_ask();
     const char* v = fl_input("%s", std::to_string(K().pic.w).c_str(), pb::fmt(tx::ASK_IMG_SIZE, {std::to_string(K().pic.w), std::to_string(K().pic.h)}).c_str());
     if (v) image_resize_to(v);
   }
@@ -23912,6 +23936,7 @@ public:
   void word_find() {
     std::string q = K().pdf_query;
     if (live) {
+      dms_center_ask();
       const char* r = fl_input("%s", q.c_str(), tx::ASK_DOC_FIND);
       if (!r) return;
       q = r;
@@ -24022,6 +24047,7 @@ public:
   void ppt_find() {
     std::string q = K().pdf_query;
     if (live) {
+      dms_center_ask();
       const char* r = fl_input("%s", q.c_str(), tx::ASK_PPT_FIND);
       if (!r) return;
       q = r;
@@ -24066,6 +24092,7 @@ public:
     if (!is_pdf()) return;
     std::string q = K().pdf_query;
     if (live) {
+      dms_center_ask();
       const char* r = fl_input("%s", q.c_str(), tx::ASK_PDF_FIND);
       if (!r) return;
       q = r;
@@ -24131,6 +24158,7 @@ public:
   // El comentario: se pregunta (o, en las pruebas, el que se dejó en note_answer).
   bool ask_note(std::string& t) {
     if (!live) { t = note_answer; return true; }
+    dms_center_ask();
     const char* r = fl_input("%s", t.c_str(), tx::ASK_PDF_NOTE);
     if (!r) return false;
     t = r;
@@ -24736,6 +24764,7 @@ public:
   void del_sheet() {
     if (cur_book < 0 || K().b.sheets.size() < 2) return;
     int s = sheetv->st.sheet;
+    dms_center_ask();
     if (live && fl_choice("%s", tx::BTN_CANCEL, tx::BTN_DELETE, nullptr, pb::fmt(tx::ASK_SHEET_DEL, {K().b.sheets[(size_t)s].name}).c_str()) != 1) return;
     sheetv->commit();
     book_before();
@@ -24759,6 +24788,7 @@ public:
   }
   void rename_sheet(int i) {
     if (!live || cur_book < 0) return;
+    dms_center_ask();
     const char* v = fl_input("%s", K().b.sheets[(size_t)i].name.c_str(), tx::ASK_SHEET_NAME);
     if (v) rename_sheet_to(i, v);
   }
@@ -25375,6 +25405,7 @@ public:
   }
   void fail(const std::string& e) {
     message = e;
+    dms_center_ask();
     if (live) fl_alert("%s", e.c_str());
     status();
   }
@@ -27262,6 +27293,7 @@ public:
       if (!live || mcp_allowed.count(c.api)) continue;
       std::string args = pb::json_text(c.input);
       if (args.size() > 600) args = args.substr(0, 600) + "…";
+      dms_center_ask();
       int r = fl_choice("%s", tx::MCP_DENY, tx::MCP_ALLOW_ONCE, tx::MCP_ALLOW_ALWAYS,
                         pb::fmt(tx::ASK_MCP_TOOL, {it->second.second, it->second.first->cfg.name, args}).c_str());
       if (r == 0) c.deny = true;
@@ -27513,6 +27545,7 @@ public:
       if (!form(skip < 0 ? tx::MCP_F_TITLE_ADD : tx::MCP_F_TITLE_EDIT, f)) return false;
       std::string err = mcp_apply(x, skip, f[0].value, f[1].sel == 0, f[2].value, f[3].value, f[4].value, f[5].value == "1");
       if (err.empty()) return true;
+      dms_center_ask();
       fl_alert("%s", err.c_str());
     }
   }
@@ -27639,6 +27672,7 @@ public:
         pb::McpServer x = mcp_list[(size_t)sel];
         if (mcp_edit(x, sel)) { mcp_list[(size_t)sel] = x; mcp_save(); }
       } else if (a == 3 && sel >= 0) {
+        dms_center_ask();
         if (fl_choice("%s", tx::BTN_CANCEL, tx::MCP_DEL, nullptr, pb::fmt(tx::ASK_MCP_DEL, {mcp_list[(size_t)sel].name}).c_str()) == 1) {
           mcp_list.erase(mcp_list.begin() + sel);
           mcp_save();
@@ -27867,6 +27901,7 @@ public:
     if (bottom_tab == 0 && Fl::focus() == meas) { del_meas(); return; }
     auto idx = checked_lines();
     if (idx.empty()) { fail(tx::PICK_LINE); return; }
+    dms_center_ask();
     if (live && fl_choice("%s", tx::BTN_CANCEL, tx::BTN_DELETE, nullptr, pb::fmt(tx::ASK_DELETE, {std::to_string(idx.size())}).c_str()) != 1) return;
     before();
     std::sort(idx.rbegin(), idx.rend());
@@ -28034,7 +28069,7 @@ public:
       case A_AI_NEW: return !D().ai_job && !D().chat.empty();
       case A_AI_STOP: return (bool)D().ai_job;
       case A_AI_COPY: return ai_last() != nullptr;
-      case A_CAD_SAVE: case A_CAD_FIT: return cad_plan() != nullptr;
+      case A_CAD_SAVE: case A_CAD_FIT: case A_CAD_3D: case A_CAD_CUT: return cad_plan() != nullptr;
       case A_CAD_ERASE: return mode == M_CAD && !cadv->sel.empty();
       case A_CAD_FLIP: return mode == M_CAD && cadv->op_idx >= 0 && cadv->sel.count(cadv->op_wall) > 0;
       case A_CAD_LINK: return mode == M_CAD && cad_plan() && !cadv->sel.empty() && !sel_item().empty();
@@ -28065,6 +28100,8 @@ public:
       case A_CERT: return mode == M_CERT;
       case A_AI: return mode == M_AI;
       case A_CAD: return mode == M_CAD;
+      case A_CAD_3D: return mode == M_CAD && cadv->v3d;
+      case A_CAD_CUT: return mode == M_CAD && cadv->v3d && cadv->cut3d;
       case A_CAD_LINE: case A_CAD_PLINE: case A_CAD_RECT: case A_CAD_CIRCLE: case A_CAD_ARC: case A_CAD_TEXT: case A_CAD_DIM: case A_CAD_MOVE:
       case A_CAD_COPY: case A_CAD_ROTATE: case A_CAD_MIRROR: case A_CAD_OFFSET: case A_CAD_DIST: case A_CAD_AREA:
       case A_CAD_WALL: case A_CAD_DOOR: case A_CAD_WINDOW: case A_CAD_ROOM:
@@ -28142,6 +28179,15 @@ public:
       case A_CAD_LINK: cad_link(); break;
       case A_CAD_JSON: cad_json_dialog(); break;
       case A_CAD_FIT: cadv->fit(); break;
+      case A_CAD_3D: case A_CAD_CUT: {   // la vista 3D (o vuelta a la planta) y el corte a 1,5 m
+        if (!cad_plan()) break;
+        bool was = mode == M_CAD && cadv->v3d;
+        open_cad();
+        if (a == A_CAD_3D) cadv->set_3d(!was);
+        else cadv->set_cut(!(was && cadv->cut3d));
+        if (live) cadv->take_focus();
+        break;
+      }
       case A_UNDO: if (is_pdf()) pdf_undo(false); else if (is_ppt()) ppt_undo(false); else if (is_word()) word_undo(false); else if (is_img()) image_undo(false); else if (cur_book >= 0) book_undo(false); else undo(false); break;
       case A_REDO: if (is_pdf()) pdf_undo(true); else if (is_ppt()) ppt_undo(true); else if (is_word()) word_undo(true); else if (is_img()) image_undo(true); else if (cur_book >= 0) book_undo(true); else undo(true); break;
       case A_BOOK_OPEN: {
@@ -28170,6 +28216,7 @@ public:
       case A_DIR_SHOW: system_open(K().files[(size_t)K().fsel].path.substr(0, K().files[(size_t)K().fsel].path.find_last_of("/\\"))); break;
       case A_DIR_FIND: {
         if (!live) break;
+        dms_center_ask();
         const char* q = fl_input("%s", K().fquery.c_str(), tx::ASK_DIR_FIND);
         if (q) folder_find(q);
         break;
@@ -29373,7 +29420,7 @@ public:
       ribbon->cur = RT_ARCH;
       cadv->sel.clear();
       for (auto& x : cad_plan()->e)
-        if (x.bim == "IFC_10601") { cadv->sel = {x.id}; cadv->op_wall = x.id; cadv->op_idx = 1; }
+        if (x.bim == "IFC_10601") { cadv->sel = {x.id}; cadv->op_wall = x.id; cadv->op_idx = 4; }
       cadv->sc = 46;
       cadv->cx = 11.5;
       cadv->cy = 4.8;
@@ -29382,6 +29429,20 @@ public:
       status();
       render_to(dir + "/arch.png");
       cadv->op_idx = -1;
+      // la vista 3D: el edificio entero (la fachada de la partida resaltada) y, cortado a 1,5 m, la planta
+      cadv->sel.clear();
+      fill_cad_side();
+      message.clear();
+      act(A_CAD_3D);
+      status();
+      render_to(dir + "/cad-3d.png");
+      act(A_CAD_CUT);
+      cadv->pitch3 = 0.78;
+      cadv->dist3 *= 0.78;
+      status();
+      render_to(dir + "/cad-3d-cut.png");
+      cadv->cut3d = false;
+      act(A_CAD_3D);
       ribbon->cur = RT_CAD;
       new_plan();
       apply_cad_json(cad_json_template());
@@ -30483,8 +30544,20 @@ public:
         std::vector<int> fa;
         for (auto& x : cad_plan()->e)
           if (x.bim == "IFC_10601") fa.push_back(x.id);
-        chk(fa.size() == 1 && cad_kind_for(*cad_plan(), fa, "m2") == pb::CQ_SIDE && close_to(pb::cad_measure(*cad_plan(), fa, pb::CQ_SIDE), 325 - 4 * 1.2 * 1.2),
-            "plano: la fachada principal mide 26 x 12,5 m² menos sus cuatro ventanas");
+        chk(fa.size() == 1 && cad_kind_for(*cad_plan(), fa, "m2") == pb::CQ_SIDE && close_to(pb::cad_measure(*cad_plan(), fa, pb::CQ_SIDE), 325 - 16 * 1.2 * 1.2),
+            "plano: la fachada principal mide 26 x 12,5 m² menos sus 16 ventanas (cuatro por planta)");
+        chk(cad_kind_for(*cad_plan(), fa, "ud", "Ventana") == pb::CQ_WINDOWS && close_to(pb::cad_measure(*cad_plan(), fa, pb::CQ_WINDOWS), 16),
+            "plano: la fachada principal tiene 16 ventanas");
+        // en 3D, la cara de dentro de la fachada (la de la izquierda del eje) es lo mismo: 325 menos los huecos
+        pb::Scene3 s3 = pb::cad_scene(*cad_plan());
+        double inner = 0;
+        for (auto& f : s3.f)
+          if (f.owner == fa[0] && f.mat == pb::MAT_WALL && f.n.y > 0.99) {
+            pb::V3 c{0, 0, 0};
+            for (size_t i = 0; i < f.p.size(); i++) c = c + pb::vcross(f.p[i], f.p[(i + 1) % f.p.size()]);
+            inner += pb::vlen(c) / 2;
+          }
+        chk(close_to(inner, 325 - 16 * 1.2 * 1.2), "3D: la fachada, sin sus 16 ventanas, como al medirla");
       }
       // arquitectura: un muro escrito (espesor y altura), una puerta y una ventana en él
       {
@@ -30559,6 +30632,52 @@ public:
             "muros: se guardan con la obra");
         chk(pb::write_dxf(*cad_plan()).find("IFC_10601") != std::string::npos, "muros: el DXF lleva las fachadas");
         ribbon->cur = RT_CAD;
+        cadv->cancel();
+      }
+      // la vista 3D: las caras de un muro con su puerta, el corte y los botones
+      {
+        pb::CadPlan one;
+        pb::CadEnt w;
+        w.type = pb::CE_WALL;
+        w.p = {{0, 0}, {5, 0}};
+        w.wt = 0.1;
+        w.height = 2.7;
+        pb::CadOpening d;
+        d.at = 1.5;
+        w.ops.push_back(d);
+        int id = one.add(w);
+        pb::Scene3 s3 = pb::cad_scene(one);
+        int nf = 0, wood = 0;
+        double left = 0;
+        for (auto& f : s3.f) {
+          if (f.owner != id) continue;
+          nf++;
+          if (f.mat == pb::MAT_WOOD) wood++;
+          if (f.mat == pb::MAT_WALL && f.n.y > 0.99) {
+            pb::V3 c{0, 0, 0};
+            for (size_t i = 0; i < f.p.size(); i++) c = c + pb::vcross(f.p[i], f.p[(i + 1) % f.p.size()]);
+            left += pb::vlen(c) / 2;
+          }
+        }
+        chk(nf == 15 && wood == 1, "3D: un muro con una puerta, en 15 caras (la hoja, de madera)");
+        chk(close_to(left, 5 * 2.7 - 0.825 * 2.03), "3D: una cara del muro sin el hueco de la puerta");
+        pb::Scene3 c3 = pb::cad_scene(one, 1.0);
+        bool low = true, cutf = false;
+        for (auto& f : c3.f)
+          for (auto& q : f.p) { low = low && q.z <= 1.0 + 1e-9; cutf = cutf || f.mat == pb::MAT_CUT; }
+        chk(low && cutf && !c3.f.empty(), "3D: cortado a 1 m, nada por encima y el corte marcado");
+        size_t n0 = cad_plan()->e.size();
+        act(A_CAD_3D);
+        chk(mode == M_CAD && cadv->v3d && checked(A_CAD_3D) && !checked(A_CAD_CUT) && cadv->prompt == tx::CAD_P_3D, "3D: Vista 3D enseña el plano en 3D");
+        act(A_CAD_CUT);
+        chk(cadv->v3d && cadv->cut3d && checked(A_CAD_CUT), "3D: Corte corta a 1,5 m");
+        act(A_CAD_CUT);
+        cad_command("2D");
+        chk(!cadv->v3d && !checked(A_CAD_3D), "3D: 2D vuelve a la planta");
+        cad_command("3D");
+        chk(cadv->v3d, "3D: la orden 3D");
+        act(A_CAD_WALL);
+        chk(!cadv->v3d && cadv->tool == pb::CT_WALL && cad_plan()->e.size() == n0, "3D: una orden de dibujo vuelve a la planta");
         cadv->cancel();
       }
       // el JSON de ejemplo y uno que no vale

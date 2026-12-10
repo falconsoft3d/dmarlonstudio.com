@@ -5064,6 +5064,15 @@ msgstr "Cut"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Corte\n"
+"a 1,5 m"
+msgstr ""
+"Cut at\n"
+"1.5 m"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Coste"
 msgstr "Cost"
 
@@ -9333,6 +9342,30 @@ msgstr "BIM viewer"
 msgctxt "obra"
 msgid "Vista"
 msgstr "View"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Vista\n"
+"3D"
+msgstr ""
+"3D\n"
+"view"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Vista 3D"
+msgstr "3D view"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Vista 3D  ·  cortada a 1,5 m"
+msgstr "3D view  ·  cut at 1.5 m"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Vista 3D: arrastre para girar, ⇧ o el botón central para desplazar, la rueda para acercar y un clic para elegir; 2D vuelve a la planta"
+msgstr "3D view: drag to orbit, ⇧ or the middle button to pan, the wheel to zoom and a click to select; 2D goes back to the plan"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

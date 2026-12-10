@@ -304,7 +304,7 @@ export const budgetEn: Manual = {
     {
       slug: "plan",
       title: "The plan (CAD)",
-      summary: "A CAD inside the project: what it is for, 2D drawing and editing, walls, doors and windows, layers, DXF, DWG and JSON, and objects that measure the items, with a step-by-step example.",
+      summary: "A CAD inside the project: what it is for, 2D drawing and editing, walls, doors and windows, the 3D view, layers, DXF, DWG and JSON, and objects that measure the items, with a step-by-step example.",
       sections: [
         {
           id: "plan-what",
@@ -358,6 +358,7 @@ export const budgetEn: Manual = {
                 ["**Measure** and **Area**", "The distance between two points, or the area and perimeter of an outline."],
                 ["**Link to the item**", "The selection measures the item picked in the tree (see below)."],
                 ["**Draw with JSON**", "Paste a JSON drawing, the same format an AI writes."],
+                ["**3D view** and **Cut at 1.5 m**", "The plan in 3D, whole or cut to see inside (see “The 3D view”)."],
                 ["**Zoom extents**", "See the whole plan."],
               ],
             },
@@ -383,6 +384,7 @@ export const budgetEn: Manual = {
                 ["`5`", "A distance towards the mouse (or the radius, angle or factor being asked for)."],
                 ["`C`", "In a line or polyline, closes the outline."],
                 ["`Z`, `U`, `ALL`", "Zoom extents, undo and select all."],
+                ["`3D`, `2D`, `CUT`", "The 3D view, back to the plan and cut at 1.5 m."],
               ],
             },
             {
@@ -429,6 +431,41 @@ export const budgetEn: Manual = {
             {
               type: "p",
               text: "If the opening does not fit (the segment is shorter or it overlaps another opening), the app says so and leaves it out. With a wall chosen, **Selection** shows its thickness, its height and how many doors and windows it has; if you clicked on an opening, its size too.",
+            },
+          ],
+        },
+        {
+          id: "plan-3d",
+          title: "The 3D view",
+          blocks: [
+            {
+              type: "p",
+              text: "**3D view** (on the **Plan** and **Architecture** tabs, or the `3D` command) shows the plan in three dimensions: **walls** with their height and openings (reveals, lintels and sills), **doors** with their leaf, **windows** with their glass, and the other objects with a height (slabs, footings, excavations) at their **elevation**, in their layer's colour. What has no height stays as lines on the floor.",
+            },
+            {
+              type: "img",
+              src: shot("cad-3d"),
+              alt: "The sample typical floor in 3D: the facades with the windows of their four floors on top of the basement excavation",
+              caption: "The sample in 3D: the facades with their windows, the slab and, below, the basement excavation and the footings. The selected item's facade is highlighted.",
+            },
+            {
+              type: "table",
+              head: ["With the mouse", "What it does"],
+              rows: [["Drag", "Orbit around the model."], ["⇧ + drag, the middle button or space + drag", "Pan the view."], ["Wheel", "Zoom in and out."], ["Click", "Select the object (with ⇧, add or remove it): it can be linked to the item as in plan."], ["**Zoom extents** (`Z`)", "See the whole model."]],
+            },
+            {
+              type: "p",
+              text: "**Cut at 1.5 m** cuts the building at that height, like a floor plan, to see the rooms, partitions and doors inside; what is cut shows in dark grey. Press it again to see the whole building.",
+            },
+            {
+              type: "img",
+              src: shot("cad-3d-cut"),
+              alt: "The sample cut at 1.5 m: the flats, the core, the partitions and the doors",
+              caption: "Cut at 1.5 m: the four flats, the core and the entrance doors.",
+            },
+            {
+              type: "note",
+              text: "The 3D view comes from the same plan: change a wall, a door or a layer in plan and it changes in 3D. To draw, go back to the plan with `2D`, with **3D view** again or with any drawing command.",
             },
           ],
         },

@@ -454,7 +454,7 @@ export const budgetEs: Manual = {
               type: "table",
               head: ["Botón (orden)", "Qué hace"],
               rows: [
-                ["**Barra** (`BARRA IPE200`)", "Pide la **sección** y deja dibujando líneas en su capa, `EST IPE200`. Toda línea o polilínea en una capa `EST …` es una barra: perfiles de acero (`IPE`, `HEB`, `UPN`, `SHS100x5`, `RHS120x80x5`, `CHS114x5`, `L60x6`, `2L80x8`) o secciones b × h en cm (`EST 30x50`). Las barras se parten solas donde se tocan o se cruzan."],
+                ["**Barra** (`BARRA IPE200`)", "Pide la **sección** y deja dibujando líneas en su capa, `EST IPE200`. Toda línea o polilínea en una capa `EST …` es una barra: perfiles de acero (`IPE`, `HEB`, `UPN`, `SHS100x5`, `RHS120x80x5`, `CHS114x5`, `L60x6`, `2L80x8`) o secciones b × h en cm (`EST 30x50`). Un número delante pone varios perfiles iguales juntos, separados y unidos con presillas, como los cordones de un puente de paneles: `EST 4UPN100` son cuatro UPN 100, que pandean con el radio de giro del eje fuerte de cada uno. Las barras se parten solas donde se tocan o se cruzan."],
                 ["**Módulo E** (`EMOD 30`)", "El módulo elástico, en GPa, de las secciones b × h (hormigón o madera); los perfiles llevan el del acero, 210 GPa."],
                 ["**Empotrado**, **Articulado**, **Deslizante** (`EMP`, `ART`, `DESX`, `DESY`)", "Un apoyo en el nudo que se pulse: impide los dos movimientos y el giro, los dos movimientos, o solo el vertical (`DESY`, solo el horizontal)."],
                 ["**Rótula** (`ROTULA`)", "Libera el giro de todas las barras en ese nudo: en una cercha se pone en todos sus nudos."],
@@ -474,7 +474,7 @@ export const budgetEs: Manual = {
             {
               type: "ul",
               items: [
-                "Los axiles constantes (las barras de una cercha) se ven como una banda del color de la barra con su valor; los que cambian, los cortantes y los flectores, como un diagrama rayado con su máximo.",
+                "Los axiles constantes (las barras de una cercha) se ven como una banda del color de la barra con su valor; los que cambian, los cortantes y los flectores, como un diagrama rayado con su máximo. Los rótulos no se pisan: los de cargas juntas se escalonan y, si dos valores del diagrama caen en el mismo sitio, se queda el mayor (todos están en el resultado del cálculo).",
                 "**La comprobación del acero** (S275, γM = 1,05) suma la tracción o el pandeo (curva b, con la longitud de la barra entre nudos) y la flexión: por encima de 100 % la barra no vale. Las secciones b × h se calculan, pero no se comprueban.",
                 "Los apoyos, las rótulas y las cargas se guardan con el plano y se deshacen como el dibujo. Si algo queda fuera de las barras, el cálculo lo avisa.",
                 "Por la **API**, `PUT /plans/{n}/structure` pone los apoyos y las cargas, `GET /plans/{n}/analyze` da el resultado barra a barra y `POST /plans/{n}/analyze` con `draw` escribe los diagramas en capas (o en un plano nuevo) para sacarlos en **Láminas PDF**.",

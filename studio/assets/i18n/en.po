@@ -6279,8 +6279,8 @@ msgstr "It is an Excel 95 or older .xls: open it in Excel and save it as .xlsx."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Escriba BARRA y la sección: un perfil (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8) o b × h en cm (30x50)."
-msgstr "Type BAR and the section: a profile (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8) or b × h in cm (30x50)."
+msgid "Escriba BARRA y la sección: un perfil (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8; 4UPN100 son cuatro UPN juntos) o b × h en cm (30x50)."
+msgstr "Type BAR and the section: a profile (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8; 4UPN100 is four UPN side by side) or b × h in cm (30x50)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9539,8 +9539,8 @@ msgstr "Living room"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Sección de las barras: un perfil (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8) o b × h en cm (30x50):"
-msgstr "Bar section: a profile (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8) or b × h in cm (30x50):"
+msgid "Sección de las barras: un perfil (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8; 4UPN100 son cuatro UPN juntos) o b × h en cm (30x50):"
+msgstr "Bar section: a profile (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8; 4UPN100 is four UPN side by side) or b × h in cm (30x50):"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

@@ -290,7 +290,9 @@ inline bool Frame2d::solve(int steps) {
 }
 
 // ---- las secciones: «EST 30x30» (b × h en cm; también mm, m o in) con el módulo de la obra, o un perfil de
-// acero S275 (E = 210 GPa): IPE, HEB, UPN (tabla), SHS b×t, RHS h×b×t, CHS d×t, L b×t y 2L b×t (en mm).
+// acero S275 (E = 210 GPa): IPE, HEB, UPN (tabla), SHS b×t, RHS h×b×t, CHS d×t, L b×t y 2L b×t (en mm). Un número delante
+// (2…9) pone esos perfiles juntos, separados y unidos con presillas, como los cordones de un puente de paneles:
+// «EST 4UPN100», «EST 2IPE80».
 struct StSection {
   bool ok = false, steel = false;
   std::string name;
@@ -313,9 +315,14 @@ inline StSection st_section(const std::string& layer, double e_gpa) {
   // los números de «100X5», «300X500MM»…
   std::vector<double> v;
   std::string unit, pre;
+  int mult = 1;   // los perfiles iguales que van juntos (4UPN100: cuatro UPN 100)
   {
     size_t i = 0;
+    static const char* const multi[] = {"IPE", "HEB", "UPN", "SHS", "RHS", "CHS"};
     if (u.compare(0, 2, "2L") == 0) { pre = "2L"; i = 2; }   // dos angulares
+    else if (u.size() > 4 && u[0] >= '2' && u[0] <= '9')
+      for (auto m : multi)
+        if (u.compare(1, 3, m) == 0) { mult = u[0] - '0'; i = 1; break; }
     while (i < u.size() && std::isalpha((unsigned char)u[i])) pre += u[i++];
     while (i < u.size()) {
       size_t j = i;
@@ -393,6 +400,9 @@ inline StSection st_section(const std::string& layer, double e_gpa) {
       s.E = e_gpa * 1e6;
     }
   }
+  // varios perfiles juntos van separados y unidos con presillas (como los cordones de un puente de paneles): pandean
+  // con el radio de giro del eje fuerte de cada perfil, no con el del eje débil
+  if (s.ok && mult > 1 && s.steel) { s.A *= mult; s.I *= mult; s.W *= mult; s.i = std::sqrt(s.I / s.A); }
   if (s.ok) s.name = (pre.empty() ? "" : pre) + t.substr(t.find_first_not_of(' ') == std::string::npos ? 0 : t.find_first_not_of(' ') + pre.size());
   if (s.ok) {   // el nombre tal y como se escribió, sin «EST »
     size_t a = layer.find_first_not_of(' ');
@@ -565,7 +575,44 @@ struct StPrim {
   bool closed = false;
   std::string text;   // si lleva texto, p[0] es su sitio
   double th = 0;
+  double pri = 0;     // un rótulo con prioridad (> 0, el valor): si pisa a otro, se queda el mayor; con 0, siempre se pone
 };
+// El sitio que ocupa un rótulo (aproximado: el ancho por el número de letras).
+struct StBox { double x0, y0, x1, y1; };
+inline StBox st_text_box(CPt p, const std::string& t, double th) {
+  size_t n = 0;
+  for (unsigned char c : t) if ((c & 0xC0) != 0x80) n++;
+  return {p.x, p.y, p.x + n * th * 0.62, p.y + th * 1.25};
+}
+inline bool st_hits(const std::vector<StBox>& v, const StBox& b) {
+  for (auto& q : v)
+    if (b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0) return true;
+  return false;
+}
+// Quita los rótulos que se pisan: primero los fijos (pri 0) y los de [placed]; luego, de mayor a menor valor,
+// cada uno solo si cabe. Las barras siguen con su color: los valores que faltan están en el cálculo.
+inline void st_declutter(std::vector<StPrim>& o, std::vector<StBox>& placed) {
+  std::vector<size_t> idx;
+  for (size_t i = 0; i < o.size(); i++) {
+    if (o[i].text.empty() || o[i].p.empty()) continue;
+    if (o[i].pri > 0) idx.push_back(i);
+    else placed.push_back(st_text_box(o[i].p[0], o[i].text, o[i].th));
+  }
+  std::stable_sort(idx.begin(), idx.end(), [&](size_t a, size_t b) { return o[a].pri > o[b].pri; });
+  std::vector<char> drop(o.size(), 0);
+  for (size_t i : idx) {
+    StBox b = st_text_box(o[i].p[0], o[i].text, o[i].th);
+    if (st_hits(placed, b)) drop[i] = 1;
+    else placed.push_back(b);
+  }
+  size_t k = 0;
+  for (size_t i = 0; i < o.size(); i++)
+    if (!drop[i]) {
+      if (k != i) o[k] = std::move(o[i]);   // (mover un vector sobre sí mismo lo vacía)
+      k++;
+    }
+  o.resize(k);
+}
 enum StShow { SD_NONE, SD_N, SD_V, SD_M, SD_DEF, SD_REAC };
 inline double st_size(const CadPlan& pl) {
   CBox b = cad_extents(pl);
@@ -587,6 +634,17 @@ inline std::vector<StPrim> st_model_prims(const CadPlan& pl) {
   std::vector<StPrim> o;
   double s = st_size(pl), u = pl.unit_m();
   const int cs = 8, cl = 30;
+  // Los rótulos de las cargas no se pisan: si uno cae sobre otro ya puesto, sube (lejos de su flecha) una fila.
+  std::vector<StBox> boxes;
+  auto label = [&](CPt p, CPt away, const std::string& txt, double th) {
+    CPt q = p;
+    for (int k = 0; k < 8; k++) {
+      q = p + away * (k * th * 1.25);
+      if (!st_hits(boxes, st_text_box(q, txt, th))) break;
+    }
+    boxes.push_back(st_text_box(q, txt, th));
+    o.push_back({{q}, cl, false, txt, th});
+  };
   for (auto& q : pl.st.sup) {
     CPt p = q.p;
     if (q.t == "fixed") {
@@ -619,7 +677,7 @@ inline std::vector<StPrim> st_model_prims(const CadPlan& pl) {
     CPt d = st_dir(q.d);
     st_arrow(o, q.p - d * (s * 3), q.p, cl);
     CPt t = q.p - d * (s * 3.4);
-    o.push_back({{{t.x + s * 0.3, t.y}}, cl, false, st_num(q.v) + " kN", s * 0.7});
+    label({t.x + s * 0.3, t.y}, d * -1, st_num(q.v) + " kN", s * 0.7);
   }
   for (auto& L : pl.st.dl) {
     CPt d = st_dir(L.d), ld = L.b - L.a;
@@ -639,7 +697,7 @@ inline std::vector<StPrim> st_model_prims(const CadPlan& pl) {
     o.push_back({top, cl});
     std::string v = L.q1 == L.q2 ? st_num(L.q1) : st_num(L.q1) + "–" + st_num(L.q2);
     CPt t = top[top.size() / 2] - d * (s * 0.6);
-    o.push_back({{t}, cl, false, v + " kN/m", s * 0.7});
+    label(t, d * -1, v + " kN/m", s * 0.7);
   }
   (void)u;
   return o;
@@ -667,7 +725,7 @@ inline std::vector<StPrim> st_result_prims(const CadPlan& pl, const StResult& r,
         CPt b = a + e * l;
         o.push_back({{a + n * w, b + n * w, b - n * w, a - n * w}, col, true});
         CPt mid = a + e * (l / 2) + n * (s * 0.5);
-        o.push_back({{mid}, col, false, (nv > 0 ? "+" : "") + st_num(nv), s * 0.5});
+        o.push_back({{mid}, col, false, (nv > 0 ? "+" : "") + st_num(nv), s * 0.5, std::fabs(nv)});
         continue;
       }
       CPt a{F.nodes[m.i].x / u, F.nodes[m.i].y / u}, e{m.c, m.s}, n{-m.s, m.c};
@@ -701,7 +759,7 @@ inline std::vector<StPrim> st_result_prims(const CadPlan& pl, const StResult& r,
         CPt base = a + e * (m.samples[q].x / u);
         o.push_back({{base, line[q + 1]}, col});
       }
-      if (std::fabs(vmax) > mx * 0.1) o.push_back({{vat + n * (sign * (vmax >= 0 ? 1 : -1) * s * 0.4)}, col, false, st_num(vmax), s * 0.5});
+      if (std::fabs(vmax) > mx * 0.1) o.push_back({{vat + n * (sign * (vmax >= 0 ? 1 : -1) * s * 0.4)}, col, false, st_num(vmax), s * 0.5, std::fabs(vmax)});
     }
   } else if (what == SD_DEF) {
     double dm = 0;

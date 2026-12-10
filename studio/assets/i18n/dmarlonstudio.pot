@@ -6166,7 +6166,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Escriba BARRA y la sección: un perfil (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8) o b × h en cm (30x50)."
+msgid "Escriba BARRA y la sección: un perfil (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8; 4UPN100 son cuatro UPN juntos) o b × h en cm (30x50)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -9325,7 +9325,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Sección de las barras: un perfil (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8) o b × h en cm (30x50):"
+msgid "Sección de las barras: un perfil (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8; 4UPN100 son cuatro UPN juntos) o b × h en cm (30x50):"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

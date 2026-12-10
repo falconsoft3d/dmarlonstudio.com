@@ -2954,10 +2954,19 @@ public:
   }
   void draw_struct() {
     if (!pl || ro) return;
-    if (!pl->st.empty()) draw_prims(st_model_prims(*pl));
+    std::vector<StBox> placed;   // los rótulos del diagrama no pisan a los de las cargas ni entre sí
+    if (!pl->st.empty()) {
+      auto m = st_model_prims(*pl);
+      st_declutter(m, placed);
+      draw_prims(m);
+    }
     if (!st_on || st_show == SD_NONE) return;
     st_recalc();
-    if (st_res && st_res->ok()) draw_prims(st_result_prims(*pl, *st_res, st_show));
+    if (st_res && st_res->ok()) {
+      auto r = st_result_prims(*pl, *st_res, st_show);
+      st_declutter(r, placed);
+      draw_prims(r);
+    }
   }
 
   // ---- un punto de la orden en curso (con un clic o escrito)

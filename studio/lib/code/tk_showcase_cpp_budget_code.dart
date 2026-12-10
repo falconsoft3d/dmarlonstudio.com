@@ -30708,10 +30708,13 @@ public:
     }
     pb::CadPlan& t = B().plans[(size_t)into];
     pb::Json layers = pb::Json::array();
+    std::stable_sort(wanted.begin(), wanted.end(), [](const auto& a, const auto& b) { return (a.second == 0) > (b.second == 0); });   // el modelo, primero
+    std::vector<pb::StBox> placed;   // los rótulos que se pisan se quitan (se quedan los valores mayores)
     for (auto& w : wanted) {
       std::string layer = w.second == 0 ? std::string(tx::ST_L_MODEL) : pb::fmt(tx::ST_L_DIAG, {w.first});
       int color = w.second == 0 ? 8 : w.second == pb::SD_N ? 1 : w.second == pb::SD_V ? 3 : w.second == pb::SD_M ? 6 : w.second == pb::SD_DEF ? 30 : 4;
       auto prims = w.second == 0 ? pb::st_model_prims(src) : pb::st_result_prims(src, *res, w.second, scale);
+      pb::st_declutter(prims, placed);
       int n = pb::st_prims_to_layer(t, prims, layer, color);
       pb::Json j = pb::Json::object();
       j.set("layer", jS(layer));
@@ -31792,7 +31795,7 @@ public:
     o += "| POST | /api/v1/undo | | Undo the last change |\n\n";
     o += "Chapter codes can be sent with or without their trailing `#`. In URLs, encode `#` as `%23`.\n\n";
     o += "## Structures (set_structure, analyze_structure)\n\nBars are lines or polylines on layers named `EST <section>`: steel profiles (`EST IPE200`, `EST HEB160`, `EST UPN120`, `EST SHS100x5`, "
-         "`EST RHS120x80x5`, `EST CHS114x5`, `EST L60x6`, `EST 2L80x8`) or b x h in cm (`EST 30x50`). Bars are split where they meet or cross; "
+         "`EST RHS120x80x5`, `EST CHS114x5`, `EST L60x6`, `EST 2L80x8`; a leading 2-9 puts that many equal profiles together, spaced and battened so they buckle about each profile's strong axis, `EST 4UPN100`) or b x h in cm (`EST 30x50`). Bars are split where they meet or cross; "
          "a hinge releases the moment of every bar at that node (put hinges at every node of a truss). Supports, hinges and loads use plan coordinates; "
          "loads in kN, kN/m or kN·m. The result: positive N is tension; the steel check is S275 with buckling curve b. "
          "`draw` writes the diagrams as layers, into the same plan or a new one (`\"into\":\"new\"`) to print as sheets.\n\n";
@@ -35457,6 +35460,34 @@ public:
           for (auto& q : prims) { if (q.color == 1 && q.text.empty()) red++; if (q.color == 5 && q.text.empty()) blue++; }
           chk(red > 0 && blue > 0 && !pb::st_model_prims(tp).empty() && !pb::st_result_prims(tp, *r3, pb::SD_REAC).empty(),
               "estructura: axiles de tracción en rojo y de compresión en azul, con los apoyos, las cargas y las reacciones");
+          {   // los rótulos: los de las cargas juntas se escalonan; los del diagrama que se pisan se quitan (se queda el mayor)
+            pb::CadPlan lp = tp;
+            lp.st.pl = {{{1, 0}, 12.5, "down"}, {{1.2, 0}, 33.5, "down"}, {{1.4, 0}, 7.5, "down"}};
+            std::vector<pb::StBox> bx;
+            for (auto& q : pb::st_model_prims(lp))
+              if (!q.text.empty()) {
+                auto b = pb::st_text_box(q.p[0], q.text, q.th);
+                chk(!pb::st_hits(bx, b), "estructura: los rótulos de cargas juntas no se pisan");
+                bx.push_back(b);
+              }
+            std::vector<pb::StPrim> d = {{{{0, 0}}, 1, false, "+5,0", 1, 5}, {{{0.5, 0.2}}, 1, false, "-12", 1, 12}, {{{0.2, 0}}, 4, false, "fijo", 1, 0},
+                                         {{{9, 9}}, 1, false, "+3,0", 1, 3}};
+            std::vector<pb::StBox> placed;
+            pb::st_declutter(d, placed);
+            chk(d.size() == 2 && d[0].text == "fijo" && d[0].p.size() == 1 && d[1].text == "+3,0" && placed.size() == 2,
+                "estructura: los rótulos del diagrama que se pisan se quitan (el fijo se queda y, de los demás, el que cabe)");
+            std::vector<pb::StPrim> d2 = {{{{0, 0}}, 1, false, "+5,0", 1, 5}, {{{0.5, 0.2}}, 1, false, "-12", 1, 12}};
+            std::vector<pb::StBox> p2;
+            pb::st_declutter(d2, p2);
+            chk(d2.size() == 1 && d2[0].text == "-12", "estructura: de dos rótulos que se pisan, se queda el de mayor valor");
+            auto mp = pb::st_model_prims(lp);
+            size_t n0 = mp.size();
+            std::vector<pb::StBox> p3;
+            pb::st_declutter(mp, p3);
+            bool whole = mp.size() == n0;
+            for (auto& q : mp) whole = whole && !q.p.empty();
+            chk(whole, "estructura: quitar rótulos no toca los apoyos, las cargas ni los rótulos que caben");
+          }
           pb::CadPlan up;   // un solo apoyo articulado: es un mecanismo
           bar(up, "EST 30x30", {0, 0}, {4, 0});
           up.st.sup = {{{0, 0}, "pin"}};
@@ -35469,6 +35500,10 @@ public:
                   std::abs(c30.I - 0.3 * 0.125 / 12) < 1e-12 && std::abs(c30.E - 25e6) < 1e-3 && !bad.ok && l2.ok && std::abs(l2.A - 2 * 12.16e-4) < 1e-6 &&
                   ipe.name == "IPE200",
               "estructura: las secciones (perfiles de acero y b × h)");
+          auto u4 = pb::st_section("EST 4UPN100", 21), i2 = pb::st_section("EST 2IPE80", 21), u1 = pb::st_section("EST UPN100", 21), c23 = pb::st_section("EST 2x3", 25);
+          chk(u4.ok && u4.steel && std::abs(u4.A - 4 * 13.5e-4) < 1e-9 && std::abs(u4.I - 4 * u1.I) < 1e-12 && std::abs(u4.i - std::sqrt(u1.I / u1.A)) < 1e-12 && u4.i > 2 * u1.i &&
+                  i2.ok && std::abs(i2.A - 2 * 7.64e-4) < 1e-9 && u4.name == "4UPN100" && c23.ok && !c23.steel,
+              "estructura: varios perfiles juntos (4UPN100), sin confundirlos con b × h");
           tp.st.dl = {{{0, 0}, {4, 0}, 1, 2, "down"}};
           tp.st.e = 30;
           pb::CadPlan tt;

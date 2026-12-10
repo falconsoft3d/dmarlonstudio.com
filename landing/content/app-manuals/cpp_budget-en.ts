@@ -454,7 +454,7 @@ export const budgetEn: Manual = {
               type: "table",
               head: ["Button (command)", "What it does"],
               rows: [
-                ["**Bar** (`BAR IPE200`)", "Asks for the **section** and starts drawing lines on its layer, `EST IPE200`. Any line or polyline on an `EST …` layer is a bar: steel profiles (`IPE`, `HEB`, `UPN`, `SHS100x5`, `RHS120x80x5`, `CHS114x5`, `L60x6`, `2L80x8`) or b × h sections in cm (`EST 30x50`). Bars are split where they meet or cross."],
+                ["**Bar** (`BAR IPE200`)", "Asks for the **section** and starts drawing lines on its layer, `EST IPE200`. Any line or polyline on an `EST …` layer is a bar: steel profiles (`IPE`, `HEB`, `UPN`, `SHS100x5`, `RHS120x80x5`, `CHS114x5`, `L60x6`, `2L80x8`) or b × h sections in cm (`EST 30x50`). A leading number puts several equal profiles together, spaced and joined with batten plates, like the chords of a panel bridge: `EST 4UPN100` is four UPN 100, which buckle about each one's strong axis. Bars are split where they meet or cross."],
                 ["**Modulus E** (`EMOD 30`)", "The elastic modulus, in GPa, of the b × h sections (concrete or timber); profiles use steel's, 210 GPa."],
                 ["**Fixed**, **Pinned**, **Roller** (`FIXED`, `PIN`, `ROLLX`, `ROLLY`)", "A support at the node you click: it stops both movements and the rotation, both movements, or only the vertical one (`ROLLY`, only the horizontal one)."],
                 ["**Hinge** (`HINGE`)", "Releases the rotation of every bar at that node: in a truss, put one at every node."],
@@ -474,7 +474,7 @@ export const budgetEn: Manual = {
             {
               type: "ul",
               items: [
-                "Constant axial forces (the bars of a truss) show as a band of the bar's colour with its value; varying ones, shear and bending as a hatched diagram with its maximum.",
+                "Constant axial forces (the bars of a truss) show as a band of the bar's colour with its value; varying ones, shear and bending as a hatched diagram with its maximum. Labels never overlap: loads close together are staggered and, when two diagram values land in the same place, the larger one stays (every value is in the analysis result).",
                 "**The steel check** (S275, γM = 1.05) adds tension or buckling (curve b, with the bar's length between nodes) and bending: above 100 % the bar fails. b × h sections are analysed but not checked.",
                 "Supports, hinges and loads are saved with the plan and undone like the drawing. If something lies off the bars, the analysis warns.",
                 "Through the **API**, `PUT /plans/{n}/structure` sets the supports and loads, `GET /plans/{n}/analyze` returns the result bar by bar and `POST /plans/{n}/analyze` with `draw` writes the diagrams as layers (or into a new plan) to print them with **PDF sheets**.",

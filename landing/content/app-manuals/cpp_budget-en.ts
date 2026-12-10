@@ -10,7 +10,7 @@ export const budgetEn: Manual = {
   ui: {
     title: "Construction Budgets",
     subtitle:
-      "Full manual: budget, measurements, resources, construction scheduling, tracking, certification, AI assistant, documents (Excel, images and PDF) and license, with BC3, BIM30 Excel, Template 2000 and the .b30 file",
+      "Full manual: budget, measurements, the plan (CAD) with walls, doors and windows, resources, construction scheduling, tracking, certification, AI assistant, documents (Excel, images and PDF) and license, with BC3, BIM30 Excel, Template 2000 and the .b30 file",
     intro:
       "How to use the construction budget app made with DMarlon Studio in C++: every ribbon tab, every panel and every file format, with examples on the sample project.",
     contents: "Contents",
@@ -36,7 +36,7 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "**Construction Budgets** is a desktop application for macOS and Windows, written in C++ with FLTK, that takes the budget of a construction project from start to finish: chapters, items and their resources (materials, labor, equipment and subcontracts), measurements with BIM links, margins and sale price, a price bank, construction scheduling with a Gantt chart and tracking with a baseline, a status date and earned value.",
+              text: "**Construction Budgets** is a desktop application for macOS and Windows, written in C++ with FLTK, that takes the budget of a construction project from start to finish: chapters, items and their resources (materials, labor, equipment and subcontracts), measurements with BIM links, a CAD with the project's plan (walls, doors and windows) that the measurements come from, margins and sale price, a price bank, construction scheduling with a Gantt chart and tracking with a baseline, a status date and earned value.",
             },
             {
               type: "p",
@@ -304,8 +304,30 @@ export const budgetEn: Manual = {
     {
       slug: "plan",
       title: "The plan (CAD)",
-      summary: "A CAD inside the project: 2D drawing and editing, layers, DXF, DWG and JSON, and objects that measure the items.",
+      summary: "A CAD inside the project: what it is for, 2D drawing and editing, walls, doors and windows, layers, DXF, DWG and JSON, and objects that measure the items, with a step-by-step example.",
       sections: [
+        {
+          id: "plan-what",
+          title: "What it is and what it is for",
+          blocks: [
+            {
+              type: "p",
+              text: "A budget is measured on the drawings: metres of partition, square metres of facade, cubic metres of footings, how many doors. The usual way is to measure in a CAD program and copy the numbers by hand, and when the drawing changes you measure again. In this app the **plan is inside the project** and the measurements **come from it**: each measurement line can be linked to objects on the plan and updates by itself when those objects change.",
+            },
+            {
+              type: "p",
+              text: "The CAD is based on the one in **ERPSqlite** and works like the usual CAD programs: command line, object snap, ORTHO, grid and layers. It also draws with **building elements** (walls with thickness and height, doors and windows), opens and saves **DXF**, opens **DWG**, and reads and writes **JSON**, the format an AI can also draw with.",
+            },
+            {
+              type: "ol",
+              items: ["**Get the plan**: open it (DXF, DWG or JSON), draw it on the **Plan** and **Architecture** tabs, or press **Open the sample**.", "**Choose the item** in the tree: its objects are highlighted on the plan.", "**Choose the objects** that measure it and press **Link to item**: a measurement line is added with their length, area, volume or count, depending on the item's unit.", "**Change the plan** whenever needed: the item's measurement and amount update by themselves, and come back with undo."],
+            },
+            {
+              type: "note",
+              text: "Plans are saved inside the project's `.b30` file: there is no need to keep the DXF files separately. The **BIM viewer** on the right of the budget is this same plan.",
+            },
+          ],
+        },
         {
           id: "plan-tab",
           title: "The Plan tab",
@@ -445,6 +467,24 @@ export const budgetEn: Manual = {
             {
               type: "p",
               text: "In the budget view, the **BIM viewer** on the right shows the project's plan with the picked item's objects highlighted and, below, their ids. A **double click** opens the plan in its tab.",
+            },
+          ],
+        },
+        {
+          id: "plan-example",
+          title: "Example: measuring a partition from the plan",
+          blocks: [
+            {
+              type: "p",
+              text: "A partition 5 m long and 2.70 m high with a door, measured in an item in **m²**. Start with an empty plan (**New plan**) and the partition item in the tree (if you don't have it, create it with the unit `m2`).",
+            },
+            {
+              type: "ol",
+              items: ["On the **Architecture** tab, press **Wall** (or type `WALL` and Enter).", "Before the first point, type `0.1` and Enter for a 10 cm thickness; then `H` and Enter and `2.7` and Enter for the height.", "Type `0,0` and Enter for the first point, `@5,0` and Enter for the second, and Enter again to finish: a 5 m wall is drawn.", "Press **Door** and click on the wall, on the side it should open to: a 0.825 × 2.03 m door is placed.", "Choose the partition item in the tree, click the wall and press **Link to item**. The measurement line says **11.83 m²**: 5 × 2.70 = 13.50 m² minus the door opening (1.67 m²).", "Press **Window** and click somewhere else on the wall: the measurement drops by itself to **10.39 m²** (the 1.20 × 1.20 m window is subtracted).", "Undo (`U` or the undo button): the window goes away and the measurement is back to 11.83 m²."],
+            },
+            {
+              type: "p",
+              text: "The same goes for any object: a closed polyline measures its area in m², a line its length in m, and an item in units of **doors** or **windows** counts the openings of the chosen walls.",
             },
           ],
         },

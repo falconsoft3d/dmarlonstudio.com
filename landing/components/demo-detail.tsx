@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, FileDown } from "lucide-react";
 import { DemoDownloads } from "@/components/demo-downloads";
+import { DemoFeatures } from "@/components/demo-features";
 import { DemoMade } from "@/components/demo-made";
 import { ALL_DEMOS, demoInfo } from "@/components/demos";
 import { LiveDemo } from "@/components/live-demo";
@@ -157,6 +158,8 @@ export function DemoDetail({ lang, seed }: { lang: Lang; seed: string }) {
             <p className="mt-16 max-w-3xl rounded-xl border border-line bg-canvas p-5 text-sm leading-relaxed">{y.studio}</p>
           </div>
         </section>
+
+        <DemoFeatures lang={lang} seed={seed} hasManual={!!APP_MANUALS[seed]} />
 
         <DemoMade lang={lang} seed={seed} name={d.name} />
 

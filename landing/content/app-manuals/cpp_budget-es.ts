@@ -10,7 +10,7 @@ export const budgetEs: Manual = {
   ui: {
     title: "Presupuestos de obra",
     subtitle:
-      "Manual completo: presupuesto, mediciones, recursos, programación de obra, seguimiento, certificación, asistente IA, documentos (Excel, imágenes y PDF) y licencia, con BC3, Excel BIM30, Plantilla 2000 y el archivo .b30",
+      "Manual completo: presupuesto, mediciones, el plano (CAD) con muros, puertas y ventanas, recursos, programación de obra, seguimiento, certificación, asistente IA, documentos (Excel, imágenes y PDF) y licencia, con BC3, Excel BIM30, Plantilla 2000 y el archivo .b30",
     intro:
       "Cómo se usa la app de presupuestos de obra hecha con DMarlon Studio en C++: cada pestaña de la cinta, cada panel y cada formato de archivo, con ejemplos sobre la obra de muestra.",
     contents: "Contenido",
@@ -36,7 +36,7 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "**Presupuestos de obra** es una aplicación de escritorio para macOS y Windows, escrita en C++ con FLTK, que lleva el presupuesto de una obra de construcción de principio a fin: capítulos, partidas y sus recursos (materiales, mano de obra, equipos y subcontratos), mediciones con enlaces BIM, márgenes y precio de venta, un banco de precios, la programación de obra con diagrama de Gantt y el seguimiento con línea base, fecha de estado y valor ganado.",
+              text: "**Presupuestos de obra** es una aplicación de escritorio para macOS y Windows, escrita en C++ con FLTK, que lleva el presupuesto de una obra de construcción de principio a fin: capítulos, partidas y sus recursos (materiales, mano de obra, equipos y subcontratos), mediciones con enlaces BIM, un CAD con el plano de la obra (muros, puertas y ventanas) del que salen las mediciones, márgenes y precio de venta, un banco de precios, la programación de obra con diagrama de Gantt y el seguimiento con línea base, fecha de estado y valor ganado.",
             },
             {
               type: "p",
@@ -304,8 +304,30 @@ export const budgetEs: Manual = {
     {
       slug: "plano",
       title: "El plano (CAD)",
-      summary: "Un CAD dentro de la obra: dibujar y editar en 2D, capas, DXF, DWG y JSON, y objetos que miden las partidas.",
+      summary: "Un CAD dentro de la obra: para qué sirve, dibujar y editar en 2D, muros, puertas y ventanas, capas, DXF, DWG y JSON, y objetos que miden las partidas, con un ejemplo paso a paso.",
       sections: [
+        {
+          id: "plano-que-es",
+          title: "Qué es y para qué sirve",
+          blocks: [
+            {
+              type: "p",
+              text: "Un presupuesto se mide sobre los planos: metros de tabique, metros cuadrados de fachada, metros cúbicos de zapatas, cuántas puertas. Lo normal es medir en un programa de CAD y copiar los números a mano, y cuando el plano cambia hay que volver a medir. En esta app el **plano está dentro de la obra** y las mediciones **salen de él**: cada línea de medición puede estar vinculada a objetos del plano y se pone al día sola cuando esos objetos cambian.",
+            },
+            {
+              type: "p",
+              text: "El CAD está basado en el de **ERPSqlite** y trabaja como los programas de CAD de siempre: línea de órdenes, forzado a puntos, ORTO, rejilla y capas. Además dibuja con **elementos de obra** (muros con espesor y altura, puertas y ventanas), abre y guarda **DXF**, abre **DWG** y lee y escribe **JSON**, el formato con el que también puede dibujar una IA.",
+            },
+            {
+              type: "ol",
+              items: ["**Tenga el plano**: ábralo (DXF, DWG o JSON), dibújelo en las pestañas **Plano** y **Arquitectura**, o pulse **Abrir el ejemplo**.", "**Elija la partida** en el árbol: sus objetos se resaltan en el plano.", "**Elija los objetos** que la miden y pulse **Vincular a la partida**: se añade una línea de medición con su longitud, su área, su volumen o cuántos hay, según la unidad de la partida.", "**Cambie el plano** cuando haga falta: la medición y el importe de la partida se ponen al día solos, y con deshacer vuelven."],
+            },
+            {
+              type: "note",
+              text: "Los planos se guardan dentro del archivo `.b30` de la obra: no hay que llevar los DXF aparte. El **Visor BIM** de la derecha del presupuesto es este mismo plano.",
+            },
+          ],
+        },
         {
           id: "plano-pestana",
           title: "La pestaña Plano",
@@ -445,6 +467,24 @@ export const budgetEs: Manual = {
             {
               type: "p",
               text: "En la vista del presupuesto, el **Visor BIM** de la derecha enseña el plano de la obra con los objetos de la partida elegida resaltados y, abajo, sus identificadores. Un **doble clic** abre el plano en su pestaña.",
+            },
+          ],
+        },
+        {
+          id: "plano-ejemplo",
+          title: "Ejemplo: medir un tabique desde el plano",
+          blocks: [
+            {
+              type: "p",
+              text: "Un tabique de 5 m de largo y 2,70 m de alto con una puerta, medido en una partida en **m²**. Empiece con un plano vacío (**Nuevo plano**) y la partida del tabique en el árbol (si no la tiene, créela con la unidad `m2`).",
+            },
+            {
+              type: "ol",
+              items: ["En la pestaña **Arquitectura**, pulse **Muro** (o escriba `MU` e Intro).", "Antes del primer punto, escriba `0.1` e Intro para un espesor de 10 cm; luego `H` e Intro y `2.7` e Intro para la altura.", "Escriba `0,0` e Intro para el primer punto, `@5,0` e Intro para el segundo, e Intro otra vez para terminar: queda un muro de 5 m.", "Pulse **Puerta** y haga clic sobre el muro, del lado al que debe abrir: queda una puerta de 0,825 × 2,03 m.", "Elija la partida del tabique en el árbol, haga clic en el muro y pulse **Vincular a la partida**. La línea de medición dice **11,83 m²**: 5 × 2,70 = 13,50 m² menos el hueco de la puerta (1,67 m²).", "Pulse **Ventana** y haga clic en otro punto del muro: la medición baja sola a **10,39 m²** (la ventana de 1,20 × 1,20 m se descuenta).", "Deshaga (`U` o el botón de deshacer): la ventana desaparece y la medición vuelve a 11,83 m²."],
+            },
+            {
+              type: "p",
+              text: "Lo mismo vale para cualquier objeto: una polilínea cerrada mide su área en m², una línea su longitud en m, y una partida en unidades de **puertas** o **ventanas** cuenta los huecos de los muros elegidos.",
             },
           ],
         },

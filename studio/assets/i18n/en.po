@@ -4086,6 +4086,15 @@ msgstr "Open"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Abrir\n"
+"plano"
+msgstr ""
+"Open\n"
+"plan"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Abrir carpeta"
 msgstr "Open folder"
 
@@ -4132,6 +4141,11 @@ msgstr "Open budget"
 msgctxt "obra"
 msgid "Abrir un documento"
 msgstr "Open a document"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abrir un plano"
+msgstr "Open a plan"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4303,6 +4317,26 @@ msgstr "Files: {0} · {1}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Arco"
+msgstr "Arc"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Arco: primer punto:"
+msgstr "Arc: first point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Arco: punto final:"
+msgstr "Arc: end point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Arco: punto intermedio:"
+msgstr "Arc: middle point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Arrancando los servidores MCP…"
 msgstr "Starting the MCP servers…"
 
@@ -4320,6 +4354,11 @@ msgstr "Drag and drop on: copy whole chapters or items, with their measurements 
 msgctxt "obra"
 msgid "Arrastre sobre la imagen para elegir lo que quiere conservar y vuelva a pulsar Recortar."
 msgstr "Drag over the image to select what you want to keep and press Crop again."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ascensor y escalera"
+msgstr "Lift and stairs"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4463,6 +4502,11 @@ msgstr "Deleted: {0} from page {1}."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Borrar"
+msgstr "Erase"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Borrar\n"
 "línea base"
@@ -4524,6 +4568,11 @@ msgstr "Search the files"
 msgctxt "obra"
 msgid "CAP"
 msgstr "CHAP"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "CAPAS"
+msgstr "LAYERS"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4638,6 +4687,11 @@ msgstr "Quantity"
 msgctxt "obra"
 msgid "Cantidad en obra"
 msgstr "Quantity in project"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Capa"
+msgstr "Layer"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4795,6 +4849,11 @@ msgstr "New chat"
 msgctxt "obra"
 msgid "Cierre del presupuesto:"
 msgstr "Budget closing:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cimentación"
+msgstr "Foundations"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4975,6 +5034,11 @@ msgstr "Copy list"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Copiar las instrucciones para la IA"
+msgstr "Copy the instructions for the AI"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Copiar notas"
 msgstr "Copy notes"
 
@@ -5042,6 +5106,26 @@ msgstr "Cost"
 msgctxt "obra"
 msgid "Costo directo"
 msgstr "Direct cost"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cota"
+msgstr "Dimension"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cota: primer punto:"
+msgstr "Dimension: first point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cota: segundo punto:"
+msgstr "Dimension: second point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cotas"
+msgstr "Dimensions"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5116,6 +5200,16 @@ msgstr "APU calculation: direct cost and AIU (administration, contingencies and 
 msgctxt "obra"
 msgid "Cálculo estándar: ejecución material, gastos generales y beneficio"
 msgstr "Standard calculation: material execution, overheads and profit"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Círculo"
+msgstr "Circle"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Círculo: centro:"
+msgstr "Circle: center:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5217,6 +5311,16 @@ msgstr "From Excel"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Desfase"
+msgstr "Offset"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Desfase: distancia <{0}> (Intro la acepta):"
+msgstr "Offset: distance <{0}> (Enter accepts it):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Deshacer"
 msgstr "Undo"
 
@@ -5224,6 +5328,11 @@ msgstr "Undo"
 msgctxt "obra"
 msgid "Deshecho"
 msgstr "Undone"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Destino de la copia (Esc termina):"
+msgstr "Copy to (Esc to finish):"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5256,8 +5365,37 @@ msgstr "Slides: {0} · words: {1}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Dibujar"
+msgstr "Draw"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Dibujar\n"
+"con JSON"
+msgstr ""
+"Draw\n"
+"with JSON"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Dibujar con JSON"
+msgstr "Draw with JSON"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Distancia: {0} m  ·  ΔX {1}  ·  ΔY {2}  ·  ángulo {3}°"
+msgstr "Distance: {0} m  ·  ΔX {1}  ·  ΔY {2}  ·  angle {3}°"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Doble clic para elegirla"
 msgstr "Double-click to choose it"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Doble clic: abrir el plano"
+msgstr "Double-click: open the plan"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5401,6 +5539,11 @@ msgstr "The file has no FIEBDC-3 concepts (~C records)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "El conversor no pudo pasar el DWG a DXF (código {0})."
+msgstr "The converter could not turn the DWG into DXF (code {0})."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "El cursor está dentro de una tabla: póngalo en un párrafo fuera de ella."
 msgstr "The cursor is inside a table: put it in a paragraph outside it."
 
@@ -5441,6 +5584,11 @@ msgstr "Selected: {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Elemento"
+msgstr "Element"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Elementos vinculados"
 msgstr "Linked elements"
 
@@ -5461,8 +5609,28 @@ msgstr "First select, in an open workbook, the cells you want to add up."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Elija el objeto a desfasar:"
+msgstr "Select the object to offset:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija en el árbol la partida y en el plano los objetos que la miden."
+msgstr "Pick the item in the tree and the objects that measure it in the plan."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija los objetos y pulse Intro:"
+msgstr "Select objects and press Enter:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Elija o marque una línea."
 msgstr "Choose or tick a line."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija primero los objetos."
+msgstr "Select the objects first."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5539,6 +5707,11 @@ msgstr "Company"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "En el plano"
+msgstr "In the plan"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "En internet (URL https)|En este equipo (un programa)"
 msgstr "On the internet (https URL)|On this computer (a program)"
 
@@ -5555,6 +5728,13 @@ msgid ""
 msgstr ""
 "Chain\n"
 "in FS"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Encajar"
+msgstr ""
+"Zoom\n"
+"extents"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5676,6 +5856,11 @@ msgstr "Type the program and its arguments (for example: npx -y @modelcontextpro
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Escriba el texto y pulse Intro:"
+msgstr "Type the text and press Enter:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Escriba su identificador IFC en «Enlace BIM»"
 msgstr "Type its IFC identifier in “BIM link”"
 
@@ -5701,13 +5886,28 @@ msgstr "Type a date (dd/mm/yyyy)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Escriba una orden, un punto (x,y o @dx,dy) o un número."
+msgstr "Type a command, a point (x,y or @dx,dy) or a number."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Ese cuadro de texto se hizo con otro programa: se puede borrar, pero no cambiar aquí."
 msgstr "That text box was made with another program: it can be deleted, but not changed here."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ese texto no es un dibujo en JSON válido: debe tener «ops» (operaciones) o «entities» (objetos)."
+msgstr "That text is not a valid JSON drawing: it needs “ops” (operations) or “entities” (objects)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Espacio / descripción"
 msgstr "Space / description"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Esquina opuesta (o @ancho,alto):"
+msgstr "Opposite corner (or @width,height):"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5728,6 +5928,11 @@ msgstr "This PDF is encrypted: it can be viewed but notes cannot be saved in it.
 msgctxt "obra"
 msgid "Este capítulo está vacío: añada una partida o un subcapítulo desde la pestaña Presupuesto."
 msgstr "This chapter is empty: add an item or a subchapter from the Budget tab."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Estructura"
+msgstr "Structure"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5796,6 +6001,15 @@ msgstr ""
 msgctxt "obra"
 msgid ""
 "Exportar\n"
+"DXF/JSON"
+msgstr ""
+"Export\n"
+"DXF/JSON"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Exportar\n"
 "Excel"
 msgstr ""
 "Export\n"
@@ -5842,6 +6056,11 @@ msgstr "Export to Excel…"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Exportar el plano"
+msgstr "Export the plan"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Exportar la programación (XML)"
 msgstr "Export the schedule (XML)"
 
@@ -5859,6 +6078,16 @@ msgstr "FS"
 msgctxt "obra"
 msgid "FF"
 msgstr "FF"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Fachadas"
+msgstr "Facades"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Factor de escala o un punto:"
+msgstr "Scale factor or a point:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5987,6 +6216,11 @@ msgstr "Overheads ({0} %)"
 msgctxt "obra"
 msgid "Gastos generales y beneficio ({0} %)"
 msgstr "Overheads and profit ({0} %)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Girar"
+msgstr "Rotate"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6376,6 +6610,16 @@ msgstr "Home"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Instalaciones"
+msgstr "Services"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Instrucciones copiadas: péguelas en su IA con lo que quiere dibujar."
+msgstr "Instructions copied: paste them into your AI with what you want drawn."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Intro o doble clic: cambiar el texto · F5: presentar"
 msgstr "Enter or double-click: change the text · F5: present"
 
@@ -6393,6 +6637,16 @@ msgstr "Justify"
 msgctxt "obra"
 msgid "LA OBRA"
 msgstr "THE PROJECT"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "LA PARTIDA"
+msgstr "THE ITEM"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "LO ELEGIDO"
+msgstr "SELECTION"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6529,6 +6783,11 @@ msgstr "The answer was cut off for length"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Lado hacia el que desfasar:"
+msgstr "Side to offset to:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Largo (X)"
 msgstr "Length (X)"
 
@@ -6624,6 +6883,11 @@ msgstr "As soon as possible"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Lo elegido está en una capa bloqueada o apagada."
+msgstr "The selection is on a locked or hidden layer."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Lo encontrado"
 msgstr "Found"
 
@@ -6664,6 +6928,11 @@ msgstr "Monday to Friday|Monday to Saturday|Every day"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Línea"
+msgstr "Line"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Línea base"
 msgstr "Baseline"
 
@@ -6676,6 +6945,16 @@ msgstr "Baseline cleared"
 msgctxt "obra"
 msgid "Línea base guardada"
 msgstr "Baseline saved"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Línea: primer punto:"
+msgstr "Line: first point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Línea|Polilínea|Círculo|Arco|Texto|Cota|Punto"
+msgstr "Line|Polyline|Circle|Arc|Text|Dimension|Point"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6834,6 +7113,26 @@ msgstr "Auxiliary means"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Medir"
+msgstr "Measure"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Medir: primer punto:"
+msgstr "Measure: first point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Medir: segundo punto:"
+msgstr "Measure: second point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Mediría"
+msgstr "Would measure"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Modelo"
 msgstr "Model"
 
@@ -6873,6 +7172,11 @@ msgstr "Show in folder"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Mover"
+msgstr "Move"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Máx. ud."
 msgstr "Max. units"
 
@@ -6880,6 +7184,11 @@ msgstr "Max. units"
 msgctxt "obra"
 msgid "N"
 msgstr "N"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nada elegido"
+msgstr "Nothing selected"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7030,6 +7339,11 @@ msgstr "Could not be read"
 msgctxt "obra"
 msgid "No se pudo leer el .xls: no es un libro de Excel 97-2003 válido."
 msgstr "Could not read the .xls file: it is not a valid Excel 97-2003 workbook."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se pudo leer el DXF: no tiene objetos que dibujar."
+msgstr "Could not read the DXF: it has nothing to draw."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7189,6 +7503,15 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Nuevo\n"
+"plano"
+msgstr ""
+"New\n"
+"plan"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Nuevo Word"
 msgstr "New Word"
 
@@ -7249,6 +7572,11 @@ msgstr "PROJ"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "ORTO"
+msgstr "ORTHO"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "OTRO"
 msgstr "OTHER"
 
@@ -7256,6 +7584,11 @@ msgstr "OTHER"
 msgctxt "obra"
 msgid "Objeto"
 msgstr "Object"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Objetos"
+msgstr "Objects"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7276,6 +7609,16 @@ msgstr "Project: {0} · Client: {1} · Currency: {2} · Calculation: {3}"
 msgctxt "obra"
 msgid "Octubre"
 msgstr "October"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Orden (L línea, PL polilínea, C círculo, M mover, E borrar…):"
+msgstr "Command (L line, PL polyline, C circle, M move, E erase…):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Orden desconocida: {0}"
+msgstr "Unknown command: {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7334,6 +7677,11 @@ msgstr "PLANNED (PV)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "PLANOS DE LA OBRA"
+msgstr "PLANS"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "PNG|*.png\tJPEG|*.jpg"
 msgstr "PNG|*.png\tJPEG|*.jpg"
 
@@ -7365,6 +7713,11 @@ msgstr ""
 msgctxt "obra"
 msgid "Panel BIM"
 msgstr "BIM panel"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Para abrir un DWG (un formato cerrado) hace falta un conversor gratuito: instale ODA File Converter (opendesign.com) o LibreDWG y vuelva a abrirlo. También puede guardarlo como DXF desde su programa de CAD."
+msgstr "Opening a DWG (a closed format) needs a free converter: install ODA File Converter (opendesign.com) or LibreDWG and open it again. You can also save it as DXF from your CAD program."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7433,6 +7786,11 @@ msgstr "Paste the key you received when you bought the license (it starts with B
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Pegue un dibujo en JSON (el formato del CAD de ERPSqlite, el mismo que puede escribir una IA): «ops» con layer, current_layer, add, move, copy, rotate, scale, mirror, set o delete. Las medidas van en las unidades del plano y los ángulos en grados."
+msgstr "Paste a JSON drawing (the ERPSqlite CAD format, the same an AI can write): “ops” with layer, current_layer, add, move, copy, rotate, scale, mirror, set or delete. Sizes are in the plan units and angles in degrees."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Pensando"
 msgstr "Thinking"
 
@@ -7458,13 +7816,68 @@ msgstr "Peak h/day"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Plano"
+msgstr "Plan"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Plano (DXF o JSON)|*.dxf;*.json"
+msgstr "Plan (DXF or JSON)|*.dxf;*.json"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Plano exportado a {0}."
+msgstr "Plan exported to {0}."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Plano nuevo: «{0}»."
+msgstr "New plan: “{0}”."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Plano {0}"
+msgstr "Plan {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Plano «{0}» abierto: {1} objetos."
+msgstr "Plan “{0}” opened: {1} objects."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Plano «{0}»: {1} objetos ({2})"
+msgstr "Plan “{0}”: {1} objects ({2})"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Plano «{0}»: {1} objetos, {2} elegidos"
+msgstr "Plan “{0}”: {1} objects, {2} selected"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Plano: {0}"
+msgstr "Plan: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Planos"
 msgstr "Drawings"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Planos (DXF, DWG o JSON)|*.dxf;*.DXF;*.dwg;*.DWG;*.json;*.JSON"
+msgstr "Plans (DXF, DWG or JSON)|*.dxf;*.DXF;*.dwg;*.DWG;*.json;*.JSON"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Planta general.dwg"
 msgstr "General plan.dwg"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Planta tipo"
+msgstr "Typical floor"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7477,6 +7890,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Polilínea"
+msgstr "Polyline"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Polilínea: primer punto:"
+msgstr "Polyline: first point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Por rendimiento: {0} h ÷ ({1} h/día × cuadrilla de {2}). Escriba otra para fijarla."
 msgstr "From yield: {0} h ÷ ({1} h/day × crew of {2}). Type another to fix it."
 
@@ -7484,6 +7907,11 @@ msgstr "From yield: {0} h ÷ ({1} h/day × crew of {2}). Type another to fix it.
 msgctxt "obra"
 msgid "Porcentaje"
 msgstr "Percentage"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Posición de la línea de cota:"
+msgstr "Dimension line position:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7717,11 +8145,6 @@ msgstr "Budgets"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Presupuestos (BIM30 .b30, BC3 o Excel)|*.b30;*.B30;*.sqlite;*.db;*.bc3;*.BC3;*.xlsx"
-msgstr "Budgets (BIM30 .b30, BC3 or Excel)|*.b30;*.B30;*.sqlite;*.db;*.bc3;*.BC3;*.xlsx"
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
 msgid "Presupuestos BC3 o Excel|*.bc3;*.BC3;*.xlsx"
 msgstr "BC3 or Excel budgets|*.bc3;*.BC3;*.xlsx"
 
@@ -7751,6 +8174,11 @@ msgstr "Construction budgets in C++ with FLTK, in the style of an office suite: 
 msgctxt "obra"
 msgid "Presupuestos de obra · BIM30 · código fuente público"
 msgstr "Construction Budgets · BIM30 · public source code"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Presupuestos y planos (BIM30 .b30, BC3, Excel, DXF, DWG o JSON)|*.b30;*.B30;*.sqlite;*.db;*.bc3;*.BC3;*.xlsx;*.dxf;*.DXF;*.dwg;*.DWG;*.json"
+msgstr "Budgets and plans (BIM30 .b30, BC3, Excel, DXF, DWG or JSON)|*.b30;*.B30;*.sqlite;*.db;*.bc3;*.BC3;*.xlsx;*.dxf;*.DXF;*.dwg;*.DWG;*.json"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7849,6 +8277,21 @@ msgstr "Seats"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Punto base:"
+msgstr "Base point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Punto de destino:"
+msgstr "Destination point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Punto: dónde:"
+msgstr "Point: location:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Página {0} de {1}"
 msgstr "Page {0} of {1}"
 
@@ -7903,6 +8346,21 @@ msgstr "Remove the license"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "REFENT"
+msgstr "OSNAP"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "REJILLA"
+msgstr "GRID"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Radio o un punto:"
+msgstr "Radius or a point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Recalculado: {0}"
 msgstr "Recalculated: {0}"
 
@@ -7915,6 +8373,16 @@ msgstr "Recalculate"
 msgctxt "obra"
 msgid "Recortar"
 msgstr "Crop"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Rectángulo"
+msgstr "Rectangle"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Rectángulo: primera esquina:"
+msgstr "Rectangle: first corner:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8168,8 +8636,18 @@ msgstr "Quit"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Salón"
+msgstr "Living room"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Seguimiento de la obra"
 msgstr "Site tracking"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Segundo punto del eje:"
+msgstr "Second axis point:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8236,6 +8714,26 @@ msgstr "Next"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Siguiente punto (C cierra, Esc termina):"
+msgstr "Next point (C closes, Esc ends):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Siguiente punto (C cierra, Intro termina):"
+msgstr "Next point (C closes, Enter ends):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Simetría"
+msgstr "Mirror"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Simetría: primer punto del eje:"
+msgstr "Mirror: first axis point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Sin archivos ni carpetas. Pulse Documentos → «Enlazar carpeta» o «Enlazar archivo» (o el botón derecho aquí) para enlazar a esta partida la carpeta de la obra, sus fotos, planos, fichas técnicas, Word o Excel; o abra un documento y pulse «Añadir a la partida»."
 msgstr "No files or folders. Press Documents → «Link folder» or «Link file» (or right-click here) to link this item to the job folder, its photos, drawings, data sheets, Word or Excel files; or open a document and press «Add to item»."
 
@@ -8268,6 +8766,16 @@ msgstr "No measurement lines: the quantity is typed in the table above. Press �
 msgctxt "obra"
 msgid "Sin máximo"
 msgstr "No maximum"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sin plano"
+msgstr "No plan"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sin planos: cree uno o abra un DXF, DWG o JSON."
+msgstr "No plans: create one or open a DXF, DWG or JSON."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8371,6 +8879,11 @@ msgstr "TOTALS"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Tabiques"
+msgstr "Partitions"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Tabla"
 msgstr "Table"
 
@@ -8398,6 +8911,21 @@ msgstr "Text"
 msgctxt "obra"
 msgid "Texto de la partida:"
 msgstr "Item text:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Texto:"
+msgstr "Text:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Texto: punto de inserción:"
+msgstr "Text: insertion point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Textos"
+msgstr "Labels"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8560,6 +9088,11 @@ msgstr "A native app for macOS and Windows, with no accounts and no cloud: the p
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Una habitación de ejemplo"
+msgstr "A sample room"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Una obra guardada (.b30) o un BC3 o Excel de otro programa (⌘/Ctrl + O)."
 msgstr "A saved project (.b30), or a BC3 or Excel file from another program (⌘/Ctrl + O)."
 
@@ -8674,6 +9207,15 @@ msgstr "Version {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Vincular a\n"
+"la partida"
+msgstr ""
+"Link to\n"
+"the item"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Visor BIM"
 msgstr "BIM viewer"
 
@@ -8681,6 +9223,11 @@ msgstr "BIM viewer"
 msgctxt "obra"
 msgid "Vista"
 msgstr "View"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Vivienda {0}"
+msgstr "Flat {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8839,6 +9386,11 @@ msgstr "Jun"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "longitud"
+msgstr "length"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "mar"
 msgstr "Mar"
 
@@ -8909,8 +9461,23 @@ msgstr "Sep"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "superficie de los lados"
+msgstr "side area"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "unidades"
+msgstr "count"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "verde"
 msgstr "green"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "volumen"
+msgstr "volume"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8931,6 +9498,11 @@ msgstr "{0}   ·   on this computer   ·   {1}"
 msgctxt "obra"
 msgid "{0}   ·   en internet   ·   {1}"
 msgstr "{0}   ·   on the internet   ·   {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0}  ·  {1} objetos de la partida"
+msgstr "{0}  ·  {1} objects of the item"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9041,6 +9613,21 @@ msgstr "{0} is not a Construction Budgets project."
 msgctxt "obra"
 msgid "{0} no es una programación XML."
 msgstr "{0} is not a schedule XML."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} objetos borrados."
+msgstr "{0} objects erased."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} objetos dibujados o cambiados desde el JSON."
+msgstr "{0} objects drawn or changed from the JSON."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} objetos vinculados a {1}: {2} {3}."
+msgstr "{0} objects linked to {1}: {2} {3}."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9184,8 +9771,28 @@ msgstr "What do you want to create?"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ángulo de giro (grados) o un punto:"
+msgstr "Rotation angle (degrees) or a point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Árbol de presupuesto (WBS)"
 msgstr "Budget tree (WBS)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Área"
+msgstr "Area"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Área: puntos del contorno (Intro termina):"
+msgstr "Area: outline points (Enter to finish):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Área: {0} m²  ·  perímetro: {1} m"
+msgstr "Area: {0} m²  ·  perimeter: {1} m"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9196,6 +9803,11 @@ msgstr "Item"
 msgctxt "obra"
 msgid "Última certificación eliminada"
 msgstr "Last certification deleted"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "área"
+msgstr "area"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

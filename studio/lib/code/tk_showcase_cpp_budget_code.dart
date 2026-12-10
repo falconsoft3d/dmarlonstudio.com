@@ -951,6 +951,10 @@ struct MLine {
   bool has = false;
   // Vinculada a un Excel: las unidades (N) son la suma de ese rango (archivo, hoja, A1:B8).
   std::string xfile, xsheet, xrange;
+  // Vinculada a objetos de un plano (CAD): las unidades (N) son lo que miden (longitud, área…).
+  std::string cplan;
+  int ckind = -1;
+  std::vector<int> cids;
 };
 struct Measure {
   std::vector<MLine> lines;
@@ -1082,6 +1086,7 @@ struct Budget {
   std::map<std::string, Measure> m;   // «PADRE\HIJO»
   std::string root;
   Plan plan;
+  std::vector<CadPlan> plans;   // los planos (CAD) de la obra
   mutable std::map<std::string, double> memo_unit, memo_total, memo_sale;
   mutable std::set<std::string> busy;
 
@@ -12138,6 +12143,9 @@ const char* const DB_SCHEMA =
     "CREATE TABLE certification_line(seq INTEGER NOT NULL, parent TEXT NOT NULL, child TEXT NOT NULL, qty REAL);"
     // Las líneas de medición vinculadas a un rango de un Excel (seq: la de la tabla measurement).
     "CREATE TABLE measurement_link(parent TEXT NOT NULL, child TEXT NOT NULL, seq INTEGER, file TEXT, sheet TEXT, cells TEXT);"
+    // Los planos (CAD) de la obra, cada uno en texto, y las mediciones vinculadas a sus objetos.
+    "CREATE TABLE cad_plan(seq INTEGER, name TEXT, data TEXT);"
+    "CREATE TABLE measurement_cad(parent TEXT NOT NULL, child TEXT NOT NULL, seq INTEGER, plan TEXT, qty TEXT, ids TEXT);"
     "CREATE TABLE concept_picture(code TEXT NOT NULL, seq INTEGER, file TEXT NOT NULL);";
 // En la base, los vínculos y desfases con nombres fijos (no se traducen).
 inline const char* link_key(int t) {
@@ -12257,6 +12265,32 @@ inline bool save_db(const Budget& b, const std::string& path, std::string& err) 
         q.bind_text(st, 6, l.xrange);
         put(st);
       }
+    }
+  });
+  run("INSERT INTO measurement_cad VALUES(?,?,?,?,?,?)", [&](void* st) {
+    for (auto& [key, me] : b.m) {
+      size_t sl = key.find('\\');
+      int seq = 0;
+      for (auto& l : me.lines) {
+        ++seq;
+        if (l.ckind < 0) continue;
+        q.bind_text(st, 1, key.substr(0, sl));
+        q.bind_text(st, 2, key.substr(sl + 1));
+        q.bind_double(st, 3, seq);
+        q.bind_text(st, 4, l.cplan);
+        q.bind_text(st, 5, cad_qty_key(l.ckind));
+        q.bind_text(st, 6, cad_ids_text(l.cids));
+        put(st);
+      }
+    }
+  });
+  run("INSERT INTO cad_plan VALUES(?,?,?)", [&](void* st) {
+    int seq = 0;
+    for (auto& pl : b.plans) {
+      q.bind_double(st, 1, ++seq);
+      q.bind_text(st, 2, pl.name);
+      q.bind_text(st, 3, cad_to_text(pl));
+      put(st);
     }
   });
   run("INSERT INTO concept_picture VALUES(?,?,?)", [&](void* st) {
@@ -12511,6 +12545,22 @@ inline bool load_db(const std::string& path, Budget& out, std::string& err) {
     l.xfile = col(st, 3);
     l.xsheet = col(st, 4);
     l.xrange = col(st, 5);
+  });
+  // Las mediciones vinculadas a un plano y los planos (las obras guardadas antes no los tienen).
+  optional("SELECT parent, child, seq, plan, qty, ids FROM measurement_cad", [&](void* st) {
+    auto it = b.m.find(Budget::mkey(col(st, 0), col(st, 1)));
+    size_t i = (size_t)q.column_double(st, 2);
+    if (it == b.m.end() || i < 1 || i > it->second.lines.size()) return;
+    MLine& l = it->second.lines[i - 1];
+    l.cplan = col(st, 3);
+    l.ckind = cad_qty_from_key(col(st, 4));
+    l.cids = cad_ids_parse(col(st, 5));
+  });
+  optional("SELECT seq, name, data FROM cad_plan ORDER BY seq", [&](void* st) {
+    CadPlan pl;
+    if (!cad_from_text(col(st, 2), pl)) return;
+    if (pl.name.empty()) pl.name = col(st, 1);
+    b.plans.push_back(pl);
   });
   // Las certificaciones (las obras guardadas antes no las tienen).
   optional("SELECT seq, day, name FROM certification ORDER BY seq", [&](void* st) {
@@ -13737,7 +13787,8 @@ enum Icon {
   I_BANK, I_ADJUST, I_MLINE, I_MSUB, I_MDEL, I_BUDGET, I_SUMMARY, I_EXPAND, I_COLLAPSE, I_PANEL, I_THEME, I_SETTINGS,
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
   I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE,
-  I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_PPT, I_PRESENT, I_FOLDER, I_FILE, I_MARKER, I_STICKY, I_FRAME, I_COLORS, I_COUNT
+  I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_PPT, I_PRESENT, I_FOLDER, I_FILE, I_MARKER, I_STICKY, I_FRAME, I_COLORS,
+  I_CAD, I_LINE, I_PLINE, I_RECT, I_CIRCLE, I_ARC, I_TEXT, I_DIM, I_MOVE, I_ROTATE, I_MIRROR, I_OFFSET, I_DIST, I_AREA, I_JSON, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -14023,6 +14074,63 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       pen(c2 == c ? c : c2, 1.6);
       fl_begin_loop(); fl_vertex(X(9), Y(15.5)); fl_vertex(X(17.5), Y(3)); fl_vertex(X(21), Y(5.5)); fl_vertex(X(12.5), Y(18)); fl_end_loop();
       L(9, 15.5, 8, 18.5); L(8, 18.5, 12.5, 18);
+      break;
+    // El CAD: un plano con su cota, y las órdenes de dibujar y cambiar.
+    case I_CAD:
+      pen(c, 1.5); R(2.5, 3.5, 19, 17, 1.5); L(2.5, 11, 12, 11); L(12, 3.5, 12, 15); L(16, 11, 21.5, 11);
+      pen(c2, 1.5); L(5, 17.5, 19, 17.5); L(5, 16, 5, 19); L(19, 16, 19, 19);
+      break;
+    case I_LINE: pen(c, 1.8); L(4, 19, 20, 5); fl_color(c2); DISC(4, 19, 2.2); DISC(20, 5, 2.2); break;
+    case I_PLINE:
+      pen(c, 1.8); fl_begin_line(); fl_vertex(X(3), Y(18)); fl_vertex(X(9), Y(6)); fl_vertex(X(15), Y(15)); fl_vertex(X(21), Y(5)); fl_end_line();
+      fl_color(c2); DISC(3, 18, 1.9); DISC(9, 6, 1.9); DISC(15, 15, 1.9); DISC(21, 5, 1.9);
+      break;
+    case I_RECT: pen(c, 1.8); R(3.5, 6, 17, 12, 0.5); fl_color(c2); DISC(3.5, 6, 2); DISC(20.5, 18, 2); break;
+    case I_CIRCLE: pen(c, 1.8); CIRC(12, 12, 8); fl_color(c2); DISC(12, 12, 1.8); break;
+    case I_ARC:
+      pen(c, 1.8); fl_arc(X(4), Y(5), S(16), S(16), 0, 180);
+      fl_color(c2); DISC(4, 13, 2); DISC(20, 13, 2); DISC(12, 5, 2);
+      break;
+    case I_TEXT:
+      fl_color(c); fl_font(FL_HELVETICA_BOLD, std::max(6, S(17))); fl_draw("A", X(2), Y(2), S(14), S(18), FL_ALIGN_CENTER);
+      pen(c2, 1.6); L(15, 6, 15, 19); L(13, 6, 17, 6); L(13, 19, 17, 19);
+      break;
+    case I_DIM:
+      pen(c, 1.5); L(4, 6, 4, 18); L(20, 6, 20, 18);
+      pen(c2, 1.6); L(4, 12, 20, 12); L(4, 12, 7, 10); L(4, 12, 7, 14); L(20, 12, 17, 10); L(20, 12, 17, 14);
+      break;
+    case I_MOVE:
+      pen(c, 1.7); L(12, 3, 12, 21); L(3, 12, 21, 12);
+      pen(c2, 1.7); L(9.5, 5.5, 12, 3); L(14.5, 5.5, 12, 3); L(9.5, 18.5, 12, 21); L(14.5, 18.5, 12, 21);
+      L(5.5, 9.5, 3, 12); L(5.5, 14.5, 3, 12); L(18.5, 9.5, 21, 12); L(18.5, 14.5, 21, 12);
+      break;
+    case I_ROTATE:
+      pen(c, 1.7); fl_arc(X(4), Y(4), S(16), S(16), 60, 360);
+      pen(c2, 1.8); L(16, 5.2, 20, 5.8); L(16, 5.2, 16.5, 9.4);
+      fl_color(c2); DISC(12, 12, 1.8);
+      break;
+    case I_MIRROR:
+      pen(c2, 1.4); fl_line_style(FL_DASH, std::max(1, S(1.3))); L(12, 2.5, 12, 21.5);
+      pen(c, 1.7); fl_begin_loop(); fl_vertex(X(9.5), Y(6)); fl_vertex(X(9.5), Y(18)); fl_vertex(X(3), Y(18)); fl_end_loop();
+      fl_begin_loop(); fl_vertex(X(14.5), Y(6)); fl_vertex(X(14.5), Y(18)); fl_vertex(X(21), Y(18)); fl_end_loop();
+      break;
+    case I_OFFSET:
+      pen(c, 1.7); fl_begin_line(); fl_vertex(X(3), Y(20)); fl_vertex(X(3), Y(9)); fl_vertex(X(14), Y(9)); fl_end_line();
+      pen(c2, 1.7); fl_begin_line(); fl_vertex(X(9), Y(20)); fl_vertex(X(9), Y(15)); fl_vertex(X(21), Y(15)); fl_end_line();
+      pen(c, 1.2); L(16, 4, 16, 8); L(14.5, 5.5, 16, 4); L(17.5, 5.5, 16, 4);
+      break;
+    case I_DIST:
+      pen(c, 1.5); R(2, 8, 20, 8, 1.2);
+      pen(c2, 1.3); for (int k2 = 0; k2 < 6; k2++) L(5 + k2 * 3, 8, 5 + k2 * 3, k2 % 2 ? 11 : 12.5);
+      break;
+    case I_AREA:
+      fl_color(mix(c2, FL_WHITE, 0.55f));
+      fl_begin_polygon(); fl_vertex(X(4), Y(19)); fl_vertex(X(6), Y(6)); fl_vertex(X(19), Y(4)); fl_vertex(X(20), Y(17)); fl_end_polygon();
+      pen(c, 1.7); fl_begin_loop(); fl_vertex(X(4), Y(19)); fl_vertex(X(6), Y(6)); fl_vertex(X(19), Y(4)); fl_vertex(X(20), Y(17)); fl_end_loop();
+      break;
+    case I_JSON:
+      fl_color(c); fl_font(FL_COURIER_BOLD, std::max(6, S(15))); fl_draw("{ }", X(0), Y(2), S(24), S(14), FL_ALIGN_CENTER);
+      pen(c2, 1.6); L(5, 18, 19, 18); L(5, 21, 14, 21);
       break;
     case I_STICKY: {
       fl_color((Fl_Color)0xffd96600);
@@ -22029,11 +22137,13 @@ enum Action {
   A_DOC_AL_L, A_DOC_AL_C, A_DOC_AL_R, A_DOC_AL_J, A_DOC_BULLETS, A_DOC_NUMBERS, A_DOC_TABLE, A_DOC_FIND,
   A_PPT_BUDGET, A_PPT_PREV, A_PPT_NEXT, A_PPT_EDIT, A_PPT_SHOW, A_PPT_FIND, A_PPT_COPY,
   A_DIR_OPENDIR, A_DIR_REFRESH, A_DIR_OPEN, A_DIR_SHOW, A_DIR_FIND, A_DIR_COPY, A_DIR_AI, A_DIR_LINKFILE, A_LINK_DIR, A_LINK_FILE,
-  A_PDF_HL, A_PDF_NOTE, A_PDF_BOX, A_PDF_COLOR, A_PDF_NOTE_DEL, A_PDF_NOTES_COPY
+  A_PDF_HL, A_PDF_NOTE, A_PDF_BOX, A_PDF_COLOR, A_PDF_NOTE_DEL, A_PDF_NOTES_COPY,
+  A_CAD, A_CAD_NEW, A_CAD_OPEN, A_CAD_SAVE, A_CAD_LINE, A_CAD_PLINE, A_CAD_RECT, A_CAD_CIRCLE, A_CAD_ARC, A_CAD_TEXT, A_CAD_DIM,
+  A_CAD_MOVE, A_CAD_COPY, A_CAD_ROTATE, A_CAD_MIRROR, A_CAD_OFFSET, A_CAD_ERASE, A_CAD_DIST, A_CAD_AREA, A_CAD_LINK, A_CAD_JSON, A_CAD_FIT
 };
-enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI };
-// La pestaña de la cinta de los documentos y la de Vista.
-const int RT_DOCS = 8, RT_VIEW = 9;
+enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI, M_CAD };
+// Las pestañas de la cinta del plano (CAD), de los documentos y de Vista.
+const int RT_CAD = 8, RT_DOCS = 9, RT_VIEW = 10;
 
 class Form1 : public FormDesign {
 public:
@@ -22047,6 +22157,7 @@ public:
     std::set<std::string> closed;    // capítulos cerrados en el árbol
     std::set<std::string> opened;    // partidas abiertas en el árbol (cerradas al empezar)
     int cert = -1;                   // la certificación que se ve (-1: la última)
+    int cplan = 0;                   // el plano (CAD) que se ve
     // El chat con la IA (solo mientras la obra está abierta; no se guarda).
     std::vector<pb::ChatMsg> chat;
     std::string ai_ctx, ai_ctx_next;          // los datos de la obra que ya vio la IA, y los que van en camino
@@ -22157,6 +22268,13 @@ public:
   pb::Grid *grid = nullptr, *meas = nullptr, *decomp = nullptr, *props = nullptr, *bank = nullptr, *cmpA = nullptr, *cmpB = nullptr;
   pb::FlatTabs *rtabs = nullptr, *btabs = nullptr;
   pb::BimView* bim = nullptr;
+  pb::CadView* cadmini = nullptr;   // el visor del panel: el plano, con lo de la partida resaltado
+  // El plano (CAD): el editor, a su derecha los planos y las capas y debajo la línea de órdenes.
+  pb::Panel* pCad = nullptr;
+  pb::CadView* cadv = nullptr;
+  pb::CadSide* cadside = nullptr;
+  pb::CadBar* cadbar = nullptr;
+  pb::CadCmd* cadcmd = nullptr;
   pb::CostView* cost = nullptr;
   Fl_Text_Editor* text = nullptr;
   pb::PicStrip* pics = nullptr;
@@ -22395,10 +22513,14 @@ public:
         if (t == 0 || t == RT_VIEW) return;
         self()->leave_to_budget();
       }
+      if (t == RT_CAD) {   // Plano
+        if (self()->mode != M_CAD) self()->set_mode(M_CAD);
+        return;
+      }
       if (t == 4 && self()->mode != M_GANTT) self()->set_mode(M_GANTT);   // Programación
       else if (t == 6 && self()->mode != M_CERT) self()->set_mode(M_CERT);   // Certificación
       else if (t == 7 && self()->mode != M_AI) self()->set_mode(M_AI);       // IA
-      else if ((t == 1 || t == 2) && (self()->mode == M_GANTT || self()->mode == M_CERT || self()->mode == M_AI)) self()->set_mode(M_BUDGET);
+      else if ((t == 1 || t == 2) && (self()->mode == M_GANTT || self()->mode == M_CERT || self()->mode == M_AI || self()->mode == M_CAD)) self()->set_mode(M_BUDGET);
     };
     ribbon->enabled = [](int a) { return self() ? self()->can(a) : false; };
     ribbon->checked = [](int a) { return self() ? self()->checked(a) : false; };
@@ -22478,6 +22600,10 @@ public:
     rtabs->on_pick = [](int i) { if (self()) { self()->right_tab = i; self()->lay(); } };
     bim = new pb::BimView(0, 0, 10, 10);
     cost = new pb::CostView(0, 0, 10, 10);
+    cadmini = new pb::CadView(0, 0, 10, 10);
+    cadmini->ro = true;
+    cadmini->on_open = [] { if (self()) self()->act(A_CAD); };
+    cadmini->hide();
     pRight->end();
 
     pBottom = panel(tx::P_BOTTOM);
@@ -22637,6 +22763,49 @@ public:
     chatv->on_chip = [](int a) { if (self() && self()->can(a)) self()->act(a); };
     chatv->on_stop = [] { if (self()) self()->ai_stop(); };
     pAi->end();
+    pCad = panel(tx::P_CAD);
+    pCad->begin();
+    cadv = new pb::CadView(0, 0, 10, 10);
+    cadv->before_edit = [] { if (self()) self()->before(); };
+    cadv->on_change = [] { if (self()) self()->cad_changed(); };
+    cadv->on_select = [] {
+      if (!self()) return;
+      self()->fill_cad_side();
+      self()->status();
+      self()->ribbon->redraw();
+    };
+    cadv->on_move = [] { if (self()) self()->cad_coords(); };
+    cadv->on_prompt = [] { if (self()) self()->cad_prompt(); };
+    cadv->on_message = [](const std::string& m) {
+      if (!self()) return;
+      self()->message = m;
+      self()->status();
+    };
+    cadv->on_undo = [] { if (self()) self()->act(A_UNDO); };
+    cadv->on_type = [](const std::string& t) {
+      if (!self()) return;
+      self()->cadcmd->take_focus();
+      self()->cadcmd->insert(t.c_str());
+    };
+    cadv->ask_text = [](std::string& s) {
+      if (!self() || !self()->live) return false;
+      const char* r = fl_input("%s", "", tx::CAD_ASK_TEXT);
+      if (!r || !*r) return false;
+      s = r;
+      return true;
+    };
+    cadside = new pb::CadSide(0, 0, 10, 10);
+    cadside->on_plan = [](int i) { if (self()) self()->pick_plan(i); };
+    cadside->on_layer = [](int i, int part) { if (self()) self()->layer_click(i, part); };
+    cadbar = new pb::CadBar(0, 0, 10, 10);
+    cadbar->v = cadv;
+    cadbar->on_toggle = [] { if (self() && self()->live) self()->cadv->take_focus(); };
+    cadcmd = new pb::CadCmd(0, 0, 10, 10);
+    cadcmd->box(FL_FLAT_BOX);
+    cadcmd->textsize(13);
+    cadcmd->on_enter = [](const std::string& v) { if (self()) self()->cad_command(v); };
+    cadcmd->on_escape = [] { if (self()) self()->cadv->cancel(); };
+    pCad->end();
     start = new pb::StartScreen(0, 0, 10, 10);
     start->title = tx::START_TITLE;
     start->sub = tx::START_SUB;
@@ -22734,6 +22903,15 @@ public:
            {pb::I_IDEA, A_AI_SAVE, tx::B_AI_SAVE, green}, {pb::I_WRITE, A_AI_MEMO, tx::B_AI_MEMO, violet}},
           {{pb::I_COPY, A_AI_COPY, tx::B_AI_COPY, blue}, {pb::I_CLOSE, A_AI_STOP, tx::B_AI_STOP, red}},
           {{pb::I_KEY, A_AI_KEY, tx::B_AI_KEY, gray}, {pb::I_TOOL, A_AI_MCP, tx::B_AI_MCP, teal}}}},
+        {tx::R_CAD,
+         {{{pb::I_CAD, A_CAD_NEW, tx::B_CAD_NEW, blue}, {pb::I_OPEN, A_CAD_OPEN, tx::B_CAD_OPEN, gold}, {pb::I_EXPORT, A_CAD_SAVE, tx::B_CAD_SAVE, teal}},
+          {{pb::I_LINE, A_CAD_LINE, tx::B_CAD_LINE, blue}, {pb::I_PLINE, A_CAD_PLINE, tx::B_CAD_PLINE, blue}, {pb::I_RECT, A_CAD_RECT, tx::B_CAD_RECT, blue},
+           {pb::I_CIRCLE, A_CAD_CIRCLE, tx::B_CAD_CIRCLE, blue}, {pb::I_ARC, A_CAD_ARC, tx::B_CAD_ARC, blue}, {pb::I_TEXT, A_CAD_TEXT, tx::B_CAD_TEXT, gray},
+           {pb::I_DIM, A_CAD_DIM, tx::B_CAD_DIM, orange}},
+          {{pb::I_MOVE, A_CAD_MOVE, tx::B_CAD_MOVE, violet}, {pb::I_COPY, A_CAD_COPY, tx::B_CAD_COPY, violet}, {pb::I_ROTATE, A_CAD_ROTATE, tx::B_CAD_ROTATE, violet},
+           {pb::I_MIRROR, A_CAD_MIRROR, tx::B_CAD_MIRROR, violet}, {pb::I_OFFSET, A_CAD_OFFSET, tx::B_CAD_OFFSET, violet}, {pb::I_DELETE, A_CAD_ERASE, tx::B_CAD_ERASE, red}},
+          {{pb::I_DIST, A_CAD_DIST, tx::B_CAD_DIST, teal}, {pb::I_AREA, A_CAD_AREA, tx::B_CAD_AREA, teal}, {pb::I_LINK, A_CAD_LINK, tx::B_CAD_LINK, green}},
+          {{pb::I_JSON, A_CAD_JSON, tx::B_CAD_JSON, gold}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
         {tx::R_DOCS,
          {{{pb::I_OPEN, A_BOOK_OPEN, tx::B_BOOK_OPEN, gold}, {pb::I_XLSX, A_BOOK_NEW, tx::B_BOOK_NEW, green}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_BOOK_SAVE, blue},
            {pb::I_SAVEAS, A_BOOK_SAVEAS, tx::B_BOOK_SAVEAS, blue}},
@@ -22790,6 +22968,9 @@ public:
     text->textcolor(t.ink);
     text->cursor_color(t.ink);
     text->selection_color(pb::mix(t.card, t.accent, 0.35f));
+    cadcmd->color(t.input);
+    cadcmd->textcolor(t.ink);
+    cadcmd->cursor_color(t.ink);
     Status->color(t.card);
     Status->labelcolor(t.muted);
     Status->box(FL_FLAT_BOX);
@@ -22828,7 +23009,7 @@ public:
     edgeL->hide();
     edgeR->hide();
     for (Fl_Widget* p : {(Fl_Widget*)pTree, (Fl_Widget*)pMain, (Fl_Widget*)pRight, (Fl_Widget*)pBottom, (Fl_Widget*)pBank, (Fl_Widget*)pSum, (Fl_Widget*)pCmpA, (Fl_Widget*)pCmpB,
-                          (Fl_Widget*)pGantt, (Fl_Widget*)pPlan, (Fl_Widget*)pCert, (Fl_Widget*)pAi}) p->hide();
+                          (Fl_Widget*)pGantt, (Fl_Widget*)pPlan, (Fl_Widget*)pCert, (Fl_Widget*)pAi, (Fl_Widget*)pCad}) p->hide();
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
     if (licscr && licscr->visible()) licscr->resize(0, 0, W, H);
     if (aboutscr && aboutscr->visible()) aboutscr->resize(0, 0, W, H);
@@ -22880,8 +23061,14 @@ public:
         place(pRight, rx, y0, rw, th);
         place(rtabs, rx + 1, y0 + 40, rw - 2, 32);
         place(bim, rx + 1, y0 + 72, rw - 2, th - 78);
+        place(cadmini, rx + 1, y0 + 72, rw - 2, th - 78);
         place(cost, rx + 1, y0 + 72, rw - 2, th - 78);
-        if (right_tab == 0) { bim->show(); cost->hide(); } else { bim->hide(); cost->show(); }
+        // El visor: el plano de la obra (si tiene) o el esquema del edificio.
+        Fl_Widget* model = cadmini->pl ? (Fl_Widget*)cadmini : (Fl_Widget*)bim;
+        bim->hide();
+        cadmini->hide();
+        cost->hide();
+        (right_tab == 0 ? model : (Fl_Widget*)cost)->show();
         rtabs->cur = right_tab;
       }
       pBottom->show();
@@ -22931,6 +23118,15 @@ public:
         place(reschart, x1 + 2 + lw, iy, rest - lw - 3, ih);
       } else { scurve->show(); place(scurve, x1 + 1, iy, rest - 2, ih); }
       ptabs->cur = plan_tab;
+    } else if (mode == M_CAD) {
+      pCad->show();
+      place(pCad, x1, y0, rest, ch);
+      int sw = std::min(280, std::max(220, rest * 22 / 100)), vw = rest - sw - 2, bh = 38, vh = ch - 46 - bh;
+      place(cadv, x1 + 1, y0 + 40, vw, vh);
+      place(cadbar, x1 + 1, y0 + 40 + vh, vw, bh);
+      place(cadside, x1 + 1 + vw, y0 + 40, sw, ch - 46);
+      cadbar->place_input();
+      place(cadcmd, cadbar->in_x + 5, y0 + 40 + vh + 8, cadbar->in_w - 10, bh - 16);
     } else if (mode == M_AI) {
       pAi->show();
       place(pAi, x1, y0, rest, ch);
@@ -24668,6 +24864,420 @@ public:
     return (int)changes.size();
   }
 
+  // ---- el plano (CAD): los planos van dentro de la obra (con deshacer y al guardar) y sus
+  // objetos miden las partidas: una línea de medición vinculada sigue al plano
+  pb::CadPlan* cad_plan() {
+    if (!has_doc() || B().plans.empty()) return nullptr;
+    int& k = D().cplan;
+    k = std::max(0, std::min((int)B().plans.size() - 1, k));
+    return &B().plans[(size_t)k];
+  }
+  static int cad_tool_of(int a) {
+    switch (a) {
+      case A_CAD_LINE: return pb::CT_LINE;
+      case A_CAD_PLINE: return pb::CT_PLINE;
+      case A_CAD_RECT: return pb::CT_RECT;
+      case A_CAD_CIRCLE: return pb::CT_CIRCLE;
+      case A_CAD_ARC: return pb::CT_ARC;
+      case A_CAD_TEXT: return pb::CT_TEXT;
+      case A_CAD_DIM: return pb::CT_DIM;
+      case A_CAD_MOVE: return pb::CT_MOVE;
+      case A_CAD_COPY: return pb::CT_COPY;
+      case A_CAD_ROTATE: return pb::CT_ROTATE;
+      case A_CAD_MIRROR: return pb::CT_MIRROR;
+      case A_CAD_OFFSET: return pb::CT_OFFSET;
+      case A_CAD_DIST: return pb::CT_DIST;
+      case A_CAD_AREA: return pb::CT_AREA;
+      default: return pb::CT_SELECT;
+    }
+  }
+  void open_cad() {
+    if (!has_doc()) return;
+    if (cur_book >= 0) leave_to_budget();
+    ribbon->cur = RT_CAD;
+    if (mode != M_CAD) set_mode(M_CAD);
+    ribbon->redraw();
+    if (live) cadv->take_focus();
+  }
+  void cad_tool(int t) {
+    if (!has_doc()) return;
+    if (!cad_plan()) new_plan();
+    open_cad();
+    cadv->start(t);
+    if (live) cadv->take_focus();
+  }
+  void new_plan() {
+    if (!has_doc()) new_doc();
+    if (cur_book >= 0) leave_to_budget();
+    before();
+    pb::CadPlan pl;
+    pl.name = pb::fmt(tx::CAD_NEW_NAME, {std::to_string(B().plans.size() + 1)});
+    pl.layers = {{"0", 7, true, false}, {tx::CAD_L_WALLS, 8, true, false}, {tx::CAD_L_DIMS, 140, true, false}, {tx::CAD_L_TEXT, 7, true, false}};
+    pl.cur = tx::CAD_L_WALLS;
+    B().plans.push_back(pl);
+    D().cplan = (int)B().plans.size() - 1;
+    cadv->sel.clear();
+    cadv->sc = 0;
+    mode = M_CAD;
+    ribbon->cur = RT_CAD;
+    after(pb::fmt(tx::MSG_CAD_NEW, {pl.name}));
+  }
+  // Un plano de un archivo: DXF, DWG (con el conversor) o JSON (el dibujo o sus operaciones).
+  bool read_plan(const std::string& p, pb::CadPlan& pl, std::string& err) {
+    std::string raw, e = pb::upper(pb::ext_of(p));
+    pl.name = pb::strip_ext(pb::base_name(p));
+    if (e == "DWG") {
+      if (!pb::dwg_to_dxf(p, raw, err)) return false;
+    } else if (!pb::read_file(p, raw)) {
+      err = pb::fmt(tx::ERR_READ, {p});
+      return false;
+    }
+    if (e == "JSON") {
+      std::set<int> sel;
+      std::string msg;
+      if (pb::cad_json_apply(pl, raw, sel, msg) < 0) { err = tx::ERR_JSON; return false; }
+      return true;
+    }
+    return pb::read_dxf(raw, pl, err);
+  }
+  bool open_plan(const std::string& p) {
+    pb::CadPlan pl;
+    std::string err;
+    if (!read_plan(p, pl, err)) { fail(err); return false; }
+    if (!has_doc()) new_doc();
+    if (cur_book >= 0) leave_to_budget();
+    before();
+    size_t n = pl.e.size();
+    B().plans.push_back(std::move(pl));
+    D().cplan = (int)B().plans.size() - 1;
+    cadv->sel.clear();
+    cadv->sc = 0;
+    mode = M_CAD;
+    ribbon->cur = RT_CAD;
+    after(pb::fmt(tx::MSG_CAD_OPENED, {pb::base_name(p), std::to_string(n)}));
+    return true;
+  }
+  bool export_plan(std::string p) {
+    const pb::CadPlan* pl = cad_plan();
+    if (!pl) return false;
+    std::string e = pb::upper(pb::ext_of(p));
+    if (e != "DXF" && e != "JSON") {
+      p += ".dxf";
+      e = "DXF";
+    }
+    if (!pb::write_file(p, e == "JSON" ? pb::cad_to_json(*pl) : pb::write_dxf(*pl))) { fail(pb::fmt(tx::ERR_WRITE, {p})); return false; }
+    message = pb::fmt(tx::MSG_CAD_SAVED, {pb::base_name(p)});
+    status();
+    return true;
+  }
+  void pick_plan(int i) {
+    if (!has_doc() || i < 0 || i >= (int)B().plans.size()) return;
+    D().cplan = i;
+    cadv->sel.clear();
+    cadv->sc = 0;
+    cadv->cancel();
+    refresh(false);
+  }
+  // Las capas: el nombre la hace la actual; el ojo la enciende o apaga; el candado la bloquea.
+  void layer_click(int i, int part) {
+    pb::CadPlan* pl = cad_plan();
+    if (!pl || i < 0 || i >= (int)pl->layers.size()) return;
+    before();
+    pl = cad_plan();
+    pb::CadLayer& l = pl->layers[(size_t)i];
+    if (part == 1) l.on = !l.on;
+    else if (part == 2) l.locked = !l.locked;
+    else {
+      l.on = true;
+      pl->cur = l.name;
+    }
+    D().dirty = true;
+    refresh(false);
+  }
+  // Tras cambiar el plano: las mediciones vinculadas se ponen al día.
+  void cad_changed() {
+    if (!has_doc()) return;
+    int n = sync_cad_lines();
+    D().dirty = true;
+    B().touch();
+    refresh(n > 0);
+  }
+  int sync_cad_lines() {
+    if (!has_doc()) return 0;
+    std::set<std::string> keys;
+    int n = 0;
+    for (auto& [key, me] : B().m)
+      for (auto& l : me.lines) {
+        if (l.ckind < 0) continue;
+        const pb::CadPlan* pl = nullptr;
+        for (auto& x : B().plans)
+          if (x.name == l.cplan) { pl = &x; break; }
+        if (!pl) continue;
+        std::string v = pb::plain(pb::cad_measure(*pl, l.cids, l.ckind), 6);
+        if (v != l.f[0]) {
+          l.f[0] = v;
+          keys.insert(key);
+          n++;
+        }
+      }
+    for (auto& k : keys) {
+      size_t sl = k.find('\\');
+      B().measured(k.substr(0, sl), k.substr(sl + 1));
+    }
+    return n;
+  }
+  // Lo que se ve de la línea elegida (o del capítulo): sus identificadores BIM y sus mediciones.
+  void focus_keys(std::vector<std::string>& ids, std::vector<std::pair<std::string, std::string>>& keys) {
+    const pb::Budget& b = B();
+    std::string ch = chap(), code = sel_code();
+    auto add = [&](const std::string& p, const std::string& c) {
+      keys.push_back({p, c});
+      for (auto& i : bim_ids(p, c))
+        if (std::find(ids.begin(), ids.end(), i) == ids.end()) ids.push_back(i);
+    };
+    if (!code.empty()) {
+      add(ch, code);
+      const pb::Concept* x = b.get(code);
+      if (x && pb::is_group(x->kind))
+        for (auto& k : x->kids) add(code, k.code);
+    } else if (ch != b.root) {
+      if (const pb::Concept* c = b.get(ch))
+        for (auto& k : c->kids) add(ch, k.code);
+      if (!pb::is_group(b.kind(ch)) && D().chap.size() >= 2) add(D().chap[D().chap.size() - 2], ch);   // dentro de una partida
+    }
+  }
+  // Los objetos del plano de la partida (o del capítulo): los de sus elementos BIM y los vinculados.
+  std::set<int> cad_hi(const pb::CadPlan& pl) {
+    std::vector<std::string> ids;
+    std::vector<std::pair<std::string, std::string>> keys;
+    focus_keys(ids, keys);
+    std::set<int> hi;
+    if (!ids.empty())
+      for (auto& x : pl.e)
+        if (!x.bim.empty() && std::find(ids.begin(), ids.end(), x.bim) != ids.end()) hi.insert(x.id);
+    for (auto& [p, c] : keys)
+      if (const pb::Measure* me = B().measure(p, c))
+        for (auto& l : me->lines)
+          if (l.ckind >= 0 && l.cplan == pl.name)
+            for (int id : l.cids)
+              if (pl.find(id)) hi.insert(id);
+    return hi;
+  }
+  // Qué se mide según la unidad: en m² los muros dibujados como líneas con altura dan la superficie de sus lados.
+  static int cad_kind_for(const pb::CadPlan& pl, const std::vector<int>& ids, const std::string& unit) {
+    int k = pb::cad_qty_for(unit);
+    if (k == pb::CQ_AREA) {
+      bool shapes = false, walls = false;
+      for (int id : ids)
+        if (const pb::CadEnt* x = pl.find(id)) {
+          if ((x->type == pb::CE_PLINE && x->closed) || x->type == pb::CE_CIRCLE) shapes = true;
+          else if (x->height != 0 && (x->type == pb::CE_LINE || x->type == pb::CE_PLINE || x->type == pb::CE_ARC)) walls = true;
+        }
+      if (walls && !shapes) k = pb::CQ_SIDE;
+    }
+    return k;
+  }
+  static const char* cad_qty_name(int k) {
+    switch (k) {
+      case pb::CQ_LEN: return tx::CAD_Q_LEN;
+      case pb::CQ_AREA: return tx::CAD_Q_AREA;
+      case pb::CQ_SIDE: return tx::CAD_Q_SIDE;
+      case pb::CQ_VOL: return tx::CAD_Q_VOL;
+      default: return tx::CAD_Q_COUNT;
+    }
+  }
+  // Lo elegido en el plano mide la partida elegida en el árbol: una línea de medición vinculada.
+  bool cad_link() {
+    pb::CadPlan* pl = cad_plan();
+    std::string it = sel_item(), ch = chap();
+    if (!pl || cadv->sel.empty() || it.empty()) { fail(tx::ERR_CAD_LINK); return false; }
+    if (inside_item() && it == ch) ch = D().chap.size() >= 2 ? D().chap[D().chap.size() - 2] : B().root;
+    const pb::Concept* x = B().get(it);
+    std::string unit = x ? x->unit : "";
+    std::vector<int> ids(cadv->sel.begin(), cadv->sel.end());
+    int k = cad_kind_for(*pl, ids, unit);
+    double v = pb::cad_measure(*pl, ids, k);
+    pb::MLine nl;
+    nl.comment = pb::fmt(tx::CAD_LINK_COMMENT, {pl->name, std::to_string(ids.size()), cad_qty_name(k)});
+    nl.f[0] = pb::plain(v, 6);
+    std::string bim;
+    bool same = true;
+    for (int id : ids)
+      if (const pb::CadEnt* e = pl->find(id)) {
+        if (bim.empty()) bim = e->bim;
+        else if (e->bim != bim) same = false;
+      }
+    if (same) nl.bim = bim;   // todos del mismo elemento: su identificador
+    nl.cplan = pl->name;
+    nl.ckind = k;
+    nl.cids = ids;
+    before();
+    auto& me = B().m[pb::Budget::mkey(ch, it)];
+    me.lines.push_back(nl);
+    B().measured(ch, it);
+    bottom_tab = 0;
+    meas->cur_r = (int)me.lines.size() - 1;
+    after(pb::fmt(tx::MSG_CAD_LINKED, {std::to_string(ids.size()), pb::Budget::bare(it), pb::qty(v), unit}));
+    return true;
+  }
+  void cad_command(const std::string& v) {
+    if (!has_doc()) return;
+    if (!cad_plan()) new_plan();
+    cadv->pl = cad_plan();
+    cadv->command(v);
+    cadv->redraw();
+  }
+  void cad_prompt() {
+    cadbar->place_input();
+    if (pCad->visible()) cadcmd->resize(cadbar->in_x + 5, cadcmd->y(), cadbar->in_w - 10, cadcmd->h());
+    cadbar->redraw();
+    cadcmd->redraw();
+  }
+  void cad_coords() {
+    pb::CPt c = cadv->cursor();
+    cadbar->coords = "X " + pb::number(c.x, 2) + "   Y " + pb::number(c.y, 2);
+    cadbar->redraw();
+    cadcmd->redraw();
+  }
+  void fill_cad() {
+    pb::CadPlan* pl = cad_plan();
+    if (cadv->pl != pl) cadv->sc = 0;
+    cadv->pl = pl;
+    cadside->pl = pl;
+    cadside->plans.clear();
+    for (auto& x : B().plans) cadside->plans.push_back(x.name);
+    cadside->cur_plan = D().cplan;
+    pCad->title = pl ? pb::fmt(tx::P_CAD_TITLE, {pl->name}) : std::string(tx::P_CAD);
+    cadv->hi = pl ? cad_hi(*pl) : std::set<int>();
+    if (cadv->prompt.empty()) cadv->set_prompt();
+    if (mode == M_CAD) fill_cad_side();
+    cadv->redraw();
+    cadbar->redraw();
+  }
+  // A la derecha del plano: lo elegido (qué es y cuánto mide) y la partida del árbol.
+  void fill_cad_side() {
+    auto& info = cadside->info;
+    info.clear();
+    const pb::CadPlan* pl = cad_plan();
+    if (pl) {
+      info.push_back({"", tx::CAD_S_SEL});
+      std::vector<int> ids(cadv->sel.begin(), cadv->sel.end());
+      if (ids.empty()) info.push_back({tx::CAD_S_NONE, ""});
+      else {
+        auto types = pb::split(tx::CAD_TYPES, '|');
+        if (ids.size() == 1) {
+          if (const pb::CadEnt* x = pl->find(ids[0])) {
+            info.push_back({tx::CAD_K_TYPE, x->type >= 0 && x->type < (int)types.size() ? types[(size_t)x->type] : ""});
+            info.push_back({tx::CAD_K_LAYER, x->layer});
+            if (!x->bim.empty()) info.push_back({tx::CAD_K_BIM, x->bim});
+            if (x->height != 0) info.push_back({tx::CAD_K_HEIGHT, pb::number(x->height * pl->unit_m(), 2) + " m"});
+          }
+        } else info.push_back({tx::CAD_K_OBJECTS, std::to_string(ids.size())});
+        double len = pb::cad_measure(*pl, ids, pb::CQ_LEN), area = pb::cad_measure(*pl, ids, pb::CQ_AREA);
+        if (len > 0) info.push_back({tx::CAD_K_LENGTH, pb::number(len, 2) + " m"});
+        if (area > 0) info.push_back({tx::CAD_K_AREA, pb::number(area, 2) + " m\xc2\xb2"});
+      }
+      std::string it = sel_item();
+      if (!it.empty()) {
+        const pb::Concept* x = B().get(it);
+        info.push_back({"", tx::CAD_S_ITEM});
+        info.push_back({tx::CAD_K_CODE, pb::Budget::bare(it) + (x ? "  " + x->name : std::string())});
+        if (!ids.empty() && x) info.push_back({tx::CAD_K_MEASURES, pb::qty(pb::cad_measure(*pl, ids, cad_kind_for(*pl, ids, x->unit))) + " " + x->unit});
+        info.push_back({tx::CAD_K_LINKED, std::to_string(cadv->hi.size())});
+      }
+    }
+    cadside->redraw();
+  }
+  // Dibujar con JSON: el formato del CAD de ERPSqlite (el mismo que escribe una IA).
+  std::string cad_json_template() {
+    return pb::fmt(R"JSON({"message": "{0}", "ops": [
+  {"op": "layer", "name": "{1}", "color": 8},
+  {"op": "current_layer", "name": "{1}"},
+  {"op": "add", "entities": [
+    {"t": "pline", "p": [[0, 0], [6, 0], [6, 4], [0, 4]], "cl": true, "hz": 2.7, "g": "{2}"},
+    {"t": "line", "p": [[3.5, 0], [3.5, 4]], "hz": 2.7},
+    {"t": "circle", "p": [[1.5, 2]], "r": 0.45},
+    {"t": "text", "p": [[0.4, 4.5]], "x": "{2} 24 m²", "h": 0.3},
+    {"t": "dim", "p": [[0, 0], [6, 0], [3, -0.8]]}
+  ]}
+]})JSON",
+                   {tx::CAD_JSON_MSG, tx::CAD_L_WALLS, tx::CAD_JSON_ROOM});
+  }
+  bool apply_cad_json(const std::string& text) {
+    if (!has_doc()) new_doc();
+    if (!cad_plan()) new_plan();
+    pb::CadPlan copy = *cad_plan();
+    std::set<int> sel = cadv->sel;
+    std::string msg;
+    int n = pb::cad_json_apply(copy, text, sel, msg);
+    if (n < 0) { fail(tx::ERR_JSON); return false; }
+    bool was_empty = cad_plan()->e.empty();
+    before();
+    *cad_plan() = std::move(copy);
+    cadv->sel = sel;
+    sync_cad_lines();
+    mode = M_CAD;
+    ribbon->cur = RT_CAD;
+    if (was_empty) cadv->sc = 0;
+    std::string m = pb::fmt(tx::MSG_CAD_JSON, {std::to_string(n)});
+    after(msg.empty() ? m : msg + "  \xc2\xb7  " + m);
+    return true;
+  }
+  void cad_json_dialog() {
+    if (!live || !has_doc()) return;
+    const pb::Theme& t = pb::T();
+    Fl_Double_Window win(780, 580, tx::CAD_JSON_TITLE);
+    win.set_modal();
+    win.color(t.card);
+    Fl_Box help(18, 12, 744, 60, tx::CAD_JSON_HELP);
+    help.align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_WRAP | FL_ALIGN_TOP);
+    help.labelsize(13);
+    help.labelcolor(t.ink2);
+    Fl_Text_Buffer buf;
+    Fl_Text_Editor ed(18, 78, 744, 434);
+    ed.buffer(&buf);
+    buf.text(cad_json_template().c_str());
+    ed.textfont(FL_COURIER);
+    ed.textsize(13);
+    ed.box(FL_BORDER_BOX);
+    ed.color(t.input);
+    ed.textcolor(t.ink);
+    ed.cursor_color(t.ink);
+    Fl_Button copy(18, 528, 300, 34, tx::CAD_JSON_COPY), cancel(470, 528, 140, 34, tx::BTN_CANCEL), ok(622, 528, 140, 34, tx::CAD_JSON_DRAW);
+    for (Fl_Button* b : {&copy, &cancel}) {
+      b->box(FL_FLAT_BOX);
+      b->color(t.hover);
+      b->labelcolor(t.ink);
+      b->labelsize(13);
+    }
+    ok.box(FL_FLAT_BOX);
+    ok.color(t.accent);
+    ok.labelcolor(FL_WHITE);
+    ok.labelsize(13);
+    win.end();
+    bool accepted = false;
+    struct Ctx {
+      bool* a;
+      Fl_Window* w;
+    } ctx{&accepted, &win};
+    ok.callback([](Fl_Widget*, void* c) { *((Ctx*)c)->a = true; ((Ctx*)c)->w->hide(); }, &ctx);
+    cancel.callback([](Fl_Widget*, void* c) { ((Ctx*)c)->w->hide(); }, &ctx);
+    copy.callback([](Fl_Widget*, void*) {
+      Fl::copy(pb::CAD_AI_SPEC, (int)std::strlen(pb::CAD_AI_SPEC), 1);
+      if (self()) {
+        self()->message = tx::CAD_JSON_COPIED;
+        self()->status();
+      }
+    });
+    win.show();
+    while (win.shown()) Fl::wait();
+    char* txt = buf.text();
+    std::string text = txt ? txt : "";
+    std::free(txt);
+    ed.buffer(nullptr);
+    if (accepted) apply_cad_json(text);
+  }
+
   // ---- cambios con deshacer
   void before() {
     commit_edits();
@@ -24737,10 +25347,12 @@ public:
       if (mode == M_GANTT) fill_gantt();
       if (mode == M_CERT) fill_cert();
       if (mode == M_AI) fill_ai();
+      fill_cad();
     } else {   // sin presupuesto: nada que enseñar en el árbol ni en las tablas
       mode = M_BUDGET;
       tree->clear_children(tree->root());
       clines.clear();
+      cadv->pl = cadmini->pl = cadside->pl = nullptr;
     }
     doctabs->names.clear();
     doctabs->dirty.clear();
@@ -24777,6 +25389,8 @@ public:
       st = " " + pb::fmt(tx::ST_TOTALS, {pb::money(t, B().currency), pb::money(s, B().currency), pb::pct(t > 0 ? (s / t - 1) * 100 : 0)});
     }
     if (mode == M_COMPARE) st = std::string(" ") + tx::ST_COMPARE;
+    if (mode == M_CAD && has_doc() && cur_book < 0)
+      if (const pb::CadPlan* pl = cad_plan()) st += "     ·     " + pb::fmt(tx::ST_CAD, {pl->name, std::to_string(pl->e.size()), std::to_string(cadv->sel.size())});
     if (is_img()) {
       const pb::Pic& p = K().pic;
       int sx, sy, sw, sh;
@@ -24954,7 +25568,7 @@ public:
         } else {
           D().chap = it->path;
         }
-        if (mode != M_BUDGET && mode != M_BANK) mode = M_BUDGET;
+        if (mode != M_BUDGET && mode != M_BANK && mode != M_CAD) mode = M_BUDGET;   // en el plano, se resalta lo de la partida
         if (mode == M_BANK) mode = M_BUDGET;
         refresh(false);
         break;
@@ -25742,6 +26356,14 @@ public:
     if (f.ids.size() > 12) f.ids.resize(12);
     bim->f = f;
     bim->redraw();
+    // El visor del panel es el plano de la obra: lo de la partida, resaltado.
+    pb::CadPlan* pl = cad_plan();
+    if (cadmini->pl != pl) cadmini->sc = 0;
+    cadmini->pl = pl;
+    cadmini->hi = pl ? cad_hi(*pl) : std::set<int>();
+    cadmini->card_title = f.title;
+    cadmini->card_ids = f.ids;
+    cadmini->redraw();
     pRight->title = tx::P_BIM;
     // Costes de la línea elegida (o del capítulo).
     pb::CostData d;
@@ -26282,6 +26904,10 @@ public:
 
   // ---- archivos: SQLite (la obra), BC3 (importar y exportar) y CSV
   bool open_path(const std::string& p0) {
+    {
+      std::string e = pb::upper(pb::ext_of(p0));
+      if (e == "DXF" || e == "DWG" || e == "JSON") return open_plan(p0);   // un plano: a la obra abierta (o a una nueva)
+    }
     std::string p = p0, err;
     pb::Budget b;
     if (pb::is_sqlite(p)) {
@@ -26304,6 +26930,7 @@ public:
     pb::parse_bc3(pb::SAMPLE, b, err);
     b.source = tx::SAMPLE_NAME;
     pb::sample_plan(b);
+    b.plans.push_back(pb::cad_sample());
     add_doc(std::move(b), "", tx::SAMPLE_DOC);
     message = tx::MSG_SAMPLE;
     status();
@@ -27274,7 +27901,7 @@ public:
     if (!has_doc()) {   // sin presupuesto: crear o abrir uno, y los documentos (que no se enlazan a ninguna partida)
       switch (a) {
         case A_NEW: case A_OPEN: case A_SAMPLE: case A_LICENSE: case A_BOOK_OPEN: case A_BOOK_NEW: case A_DOC_NEW: case A_DIR_OPENDIR:
-        case A_THEME: case A_PREFS: case A_LOCK: case A_PIN: case A_AI_KEY: case A_AI_MCP: return true;
+        case A_THEME: case A_PREFS: case A_LOCK: case A_PIN: case A_AI_KEY: case A_AI_MCP: case A_CAD_NEW: case A_CAD_OPEN: return true;
         case A_LINK_DIR: case A_LINK_FILE: case A_BOOK_LINK: case A_LINK_REFRESH: case A_DIR_LINKFILE: case A_DIR_AI: case A_DOC_BUDGET: case A_PPT_BUDGET: return false;
         default: if (cur_book < 0) return false;
       }
@@ -27342,6 +27969,9 @@ public:
       case A_AI_NEW: return !D().ai_job && !D().chat.empty();
       case A_AI_STOP: return (bool)D().ai_job;
       case A_AI_COPY: return ai_last() != nullptr;
+      case A_CAD_SAVE: case A_CAD_FIT: return cad_plan() != nullptr;
+      case A_CAD_ERASE: return mode == M_CAD && !cadv->sel.empty();
+      case A_CAD_LINK: return mode == M_CAD && cad_plan() && !cadv->sel.empty() && !sel_item().empty();
       case A_UNLEVEL: {
         for (auto& [k, t] : B().plan.t)
           if (t.lvl) return true;
@@ -27368,6 +27998,10 @@ public:
       case A_CALC: return has_doc() && B().calc == 1;
       case A_CERT: return mode == M_CERT;
       case A_AI: return mode == M_AI;
+      case A_CAD: return mode == M_CAD;
+      case A_CAD_LINE: case A_CAD_PLINE: case A_CAD_RECT: case A_CAD_CIRCLE: case A_CAD_ARC: case A_CAD_TEXT: case A_CAD_DIM: case A_CAD_MOVE:
+      case A_CAD_COPY: case A_CAD_ROTATE: case A_CAD_MIRROR: case A_CAD_OFFSET: case A_CAD_DIST: case A_CAD_AREA:
+        return mode == M_CAD && cadv->tool == cad_tool_of(a);
       default: return false;
     }
   }
@@ -27415,6 +28049,30 @@ public:
         break;
       }
       case A_SAMPLE: open_sample(); break;
+      case A_CAD: open_cad(); break;
+      case A_CAD_NEW: new_plan(); break;
+      case A_CAD_OPEN: {
+        DlgOpen.title(tx::DLG_CAD_OPEN);
+        DlgOpen.filter(tx::FILTER_CAD);
+        std::string p = DlgOpen.execute();
+        if (!p.empty()) open_plan(p);
+        break;
+      }
+      case A_CAD_SAVE: {
+        if (!cad_plan()) break;
+        DlgSave.title(tx::DLG_CAD_SAVE);
+        DlgSave.filter(tx::FILTER_CAD_SAVE);
+        DlgSave.filename(cad_plan()->name + ".dxf");
+        std::string p = DlgSave.execute();
+        if (!p.empty()) export_plan(p);
+        break;
+      }
+      case A_CAD_LINE: case A_CAD_PLINE: case A_CAD_RECT: case A_CAD_CIRCLE: case A_CAD_ARC: case A_CAD_TEXT: case A_CAD_DIM: case A_CAD_MOVE:
+      case A_CAD_COPY: case A_CAD_ROTATE: case A_CAD_MIRROR: case A_CAD_OFFSET: case A_CAD_DIST: case A_CAD_AREA: cad_tool(cad_tool_of(a)); break;
+      case A_CAD_ERASE: cadv->erase_sel(); break;
+      case A_CAD_LINK: cad_link(); break;
+      case A_CAD_JSON: cad_json_dialog(); break;
+      case A_CAD_FIT: cadv->fit(); break;
       case A_UNDO: if (is_pdf()) pdf_undo(false); else if (is_ppt()) ppt_undo(false); else if (is_word()) word_undo(false); else if (is_img()) image_undo(false); else if (cur_book >= 0) book_undo(false); else undo(false); break;
       case A_REDO: if (is_pdf()) pdf_undo(true); else if (is_ppt()) ppt_undo(true); else if (is_word()) word_undo(true); else if (is_img()) image_undo(true); else if (cur_book >= 0) book_undo(true); else undo(true); break;
       case A_BOOK_OPEN: {
@@ -28629,6 +29287,34 @@ public:
         close_doc(cur);
       }
     }
+    // El plano (CAD): la planta del ejemplo con la fachada de la partida resaltada, y el visor del panel.
+    {
+      message.clear();
+      open_sample();
+      go({"04#"}, "04.001");
+      act(A_CAD);
+      cadv->sc = 0;
+      cadv->sel.clear();
+      for (auto& x : cad_plan()->e)
+        if (x.bim == "IFC_10601") cadv->sel.insert(x.id);
+      fill_cad_side();
+      status();
+      render_to(dir + "/cad.png");
+      new_plan();
+      apply_cad_json(cad_json_template());
+      cadv->sc = 0;
+      render_to(dir + "/cad-json.png");
+      act(A_UNDO);
+      act(A_UNDO);
+      ribbon->cur = 1;
+      set_mode(M_BUDGET);
+      right_tab = 0;
+      bottom_tab = 0;
+      go({"02#"}, "02.001");
+      render_to(dir + "/cad-viewer.png");
+      close_doc(cur);
+      message.clear();
+    }
     // Acerca de.
     {
       message.clear();
@@ -29652,6 +30338,116 @@ public:
       lic_pk = keep_pk;
       license_key = keep_key;
       apply_license();
+      message.clear();
+    }
+    // El plano (CAD): el del ejemplo es el visor del panel; dibujar, vincular a una partida, JSON, DXF y guardar.
+    {
+      message.clear();
+      open_sample();
+      auto val = [](const std::string& t) { double v = 0; pb::num(t, v); return v; };
+      chk(B().plans.size() == 1 && B().plans[0].name == tx::CAD_SAMPLE_NAME && B().plans[0].e.size() > 40, "plano: el ejemplo trae su planta");
+      go({"04#"}, "04.001");
+      right_tab = 0;
+      refresh(true);
+      render_to("");
+      chk(cadmini->visible() && !bim->visible() && cadmini->pl == cad_plan() && cadmini->hi.size() == 4, "plano: el visor del panel es el plano, con las fachadas de la partida");
+      act(A_CAD);
+      render_to("");
+      chk(mode == M_CAD && ribbon->cur == RT_CAD && pCad->visible() && cadv->visible() && cadside->visible() && cadcmd->visible() && pTree->visible() && cadv->hi.size() == 4,
+          "plano: su pestaña, con el árbol y la partida resaltada");
+      chk(!cadv->sel.empty() || cadv->prompt == tx::CAD_P_SELECT, "plano: la línea de órdenes pide una orden");
+      // dibujar escribiendo en la línea de órdenes
+      size_t n0 = cad_plan()->e.size();
+      size_t u0 = D().undo.size();
+      cad_command("L");
+      cad_command("0,-5");
+      cad_command("@10,0");
+      cad_command("");
+      chk(cad_plan()->e.size() == n0 + 1 && cad_plan()->e.back().type == pb::CE_LINE && close_to(pb::cad_len(cad_plan()->e.back()), 10) && D().undo.size() == u0 + 1,
+          "plano: una línea escrita, con deshacer");
+      int lid = cad_plan()->e.back().id;
+      cad_command("REC");
+      cad_command("30,0");
+      cad_command("@4,3");
+      chk(cad_plan()->e.back().type == pb::CE_PLINE && cad_plan()->e.back().closed && close_to(pb::cad_area(cad_plan()->e.back()), 12), "plano: un rectángulo de 4 x 3");
+      int rid = cad_plan()->e.back().id;
+      act(A_UNDO);
+      chk(!cad_plan()->find(rid) && cad_plan()->find(lid) && cadv->pl == cad_plan(), "plano: deshacer quita el rectángulo");
+      act(A_REDO);
+      chk(cad_plan()->find(rid) != nullptr, "plano: rehacer lo vuelve a poner");
+      chk(!cadv->command("XYZ") && message.find("XYZ") != std::string::npos, "plano: una orden desconocida se avisa");
+      // la partida en metros: la línea la mide
+      go({"03#", "03.02#"}, "03.02.001");
+      chk(mode == M_CAD, "plano: elegir otra partida no saca del plano");
+      const pb::Measure* me0 = B().measure("03.02#", "03.02.001");
+      size_t ml0 = me0 ? me0->lines.size() : 0;
+      cadv->sel = {lid};
+      chk(can(A_CAD_LINK) && cad_link(), "plano: vincular la línea a una partida en metros");
+      const pb::Measure* me = B().measure("03.02#", "03.02.001");
+      chk(me && me->lines.size() == ml0 + 1 && me->lines.back().ckind == pb::CQ_LEN && me->lines.back().cids == std::vector<int>{lid} && close_to(val(me->lines.back().f[0]), 10),
+          "plano: la medición nueva lleva la longitud de la línea");
+      chk(cadv->hi.count(lid) == 1, "plano: lo vinculado se resalta con la partida");
+      // cambiar el plano con JSON: la medición le sigue
+      cadv->sel = {lid};
+      chk(apply_cad_json(R"({"ops":[{"op":"scale","sel":{"selected":true},"base":[0,-5],"factor":1.5}]})"), "plano: JSON, escalar lo elegido");
+      me = B().measure("03.02#", "03.02.001");
+      chk(me && close_to(val(me->lines.back().f[0]), 15), "plano: la medición sigue al plano (15 m)");
+      act(A_UNDO);
+      me = B().measure("03.02#", "03.02.001");
+      chk(me && close_to(val(me->lines.back().f[0]), 10), "plano: deshacer devuelve la medición");
+      // la fachada en m²: las líneas con altura dan la superficie de sus lados
+      {
+        std::vector<int> fa;
+        for (auto& x : cad_plan()->e)
+          if (x.bim == "IFC_10601") fa.push_back(x.id);
+        chk(fa.size() == 1 && cad_kind_for(*cad_plan(), fa, "m2") == pb::CQ_SIDE && close_to(pb::cad_measure(*cad_plan(), fa, pb::CQ_SIDE), 325),
+            "plano: la fachada principal mide 26 x 12,5 m²");
+      }
+      // el JSON de ejemplo y uno que no vale
+      size_t n1 = cad_plan()->e.size();
+      chk(apply_cad_json(cad_json_template()), "plano: el JSON de ejemplo se dibuja");
+      chk(cad_plan()->e.size() == n1 + 5 && cad_plan()->layer(tx::CAD_L_WALLS) && cadv->sel.size() == 5, "plano: cinco objetos del JSON, elegidos");
+      chk(!apply_cad_json("no es json") && cad_plan()->e.size() == n1 + 5, "plano: un JSON que no vale no cambia nada");
+      cadv->sel.clear();
+      // exportar e importar DXF y JSON
+      std::string dxf = tmp + "/plano.dxf", js = tmp + "/plano.json", err;
+      chk(export_plan(dxf) && export_plan(js), "plano: exportar DXF y JSON");
+      size_t ne = cad_plan()->e.size();
+      pb::CadPlan rd, rj;
+      chk(read_plan(dxf, rd, err) && rd.e.size() >= ne && std::any_of(rd.e.begin(), rd.e.end(), [](const pb::CadEnt& x) { return x.bim == "IFC_10601"; }),
+          "plano: el DXF se vuelve a leer, con sus elementos BIM");
+      chk(read_plan(js, rj, err) && rj.e.size() == ne && rj.layers.size() == cad_plan()->layers.size(), "plano: el JSON exportado se vuelve a leer igual");
+      size_t np = B().plans.size();
+      chk(open_plan(dxf) && B().plans.size() == np + 1 && D().cplan == (int)np && mode == M_CAD && cadside->plans.size() == np + 1, "plano: abrir un DXF lo añade a la obra");
+      pick_plan(0);
+      chk(D().cplan == 0 && cadv->pl == &B().plans[0], "plano: elegir otro plano a la derecha");
+      // las capas: el ojo apaga la capa y sus objetos no se eligen
+      {
+        int li = -1;
+        for (size_t i = 0; i < cad_plan()->layers.size(); i++)
+          if (cad_plan()->layers[i].name == tx::CAD_L_FACADE) li = (int)i;
+        chk(li >= 0, "plano: la capa de fachadas");
+        if (li >= 0) {
+          layer_click(li, 1);
+          chk(!cad_plan()->layers[(size_t)li].on, "plano: el ojo apaga la capa");
+          layer_click(li, 1);
+        }
+      }
+      // un DWG sin conversor: dice qué instalar
+      pb::write_file(tmp + "/plano.dwg", "AC1032");
+      if (pb::dwg_tool().empty()) chk(!open_plan(tmp + "/plano.dwg") && message == tx::ERR_DWG_TOOL, "plano: un DWG sin conversor dice qué instalar");
+      // guardar y abrir la obra: los planos y los vínculos siguen
+      std::string db = tmp + "/plano.b30";
+      chk(save_to(db), "plano: guardar la obra");
+      pb::Budget b2;
+      chk(pb::load_db(db, b2, err) && b2.plans.size() == B().plans.size() && b2.plans[0].e.size() == B().plans[0].e.size() && b2.plans[0].name == tx::CAD_SAMPLE_NAME,
+          "plano: los planos vuelven al abrir la obra");
+      const pb::Measure* me2 = b2.measure("03.02#", "03.02.001");
+      chk(me2 && me2->lines.back().ckind == pb::CQ_LEN && me2->lines.back().cids == std::vector<int>{lid} && me2->lines.back().cplan == tx::CAD_SAMPLE_NAME,
+          "plano: el vínculo de la medición vuelve al abrir");
+      ribbon->on_tab(1);
+      chk(mode == M_BUDGET, "plano: la pestaña Presupuesto vuelve a la tabla");
+      close_doc(cur);
       message.clear();
     }
     // Documentos: un libro de Excel en su pestaña, editarlo y asociar unas celdas a la medición.

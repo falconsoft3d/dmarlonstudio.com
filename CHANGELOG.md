@@ -3,6 +3,15 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.183 — 2026-12-10
+
+- **Presupuestos de obra (C++)**: **un CAD dentro de la obra** (basado en el módulo CAD de ERPSqlite), primera fase. La pestaña **Plano** de la cinta abre los planos de la obra, que van dentro del mismo `.b30` y se deshacen como todo lo demás: dibujar **líneas, polilíneas, rectángulos, círculos, arcos, textos y cotas**; **mover, copiar, girar, escalar, simetría, desfase y borrar**; **medir** distancias y áreas; **capas** (actual, encender y apagar, bloquear); **línea de órdenes** con las órdenes de los programas de CAD en español e inglés (`L`, `PL`, `C`, `M`, `CO`…) y coordenadas absolutas, relativas (`@4,3`) y polares (`@6<90`); **forzado** a extremos, puntos medios, centros e intersecciones, **orto** y **rejilla**; ventanas de selección y zoom con la rueda.
+- **Los objetos miden las partidas**: con la partida elegida en el árbol y los objetos en el plano, **Vincular a la partida** añade una línea de medición con su longitud (m), su área o la superficie de sus lados si son muros con altura (m²), su volumen (m³) o cuántos son; al cambiar el plano, la medición y el importe se ponen al día solos.
+- **El visor BIM es el plano**: a la derecha del presupuesto se ve el plano de la obra con los objetos de la partida elegida resaltados; doble clic lo abre. El ejemplo trae su planta tipo enlazada con las partidas.
+- **Abrir DXF, DWG y JSON** (desde Abrir o desde la pestaña Plano) y **exportar DXF y JSON**. El DWG, que es un formato cerrado, se abre con un conversor gratuito instalado (ODA File Converter o LibreDWG); si no hay ninguno, la app dice qué instalar.
+- **Dibujar con JSON**: las operaciones del CAD de ERPSqlite (`layer`, `add`, `move`, `copy`, `rotate`, `scale`, `mirror`, `set`, `delete`), con un ejemplo y un botón que copia las instrucciones para que una IA dibuje.
+- Su manual en PDF trae el capítulo «El plano (CAD)», con capturas nuevas en español e inglés.
+
 ## 1.0.182 — 2026-12-10
 
 - **Presupuestos de obra (C++)**: **Acerca de, rehecho**. Ayuda → Acerca de ya no es un aviso con todo el texto en una línea que se salía de la pantalla: abre una pantalla propia, como la de la licencia, con el icono, el nombre y la **versión**, la **licencia** con la que funciona (educativa o profesional, con su titular), qué es la app y **ocho tarjetas** con lo que hace (presupuestos, mediciones y BIM, programación, certificación, asistente IA, documentos, formatos abiertos y privacidad), quién la hizo y botones para ir a la **Licencia…**, a **bim30.com** o al **Manual (PDF)**. Esc, Intro o **Cerrar** vuelven a la obra.

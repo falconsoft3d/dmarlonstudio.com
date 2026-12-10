@@ -294,7 +294,163 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "The **BIM link** column of each measurement line keeps the IFC identifier of the measured element. The **BIM viewer** on the right highlights in the building the linked elements of the chosen item, and the **BIM properties** tab shows its code, nature, unit, identifiers, linked elements, margin, unit cost and where it is used.",
+              text: "The **BIM link** column of each measurement line keeps the IFC identifier of the measured element. The **BIM viewer** on the right highlights the linked elements of the chosen item (in the project's plan, if it has one; otherwise in the building outline), and the **BIM properties** tab shows its code, nature, unit, identifiers, linked elements, margin, unit cost and where it is used.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 3b
+    {
+      slug: "plan",
+      title: "The plan (CAD)",
+      summary: "A CAD inside the project: 2D drawing and editing, layers, DXF, DWG and JSON, and objects that measure the items.",
+      sections: [
+        {
+          id: "plan-tab",
+          title: "The Plan tab",
+          blocks: [
+            {
+              type: "p",
+              text: "The project keeps its **plans** inside, in the same `.b30` file, with undo like everything else. The **Plan** ribbon tab opens them: the tree of chapters and items stays on the left, the plan in the middle, the **command line** below and, on the right, the **project plans**, their **layers**, the **selection** and **the item**.",
+            },
+            {
+              type: "img",
+              src: shot("cad"),
+              alt: "The Plan tab with the sample floor, the item's facade highlighted and the layers panel",
+              caption: "The sample floor: picking the facade item in the tree highlights its objects in the plan.",
+            },
+            {
+              type: "p",
+              text: "When you pick an item in the tree, its objects are **highlighted** (those of its BIM elements and those linked to its measurements). **Open the sample** brings a typical floor with facades, partitions, footings, slab, lift and dimensions, linked to the budget items.",
+            },
+            {
+              type: "table",
+              head: ["Button", "What it does"],
+              rows: [
+                ["**New plan**", "An empty plan in the project, with the Partitions, Dimensions and Labels layers."],
+                ["**Open plan**", "Reads a **DXF**, a **DWG** or a **JSON** file and adds it to the project (with no project open, it creates one)."],
+                ["**Export DXF/JSON**", "Saves the plan as DXF (R12, which any CAD program reads) or as JSON."],
+                ["**Line**, **Polyline**, **Rectangle**, **Circle**, **Arc**, **Text**, **Dimension**", "The drawing commands."],
+                ["**Move**, **Copy**, **Rotate**, **Mirror**, **Offset**, **Erase**", "The editing commands on the selection."],
+                ["**Measure** and **Area**", "The distance between two points, or the area and perimeter of an outline."],
+                ["**Link to the item**", "The selection measures the item picked in the tree (see below)."],
+                ["**Draw with JSON**", "Paste a JSON drawing, the same format an AI writes."],
+                ["**Zoom extents**", "See the whole plan."],
+              ],
+            },
+          ],
+        },
+        {
+          id: "plan-draw",
+          title: "Drawing and editing",
+          blocks: [
+            {
+              type: "p",
+              text: "As in CAD programs, each command asks for what it needs on the **command line**: answer with a click on the plan or by typing. Just start typing over the plan and the text goes to the command line; **Enter** or **space** sends it, **Esc** cancels and **↑ ↓** bring back earlier ones.",
+            },
+            {
+              type: "table",
+              head: ["You type", "Meaning"],
+              rows: [
+                ["`L`, `PL`, `REC`, `C`, `A`, `T`, `DIM`", "Line, polyline, rectangle, circle, arc, text and dimension (Spanish names work too: `LINEA`, `CIRCULO`, `COTA`…)."],
+                ["`M`, `CO`, `RO`, `SC`, `MI`, `O`, `E`", "Move, copy, rotate, scale, mirror, offset and erase (also `MOVE`, `COPY`, `ROTATE`, `SCALE`, `MIRROR`, `OFFSET`, `ERASE`)."],
+                ["`12,5`", "The point x = 12, y = 5."],
+                ["`@4,3`", "Relative: 4 right and 3 up from the last point."],
+                ["`@6<90`", "Polar: 6 away at 90° from the last point."],
+                ["`5`", "A distance towards the mouse (or the radius, angle or factor being asked for)."],
+                ["`C`", "In a line or polyline, closes the outline."],
+                ["`Z`, `U`, `ALL`", "Zoom extents, undo and select all."],
+              ],
+            },
+            {
+              type: "ul",
+              items: [
+                "**Selecting**: click an object (with ⇧ to add or remove it); a window from left to right selects what is inside and from right to left what it touches. **Delete** erases the selection.",
+                "**Object snap (OSNAP, F3)**: the cursor snaps to endpoints, midpoints, centers, quadrants and intersections.",
+                "**ORTHO (F8)** draws only horizontally and vertically; **GRID (F7)** turns the grid on or off.",
+                "**Wheel** to zoom where the mouse is; middle button or **space + drag** to pan; **right click** is Enter.",
+              ],
+            },
+            {
+              type: "p",
+              text: "On the right, **Layers**: clicking a name makes it current (where you draw), the **eye** turns it off or on and the **lock** protects it from changes. Below, **Selection** shows what it is, its layer, its BIM element, its height and what it measures.",
+            },
+          ],
+        },
+        {
+          id: "plan-measure",
+          title: "Measuring the items from the plan",
+          blocks: [
+            {
+              type: "p",
+              text: "Pick the item in the tree, the objects in the plan and press **Link to the item**: a **measurement line** is added with what they measure, by the item's unit:",
+            },
+            {
+              type: "table",
+              head: ["Item unit", "What is measured"],
+              rows: [
+                ["m", "The **length** (lines, polylines, arcs, perimeters)."],
+                ["m²", "The **area** of closed shapes; for lines with a height (walls, facades), the **area of their sides**: length by height."],
+                ["m³", "The **volume**: area by height."],
+                ["units and the rest", "How many objects there are."],
+              ],
+            },
+            {
+              type: "p",
+              text: "The line stays **linked**: when you move, stretch, scale or erase those objects, the measurement and the item's amount update by themselves (and undo brings them back). The links are saved with the project.",
+            },
+            {
+              type: "note",
+              text: "The objects' height (for side areas and volumes) comes from the DXF (each object's thickness) or from the JSON (`hz`).",
+            },
+            {
+              type: "img",
+              src: shot("cad-viewer"),
+              alt: "The budget with the plan on the right and the item's footings highlighted",
+              caption: "The viewer on the right is the plan: here, the footings of item 02.001.",
+            },
+            {
+              type: "p",
+              text: "In the budget view, the **BIM viewer** on the right shows the project's plan with the picked item's objects highlighted and, below, their ids. A **double click** opens the plan in its tab.",
+            },
+          ],
+        },
+        {
+          id: "plan-files",
+          title: "DXF, DWG and JSON",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "**DXF**: reads lines, polylines (with arcs), circles, arcs, ellipses, splines, texts, dimensions, points, solids and inserted blocks (arrays too), with their layers, colors and units. On export each object keeps its BIM element, which comes back when it is read.",
+                "**DWG**: a closed format; opening it needs a free converter installed, **ODA File Converter** (opendesign.com) or **LibreDWG**. Without one, the app says what to install. You can also save it as DXF from your CAD program.",
+                "**JSON**: the ERPSqlite CAD format, with its layers and objects or with operations.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "plan-json",
+          title: "Drawing with JSON (and with an AI)",
+          blocks: [
+            {
+              type: "p",
+              text: "**Draw with JSON** opens an editor with a sample. The JSON has a message and a list of **operations** run in order: `layer` (create a layer), `current_layer`, `add` (draw objects), `move`, `copy`, `rotate`, `scale`, `mirror`, `set` (change layer, color, BIM element, text or height) and `delete`. Sizes are in metres and angles in degrees.",
+            },
+            {
+              type: "code",
+              code: "{\"message\": \"A room\", \"ops\": [\n  {\"op\": \"layer\", \"name\": \"Partitions\", \"color\": 8},\n  {\"op\": \"add\", \"entities\": [\n    {\"t\": \"pline\", \"p\": [[0,0],[6,0],[6,4],[0,4]], \"cl\": true, \"hz\": 2.7},\n    {\"t\": \"dim\", \"p\": [[0,0],[6,0],[3,-0.8]]}\n  ]}\n]}",
+            },
+            {
+              type: "p",
+              text: "**Copy the instructions for the AI** copies the format description: paste it into your AI with what you want drawn (“an 8 × 5 m shop with two doors”) and paste its answer into the editor. What it draws stays selected, ready to move or link to an item.",
+            },
+            {
+              type: "img",
+              src: shot("cad-json"),
+              alt: "A room drawn from the sample JSON",
+              caption: "The sample JSON, drawn: walls with their height, a dimension and a label.",
             },
           ],
         },

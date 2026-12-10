@@ -1,0 +1,2613 @@
+part of 'tk_examples.dart';
+
+// El CAD de Presupuestos de obra (C++), basado en el módulo CAD de ERPSqlite:
+// el modelo (capas, objetos, medir, DXF) va antes de «struct Budget» y el
+// visor/editor antes de la ventana (ver tkCppBudget, que los inserta).
+
+const _budgetCadModel = r'''
+// ---- el plano (CAD): capas y objetos 2D con altura; se miden y se enlazan con las partidas
+struct CPt {
+  double x = 0, y = 0;
+};
+inline CPt operator+(CPt a, CPt b) { return {a.x + b.x, a.y + b.y}; }
+inline CPt operator-(CPt a, CPt b) { return {a.x - b.x, a.y - b.y}; }
+inline CPt operator*(CPt a, double k) { return {a.x * k, a.y * k}; }
+inline double cdist(CPt a, CPt b) { return std::hypot(a.x - b.x, a.y - b.y); }
+inline double ccross(CPt a, CPt b) { return a.x * b.y - a.y * b.x; }
+inline double cdot(CPt a, CPt b) { return a.x * b.x + a.y * b.y; }
+const double CAD_PI = 3.14159265358979323846;
+inline double rad(double d) { return d * CAD_PI / 180; }
+inline double deg(double r) { return r * 180 / CAD_PI; }
+inline double norm_deg(double a) {
+  a = std::fmod(a, 360);
+  return a < 0 ? a + 360 : a;
+}
+// Lo que barre un arco de a0 a a1 (grados, antihorario): de (0, 360].
+inline double sweep(double a0, double a1) {
+  double s = norm_deg(a1 - a0);
+  return s < 1e-9 ? 360 : s;
+}
+inline CPt polar(CPt c, double r, double a_deg) { return {c.x + r * std::cos(rad(a_deg)), c.y + r * std::sin(rad(a_deg))}; }
+inline CPt rot_pt(CPt p, CPt c, double a_deg) {
+  double s = std::sin(rad(a_deg)), k = std::cos(rad(a_deg));
+  CPt d = p - c;
+  return {c.x + d.x * k - d.y * s, c.y + d.x * s + d.y * k};
+}
+// El reflejo de p en la recta a-b.
+inline CPt mirror_pt(CPt p, CPt a, CPt b) {
+  CPt d = b - a;
+  double l2 = cdot(d, d);
+  if (l2 < 1e-18) return p;
+  double t = cdot(p - a, d) / l2;
+  CPt f = a + d * t;
+  return f * 2 - p;
+}
+inline double seg_dist(CPt p, CPt a, CPt b) {
+  CPt d = b - a;
+  double l2 = cdot(d, d);
+  double t = l2 < 1e-18 ? 0 : std::max(0.0, std::min(1.0, cdot(p - a, d) / l2));
+  return cdist(p, a + d * t);
+}
+// El cruce de los tramos a-b y c-d (con su punto).
+inline bool seg_cross(CPt a, CPt b, CPt c, CPt d, CPt& out) {
+  CPt r = b - a, s = d - c;
+  double den = ccross(r, s);
+  if (std::fabs(den) < 1e-12) return false;
+  double t = ccross(c - a, s) / den, u = ccross(c - a, r) / den;
+  if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return false;
+  out = a + r * t;
+  return true;
+}
+// El cruce de las rectas (no los tramos) a-b y c-d.
+inline bool line_cross(CPt a, CPt b, CPt c, CPt d, CPt& out) {
+  CPt r = b - a, s = d - c;
+  double den = ccross(r, s);
+  if (std::fabs(den) < 1e-12) return false;
+  out = a + r * (ccross(c - a, s) / den);
+  return true;
+}
+
+enum CadType { CE_LINE, CE_PLINE, CE_CIRCLE, CE_ARC, CE_TEXT, CE_DIM, CE_POINT, CE_COUNT };
+// Un objeto del plano. Según el tipo, p lleva: línea, sus dos extremos; polilínea, los
+// vértices; círculo y arco, el centro; texto y punto, dónde va; cota, de dónde a dónde
+// mide y por dónde pasa la línea de cota.
+struct CadEnt {
+  int id = 0, type = CE_LINE;
+  int color = 256;                 // índice de color ACI (256: el de su capa)
+  std::vector<CPt> p;
+  bool closed = false;
+  double r = 0, a0 = 0, a1 = 0;    // arco: de a0 a a1 en grados, en sentido antihorario
+  double th = 0, rot = 0;          // texto: altura y giro (grados)
+  double height = 0, elev = 0;     // 3D: la altura de la extrusión y la cota de la base
+  std::string text, layer = "0";
+  std::string bim;                 // el identificador del elemento (IFC) o su nombre
+};
+struct CadLayer {
+  std::string name;
+  int color = 7;
+  bool on = true, locked = false;
+};
+struct CadPlan {
+  std::string name;
+  int units = 0;   // 0 metros, 1 centímetros, 2 milímetros
+  std::vector<CadLayer> layers{{"0", 7, true, false}};
+  std::vector<CadEnt> e;
+  std::string cur = "0";   // la capa en la que se dibuja
+  int next = 1;
+  double unit_m() const { return units == 2 ? 0.001 : units == 1 ? 0.01 : 1; }
+  CadEnt* find(int id) {
+    for (auto& x : e)
+      if (x.id == id) return &x;
+    return nullptr;
+  }
+  const CadEnt* find(int id) const {
+    for (auto& x : e)
+      if (x.id == id) return &x;
+    return nullptr;
+  }
+  CadLayer* layer(const std::string& n) {
+    for (auto& l : layers)
+      if (l.name == n) return &l;
+    return nullptr;
+  }
+  const CadLayer* layer(const std::string& n) const {
+    for (auto& l : layers)
+      if (l.name == n) return &l;
+    return nullptr;
+  }
+  CadLayer& ensure(const std::string& n, int color = 7) {
+    if (CadLayer* l = layer(n)) return *l;
+    layers.push_back({n, color, true, false});
+    return layers.back();
+  }
+  int add(CadEnt x) {
+    x.id = next++;
+    if (x.layer.empty()) x.layer = cur;
+    ensure(x.layer);
+    e.push_back(x);
+    return x.id;
+  }
+  bool erase(int id) {
+    for (size_t i = 0; i < e.size(); i++)
+      if (e[i].id == id) { e.erase(e.begin() + (long)i); return true; }
+    return false;
+  }
+  int color_of(const CadEnt& x) const {
+    if (x.color >= 1 && x.color <= 255) return x.color;
+    const CadLayer* l = layer(x.layer);
+    return l ? std::abs(l->color) : 7;
+  }
+  bool shown(const CadEnt& x) const {
+    const CadLayer* l = layer(x.layer);
+    return !l || l->on;
+  }
+  bool editable(const CadEnt& x) const {
+    const CadLayer* l = layer(x.layer);
+    return !l || (l->on && !l->locked);
+  }
+};
+
+// El color de un índice ACI (1-255), con la tabla estándar de DXF: 1-9 fijos, 24 tonos
+// de 10 a 249 con cinco brillos y saturación plena o media, y grises de 250 a 255.
+inline unsigned aci_rgb(int i) {
+  static const unsigned fixed[10] = {0x000000, 0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF, 0xFFFFFF, 0x808080, 0xC0C0C0};
+  if (i >= 0 && i <= 9) return fixed[i];
+  if (i >= 250 && i <= 255) {
+    static const unsigned g[6] = {0x33, 0x50, 0x69, 0x82, 0xBE, 0xFF};
+    unsigned v = g[i - 250];
+    return v << 16 | v << 8 | v;
+  }
+  if (i < 10 || i > 249) return 0xFFFFFF;
+  double hue = ((i - 10) / 10) * 15.0;
+  int sub = (i - 10) % 10;
+  static const double value[5] = {1.0, 0.8, 0.6, 0.5, 0.3};
+  double v = value[sub / 2], s = sub % 2 ? 0.5 : 1.0, c = v * s;
+  double x = c * (1 - std::fabs(std::fmod(hue / 60, 2) - 1)), m = v - c, r = 0, g = 0, b = 0;
+  switch ((int)(hue / 60)) {
+    case 0: r = c; g = x; break;
+    case 1: r = x; g = c; break;
+    case 2: g = c; b = x; break;
+    case 3: g = x; b = c; break;
+    case 4: r = x; b = c; break;
+    default: r = c; b = x; break;
+  }
+  auto ch = [&](double q) { return (unsigned)std::max(0.0, std::min(255.0, std::round((q + m) * 255))); };
+  return ch(r) << 16 | ch(g) << 8 | ch(b);
+}
+
+// ---- la geometría de un objeto
+// Su contorno como una línea quebrada (los círculos y arcos, en tramos cortos).
+inline std::vector<CPt> cad_path(const CadEnt& x, bool& loop, int segs = 72) {
+  loop = false;
+  std::vector<CPt> o;
+  switch (x.type) {
+    case CE_LINE: return x.p;
+    case CE_PLINE: loop = x.closed && x.p.size() > 2; return x.p;
+    case CE_CIRCLE:
+      if (x.p.empty()) return o;
+      loop = true;
+      for (int i = 0; i < segs; i++) o.push_back(polar(x.p[0], x.r, 360.0 * i / segs));
+      return o;
+    case CE_ARC: {
+      if (x.p.empty()) return o;
+      double s = sweep(x.a0, x.a1);
+      int n = std::max(2, (int)std::ceil(segs * s / 360));
+      for (int i = 0; i <= n; i++) o.push_back(polar(x.p[0], x.r, x.a0 + s * i / n));
+      return o;
+    }
+    case CE_DIM:
+      if (x.p.size() < 3) return x.p;
+      {
+        // la línea de cota, paralela a lo medido, por el tercer punto
+        CPt d = x.p[1] - x.p[0];
+        double l = std::hypot(d.x, d.y);
+        if (l < 1e-12) return {x.p[0], x.p[1]};
+        CPt n{-d.y / l, d.x / l};
+        double off = cdot(x.p[2] - x.p[0], n);
+        return {x.p[0], x.p[0] + n * off, x.p[1] + n * off, x.p[1]};
+      }
+    default: return x.p;
+  }
+}
+inline double cad_len(const CadEnt& x) {
+  switch (x.type) {
+    case CE_LINE: return x.p.size() >= 2 ? cdist(x.p[0], x.p[1]) : 0;
+    case CE_PLINE: {
+      double l = 0;
+      for (size_t i = 1; i < x.p.size(); i++) l += cdist(x.p[i - 1], x.p[i]);
+      if (x.closed && x.p.size() > 2) l += cdist(x.p.back(), x.p[0]);
+      return l;
+    }
+    case CE_CIRCLE: return 2 * CAD_PI * x.r;
+    case CE_ARC: return x.r * rad(sweep(x.a0, x.a1));
+    default: return 0;
+  }
+}
+inline double cad_area(const CadEnt& x) {
+  if (x.type == CE_CIRCLE) return CAD_PI * x.r * x.r;
+  if (x.type != CE_PLINE || !x.closed || x.p.size() < 3) return 0;
+  double a = 0;
+  for (size_t i = 0; i < x.p.size(); i++) a += ccross(x.p[i], x.p[(i + 1) % x.p.size()]);
+  return std::fabs(a) / 2;
+}
+// Lo que mide una cota (en unidades del plano).
+inline double dim_value(const CadEnt& x) { return x.p.size() >= 2 ? cdist(x.p[0], x.p[1]) : 0; }
+struct CBox {
+  double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+  bool ok() const { return x0 <= x1 && y0 <= y1; }
+  void add(CPt p) {
+    x0 = std::min(x0, p.x); y0 = std::min(y0, p.y);
+    x1 = std::max(x1, p.x); y1 = std::max(y1, p.y);
+  }
+  void add(const CBox& b) {
+    if (b.ok()) { add(CPt{b.x0, b.y0}); add(CPt{b.x1, b.y1}); }
+  }
+};
+inline CBox cad_box(const CadEnt& x) {
+  CBox b;
+  if (x.type == CE_TEXT && !x.p.empty()) {
+    double w = std::max(1.0, (double)x.text.size()) * x.th * 0.62;
+    CPt c[4] = {x.p[0], x.p[0] + CPt{w, 0}, x.p[0] + CPt{w, x.th}, x.p[0] + CPt{0, x.th}};
+    for (auto& q : c) b.add(rot_pt(q, x.p[0], x.rot));
+    return b;
+  }
+  bool loop;
+  for (auto& q : cad_path(x, loop, 36)) b.add(q);
+  return b;
+}
+inline CBox cad_extents(const CadPlan& pl, bool only_shown = true) {
+  CBox b;
+  for (auto& x : pl.e)
+    if (!only_shown || pl.shown(x)) b.add(cad_box(x));
+  return b;
+}
+// Lo cerca que pasa el objeto del punto (para elegirlo con un clic).
+inline double cad_hit(const CadEnt& x, CPt q) {
+  if (x.type == CE_TEXT) {
+    CBox b = cad_box(x);
+    if (q.x >= b.x0 && q.x <= b.x1 && q.y >= b.y0 && q.y <= b.y1) return 0;
+    return 1e300;
+  }
+  if (x.type == CE_POINT) return x.p.empty() ? 1e300 : cdist(q, x.p[0]);
+  bool loop;
+  auto pts = cad_path(x, loop);
+  double d = 1e300;
+  for (size_t i = 1; i < pts.size(); i++) d = std::min(d, seg_dist(q, pts[i - 1], pts[i]));
+  if (loop && pts.size() > 2) d = std::min(d, seg_dist(q, pts.back(), pts[0]));
+  if (pts.size() == 1) d = cdist(q, pts[0]);
+  return d;
+}
+// ¿Está el objeto entero dentro del rectángulo (o lo toca, con cross)?
+inline bool cad_in_box(const CadEnt& x, const CBox& r, bool cross) {
+  bool loop;
+  auto pts = x.type == CE_TEXT ? std::vector<CPt>{} : cad_path(x, loop, 36);
+  if (x.type == CE_TEXT) {
+    CBox b = cad_box(x);
+    pts = {{b.x0, b.y0}, {b.x1, b.y1}};
+  }
+  auto in = [&](CPt p) { return p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1; };
+  if (pts.empty()) return false;
+  if (!cross) {
+    for (auto& p : pts)
+      if (!in(p)) return false;
+    return true;
+  }
+  for (auto& p : pts)
+    if (in(p)) return true;
+  CPt c[4] = {{r.x0, r.y0}, {r.x1, r.y0}, {r.x1, r.y1}, {r.x0, r.y1}}, o;
+  for (size_t i = 1; i < pts.size(); i++)
+    for (int k = 0; k < 4; k++)
+      if (seg_cross(pts[i - 1], pts[i], c[k], c[(k + 1) % 4], o)) return true;
+  return false;
+}
+
+// ---- cambiar objetos: mover, girar, escalar, simetría y desfase
+inline void cad_move(CadEnt& x, CPt d) {
+  for (auto& q : x.p) q = q + d;
+}
+inline void cad_rotate(CadEnt& x, CPt c, double a) {
+  for (auto& q : x.p) q = rot_pt(q, c, a);
+  if (x.type == CE_ARC) { x.a0 = norm_deg(x.a0 + a); x.a1 = norm_deg(x.a1 + a); }
+  if (x.type == CE_TEXT) x.rot = norm_deg(x.rot + a);
+}
+inline void cad_scale(CadEnt& x, CPt c, double k) {
+  for (auto& q : x.p) q = c + (q - c) * k;
+  x.r *= k;
+  x.th *= k;
+}
+inline void cad_mirror(CadEnt& x, CPt a, CPt b) {
+  for (auto& q : x.p) q = mirror_pt(q, a, b);
+  if (x.type == CE_ARC) {
+    double t = deg(std::atan2(b.y - a.y, b.x - a.x));
+    double n0 = norm_deg(2 * t - x.a1), n1 = norm_deg(2 * t - x.a0);
+    x.a0 = n0;
+    x.a1 = n1;
+  }
+  // el texto se sigue leyendo al derecho: solo cambia de sitio
+}
+// Una copia desplazada [d] hacia el lado de [side] (líneas, polilíneas, círculos y arcos).
+inline bool cad_offset(const CadEnt& x, double d, CPt side, CadEnt& out) {
+  out = x;
+  out.id = 0;
+  if (x.type == CE_CIRCLE || x.type == CE_ARC) {
+    if (x.p.empty()) return false;
+    double r = cdist(side, x.p[0]) > x.r ? x.r + d : x.r - d;
+    if (r <= 1e-9) return false;
+    out.r = r;
+    return true;
+  }
+  if ((x.type != CE_LINE && x.type != CE_PLINE) || x.p.size() < 2) return false;
+  // el lado: el del tramo más cercano al punto
+  size_t best = 1;
+  double bd = 1e300;
+  size_t n = x.p.size();
+  bool loop = x.type == CE_PLINE && x.closed && n > 2;
+  for (size_t i = 1; i < n + (loop ? 1 : 0); i++) {
+    double dd = seg_dist(side, x.p[i - 1], x.p[i % n]);
+    if (dd < bd) { bd = dd; best = i; }
+  }
+  CPt a = x.p[best - 1], b = x.p[best % n];
+  double s = ccross(b - a, side - a) > 0 ? 1 : -1;   // a la izquierda: +
+  auto shift = [&](CPt p0, CPt p1, CPt& q0, CPt& q1) {
+    CPt dv = p1 - p0;
+    double l = std::hypot(dv.x, dv.y);
+    if (l < 1e-12) { q0 = p0; q1 = p1; return; }
+    CPt nn{-dv.y / l * d * s, dv.x / l * d * s};
+    q0 = p0 + nn;
+    q1 = p1 + nn;
+  };
+  size_t segs = loop ? n : n - 1;
+  std::vector<std::pair<CPt, CPt>> sh(segs);
+  for (size_t i = 0; i < segs; i++) shift(x.p[i], x.p[(i + 1) % n], sh[i].first, sh[i].second);
+  out.p.clear();
+  for (size_t i = 0; i < n; i++) {
+    bool has_prev = loop || i > 0, has_next = loop || i < n - 1;
+    if (!has_prev) { out.p.push_back(sh[0].first); continue; }
+    if (!has_next) { out.p.push_back(sh[segs - 1].second); continue; }
+    const auto& pa = sh[(i + segs - 1) % segs];
+    const auto& pb2 = sh[i % segs];
+    CPt c;
+    if (line_cross(pa.first, pa.second, pb2.first, pb2.second, c)) out.p.push_back(c);
+    else out.p.push_back(pb2.first);
+  }
+  return true;
+}
+
+// ---- puntos de forzado: extremos, puntos medios, centros, cuadrantes e intersecciones
+enum SnapKind { SN_END, SN_MID, SN_CEN, SN_QUA, SN_INT, SN_COUNT };
+inline void cad_snaps(const CadEnt& x, std::vector<std::pair<CPt, int>>& out) {
+  switch (x.type) {
+    case CE_LINE:
+    case CE_PLINE: {
+      bool loop = x.type == CE_PLINE && x.closed && x.p.size() > 2;
+      for (auto& q : x.p) out.push_back({q, SN_END});
+      size_t n = x.p.size();
+      for (size_t i = 1; i < n + (loop ? 1 : 0); i++) out.push_back({(x.p[i - 1] + x.p[i % n]) * 0.5, SN_MID});
+      break;
+    }
+    case CE_CIRCLE:
+      if (x.p.empty()) break;
+      out.push_back({x.p[0], SN_CEN});
+      for (int k = 0; k < 4; k++) out.push_back({polar(x.p[0], x.r, k * 90.0), SN_QUA});
+      break;
+    case CE_ARC:
+      if (x.p.empty()) break;
+      out.push_back({x.p[0], SN_CEN});
+      out.push_back({polar(x.p[0], x.r, x.a0), SN_END});
+      out.push_back({polar(x.p[0], x.r, x.a1), SN_END});
+      out.push_back({polar(x.p[0], x.r, x.a0 + sweep(x.a0, x.a1) / 2), SN_MID});
+      break;
+    case CE_TEXT: case CE_POINT:
+      if (!x.p.empty()) out.push_back({x.p[0], SN_END});
+      break;
+    case CE_DIM:
+      for (size_t i = 0; i < x.p.size() && i < 2; i++) out.push_back({x.p[i], SN_END});
+      break;
+    default: break;
+  }
+}
+inline void cad_segments(const CadEnt& x, std::vector<std::pair<CPt, CPt>>& out) {
+  if (x.type == CE_TEXT || x.type == CE_POINT || x.type == CE_DIM) return;
+  bool loop;
+  auto pts = cad_path(x, loop, 48);
+  for (size_t i = 1; i < pts.size(); i++) out.push_back({pts[i - 1], pts[i]});
+  if (loop && pts.size() > 2) out.push_back({pts.back(), pts[0]});
+}
+
+// ---- medir para el presupuesto: qué se mide según la unidad de la partida
+enum CadQty { CQ_COUNT, CQ_LEN, CQ_AREA, CQ_SIDE, CQ_VOL, CQ_N };
+inline int cad_qty_for(const std::string& unit) {
+  std::string u;
+  for (char c : fold(unit))
+    if (c != ' ' && c != '.') u += c;
+  if (u == "m" || u == "ml" || u == "mts" || u == "metro" || u == "metros" || u == "lm") return CQ_LEN;
+  if (u == "m2" || u == "m\xc2\xb2" || u == "metro2" || u == "sqm") return CQ_AREA;
+  if (u == "m3" || u == "m\xc2\xb3" || u == "metro3") return CQ_VOL;
+  return CQ_COUNT;
+}
+inline const char* cad_qty_key(int k) {
+  static const char* const n[CQ_N] = {"count", "length", "area", "side", "volume"};
+  return n[std::max(0, std::min(CQ_N - 1, k))];
+}
+inline int cad_qty_from_key(const std::string& s) {
+  for (int k = 0; k < CQ_N; k++)
+    if (s == cad_qty_key(k)) return k;
+  return CQ_COUNT;
+}
+// La medida de unos objetos (en m, m² y m³ según las unidades del plano).
+inline double cad_measure(const CadPlan& pl, const std::vector<int>& ids, int kind) {
+  double u = pl.unit_m(), q = 0;
+  for (int id : ids) {
+    const CadEnt* x = pl.find(id);
+    if (!x) continue;
+    if (kind == CQ_COUNT) { q += 1; continue; }
+    if (x->type == CE_TEXT || x->type == CE_DIM || x->type == CE_POINT) continue;
+    switch (kind) {
+      case CQ_LEN: q += cad_len(*x) * u; break;
+      case CQ_AREA: q += cad_area(*x) * u * u; break;
+      case CQ_SIDE: q += cad_len(*x) * std::fabs(x->height) * u * u; break;
+      default: q += cad_area(*x) * std::fabs(x->height) * u * u * u; break;
+    }
+  }
+  return std::round(q * 10000) / 10000;
+}
+inline std::string cad_ids_text(const std::vector<int>& ids) {
+  std::string o;
+  for (int i : ids) o += (o.empty() ? "" : ",") + std::to_string(i);
+  return o;
+}
+inline std::vector<int> cad_ids_parse(const std::string& s) {
+  std::vector<int> o;
+  for (auto& p : split(s, ',')) {
+    std::string t = trim(p);
+    if (!t.empty()) o.push_back(std::atoi(t.c_str()));
+  }
+  return o;
+}
+
+// ---- el plano en texto: así va dentro del .b30 (una línea por capa y por objeto)
+inline std::string cad_esc(const std::string& s) {
+  std::string o;
+  for (char c : s) {
+    if (c == '\\') o += "\\\\";
+    else if (c == '\t') o += "\\t";
+    else if (c == '\n') o += "\\n";
+    else if (c == '\r') continue;
+    else o += c;
+  }
+  return o;
+}
+inline std::string cad_unesc(const std::string& s) {
+  std::string o;
+  for (size_t i = 0; i < s.size(); i++) {
+    if (s[i] != '\\' || i + 1 >= s.size()) { o += s[i]; continue; }
+    char c = s[++i];
+    o += c == 't' ? '\t' : c == 'n' ? '\n' : c;
+  }
+  return o;
+}
+inline std::string cad_to_text(const CadPlan& pl) {
+  std::string o = "B30CAD\t1\t" + cad_esc(pl.name) + "\t" + std::to_string(pl.units) + "\t" + cad_esc(pl.cur) + "\t" + std::to_string(pl.next) + "\n";
+  for (auto& l : pl.layers)
+    o += "L\t" + cad_esc(l.name) + "\t" + std::to_string(l.color) + "\t" + (l.on ? "1" : "0") + "\t" + (l.locked ? "1" : "0") + "\n";
+  for (auto& x : pl.e) {
+    o += "E\t" + std::to_string(x.id) + "\t" + std::to_string(x.type) + "\t" + cad_esc(x.layer) + "\t" + std::to_string(x.color) + "\t" + (x.closed ? "1" : "0");
+    for (double v : {x.r, x.a0, x.a1, x.th, x.rot, x.height, x.elev}) o += "\t" + plain(v, 9);
+    o += "\t" + cad_esc(x.text) + "\t" + cad_esc(x.bim) + "\t";
+    for (size_t i = 0; i < x.p.size(); i++) o += (i ? " " : "") + plain(x.p[i].x, 9) + "," + plain(x.p[i].y, 9);
+    o += "\n";
+  }
+  return o;
+}
+inline bool cad_from_text(const std::string& s, CadPlan& pl) {
+  pl = CadPlan();
+  pl.layers.clear();
+  bool head = false;
+  for (auto& line : split(s, '\n')) {
+    auto f = split(line, '\t');
+    if (f.empty()) continue;
+    auto d = [&](size_t i) { double v = 0; if (i < f.size()) num(f[i], v); return v; };
+    if (f[0] == "B30CAD" && f.size() >= 6) {
+      head = true;
+      pl.name = cad_unesc(f[2]);
+      pl.units = (int)d(3);
+      pl.cur = cad_unesc(f[4]);
+      pl.next = std::max(1, (int)d(5));
+    } else if (f[0] == "L" && f.size() >= 5) {
+      pl.layers.push_back({cad_unesc(f[1]), (int)d(2), f[3] == "1", f[4] == "1"});
+    } else if (f[0] == "E" && f.size() >= 16) {
+      CadEnt x;
+      x.id = (int)d(1);
+      x.type = std::max(0, std::min(CE_COUNT - 1, (int)d(2)));
+      x.layer = cad_unesc(f[3]);
+      x.color = (int)d(4);
+      x.closed = f[5] == "1";
+      x.r = d(6); x.a0 = d(7); x.a1 = d(8); x.th = d(9); x.rot = d(10); x.height = d(11); x.elev = d(12);
+      x.text = cad_unesc(f[13]);
+      x.bim = cad_unesc(f[14]);
+      for (auto& pt : split(f[15], ' ')) {
+        size_t c = pt.find(',');
+        if (c == std::string::npos) continue;
+        CPt q;
+        num(pt.substr(0, c), q.x);
+        num(pt.substr(c + 1), q.y);
+        x.p.push_back(q);
+      }
+      pl.e.push_back(x);
+      pl.next = std::max(pl.next, x.id + 1);
+    }
+  }
+  if (pl.layers.empty()) pl.layers.push_back({"0", 7, true, false});
+  if (!pl.layer(pl.cur)) pl.cur = pl.layers[0].name;
+  return head;
+}
+
+// ---- DXF: leer (LINE, LWPOLYLINE, POLYLINE, CIRCLE, ARC, ELLIPSE, SPLINE, TEXT, MTEXT,
+// POINT, SOLID, 3DFACE, DIMENSION e INSERT con sus bloques) y escribir (R12, que lee todo el mundo)
+struct DxfPair {
+  int code;
+  std::string v;
+};
+struct DxfEnt {
+  std::string type;
+  std::vector<DxfPair> g;
+  std::vector<DxfEnt> verts;   // POLYLINE: sus VERTEX
+  std::string str(int c, const std::string& def = "") const {
+    for (auto& p : g)
+      if (p.code == c) return p.v;
+    return def;
+  }
+  double d(int c, double def = 0) const {
+    for (auto& p : g)
+      if (p.code == c) { double v = def; num(p.v, v); return v; }
+    return def;
+  }
+  std::vector<double> all(int c) const {
+    std::vector<double> o;
+    for (auto& p : g)
+      if (p.code == c) { double v = 0; num(p.v, v); o.push_back(v); }
+    return o;
+  }
+};
+// Los textos de DXF: \U+00E9 y %%c, %%d, %%p; el MTEXT, sin sus códigos de formato.
+inline std::string dxf_text(const std::string& s, bool mtext) {
+  std::string o;
+  for (size_t i = 0; i < s.size(); i++) {
+    if (s.compare(i, 3, "\\U+") == 0 && i + 7 <= s.size()) {
+      unsigned c = (unsigned)std::strtoul(s.substr(i + 3, 4).c_str(), nullptr, 16);
+      if (c < 0x80) o += (char)c;
+      else if (c < 0x800) { o += (char)(0xC0 | (c >> 6)); o += (char)(0x80 | (c & 0x3F)); }
+      else { o += (char)(0xE0 | (c >> 12)); o += (char)(0x80 | ((c >> 6) & 0x3F)); o += (char)(0x80 | (c & 0x3F)); }
+      i += 6;
+      continue;
+    }
+    if (s.compare(i, 2, "%%") == 0 && i + 2 < s.size()) {
+      char c = (char)std::tolower((unsigned char)s[i + 2]);
+      if (c == 'c') { o += "\xc3\x98"; i += 2; continue; }
+      if (c == 'd') { o += "\xc2\xb0"; i += 2; continue; }
+      if (c == 'p') { o += "\xc2\xb1"; i += 2; continue; }
+      if (c == 'u' || c == 'o') { i += 2; continue; }
+    }
+    if (mtext && s[i] == '\\' && i + 1 < s.size()) {
+      char c = s[i + 1];
+      if (c == 'P' || c == 'p') { o += '\n'; i++; continue; }
+      if (c == '\\' || c == '{' || c == '}') { o += c; i++; continue; }
+      if (c == '~') { o += ' '; i++; continue; }
+      // \f…; \H…; \C…; \A…; \S…; y los demás con argumento hasta «;»
+      if (std::strchr("fFHCcAaQqWwTtSsp", c)) {
+        size_t e = s.find(';', i);
+        if (e != std::string::npos) { i = e; continue; }
+      }
+      if (std::strchr("LlOoKk", c)) { i++; continue; }
+    }
+    if (mtext && (s[i] == '{' || s[i] == '}')) continue;
+    o += s[i];
+  }
+  return o;
+}
+// Un texto para DXF: lo que no es ASCII, como \U+XXXX (lo entienden todos los programas).
+inline std::string dxf_out_text(const std::string& s) {
+  std::string o;
+  for (size_t i = 0; i < s.size();) {
+    unsigned char c = (unsigned char)s[i];
+    if (c == '\n' || c == '\r') { o += ' '; i++; continue; }
+    if (c < 0x80) { o += (char)c; i++; continue; }
+    unsigned cp = 0;
+    size_t n = (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 1;
+    cp = n == 2 ? (c & 0x1F) : n == 3 ? (c & 0x0F) : n == 4 ? (c & 0x07) : '?';
+    for (size_t k = 1; k < n && i + k < s.size(); k++) cp = (cp << 6) | ((unsigned char)s[i + k] & 0x3F);
+    i += n;
+    if (cp > 0xFFFF) { o += '?'; continue; }
+    char b[12];
+    std::snprintf(b, sizeof b, "\\U+%04X", cp);
+    o += b;
+  }
+  return o;
+}
+struct DxfBlock {
+  CPt base;
+  std::vector<DxfEnt> ents;
+};
+inline std::vector<DxfPair> dxf_pairs(const std::string& raw0) {
+  std::vector<DxfPair> o;
+  bool any = false;
+  std::string raw = valid_utf8(raw0, any) ? raw0 : decode(raw0, "ANSI");
+  size_t i = 0;
+  auto next_line = [&](std::string& out) {
+    if (i >= raw.size()) return false;
+    size_t e = raw.find('\n', i);
+    if (e == std::string::npos) e = raw.size();
+    out = raw.substr(i, e - i);
+    if (!out.empty() && out.back() == '\r') out.pop_back();
+    i = e + 1;
+    return true;
+  };
+  std::string a, b;
+  while (next_line(a) && next_line(b)) {
+    std::string t = trim(a);
+    if (t.empty()) continue;
+    o.push_back({std::atoi(t.c_str()), t == "1" || t == "3" ? b : trim(b)});
+  }
+  return o;
+}
+// Un objeto de DXF al plano (con la transformación del bloque en el que está).
+struct DxfXf {
+  CPt at, base;
+  double sx = 1, sy = 1, rot = 0;
+  std::string layer;   // la capa del INSERT: la que toman los objetos de la capa 0 del bloque
+  int color = 256;
+  CPt apply(CPt p) const {
+    CPt q{(p.x - base.x) * sx, (p.y - base.y) * sy};
+    return rot_pt(q, {0, 0}, rot) + at;
+  }
+};
+inline void dxf_add(const DxfEnt& de, const std::vector<DxfXf>& xf, CadPlan& pl, const std::map<std::string, DxfBlock>& blocks, int depth) {
+  auto P = [&](CPt p) {
+    for (auto it = xf.rbegin(); it != xf.rend(); ++it) p = it->apply(p);
+    return p;
+  };
+  double sc = 1, ang = 0;
+  bool flip = false;
+  for (auto& t : xf) {
+    sc *= std::sqrt(std::fabs(t.sx * t.sy));
+    ang += t.rot;
+    if (t.sx * t.sy < 0) flip = !flip;
+  }
+  CadEnt x;
+  x.layer = de.str(8, "0");
+  x.color = (int)de.d(62, 256);
+  if (x.color == 0 && !xf.empty()) x.color = xf.back().color;   // por bloque
+  if (x.layer == "0" && !xf.empty() && !xf.back().layer.empty()) x.layer = xf.back().layer;
+  x.height = de.d(39, 0) * sc;
+  std::string t = de.type;
+  auto pt = [&](int c) { return CPt{de.d(c), de.d(c + 10)}; };
+  if (t == "LINE") {
+    x.type = CE_LINE;
+    x.p = {P(pt(10)), P(pt(11))};
+    x.elev = de.d(30);
+  } else if (t == "LWPOLYLINE") {
+    x.type = CE_PLINE;
+    x.closed = ((int)de.d(70) & 1) != 0;
+    x.elev = de.d(38);
+    // los vértices con su comba (42): un arco entre este y el siguiente
+    std::vector<CPt> v;
+    std::vector<double> bulge;
+    for (auto& p : de.g) {
+      if (p.code == 10) { double q = 0; num(p.v, q); v.push_back({q, 0}); bulge.push_back(0); }
+      else if (p.code == 20 && !v.empty()) num(p.v, v.back().y);
+      else if (p.code == 42 && !bulge.empty()) num(p.v, bulge.back());
+    }
+    size_t n = v.size();
+    for (size_t i = 0; i < n; i++) {
+      x.p.push_back(P(v[i]));
+      bool last = i + 1 == n;
+      if (std::fabs(bulge[i]) < 1e-9 || (last && !x.closed)) continue;
+      CPt a = v[i], b = v[(i + 1) % n];
+      double th4 = 4 * std::atan(bulge[i]), c = cdist(a, b);
+      if (c < 1e-12) continue;
+      double r = c / (2 * std::sin(th4 / 2));
+      CPt m = (a + b) * 0.5, dv = (b - a) * (1 / c);
+      double hh = r * std::cos(th4 / 2);
+      CPt cen = m + CPt{-dv.y, dv.x} * hh;
+      double s0 = std::atan2(a.y - cen.y, a.x - cen.x);
+      int segs = std::max(2, (int)std::ceil(std::fabs(th4) / (CAD_PI / 18)));
+      for (int k = 1; k < segs; k++) {
+        double aa = s0 + th4 * k / segs;
+        x.p.push_back(P(cen + CPt{std::fabs(r) * std::cos(aa), std::fabs(r) * std::sin(aa)}));
+      }
+    }
+  } else if (t == "POLYLINE") {
+    int fl = (int)de.d(70);
+    if (fl & (16 | 64)) return;   // mallas
+    x.type = CE_PLINE;
+    x.closed = (fl & 1) != 0;
+    x.elev = de.d(30);
+    for (auto& v : de.verts) x.p.push_back(P({v.d(10), v.d(20)}));
+  } else if (t == "CIRCLE" || t == "ARC") {
+    x.type = t == "ARC" ? CE_ARC : CE_CIRCLE;
+    x.p = {P(pt(10))};
+    x.r = de.d(40) * sc;
+    x.elev = de.d(30);
+    if (t == "ARC") {
+      x.a0 = norm_deg(de.d(50) + ang);
+      x.a1 = norm_deg(de.d(51) + ang);
+      if (flip) { double a0 = 180 - x.a1, a1 = 180 - x.a0; x.a0 = norm_deg(a0 + 2 * ang); x.a1 = norm_deg(a1 + 2 * ang); }
+    }
+  } else if (t == "ELLIPSE") {
+    x.type = CE_PLINE;
+    CPt c = pt(10), maj{de.d(11), de.d(21)};
+    double ratio = de.d(40, 1), s0 = de.d(41, 0), s1 = de.d(42, 2 * CAD_PI);
+    if (s1 <= s0) s1 += 2 * CAD_PI;
+    bool full = std::fabs(s1 - s0 - 2 * CAD_PI) < 1e-6;
+    CPt mn{-maj.y * ratio, maj.x * ratio};
+    int segs = std::max(8, (int)std::ceil((s1 - s0) / (CAD_PI / 36)));
+    for (int k = 0; k <= segs - (full ? 1 : 0); k++) {
+      double a = s0 + (s1 - s0) * k / segs;
+      x.p.push_back(P(c + maj * std::cos(a) + mn * std::sin(a)));
+    }
+    x.closed = full;
+  } else if (t == "SPLINE") {
+    x.type = CE_PLINE;
+    auto fx = de.all(11), fy = de.all(21);
+    auto cx = de.all(10), cy = de.all(20);
+    const auto& xs = fx.size() >= 2 ? fx : cx;
+    const auto& ys = fx.size() >= 2 ? fy : cy;
+    for (size_t i = 0; i < xs.size() && i < ys.size(); i++) x.p.push_back(P({xs[i], ys[i]}));
+    x.closed = ((int)de.d(70) & 1) != 0;
+  } else if (t == "SOLID" || t == "3DFACE" || t == "TRACE") {
+    x.type = CE_PLINE;
+    x.closed = true;
+    CPt q[4] = {pt(10), pt(11), pt(12), pt(13)};
+    if (t != "3DFACE") std::swap(q[2], q[3]);   // SOLID: el orden es 1, 2, 4, 3
+    for (auto& p : q) x.p.push_back(P(p));
+    if (cdist(x.p[3], x.p[2]) < 1e-12) x.p.pop_back();
+  } else if (t == "TEXT" || t == "MTEXT" || t == "ATTRIB") {
+    x.type = CE_TEXT;
+    x.text = de.str(1);
+    if (t == "MTEXT") {
+      std::string all;
+      for (auto& p : de.g)
+        if (p.code == 3) all += p.v;
+      x.text = dxf_text(all + de.str(1), true);
+    } else x.text = dxf_text(x.text, false);
+    CPt at = pt(10);
+    int ha = (int)de.d(72), va = (int)de.d(73);
+    if (t == "TEXT" && (ha || va) && de.str(11) != "") at = pt(11);
+    x.p = {P(at)};
+    x.th = de.d(40, 1) * sc;
+    x.rot = norm_deg(de.d(50) + ang);
+    if (t == "MTEXT") {
+      x.p[0] = x.p[0] - CPt{0, x.th};   // MTEXT se apoya arriba
+      if (de.str(11) != "") x.rot = norm_deg(deg(std::atan2(de.d(21), de.d(11))) + ang);
+    }
+    if (trim(x.text).empty()) return;
+  } else if (t == "POINT") {
+    x.type = CE_POINT;
+    x.p = {P(pt(10))};
+  } else if (t == "DIMENSION") {
+    int dt = (int)de.d(70) & 7;
+    if ((dt == 0 || dt == 1) && de.str(13) != "") {
+      x.type = CE_DIM;
+      x.p = {P(pt(13)), P(pt(14)), P(pt(10))};
+      std::string over = de.str(1);
+      if (!over.empty() && over != "<>") x.text = dxf_text(over, true);
+    } else {
+      // las demás cotas: lo que dibuja su bloque
+      auto it = blocks.find(de.str(2));
+      if (it == blocks.end() || depth > 6) return;
+      for (auto& be : it->second.ents) dxf_add(be, xf, pl, blocks, depth + 1);
+      return;
+    }
+  } else if (t == "INSERT") {
+    auto it = blocks.find(de.str(2));
+    if (it == blocks.end() || depth > 6) return;
+    int cols = std::max(1, (int)de.d(70, 1)), rows = std::max(1, (int)de.d(71, 1));
+    double dc = de.d(44), dr = de.d(45);
+    for (int r = 0; r < rows; r++)
+      for (int c = 0; c < cols; c++) {
+        DxfXf f;
+        f.at = pt(10) + rot_pt({c * dc, r * dr}, {0, 0}, de.d(50));
+        f.base = it->second.base;
+        f.sx = de.d(41, 1);
+        f.sy = de.d(42, 1);
+        f.rot = de.d(50);
+        f.layer = x.layer;
+        f.color = x.color;
+        auto inner = xf;
+        inner.push_back(f);
+        for (auto& be : it->second.ents) dxf_add(be, inner, pl, blocks, depth + 1);
+      }
+    return;
+  } else return;
+  // el identificador BIM, en los datos extendidos de BIM30 (1001 BIM30 / 1000 …)
+  for (size_t i = 0; i < de.g.size(); i++)
+    if (de.g[i].code == 1001 && de.g[i].v == "BIM30" && i + 1 < de.g.size() && de.g[i + 1].code == 1000) x.bim = dxf_text(de.g[i + 1].v, false);
+  if (x.p.empty()) return;
+  pl.ensure(x.layer);
+  pl.add(x);
+}
+// Lee un DXF (ASCII) en un plano. Devuelve false si no lo parece.
+inline bool read_dxf(const std::string& raw, CadPlan& pl, std::string& err) {
+  auto ps = dxf_pairs(raw);
+  if (ps.size() < 4) { err = tx::ERR_DXF; return false; }
+  pl = CadPlan();
+  pl.layers.clear();
+  std::map<std::string, DxfBlock> blocks;
+  std::vector<DxfEnt> ents;
+  std::string section;
+  int insunits = -1;
+  size_t i = 0;
+  // lee un objeto (desde su «0 TIPO» hasta el siguiente «0»)
+  auto read_ent = [&](DxfEnt& e) {
+    e.type = ps[i].v;
+    i++;
+    while (i < ps.size() && ps[i].code != 0) e.g.push_back(ps[i++]);
+  };
+  bool any = false;
+  while (i < ps.size()) {
+    if (ps[i].code != 0) { i++; continue; }
+    const std::string& v = ps[i].v;
+    if (v == "SECTION") {
+      section = i + 1 < ps.size() ? ps[i + 1].v : "";
+      any = true;
+      i += 2;
+      continue;
+    }
+    if (v == "ENDSEC") { section.clear(); i++; continue; }
+    if (v == "EOF") break;
+    if (section == "HEADER") { i++; continue; }
+    if (section == "TABLES" && v == "LAYER") {
+      DxfEnt e;
+      read_ent(e);
+      std::string n = e.str(2);
+      if (n.empty()) continue;
+      int c = (int)e.d(62, 7);
+      CadLayer& l = pl.ensure(n, std::abs(c) ? std::abs(c) : 7);
+      l.color = std::abs(c) ? std::abs(c) : 7;
+      l.on = c >= 0 && ((int)e.d(70) & 1) == 0;
+      l.locked = ((int)e.d(70) & 4) != 0;
+      continue;
+    }
+    if (section == "BLOCKS" && v == "BLOCK") {
+      DxfEnt b;
+      read_ent(b);
+      DxfBlock& blk = blocks[b.str(2)];
+      blk.base = {b.d(10), b.d(20)};
+      while (i < ps.size() && !(ps[i].code == 0 && ps[i].v == "ENDBLK")) {
+        if (ps[i].code != 0) { i++; continue; }
+        DxfEnt e;
+        read_ent(e);
+        if (e.type == "POLYLINE") {
+          while (i < ps.size() && ps[i].code == 0 && ps[i].v == "VERTEX") { DxfEnt vx; read_ent(vx); e.verts.push_back(vx); }
+          if (i < ps.size() && ps[i].code == 0 && ps[i].v == "SEQEND") { DxfEnt s; read_ent(s); }
+        }
+        blk.ents.push_back(e);
+      }
+      continue;
+    }
+    if (section == "ENTITIES") {
+      DxfEnt e;
+      read_ent(e);
+      if (e.type == "POLYLINE") {
+        while (i < ps.size() && ps[i].code == 0 && ps[i].v == "VERTEX") { DxfEnt vx; read_ent(vx); e.verts.push_back(vx); }
+        if (i < ps.size() && ps[i].code == 0 && ps[i].v == "SEQEND") { DxfEnt s; read_ent(s); }
+      }
+      ents.push_back(e);
+      continue;
+    }
+    i++;
+  }
+  // las unidades: $INSUNITS (4 mm, 5 cm, 6 m)
+  for (size_t k = 0; k + 1 < ps.size(); k++)
+    if (ps[k].code == 9 && ps[k].v == "$INSUNITS") { insunits = std::atoi(ps[k + 1].v.c_str()); break; }
+  if (!any) { err = tx::ERR_DXF; return false; }
+  for (auto& e : ents) dxf_add(e, {}, pl, blocks, 0);
+  if (pl.layers.empty()) pl.layers.push_back({"0", 7, true, false});
+  if (!pl.layer("0")) pl.layers.insert(pl.layers.begin(), {"0", 7, true, false});
+  pl.cur = "0";
+  if (insunits == 4) pl.units = 2;
+  else if (insunits == 5) pl.units = 1;
+  else if (insunits == 6) pl.units = 0;
+  else {   // sin unidades: por el tamaño (un edificio de más de 1000 unidades va en milímetros)
+    CBox b = cad_extents(pl, false);
+    pl.units = b.ok() && std::max(b.x1 - b.x0, b.y1 - b.y0) > 1500 ? 2 : 0;
+  }
+  return true;
+}
+inline std::string write_dxf(const CadPlan& pl) {
+  std::string o;
+  auto g = [&](int c, const std::string& v) { o += std::to_string(c) + "\n" + v + "\n"; };
+  auto gd = [&](int c, double v) { g(c, plain(v, 9)); };
+  CBox b = cad_extents(pl, false);
+  if (!b.ok()) b = {0, 0, 10, 10};
+  g(0, "SECTION"); g(2, "HEADER");
+  g(9, "$ACADVER"); g(1, "AC1009");
+  g(9, "$INSUNITS"); g(70, pl.units == 2 ? "4" : pl.units == 1 ? "5" : "6");
+  g(9, "$EXTMIN"); gd(10, b.x0); gd(20, b.y0); gd(30, 0);
+  g(9, "$EXTMAX"); gd(10, b.x1); gd(20, b.y1); gd(30, 0);
+  g(0, "ENDSEC");
+  g(0, "SECTION"); g(2, "TABLES");
+  g(0, "TABLE"); g(2, "LTYPE"); g(70, "1");
+  g(0, "LTYPE"); g(2, "CONTINUOUS"); g(70, "0"); g(3, "Solid line"); g(72, "65"); g(73, "0"); gd(40, 0);
+  g(0, "ENDTAB");
+  g(0, "TABLE"); g(2, "LAYER"); g(70, std::to_string(pl.layers.size()));
+  for (auto& l : pl.layers) {
+    g(0, "LAYER"); g(2, dxf_out_text(l.name)); g(70, l.locked ? "4" : "0");
+    g(62, std::to_string(l.on ? std::abs(l.color) : -std::abs(l.color))); g(6, "CONTINUOUS");
+  }
+  g(0, "ENDTAB");
+  g(0, "TABLE"); g(2, "APPID"); g(70, "1");
+  g(0, "APPID"); g(2, "BIM30"); g(70, "0");
+  g(0, "ENDTAB");
+  g(0, "ENDSEC");
+  g(0, "SECTION"); g(2, "ENTITIES");
+  auto common = [&](const CadEnt& x, const std::string& layer) {
+    g(8, dxf_out_text(layer));
+    if (x.color >= 1 && x.color <= 255) g(62, std::to_string(x.color));
+    if (x.height != 0) gd(39, x.height);
+  };
+  auto xdata = [&](const CadEnt& x) {
+    if (x.bim.empty()) return;
+    g(1001, "BIM30");
+    g(1000, dxf_out_text(x.bim));
+  };
+  auto line = [&](const CadEnt& x, CPt a, CPt c) {
+    g(0, "LINE"); common(x, x.layer);
+    gd(10, a.x); gd(20, a.y); gd(30, x.elev); gd(11, c.x); gd(21, c.y); gd(31, x.elev);
+  };
+  auto text = [&](const CadEnt& x, CPt at, double h, double rot, const std::string& s) {
+    g(0, "TEXT"); common(x, x.layer);
+    gd(10, at.x); gd(20, at.y); gd(30, x.elev); gd(40, h); g(1, dxf_out_text(s));
+    if (rot != 0) gd(50, rot);
+  };
+  for (auto& x : pl.e) {
+    switch (x.type) {
+      case CE_LINE:
+        if (x.p.size() < 2) break;
+        line(x, x.p[0], x.p[1]);
+        xdata(x);
+        break;
+      case CE_PLINE:
+        g(0, "POLYLINE"); common(x, x.layer); g(66, "1"); gd(10, 0); gd(20, 0); gd(30, x.elev); g(70, x.closed ? "1" : "0");
+        xdata(x);
+        for (auto& q : x.p) { g(0, "VERTEX"); g(8, dxf_out_text(x.layer)); gd(10, q.x); gd(20, q.y); gd(30, x.elev); }
+        g(0, "SEQEND"); g(8, dxf_out_text(x.layer));
+        break;
+      case CE_CIRCLE: case CE_ARC:
+        if (x.p.empty()) break;
+        g(0, x.type == CE_ARC ? "ARC" : "CIRCLE"); common(x, x.layer);
+        gd(10, x.p[0].x); gd(20, x.p[0].y); gd(30, x.elev); gd(40, x.r);
+        if (x.type == CE_ARC) { gd(50, x.a0); gd(51, x.a1); }
+        xdata(x);
+        break;
+      case CE_TEXT:
+        if (x.p.empty()) break;
+        {
+          auto lines = split(x.text, '\n');
+          for (size_t k = 0; k < lines.size(); k++) {
+            CPt at = rot_pt(x.p[0] - CPt{0, x.th * 1.5 * (double)k}, x.p[0], x.rot);
+            text(x, at, x.th, x.rot, lines[k]);
+            if (k == 0) xdata(x);
+          }
+        }
+        break;
+      case CE_POINT:
+        if (x.p.empty()) break;
+        g(0, "POINT"); common(x, x.layer); gd(10, x.p[0].x); gd(20, x.p[0].y); gd(30, x.elev);
+        xdata(x);
+        break;
+      case CE_DIM: {
+        // en R12, la cota va dibujada: sus líneas y su texto
+        bool loop;
+        auto pts = cad_path(x, loop);
+        if (pts.size() < 4) break;
+        line(x, pts[0], pts[1]);
+        line(x, pts[1], pts[2]);
+        line(x, pts[2], pts[3]);
+        double a = deg(std::atan2(pts[2].y - pts[1].y, pts[2].x - pts[1].x));
+        if (a > 90.01 || a < -89.99) a += 180;
+        double h = std::max(0.05, x.th > 0 ? x.th : dim_value(x) * 0.04);
+        std::string v = x.text.empty() ? plain(std::round(dim_value(x) * 100) / 100, 2) : x.text;
+        CPt mid = (pts[1] + pts[2]) * 0.5;
+        CPt at = rot_pt(mid - CPt{v.size() * h * 0.31, -h * 0.4}, mid, a);
+        text(x, at, h, norm_deg(a), v);
+        break;
+      }
+      default: break;
+    }
+  }
+  g(0, "ENDSEC");
+  g(0, "EOF");
+  return o;
+}
+
+// ---- el plano de ejemplo: la planta tipo del edificio de 12 viviendas (26 × 20 m), con
+// sus objetos marcados con los identificadores IFC de las mediciones del presupuesto
+inline CadPlan cad_sample() {
+  CadPlan pl;
+  pl.name = tx::CAD_SAMPLE_NAME;
+  pl.units = 0;
+  pl.layers = {{"0", 7, true, false}, {tx::CAD_L_FACADE, 1, true, false}, {tx::CAD_L_WALLS, 8, true, false}, {tx::CAD_L_STRUCT, 5, true, false},
+               {tx::CAD_L_FOUND, 30, true, false}, {tx::CAD_L_MEP, 3, true, false}, {tx::CAD_L_DIMS, 140, true, false}, {tx::CAD_L_TEXT, 7, true, false}};
+  auto add = [&](int type, const std::string& layer, std::vector<CPt> p, double height = 0, const std::string& bim = "", bool closed = false) {
+    CadEnt x;
+    x.type = type;
+    x.layer = layer;
+    x.p = std::move(p);
+    x.height = height;
+    x.bim = bim;
+    x.closed = closed;
+    return pl.add(x);
+  };
+  auto rect = [&](const std::string& layer, double x0, double y0, double w, double h, double height, const std::string& bim) {
+    return add(CE_PLINE, layer, {{x0, y0}, {x0 + w, y0}, {x0 + w, y0 + h}, {x0, y0 + h}}, height, bim, true);
+  };
+  // El sótano (vaciado) y el forjado de la planta
+  rect(tx::CAD_L_FOUND, -3.2, 0.7, 32.4, 18.6, 3.2, "IFC_10021");
+  rect(tx::CAD_L_STRUCT, 0, 0, 26, 20, 0.3, "IFC_10201");
+  // Fachadas: principal (sur), posterior (norte) y laterales
+  add(CE_LINE, tx::CAD_L_FACADE, {{0, 0}, {26, 0}}, 12.5, "IFC_10601");
+  add(CE_LINE, tx::CAD_L_FACADE, {{26, 20}, {0, 20}}, 12.5, "IFC_10602");
+  add(CE_LINE, tx::CAD_L_FACADE, {{26, 0}, {26, 20}}, 12.5, "IFC_10603");
+  add(CE_LINE, tx::CAD_L_FACADE, {{0, 20}, {0, 0}}, 12.5, "IFC_10603");
+  // Zapatas: 12 de 2,20 (Z1) en el perímetro y 8 de 1,80 (Z2) dentro
+  for (int i = 0; i < 4; i++)
+    for (int j : {0, 1, 2}) {
+      double cx = 1.5 + i * 7.66, cy = j == 0 ? 1.5 : j == 1 ? 10 : 18.5;
+      rect(tx::CAD_L_FOUND, cx - 1.1, cy - 1.1, 2.2, 2.2, 0.8, "IFC_10110");
+    }
+  for (int i = 0; i < 4; i++)
+    for (int j : {0, 1}) {
+      double cx = 5.3 + i * 5.1, cy = j == 0 ? 6 : 14;
+      rect(tx::CAD_L_FOUND, cx - 0.9, cy - 0.9, 1.8, 1.8, 0.7, "IFC_10111");
+    }
+  // Tabiques entre viviendas y el pasillo
+  add(CE_LINE, tx::CAD_L_WALLS, {{0, 8.5}, {11, 8.5}}, 2.7);
+  add(CE_LINE, tx::CAD_L_WALLS, {{15, 8.5}, {26, 8.5}}, 2.7);
+  add(CE_LINE, tx::CAD_L_WALLS, {{0, 11.5}, {11, 11.5}}, 2.7);
+  add(CE_LINE, tx::CAD_L_WALLS, {{15, 11.5}, {26, 11.5}}, 2.7);
+  add(CE_LINE, tx::CAD_L_WALLS, {{13, 0}, {13, 8.5}}, 2.7);
+  add(CE_LINE, tx::CAD_L_WALLS, {{13, 11.5}, {13, 20}}, 2.7);
+  // El núcleo: escalera y ascensor
+  rect(tx::CAD_L_WALLS, 11, 8.5, 4, 3, 2.7, "");
+  rect(tx::CAD_L_MEP, 11.4, 8.9, 1.6, 1.6, 0, "IFC_10701");
+  add(CE_LINE, tx::CAD_L_MEP, {{11.4, 8.9}, {13, 10.5}}, 0, "IFC_10701");
+  add(CE_LINE, tx::CAD_L_MEP, {{13, 8.9}, {11.4, 10.5}}, 0, "IFC_10701");
+  // Cuadros eléctricos: el principal en el portal y uno por vivienda (en planta tipo: 4)
+  {
+    CadEnt c;
+    c.type = CE_CIRCLE;
+    c.layer = tx::CAD_L_MEP;
+    c.p = {{14.3, 1.0}};
+    c.r = 0.35;
+    c.bim = "IFC_10382";
+    pl.add(c);
+    for (CPt q : {CPt{2, 7.6}, CPt{24, 7.6}, CPt{2, 12.4}, CPt{24, 12.4}}) {
+      c.p = {q};
+      c.r = 0.25;
+      c.bim = "IFC_10383";
+      pl.add(c);
+    }
+  }
+  // Rótulos de las viviendas y del núcleo
+  auto label = [&](CPt at, const std::string& s, double h) {
+    CadEnt t;
+    t.type = CE_TEXT;
+    t.layer = tx::CAD_L_TEXT;
+    t.p = {at};
+    t.th = h;
+    t.text = s;
+    pl.add(t);
+  };
+  label({3.2, 4}, pb::fmt(tx::CAD_SAMPLE_FLAT, {"A"}), 0.55);
+  label({16.4, 4}, pb::fmt(tx::CAD_SAMPLE_FLAT, {"B"}), 0.55);
+  label({3.2, 15.5}, pb::fmt(tx::CAD_SAMPLE_FLAT, {"C"}), 0.55);
+  label({16.4, 15.5}, pb::fmt(tx::CAD_SAMPLE_FLAT, {"D"}), 0.55);
+  label({11.3, 11.9}, tx::CAD_SAMPLE_CORE, 0.35);
+  // Cotas generales
+  CadEnt d;
+  d.type = CE_DIM;
+  d.layer = tx::CAD_L_DIMS;
+  d.th = 0.45;
+  d.p = {{0, 0}, {26, 0}, {0, -2.2}};
+  pl.add(d);
+  d.p = {{26, 0}, {26, 20}, {28.4, 0}};
+  pl.add(d);
+  pl.cur = tx::CAD_L_WALLS;
+  return pl;
+}
+''';
+
+const _budgetCadView = r'''
+// ============================================================ el CAD: operaciones JSON, el visor y el editor
+namespace pb {
+
+// ---- dibujar con JSON: las operaciones del CAD de ERPSqlite ({"ops": [...]}, ángulos en
+// grados) y el dibujo entero ({"entities": [...]}). Lo mismo que usará la IA para dibujar.
+inline bool jnum(const Json& j, double& v) {
+  if (j.t == Json::NUM) { v = j.n; return true; }
+  if (j.t == Json::STR) return num(j.s, v);
+  return false;
+}
+inline double jd(const Json& j, const char* a, const char* b, double def) {
+  double v;
+  if (jnum(j[a], v)) return v;
+  if (b && jnum(j[b], v)) return v;
+  return def;
+}
+inline std::string js(const Json& j, const char* a, const char* b = nullptr) {
+  const Json& x = j[a].t != Json::NUL ? j[a] : b ? j[b] : j[a];
+  if (x.t == Json::STR) return x.s;
+  if (x.t == Json::NUM) return plain(x.n, 6);
+  return "";
+}
+inline bool jpt(const Json& j, CPt& p) {
+  if (j.t == Json::ARR && j.a.size() >= 2) return jnum(j.a[0], p.x) && jnum(j.a[1], p.y);
+  if (j.t == Json::OBJ) return jnum(j["x"], p.x) && jnum(j["y"], p.y);
+  return false;
+}
+inline const char* cad_type_key(int t) {
+  static const char* const k[CE_COUNT] = {"line", "pline", "circle", "arc", "text", "dim", "point"};
+  return k[std::max(0, std::min(CE_COUNT - 1, t))];
+}
+// Un objeto del formato JSON (radians: los ángulos del archivo de ERPSqlite).
+inline bool cad_from_json(const Json& j, CadPlan& pl, CadEnt& x, bool radians) {
+  std::string t = js(j, "t", "type");
+  int type = -1;
+  for (int k = 0; k < CE_COUNT; k++)
+    if (t == cad_type_key(k)) type = k;
+  if (t == "polyline" || t == "lwpolyline") type = CE_PLINE;
+  if (t == "wall") type = CE_PLINE;
+  if (type < 0) return false;
+  x = CadEnt();
+  x.type = type;
+  const Json& pts = j["p"].t == Json::ARR ? j["p"] : j["pts"].t == Json::ARR ? j["pts"] : j["points"];
+  for (auto& q : pts.a) {
+    CPt p;
+    if (jpt(q, p)) x.p.push_back(p);
+  }
+  size_t need = type == CE_LINE ? 2 : type == CE_PLINE ? 2 : type == CE_DIM ? 3 : 1;
+  if (x.p.size() < need) return false;
+  if (type == CE_LINE) x.p.resize(2);
+  x.layer = js(j, "l", "layer");
+  if (x.layer.empty()) x.layer = pl.cur;
+  double c;
+  if (jnum(j["c"], c) || jnum(j["color"], c)) x.color = (int)c;
+  x.r = jd(j, "r", "radius", 0);
+  x.text = js(j, "x", "text");
+  x.th = jd(j, "h", nullptr, 0);
+  x.bim = js(j, "g", "tag");
+  x.closed = j["cl"].t == Json::BOOL ? j["cl"].b : j["closed"].b;
+  x.height = jd(j, "hz", "height3d", 0);
+  x.elev = jd(j, "z", "elev", 0);
+  double k = radians ? 180 / CAD_PI : 1;
+  x.a0 = norm_deg(jd(j, "a0", nullptr, 0) * k);
+  x.a1 = norm_deg(jd(j, "a1", nullptr, 0) * k);
+  x.rot = jd(j, "rot", nullptr, 0) * k;
+  if ((type == CE_CIRCLE || type == CE_ARC) && x.r <= 0) return false;
+  if (type == CE_TEXT && x.th <= 0) x.th = 0.3 / pl.unit_m();
+  if (type == CE_DIM && x.th <= 0) x.th = 0.25 / pl.unit_m();
+  return true;
+}
+inline Json cad_to_json_ent(const CadEnt& x) {
+  Json o = Json::object();
+  auto n = [](double v) { Json j; j.t = Json::NUM; j.n = std::round(v * 1e6) / 1e6; return j; };
+  o.set("t", Json::text(cad_type_key(x.type)));
+  Json p = Json::array();
+  for (auto& q : x.p) {
+    Json a = Json::array();
+    a.a.push_back(n(q.x));
+    a.a.push_back(n(q.y));
+    p.a.push_back(a);
+  }
+  o.set("p", p);
+  o.set("l", Json::text(x.layer));
+  if (x.color >= 1 && x.color <= 255) o.set("c", n(x.color));
+  if (!x.bim.empty()) o.set("g", Json::text(x.bim));
+  if (x.closed) o.set("cl", Json::boolean(true));
+  if (x.type == CE_CIRCLE || x.type == CE_ARC) o.set("r", n(x.r));
+  if (x.type == CE_ARC) { o.set("a0", n(x.a0)); o.set("a1", n(x.a1)); }
+  if (x.type == CE_TEXT) { o.set("x", Json::text(x.text)); o.set("h", n(x.th)); if (x.rot != 0) o.set("rot", n(x.rot)); }
+  if (x.type == CE_DIM && !x.text.empty()) o.set("x", Json::text(x.text));
+  if (x.height != 0) o.set("hz", n(x.height));
+  if (x.elev != 0) o.set("z", n(x.elev));
+  return o;
+}
+// El plano entero en JSON: sus capas y una operación «add» con los objetos (se vuelve a
+// leer con cad_json_apply, aquí o en el CAD de ERPSqlite).
+inline std::string cad_to_json(const CadPlan& pl) {
+  Json root = Json::object(), ops = Json::array();
+  root.set("format", Json::text("bim30-cad"));
+  root.set("name", Json::text(pl.name));
+  root.set("units", Json::text(pl.units == 2 ? "mm" : pl.units == 1 ? "cm" : "m"));
+  for (auto& l : pl.layers) {
+    Json op = Json::object();
+    op.set("op", Json::text("layer"));
+    op.set("name", Json::text(l.name));
+    Json c;
+    c.t = Json::NUM;
+    c.n = l.color;
+    op.set("color", c);
+    ops.a.push_back(op);
+  }
+  Json add = Json::object(), ents = Json::array();
+  add.set("op", Json::text("add"));
+  for (auto& x : pl.e) ents.a.push_back(cad_to_json_ent(x));
+  add.set("entities", ents);
+  ops.a.push_back(add);
+  root.set("ops", ops);
+  return json_text(root);
+}
+// Los objetos que elige un «sel»: ids, tags (el identificador BIM o el nombre), layer o selected.
+inline std::vector<int> cad_select(const CadPlan& pl, const Json& sel, const std::set<int>& selected) {
+  std::vector<int> o;
+  auto add = [&](int id) { if (std::find(o.begin(), o.end(), id) == o.end()) o.push_back(id); };
+  if (sel.t != Json::OBJ) return o;
+  if (sel["selected"].b)
+    for (int id : selected) add(id);
+  for (auto& i : sel["ids"].a) {
+    double v;
+    if (jnum(i, v) && pl.find((int)v)) add((int)v);
+  }
+  std::vector<std::string> tags;
+  for (auto& t : sel["tags"].a) tags.push_back(fold(t.str()));
+  if (!sel["tag"].str().empty()) tags.push_back(fold(sel["tag"].str()));
+  for (auto& x : pl.e) {
+    if (x.bim.empty()) continue;
+    std::string g = fold(x.bim);
+    for (auto& t : tags)
+      if (g == t || (g.size() > t.size() && g.compare(0, t.size(), t) == 0 && (g[t.size()] == ' ' || std::isdigit((unsigned char)g[t.size()])))) { add(x.id); break; }
+  }
+  std::string layer = fold(sel["layer"].str());
+  if (!layer.empty())
+    for (auto& x : pl.e)
+      if (fold(x.layer) == layer) add(x.id);
+  return o;
+}
+// Aplica un JSON al plano. Devuelve los objetos añadidos o cambiados (-1: no es válido).
+inline int cad_json_apply(CadPlan& pl, const std::string& text, std::set<int>& selected, std::string& message) {
+  // la IA a veces lo envuelve en ```json … ```: se toma del primer { al último }
+  size_t a = text.find('{'), b = text.rfind('}');
+  if (a == std::string::npos || b == std::string::npos || b < a) return -1;
+  bool ok = false;
+  Json root = parse_json(text.substr(a, b - a + 1), &ok);
+  if (!ok || root.t != Json::OBJ) return -1;
+  message = root["message"].str();
+  bool radians = root["format"].str() == "erpsqlite-cad";
+  std::string units = root["units"].str();
+  if (units == "mm") pl.units = 2;
+  else if (units == "cm") pl.units = 1;
+  else if (units == "m") pl.units = 0;
+  Json ops = root["ops"];
+  if (ops.t != Json::ARR && root["entities"].t == Json::ARR) {   // el dibujo entero: sus capas y sus objetos
+    ops = Json::array();
+    for (auto& l : root["layers"].a) {
+      Json op = l;
+      op.set("op", Json::text("layer"));
+      ops.a.push_back(op);
+    }
+    Json add = Json::object();
+    add.set("op", Json::text("add"));
+    add.set("entities", root["entities"]);
+    ops.a.push_back(add);
+  }
+  if (ops.t != Json::ARR) return -1;
+  int changes = 0;
+  std::set<int> made;
+  for (auto& op : ops.a) {
+    std::string k = op["op"].str();
+    auto targets = cad_select(pl, op["sel"], selected);
+    if (k == "layer") {
+      std::string n = trim(op["name"].str());
+      if (n.empty()) continue;
+      CadLayer& l = pl.ensure(n);
+      double c;
+      if (jnum(op["color"], c) && c >= 1 && c <= 255) l.color = (int)c;
+      if (op["on"].t == Json::BOOL) l.on = op["on"].b;
+      if (op["locked"].t == Json::BOOL) l.locked = op["locked"].b;
+    } else if (k == "current_layer") {
+      std::string n = trim(op["name"].str());
+      if (!n.empty()) { pl.ensure(n); pl.cur = n; }
+    } else if (k == "add") {
+      for (auto& e : op["entities"].a) {
+        CadEnt x;
+        if (!cad_from_json(e, pl, x, radians)) continue;
+        made.insert(pl.add(x));
+        changes++;
+      }
+    } else if (k == "delete") {
+      for (int id : targets)
+        if (pl.erase(id)) changes++;
+    } else if (k == "move" || k == "copy") {
+      CPt d{jd(op, "dx", nullptr, 0), jd(op, "dy", nullptr, 0)};
+      for (int id : targets) {
+        CadEnt* x = pl.find(id);
+        if (!x) continue;
+        if (k == "copy") { CadEnt c = *x; cad_move(c, d); made.insert(pl.add(c)); }
+        else cad_move(*x, d);
+        changes++;
+      }
+    } else if (k == "rotate" || k == "scale" || k == "mirror") {
+      CPt base, p1, p2;
+      jpt(op["base"], base);
+      jpt(op["p1"], p1);
+      jpt(op["p2"], p2);
+      bool keep = op["keep"].t == Json::BOOL ? op["keep"].b : false;
+      for (int id : targets) {
+        CadEnt* x = pl.find(id);
+        if (!x) continue;
+        if (k == "rotate") cad_rotate(*x, base, jd(op, "angle", nullptr, 0));
+        else if (k == "scale") { double f = jd(op, "factor", nullptr, 1); if (f > 0) cad_scale(*x, base, f); }
+        else if (keep) { CadEnt c = *x; cad_mirror(c, p1, p2); made.insert(pl.add(c)); }
+        else cad_mirror(*x, p1, p2);
+        changes++;
+      }
+    } else if (k == "set") {
+      for (int id : targets) {
+        CadEnt* x = pl.find(id);
+        if (!x) continue;
+        std::string l = op["layer"].str();
+        if (!l.empty()) { pl.ensure(l); x->layer = l; }
+        double v;
+        if (op["color"].t == Json::NUL && op.o.size() && std::any_of(op.o.begin(), op.o.end(), [](const std::pair<std::string, Json>& p) { return p.first == "color"; })) x->color = 256;
+        else if (jnum(op["color"], v)) x->color = (int)v;
+        if (op["tag"].t == Json::STR) x->bim = op["tag"].s;
+        if (op["text"].t == Json::STR) x->text = op["text"].s;
+        if (jnum(op["hz"], v)) x->height = v;
+        if (jnum(op["z"], v)) x->elev = v;
+        changes++;
+      }
+    }
+  }
+  if (!made.empty()) selected = made;
+  return changes;
+}
+
+// ---- DWG: es un formato cerrado; se pasa a DXF con un conversor gratuito si está
+// instalado (ODA File Converter o LibreDWG), como en el CAD de ERPSqlite
+inline std::string cad_tmp() {
+  if (const char* t = fl_getenv("DMS_BUDGET_TMP")) return t;
+#ifdef _WIN32
+  const char* t = fl_getenv("TEMP");
+  return t ? t : ".";
+#else
+  const char* t = fl_getenv("TMPDIR");
+  return t && *t ? std::string(t) : std::string("/tmp");
+#endif
+}
+inline std::string dwg_tool() {
+  if (const char* t = fl_getenv("DMS_BUDGET_DWG")) return t;   // pruebas
+  std::vector<std::string> paths;
+#ifdef _WIN32
+  // ODA File Converter se instala en una carpeta con su versión
+  for (const char* base : {"C:\\Program Files\\ODA", "C:\\Program Files (x86)\\ODA"}) {
+    dirent** list = nullptr;
+    int n = fl_filename_list(base, &list);
+    for (int i = 0; i < n; i++) {
+      std::string d = list[i]->d_name;
+      while (!d.empty() && (d.back() == '/' || d.back() == '\\')) d.pop_back();
+      if (d.find("ODAFileConverter") != std::string::npos) paths.push_back(std::string(base) + "\\" + d + "\\ODAFileConverter.exe");
+    }
+    if (n > 0) fl_filename_free_list(&list, n);
+  }
+  paths.push_back("C:\\Program Files\\LibreDWG\\dwg2dxf.exe");
+#else
+  paths = {"/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter", "/usr/bin/ODAFileConverter", "/usr/local/bin/ODAFileConverter",
+           "/opt/homebrew/bin/dwg2dxf", "/usr/local/bin/dwg2dxf", "/usr/bin/dwg2dxf"};
+#endif
+  for (auto& p : paths)
+    if (file_exists(p)) return p;
+  return "";
+}
+// Corre un programa y espera a que termine (sin ventana). Devuelve su código de salida.
+inline int run_wait(const std::string& exe, const std::vector<std::string>& args) {
+#ifdef _WIN32
+  std::wstring cmd = L"\"" + ai_wide(exe) + L"\"";
+  for (auto& a : args) cmd += L" \"" + ai_wide(a) + L"\"";
+  STARTUPINFOW si{};
+  si.cb = sizeof(si);
+  PROCESS_INFORMATION pi{};
+  if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) return -1;
+  WaitForSingleObject(pi.hProcess, 180000);
+  DWORD code = 1;
+  GetExitCodeProcess(pi.hProcess, &code);
+  CloseHandle(pi.hProcess);
+  CloseHandle(pi.hThread);
+  return (int)code;
+#else
+  pid_t pid = fork();
+  if (pid < 0) return -1;
+  if (pid == 0) {
+    int dn = ::open("/dev/null", O_WRONLY);
+    if (dn >= 0) { dup2(dn, 1); dup2(dn, 2); }
+    std::vector<char*> av;
+    av.push_back((char*)exe.c_str());
+    for (auto& a : args) av.push_back((char*)a.c_str());
+    av.push_back(nullptr);
+    execv(exe.c_str(), av.data());
+    _exit(127);
+  }
+  int st = 0;
+  waitpid(pid, &st, 0);
+  return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
+#endif
+}
+inline bool dwg_to_dxf(const std::string& path, std::string& out, std::string& err) {
+  std::string tool = dwg_tool();
+  if (tool.empty()) { err = tx::ERR_DWG_TOOL; return false; }
+  std::string raw;
+  if (!read_file(path, raw)) { err = fmt(tx::ERR_READ, {path}); return false; }
+  static int count = 0;
+  std::string dir = cad_tmp() + "/bim30-dwg-" + std::to_string((long long)std::time(nullptr)) + "-" + std::to_string(++count);
+  std::string in = dir + "/in", outd = dir + "/out";
+  fl_make_path(in.c_str());
+  fl_make_path(outd.c_str());
+  write_file(in + "/plano.dwg", raw);
+  std::string low = tool;
+  for (auto& c : low) c = (char)std::tolower((unsigned char)c);
+  int rc = low.find("odafileconverter") != std::string::npos ? run_wait(tool, {in, outd, "ACAD2018", "DXF", "0", "1", "*.DWG"})
+                                                            : run_wait(tool, {"-y", "-o", outd + "/plano.dxf", in + "/plano.dwg"});
+  bool ok = read_file(outd + "/plano.dxf", out) && !out.empty();
+  fl_unlink((in + "/plano.dwg").c_str());
+  fl_unlink((outd + "/plano.dxf").c_str());
+  fl_rmdir(in.c_str());
+  fl_rmdir(outd.c_str());
+  fl_rmdir(dir.c_str());
+  if (!ok) err = fmt(tx::ERR_DWG_CONV, {std::to_string(rc)});
+  return ok;
+}
+
+// Las instrucciones para que una IA dibuje en JSON (se copian desde «Dibujar con JSON»).
+const char* const CAD_AI_SPEC = R"SPEC(You draw building plans for the BIM30 CAD. Answer ONLY with one JSON object, no other text:
+{"message": "what you drew, in one sentence", "ops": [ ... ]}
+
+Operations, run in order:
+- {"op":"layer","name":"Walls","color":8}  create or change a layer (color: AutoCAD index 1-255)
+- {"op":"current_layer","name":"Walls"}  the layer of the next objects
+- {"op":"add","entities":[ENTITY, ...]}  draw objects
+- {"op":"delete","sel":SEL}
+- {"op":"move","sel":SEL,"dx":2,"dy":0}  and "copy" with the same fields
+- {"op":"rotate","sel":SEL,"base":[0,0],"angle":90}
+- {"op":"scale","sel":SEL,"base":[0,0],"factor":2}
+- {"op":"mirror","sel":SEL,"p1":[0,0],"p2":[0,10],"keep":true}
+- {"op":"set","sel":SEL,"layer":"Doors","color":1,"tag":"IFC_10601","text":"...","hz":2.7,"z":0}
+
+SEL = {"ids":[3,4]} or {"tags":["IFC_10601"]} or {"layer":"Walls"} or {"selected":true}
+ENTITY = {"t":"line"|"pline"|"circle"|"arc"|"text"|"point"|"dim", "p":[[x,y], ...], "l":"layer", "c":color,
+  "g":"tag (the BIM id or the element name)", "cl":true (a closed polyline), "r":radius,
+  "a0"/"a1":arc start and end angles in degrees, counterclockwise, "x":"text", "h":text height, "rot":text angle,
+  "hz":height of the 3D extrusion (walls), "z":base elevation}
+A line needs 2 points; a dim needs 3 (start, end and a point on the dimension line); a circle or an arc, its center and "r".
+Units are metres; X points right and Y up. Draw walls as lines or closed polylines with "hz" (their height): the budget
+measures their length, their area (closed shapes), the area of their sides (length by height) or their volume (area by height).)SPEC";
+
+// ---- el plano en pantalla: ver, dibujar y editar (o solo ver, en el panel BIM)
+enum CadTool { CT_SELECT, CT_LINE, CT_PLINE, CT_RECT, CT_CIRCLE, CT_ARC, CT_TEXT, CT_DIM, CT_POINT, CT_MOVE, CT_COPY, CT_ROTATE,
+               CT_SCALE, CT_MIRROR, CT_OFFSET, CT_DIST, CT_AREA, CT_COUNT };
+inline bool cad_needs_sel(int t) { return t == CT_MOVE || t == CT_COPY || t == CT_ROTATE || t == CT_SCALE || t == CT_MIRROR; }
+class CadView : public Fl_Widget {
+public:
+  CadPlan* pl = nullptr;
+  bool ro = false;                        // el panel BIM: solo mirar (doble clic abre el plano)
+  double cx = 0, cy = 0, sc = 0;          // el centro (en el plano) y los píxeles por unidad; sc 0: encajar
+  std::set<int> sel, hi;                  // elegidos y resaltados (los de la partida)
+  int tool = CT_SELECT, step = 0;
+  std::vector<CPt> pts;                   // los puntos de la orden en curso
+  CPt mouse;
+  bool inside = false, ortho = false, osnap = true, grid = true;
+  bool snapped = false;
+  CPt snap_pt;
+  int snap_kind = 0;
+  bool boxing = false;
+  int bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
+  int panning = 0, mx0 = 0, my0 = 0;
+  double pcx = 0, pcy = 0;
+  double off_dist = 1;
+  int off_id = 0;
+  std::string prompt, pending_text;
+  // El panel BIM: el título de la partida y sus identificadores (abajo, en una tarjeta).
+  std::string card_title;
+  std::vector<std::string> card_ids;
+  std::function<void()> before_edit, on_change, on_select, on_prompt, on_open, on_undo, on_move;
+  std::function<void(const std::string&)> on_message, on_type;
+  std::function<bool(std::string&)> ask_text;
+  CadView(int x, int y, int w, int h) : Fl_Widget(x, y, w, h) {}
+
+  // ---- coordenadas: el plano (y hacia arriba) y la pantalla
+  int SX(double wx) const { return (int)std::lround(x() + w() / 2.0 + (wx - cx) * sc); }
+  int SY(double wy) const { return (int)std::lround(y() + h() / 2.0 - (wy - cy) * sc); }
+  CPt W(int sx, int sy) const { return {cx + (sx - x() - w() / 2.0) / sc, cy - (sy - y() - h() / 2.0) / sc}; }
+  void fit() {
+    if (!pl) { sc = 20; cx = cy = 0; return; }
+    CBox b = cad_extents(*pl);
+    if (!b.ok()) { sc = 20; cx = cy = 0; redraw(); return; }
+    double dw = std::max(1e-6, b.x1 - b.x0), dh = std::max(1e-6, b.y1 - b.y0);
+    int bottom = ro ? 64 : 0, topm = ro ? 44 : 0;
+    sc = std::min((w() - 40.0) / dw, (h() - 40.0 - bottom - topm) / dh);
+    if (!(sc > 0) || !std::isfinite(sc)) sc = 20;
+    cx = (b.x0 + b.x1) / 2;
+    cy = (b.y0 + b.y1) / 2 - (bottom - topm) / 2.0 / sc;
+    redraw();
+  }
+  void zoom_at(double f, int ax, int ay) {
+    if (sc <= 0) fit();
+    CPt before = W(ax, ay);
+    sc = std::max(1e-6, std::min(1e6, sc * f));
+    CPt after = W(ax, ay);
+    cx += before.x - after.x;
+    cy += before.y - after.y;
+    redraw();
+  }
+  void resize(int X, int Y, int Wd, int H) override {
+    bool same = X == x() && Y == y() && Wd == w() && H == h();
+    Fl_Widget::resize(X, Y, Wd, H);
+    if (!same && ro) sc = 0;
+  }
+
+  // ---- la orden en curso y lo que pide
+  void set_prompt() {
+    static const char* const first[CT_COUNT] = {tx::CAD_P_SELECT, tx::CAD_P_LINE1, tx::CAD_P_PLINE1, tx::CAD_P_RECT1, tx::CAD_P_CIRC1, tx::CAD_P_ARC1,
+                                                tx::CAD_P_TEXT1, tx::CAD_P_DIM1, tx::CAD_P_POINT, tx::CAD_P_BASE, tx::CAD_P_BASE, tx::CAD_P_BASE,
+                                                tx::CAD_P_BASE, tx::CAD_P_MIR1, tx::CAD_P_OFF1, tx::CAD_P_DIST1, tx::CAD_P_AREA};
+    if (step < 0) prompt = tx::CAD_P_PICK;
+    else if (step == 0) prompt = tool == CT_OFFSET ? fmt(tx::CAD_P_OFF1, {plain(off_dist, 4)}) : first[tool];
+    else switch (tool) {
+      case CT_LINE: prompt = tx::CAD_P_LINE2; break;
+      case CT_PLINE: prompt = tx::CAD_P_PLINE2; break;
+      case CT_RECT: prompt = tx::CAD_P_RECT2; break;
+      case CT_CIRCLE: prompt = tx::CAD_P_CIRC2; break;
+      case CT_ARC: prompt = step == 1 ? tx::CAD_P_ARC2 : tx::CAD_P_ARC3; break;
+      case CT_TEXT: prompt = tx::CAD_P_TEXT2; break;
+      case CT_DIM: prompt = step == 1 ? tx::CAD_P_DIM2 : tx::CAD_P_DIM3; break;
+      case CT_MOVE: prompt = tx::CAD_P_DEST; break;
+      case CT_COPY: prompt = tx::CAD_P_COPY2; break;
+      case CT_ROTATE: prompt = tx::CAD_P_ANGLE; break;
+      case CT_SCALE: prompt = tx::CAD_P_FACTOR; break;
+      case CT_MIRROR: prompt = tx::CAD_P_MIR2; break;
+      case CT_OFFSET: prompt = step == 1 ? tx::CAD_P_OFF2 : tx::CAD_P_OFF3; break;
+      case CT_DIST: prompt = tx::CAD_P_DIST2; break;
+      case CT_AREA: prompt = tx::CAD_P_AREA; break;
+      default: prompt = first[tool];
+    }
+    if (on_prompt) on_prompt();
+  }
+  void start(int t) {
+    finish_area_if_any();
+    tool = t;
+    pts.clear();
+    step = cad_needs_sel(t) && sel.empty() ? -1 : 0;
+    set_prompt();
+    redraw();
+  }
+  void cancel() {
+    pts.clear();
+    boxing = false;
+    if (tool == CT_SELECT && step == 0) { if (!sel.empty()) { sel.clear(); selected(); } }
+    tool = CT_SELECT;
+    step = 0;
+    set_prompt();
+    redraw();
+  }
+  void selected() {
+    if (on_select) on_select();
+    redraw();
+  }
+  void say(const std::string& m) {
+    if (on_message) on_message(m);
+  }
+  void edit() {
+    if (before_edit) before_edit();
+  }
+  void changed() {
+    if (on_change) on_change();
+    redraw();
+  }
+  double text_h() const { return pl ? 0.3 / pl->unit_m() : 0.3; }
+  int add(CadEnt x) {
+    if (!pl) return 0;
+    x.layer = pl->cur;
+    pl->ensure(x.layer);
+    edit();
+    int id = pl->add(x);
+    changed();
+    return id;
+  }
+  // Intro (o el botón derecho): termina la orden, o pasa de elegir objetos a la orden.
+  void enter() {
+    if (step < 0) {
+      if (sel.empty()) { say(tx::CAD_M_NOSEL); return; }
+      step = 0;
+      set_prompt();
+      return;
+    }
+    if (tool == CT_PLINE && pts.size() >= 2) { finish_pline(false); return; }
+    if (tool == CT_AREA && pts.size() >= 3) { finish_area_if_any(); return; }
+    if (tool == CT_OFFSET && step == 0) { step = 1; set_prompt(); return; }
+    if (tool != CT_SELECT) { cancel(); return; }
+  }
+  void finish_pline(bool close) {
+    CadEnt x;
+    x.type = CE_PLINE;
+    x.p = pts;
+    x.closed = close && pts.size() > 2;
+    pts.clear();
+    step = 0;
+    add(x);
+    set_prompt();
+  }
+  void finish_area_if_any() {
+    if (tool != CT_AREA || pts.size() < 3) return;
+    CadEnt x;
+    x.type = CE_PLINE;
+    x.p = pts;
+    x.closed = true;
+    double u = pl ? pl->unit_m() : 1;
+    say(fmt(tx::CAD_M_AREA, {number(cad_area(x) * u * u, 2), number(cad_len(x) * u, 2)}));
+    pts.clear();
+    step = 0;
+    set_prompt();
+    redraw();
+  }
+  // Los objetos elegidos que se pueden cambiar (los de capas bloqueadas no).
+  std::vector<int> editable_sel() const {
+    std::vector<int> o;
+    if (!pl) return o;
+    for (int id : sel)
+      if (const CadEnt* x = pl->find(id); x && pl->editable(*x)) o.push_back(id);
+    return o;
+  }
+  void erase_sel() {
+    auto ids = editable_sel();
+    if (ids.empty()) { say(sel.empty() ? tx::CAD_M_NOSEL : tx::CAD_M_LOCKED); return; }
+    edit();
+    for (int id : ids) pl->erase(id);
+    sel.clear();
+    changed();
+    selected();
+    say(fmt(tx::CAD_M_ERASED, {std::to_string(ids.size())}));
+  }
+  void transform(const std::function<void(CadEnt&)>& f, bool copy) {
+    auto ids = editable_sel();
+    if (ids.empty()) { say(tx::CAD_M_LOCKED); return; }
+    edit();
+    std::set<int> made;
+    for (int id : ids) {
+      CadEnt* x = pl->find(id);
+      if (!x) continue;
+      if (copy) {
+        CadEnt c = *x;
+        f(c);
+        made.insert(pl->add(c));
+      } else f(*x);
+    }
+    if (copy && tool != CT_COPY) sel = made;
+    changed();
+    selected();
+  }
+
+  // ---- un punto de la orden en curso (con un clic o escrito)
+  void point(CPt p) {
+    if (!pl) return;
+    if (step < 0) return;
+    switch (tool) {
+      case CT_LINE:
+        if (pts.empty()) { pts = {p}; step = 1; }
+        else {
+          CadEnt x;
+          x.type = CE_LINE;
+          x.p = {pts.back(), p};
+          pts.push_back(p);
+          add(x);
+        }
+        break;
+      case CT_PLINE:
+        if (pts.size() > 2 && cdist(p, pts[0]) * sc < 6) { finish_pline(true); return; }
+        pts.push_back(p);
+        step = 1;
+        break;
+      case CT_RECT:
+        if (pts.empty()) { pts = {p}; step = 1; }
+        else {
+          CadEnt x;
+          x.type = CE_PLINE;
+          x.closed = true;
+          CPt a = pts[0];
+          x.p = {a, {p.x, a.y}, p, {a.x, p.y}};
+          pts.clear();
+          step = 0;
+          if (std::fabs(p.x - a.x) > 1e-12 && std::fabs(p.y - a.y) > 1e-12) add(x);
+        }
+        break;
+      case CT_CIRCLE:
+        if (pts.empty()) { pts = {p}; step = 1; }
+        else radius(cdist(pts[0], p));
+        break;
+      case CT_ARC:
+        pts.push_back(p);
+        step = (int)pts.size();
+        if (pts.size() == 3) {
+          CadEnt x;
+          if (arc3(pts[0], pts[1], pts[2], x)) add(x);
+          pts.clear();
+          step = 0;
+        }
+        break;
+      case CT_TEXT: {
+        pts = {p};
+        step = 1;
+        std::string s = pending_text;
+        pending_text.clear();
+        if (s.empty() && ask_text) { set_prompt(); if (!ask_text(s)) { cancel(); return; } }
+        if (!s.empty()) place_text(s);
+        else { set_prompt(); return; }
+        break;
+      }
+      case CT_DIM:
+        pts.push_back(p);
+        step = (int)pts.size();
+        if (pts.size() == 3) {
+          CadEnt x;
+          x.type = CE_DIM;
+          x.p = pts;
+          x.th = text_h() * 0.8;
+          pts.clear();
+          step = 0;
+          if (cdist(x.p[0], x.p[1]) > 1e-12) add(x);
+        }
+        break;
+      case CT_POINT: {
+        CadEnt x;
+        x.type = CE_POINT;
+        x.p = {p};
+        add(x);
+        break;
+      }
+      case CT_MOVE: case CT_COPY:
+        if (pts.empty()) { pts = {p}; step = 1; }
+        else {
+          CPt d = p - pts[0];
+          transform([&](CadEnt& x) { cad_move(x, d); }, tool == CT_COPY);
+          if (tool == CT_MOVE) { cancel(); return; }
+        }
+        break;
+      case CT_ROTATE:
+        if (pts.empty()) { pts = {p}; step = 1; }
+        else angle(deg(std::atan2(p.y - pts[0].y, p.x - pts[0].x)));
+        return;
+      case CT_SCALE:
+        if (pts.empty()) { pts = {p}; step = 1; }
+        else factor(cdist(pts[0], p));
+        return;
+      case CT_MIRROR:
+        if (pts.empty()) { pts = {p}; step = 1; }
+        else {
+          CPt a = pts[0];
+          if (cdist(a, p) > 1e-12) transform([&](CadEnt& x) { cad_mirror(x, a, p); }, true);
+          cancel();
+          return;
+        }
+        break;
+      case CT_OFFSET:
+        if (step == 0) step = 1;
+        else if (step == 1) {
+          int id = pick(SX(p.x), SY(p.y));
+          if (!id) return;
+          off_id = id;
+          sel = {id};
+          selected();
+          step = 2;
+        } else {
+          const CadEnt* x = pl->find(off_id);
+          CadEnt o;
+          if (x && cad_offset(*x, off_dist, p, o)) { o.layer = x->layer; edit(); pl->e.push_back(o); pl->e.back().id = pl->next++; changed(); }
+          step = 1;
+        }
+        break;
+      case CT_DIST:
+        if (pts.empty()) { pts = {p}; step = 1; }
+        else {
+          CPt a = pts[0];
+          double u = pl->unit_m();
+          say(fmt(tx::CAD_M_DIST, {number(cdist(a, p) * u, 3), number((p.x - a.x) * u, 3), number((p.y - a.y) * u, 3), number(norm_deg(deg(std::atan2(p.y - a.y, p.x - a.x))), 1)}));
+          pts.clear();
+          step = 0;
+        }
+        break;
+      case CT_AREA:
+        pts.push_back(p);
+        step = 1;
+        break;
+      default: break;
+    }
+    set_prompt();
+    redraw();
+  }
+  void place_text(const std::string& s) {
+    if (pts.empty()) return;
+    CadEnt x;
+    x.type = CE_TEXT;
+    x.p = {pts[0]};
+    x.th = text_h();
+    x.text = s;
+    pts.clear();
+    step = 0;
+    add(x);
+    set_prompt();
+  }
+  void radius(double r) {
+    if (r <= 1e-12 || pts.empty()) return;
+    CadEnt x;
+    x.type = CE_CIRCLE;
+    x.p = {pts[0]};
+    x.r = r;
+    pts.clear();
+    step = 0;
+    add(x);
+    set_prompt();
+  }
+  void angle(double a) {
+    if (pts.empty()) return;
+    CPt c = pts[0];
+    transform([&](CadEnt& x) { cad_rotate(x, c, a); }, false);
+    cancel();
+  }
+  void factor(double f) {
+    if (pts.empty() || f <= 1e-12) return;
+    CPt c = pts[0];
+    transform([&](CadEnt& x) { cad_scale(x, c, f); }, false);
+    cancel();
+  }
+  // El arco que pasa por tres puntos (de a a c pasando por b).
+  static bool arc3(CPt a, CPt b, CPt c, CadEnt& x) {
+    double d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+    if (std::fabs(d) < 1e-12) return false;
+    double a2 = cdot(a, a), b2 = cdot(b, b), c2 = cdot(c, c);
+    CPt o{(a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / d, (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d};
+    x = CadEnt();
+    x.type = CE_ARC;
+    x.p = {o};
+    x.r = cdist(o, a);
+    double t0 = norm_deg(deg(std::atan2(a.y - o.y, a.x - o.x))), t1 = norm_deg(deg(std::atan2(b.y - o.y, b.x - o.x))), t2 = norm_deg(deg(std::atan2(c.y - o.y, c.x - o.x)));
+    // antihorario de a a c: si b no queda en medio, al revés
+    if (norm_deg(t1 - t0) <= norm_deg(t2 - t0)) { x.a0 = t0; x.a1 = t2; }
+    else { x.a0 = t2; x.a1 = t0; }
+    return true;
+  }
+
+  // ---- lo que se escribe en la línea de órdenes
+  bool coords(const std::string& s0, CPt& out) const {
+    std::string s = trim(s0);
+    bool rel = !s.empty() && s[0] == '@';
+    if (rel) s = s.substr(1);
+    CPt base = pts.empty() ? CPt{0, 0} : pts.back();
+    if (!rel) base = {0, 0};
+    size_t lt = s.find('<');
+    if (lt != std::string::npos) {
+      double d, a;
+      if (!user_num(s.substr(0, lt), d) || !user_num(s.substr(lt + 1), a)) return false;
+      out = polar(rel ? base : CPt{0, 0}, d, a);
+      return true;
+    }
+    // «x,y» (o «x;y» con la coma decimal)
+    char sep = s.find(';') != std::string::npos ? ';' : ',';
+    size_t c = s.find(sep);
+    if (c == std::string::npos) return false;
+    double vx, vy;
+    if (!user_num(s.substr(0, c), vx) || !user_num(s.substr(c + 1), vy)) return false;
+    out = base + CPt{vx, vy};
+    return true;
+  }
+  // Una orden escrita: un nombre (con sus alias en español e inglés), un punto o un número.
+  bool command(const std::string& s0) {
+    std::string s = trim(s0);
+    if (tool == CT_TEXT && step == 1) {
+      if (!s.empty()) place_text(s);
+      return true;
+    }
+    if (s.empty()) { enter(); return true; }
+    std::string u = upper(fold(s));
+    static const std::map<std::string, int> tools = {
+        {"L", CT_LINE}, {"LINE", CT_LINE}, {"LINEA", CT_LINE}, {"PL", CT_PLINE}, {"PLINE", CT_PLINE}, {"POLILINEA", CT_PLINE},
+        {"REC", CT_RECT}, {"RECTANG", CT_RECT}, {"RECTANGULO", CT_RECT}, {"C", CT_CIRCLE}, {"CIRCLE", CT_CIRCLE}, {"CIRCULO", CT_CIRCLE},
+        {"A", CT_ARC}, {"ARC", CT_ARC}, {"ARCO", CT_ARC}, {"T", CT_TEXT}, {"TEXT", CT_TEXT}, {"TEXTO", CT_TEXT}, {"DT", CT_TEXT},
+        {"COTA", CT_DIM}, {"DIM", CT_DIM}, {"DAL", CT_DIM}, {"DIMALIGNED", CT_DIM}, {"ACOTAR", CT_DIM}, {"PO", CT_POINT}, {"POINT", CT_POINT}, {"PUNTO", CT_POINT},
+        {"M", CT_MOVE}, {"D", CT_MOVE}, {"MOVE", CT_MOVE}, {"DESPLAZA", CT_MOVE}, {"MOVER", CT_MOVE}, {"CO", CT_COPY}, {"CP", CT_COPY}, {"COPY", CT_COPY}, {"COPIA", CT_COPY},
+        {"RO", CT_ROTATE}, {"GI", CT_ROTATE}, {"ROTATE", CT_ROTATE}, {"GIRA", CT_ROTATE}, {"GIRAR", CT_ROTATE}, {"SC", CT_SCALE}, {"ES", CT_SCALE}, {"SCALE", CT_SCALE}, {"ESCALA", CT_SCALE},
+        {"MI", CT_MIRROR}, {"SI", CT_MIRROR}, {"MIRROR", CT_MIRROR}, {"SIMETRIA", CT_MIRROR}, {"O", CT_OFFSET}, {"EQ", CT_OFFSET}, {"OFFSET", CT_OFFSET}, {"DESFASE", CT_OFFSET}, {"EQDIST", CT_OFFSET},
+        {"DI", CT_DIST}, {"DIST", CT_DIST}, {"DISTANCIA", CT_DIST}, {"AA", CT_AREA}, {"AREA", CT_AREA}};
+    if (u == "C" && (tool == CT_LINE || tool == CT_PLINE) && pts.size() > 2) {   // cerrar
+      if (tool == CT_PLINE) finish_pline(true);
+      else { point(pts[0]); cancel(); }
+      return true;
+    }
+    auto it = tools.find(u);
+    if (it != tools.end()) { start(it->second); return true; }
+    if (u == "E" || u == "B" || u == "ERASE" || u == "BORRA" || u == "BORRAR" || u == "SUPR") { erase_sel(); return true; }
+    if (u == "Z" || u == "ZE" || u == "Z E" || u == "ZOOM" || u == "ZOOM E" || u == "EXT") { fit(); return true; }
+    if (u == "U" || u == "UNDO" || u == "DESHACER") { if (on_undo) on_undo(); return true; }
+    if (u == "ORTO" || u == "ORTHO" || u == "F8") { ortho = !ortho; redraw(); if (on_move) on_move(); return true; }
+    if (u == "REFENT" || u == "OSNAP" || u == "F3") { osnap = !osnap; redraw(); if (on_move) on_move(); return true; }
+    if (u == "REJILLA" || u == "GRID" || u == "F7") { grid = !grid; redraw(); if (on_move) on_move(); return true; }
+    if (u == "TODO" || u == "ALL") {
+      sel.clear();
+      if (pl)
+        for (auto& x : pl->e)
+          if (pl->shown(x)) sel.insert(x.id);
+      selected();
+      return true;
+    }
+    CPt p;
+    if (coords(s, p)) {
+      if (tool == CT_SELECT) { say(tx::CAD_M_BADVAL); return false; }
+      point(p);
+      return true;
+    }
+    double v;
+    if (user_num(s, v)) {
+      if (tool == CT_CIRCLE && step == 1) radius(v);
+      else if (tool == CT_ROTATE && step == 1) angle(v);
+      else if (tool == CT_SCALE && step == 1) factor(v);
+      else if (tool == CT_OFFSET && step == 0) { if (v > 0) { off_dist = v; step = 1; set_prompt(); } }
+      else if (!pts.empty() && tool != CT_SELECT) {   // la distancia hacia el ratón desde el último punto
+        CPt last = pts.back(), dir = cursor() - last;
+        double l = std::hypot(dir.x, dir.y);
+        if (l < 1e-12) dir = {1, 0}, l = 1;
+        point(last + dir * (v / l));
+      } else { say(tx::CAD_M_BADVAL); return false; }
+      return true;
+    }
+    say(fmt(tx::CAD_M_UNKNOWN, {s}));
+    return false;
+  }
+
+  // ---- elegir y forzar
+  int pick(int sx, int sy) const {
+    if (!pl) return 0;
+    CPt q = W(sx, sy);
+    double tol = 6 / std::max(1e-9, sc), best = tol;
+    int id = 0;
+    for (auto it = pl->e.rbegin(); it != pl->e.rend(); ++it) {
+      if (!pl->shown(*it)) continue;
+      double d = cad_hit(*it, q);
+      if (d <= best) { best = d; id = it->id; }
+    }
+    return id;
+  }
+  void find_snap() {
+    snapped = false;
+    if (!pl || ro || !osnap || (tool == CT_SELECT && step == 0)) return;
+    CPt q = mouse;
+    double tol = 10 / std::max(1e-9, sc), best = tol;
+    std::vector<std::pair<CPt, int>> cand;
+    std::vector<std::pair<CPt, CPt>> segs;
+    for (auto& x : pl->e) {
+      if (!pl->shown(x)) continue;
+      CBox b = cad_box(x);
+      if (q.x < b.x0 - tol || q.x > b.x1 + tol || q.y < b.y0 - tol || q.y > b.y1 + tol) continue;
+      cad_snaps(x, cand);
+      if (segs.size() < 4000) cad_segments(x, segs);
+    }
+    for (size_t i = 0; i < segs.size(); i++)
+      for (size_t j = i + 1; j < segs.size(); j++) {
+        CPt o;
+        if (seg_cross(segs[i].first, segs[i].second, segs[j].first, segs[j].second, o) && cdist(o, q) < tol) cand.push_back({o, SN_INT});
+      }
+    for (auto& [p, k] : cand) {
+      double d = cdist(p, q) * (k == SN_END || k == SN_INT ? 0.8 : 1);
+      if (d < best) { best = d; snap_pt = p; snap_kind = k; snapped = true; }
+    }
+  }
+  // El punto que vale ahora: el forzado o el del ratón (con orto, en horizontal o vertical).
+  CPt cursor() const {
+    if (snapped) return snap_pt;
+    CPt p = mouse;
+    if (ortho && !pts.empty()) {
+      CPt a = pts.back();
+      if (std::fabs(p.x - a.x) >= std::fabs(p.y - a.y)) p.y = a.y;
+      else p.x = a.x;
+    }
+    return p;
+  }
+
+  // ---- dibujar
+  Fl_Color bg() const { return T().dark ? 0x181c2200 : 0xffffff00; }
+  Fl_Color ent_color(int aci) const {
+    if (aci == 7) return T().dark ? 0xe5e7eb00 : 0x11182700;
+    unsigned c = aci_rgb(aci);
+    Fl_Color f = fl_rgb_color((uchar)(c >> 16), (uchar)(c >> 8), (uchar)c);
+    double lum = (0.299 * (c >> 16 & 255) + 0.587 * (c >> 8 & 255) + 0.114 * (c & 255)) / 255;
+    if (!T().dark && lum > 0.62) f = mix(f, FL_BLACK, 0.38f);   // el amarillo y el cian, legibles sobre blanco
+    if (T().dark && lum < 0.25) f = mix(f, FL_WHITE, 0.35f);
+    return f;
+  }
+  void draw_grid() {
+    if (!grid || sc <= 0) return;
+    // un paso que deje al menos 14 píxeles entre líneas: 1, 2 o 5 por una potencia de 10
+    double step_w = 1;
+    double want = 14 / sc;
+    double p10 = std::pow(10, std::floor(std::log10(want)));
+    for (double k : {1.0, 2.0, 5.0, 10.0})
+      if (p10 * k >= want) { step_w = p10 * k; break; }
+    CPt a = W(x(), y() + h()), b = W(x() + w(), y());
+    Fl_Color minor = mix(bg(), T().dark ? FL_WHITE : FL_BLACK, 0.05f), major = mix(bg(), T().dark ? FL_WHITE : FL_BLACK, 0.11f);
+    long i0 = (long)std::floor(a.x / step_w), i1 = (long)std::ceil(b.x / step_w);
+    long j0 = (long)std::floor(a.y / step_w), j1 = (long)std::ceil(b.y / step_w);
+    if (i1 - i0 > 400 || j1 - j0 > 400) return;
+    for (long i = i0; i <= i1; i++) {
+      fl_color(i % 5 == 0 ? major : minor);
+      fl_yxline(SX(i * step_w), y(), y() + h());
+    }
+    for (long j = j0; j <= j1; j++) {
+      fl_color(j % 5 == 0 ? major : minor);
+      fl_xyline(x(), SY(j * step_w), x() + w());
+    }
+  }
+  void draw_poly(const std::vector<CPt>& p, bool loop) {
+    if (p.size() < 2) return;
+    fl_begin_line();
+    for (auto& q : p) fl_vertex(SX(q.x), SY(q.y));
+    if (loop) fl_vertex(SX(p[0].x), SY(p[0].y));
+    fl_end_line();
+  }
+  void draw_text(const CadEnt& x) {
+    if (x.p.empty()) return;
+    int px = (int)std::lround(x.th * sc);
+    if (px < 3) {   // muy pequeño: una raya donde va
+      CBox b = cad_box(x);
+      fl_line(SX(b.x0), SY(x.p[0].y), SX(b.x1), SY(x.p[0].y));
+      return;
+    }
+    fl_font(FL_HELVETICA, std::min(px, 400));
+    auto lines = split(x.text, '\n');
+    for (size_t k = 0; k < lines.size(); k++) {
+      CPt at = rot_pt(x.p[0] - CPt{0, x.th * 1.5 * (double)k}, x.p[0], x.rot);
+      fl_draw((int)std::lround(x.rot), lines[k].c_str(), SX(at.x), SY(at.y));
+    }
+  }
+  void draw_dim(const CadEnt& x) {
+    bool loop;
+    auto p = cad_path(x, loop);
+    if (p.size() < 4) return;
+    fl_line(SX(p[0].x), SY(p[0].y), SX(p[1].x), SY(p[1].y));
+    fl_line(SX(p[3].x), SY(p[3].y), SX(p[2].x), SY(p[2].y));
+    fl_line(SX(p[1].x), SY(p[1].y), SX(p[2].x), SY(p[2].y));
+    // las marcas de arquitectura (rayitas a 45°)
+    for (CPt q : {p[1], p[2]}) {
+      int X = SX(q.x), Y = SY(q.y);
+      fl_line(X - 4, Y + 4, X + 4, Y - 4);
+    }
+    double a = deg(std::atan2(p[2].y - p[1].y, p[2].x - p[1].x));
+    if (a > 90.01 || a < -89.99) a += 180;
+    double u = pl ? pl->unit_m() : 1;
+    std::string v = x.text.empty() ? number(dim_value(x) * u, 2) : x.text;
+    int px = std::max(9, std::min(28, (int)std::lround((x.th > 0 ? x.th : 0.25) * sc)));
+    fl_font(FL_HELVETICA, px);
+    double tw = fl_width(v.c_str()) / sc;
+    CPt mid = (p[1] + p[2]) * 0.5;
+    CPt at = rot_pt(mid + CPt{-tw / 2, 6 / sc}, mid, a);
+    fl_draw((int)std::lround(a), v.c_str(), SX(at.x), SY(at.y));
+  }
+  void draw_ent(const CadEnt& x) {
+    bool loop;
+    switch (x.type) {
+      case CE_TEXT: draw_text(x); break;
+      case CE_DIM: draw_dim(x); break;
+      case CE_POINT:
+        if (!x.p.empty()) {
+          int X = SX(x.p[0].x), Y = SY(x.p[0].y);
+          fl_line(X - 3, Y, X + 3, Y);
+          fl_line(X, Y - 3, X, Y + 3);
+        }
+        break;
+      default: {
+        int segs = std::max(16, std::min(256, (int)(x.r * sc / 2)));
+        draw_poly(cad_path(x, loop, segs), loop);
+      }
+    }
+  }
+  void draw_snap() {
+    if (!snapped || !inside) return;
+    int X = SX(snap_pt.x), Y = SY(snap_pt.y);
+    fl_color(0x22c55e00);
+    fl_line_style(FL_SOLID, 2);
+    switch (snap_kind) {
+      case SN_END: fl_rect(X - 5, Y - 5, 11, 11); break;
+      case SN_MID: fl_line(X - 6, Y + 5, X, Y - 6); fl_line(X, Y - 6, X + 6, Y + 5); fl_line(X + 6, Y + 5, X - 6, Y + 5); break;
+      case SN_CEN: fl_arc(X - 6, Y - 6, 13, 13, 0, 360); break;
+      case SN_QUA: fl_line(X, Y - 6, X + 6, Y); fl_line(X + 6, Y, X, Y + 6); fl_line(X, Y + 6, X - 6, Y); fl_line(X - 6, Y, X, Y - 6); break;
+      default: fl_line(X - 5, Y - 5, X + 5, Y + 5); fl_line(X - 5, Y + 5, X + 5, Y - 5); break;
+    }
+    fl_line_style(0);
+  }
+  // Lo que se va a dibujar mientras se elige el siguiente punto.
+  void draw_rubber() {
+    if (!inside || pts.empty()) return;
+    CPt c = cursor();
+    fl_color(T().accent);
+    fl_line_style(FL_DASH, 1);
+    auto L = [&](CPt a, CPt b) { fl_line(SX(a.x), SY(a.y), SX(b.x), SY(b.y)); };
+    switch (tool) {
+      case CT_LINE: case CT_DIST: case CT_MOVE: case CT_COPY: case CT_ROTATE: case CT_SCALE: case CT_MIRROR: L(pts.back(), c); break;
+      case CT_PLINE: case CT_AREA: {
+        auto p = pts;
+        p.push_back(c);
+        fl_line_style(FL_SOLID, 1);
+        draw_poly(p, tool == CT_AREA);
+        break;
+      }
+      case CT_RECT: {
+        CPt a = pts[0];
+        fl_line_style(FL_SOLID, 1);
+        draw_poly({a, {c.x, a.y}, c, {a.x, c.y}}, true);
+        break;
+      }
+      case CT_CIRCLE: {
+        int r = (int)std::lround(cdist(pts[0], c) * sc);
+        fl_line_style(FL_SOLID, 1);
+        fl_arc(SX(pts[0].x) - r, SY(pts[0].y) - r, 2 * r, 2 * r, 0, 360);
+        L(pts[0], c);
+        break;
+      }
+      case CT_ARC: {
+        if (pts.size() == 2) {
+          CadEnt a;
+          fl_line_style(FL_SOLID, 1);
+          if (arc3(pts[0], pts[1], c, a)) { bool lp; draw_poly(cad_path(a, lp), false); }
+        } else L(pts[0], c);
+        break;
+      }
+      case CT_DIM: {
+        CadEnt d;
+        d.type = CE_DIM;
+        d.p = pts;
+        d.p.push_back(c);
+        if (d.p.size() == 2) d.p.push_back(c);
+        d.th = text_h() * 0.8;
+        fl_line_style(FL_SOLID, 1);
+        draw_dim(d);
+        break;
+      }
+      default: break;
+    }
+    // lo elegido, moviéndose con el ratón
+    if ((tool == CT_MOVE || tool == CT_COPY) && pl) {
+      CPt d = c - pts[0];
+      fl_line_style(FL_SOLID, 1);
+      fl_color(mix(T().accent, bg(), 0.35f));
+      for (int id : sel)
+        if (const CadEnt* x = pl->find(id)) { CadEnt m = *x; cad_move(m, d); draw_ent(m); }
+    }
+    fl_line_style(0);
+  }
+  void draw() override {
+    const Theme& t = T();
+    if (sc <= 0) fit();
+    fl_push_clip(x(), y(), w(), h());
+    fl_color(bg());
+    fl_rectf(x(), y(), w(), h());
+    draw_grid();
+    if (pl) {
+      const Fl_Color glow = 0x06b6d400;
+      bool any_hi = !hi.empty();
+      // primero el halo de lo resaltado, debajo de todo
+      if (any_hi) {
+        fl_color(mix(bg(), glow, 0.45f));
+        fl_line_style(FL_SOLID | FL_CAP_ROUND | FL_JOIN_ROUND, 7);
+        for (auto& x : pl->e)
+          if (hi.count(x.id) && pl->shown(x) && x.type != CE_TEXT) draw_ent(x);
+        // las formas cerradas resaltadas, con un relleno suave
+        for (auto& x : pl->e) {
+          if (!hi.count(x.id) || !pl->shown(x) || !((x.type == CE_PLINE && x.closed) || x.type == CE_CIRCLE)) continue;
+          bool lp;
+          auto p = cad_path(x, lp, 64);
+          if (p.size() < 3) continue;
+          fl_color(mix(bg(), glow, 0.16f));
+          fl_begin_complex_polygon();
+          for (auto& q : p) fl_vertex(SX(q.x), SY(q.y));
+          fl_end_complex_polygon();
+        }
+      }
+      for (auto& x : pl->e) {
+        if (!pl->shown(x)) continue;
+        bool h2 = hi.count(x.id) > 0, s2 = sel.count(x.id) > 0;
+        Fl_Color c = ent_color(pl->color_of(x));
+        if (any_hi && !h2) c = mix(c, bg(), 0.55f);   // lo demás, más apagado
+        if (h2) c = glow;
+        fl_color(c);
+        fl_line_style(s2 ? FL_DASH : FL_SOLID, s2 || h2 ? 2 : 1);
+        draw_ent(x);
+      }
+      fl_line_style(0);
+      // los pinzamientos de lo elegido
+      if (!ro) {
+        std::vector<std::pair<CPt, int>> g;
+        for (int id : sel)
+          if (const CadEnt* x = pl->find(id)) cad_snaps(*x, g);
+        fl_color(t.accent);
+        for (auto& [p, k] : g) {
+          if (k == SN_MID || k == SN_QUA) continue;
+          fl_rectf(SX(p.x) - 3, SY(p.y) - 3, 7, 7);
+        }
+      }
+      draw_rubber();
+      draw_snap();
+      if (boxing) {   // la ventana de selección: azul de izquierda a derecha, verde al revés (toca)
+        bool cross = bx1 < bx0;
+        Fl_Color c = cross ? 0x16a34a00 : t.accent;
+        fl_color(mix(bg(), c, 0.12f));
+        fl_rectf(std::min(bx0, bx1), std::min(by0, by1), std::abs(bx1 - bx0), std::abs(by1 - by0));
+        fl_color(c);
+        fl_line_style(cross ? FL_DASH : FL_SOLID, 1);
+        fl_rect(std::min(bx0, bx1), std::min(by0, by1), std::abs(bx1 - bx0), std::abs(by1 - by0));
+        fl_line_style(0);
+      }
+      // la cruz del cursor
+      if (!ro && inside) {
+        CPt c = cursor();
+        int X = SX(c.x), Y = SY(c.y);
+        fl_color(mix(t.ink, bg(), 0.35f));
+        fl_xyline(X - 18, Y, X + 18);
+        fl_yxline(X, Y - 18, Y + 18);
+        if (tool == CT_SELECT) fl_rect(X - 4, Y - 4, 9, 9);
+      }
+    }
+    // el visor del panel BIM: arriba el plano y lo que resalta; abajo, la partida
+    if (ro) {
+      std::string chip = !pl ? std::string(tx::CAD_NOPLAN) : fmt(tx::CAD_RO_CHIP, {pl->name, std::to_string(hi.size())});
+      fl_font(FL_HELVETICA, 11);
+      int cw = std::min(w() - 24, (int)fl_width(chip.c_str()) + 34);
+      fl_color(t.card);
+      fl_rounded_rectf(x() + 12, y() + 10, cw, 24, 5);
+      fl_color(t.border);
+      fl_rounded_rect(x() + 12, y() + 10, cw, 24, 5);
+      fl_color(hi.empty() ? t.muted : 0x06b6d400);
+      fl_pie(x() + 20, y() + 16, 12, 12, 0, 360);
+      fl_color(t.ink2);
+      fl_draw(pb::fit(chip, cw - 34).c_str(), x() + 38, y() + 10, cw - 30, 24, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+      int ly = y() + h() - 50;
+      fl_color(t.card);
+      fl_rounded_rectf(x() + 12, ly, w() - 24, 38, 5);
+      fl_color(t.border);
+      fl_rounded_rect(x() + 12, ly, w() - 24, 38, 5);
+      icon(I_CAD, x() + 20, ly + 10, 18, t.muted, 0x06b6d400);
+      fl_font(FL_HELVETICA, 12);
+      fl_color(t.ink2);
+      std::string ids;
+      for (auto& i : card_ids) ids += (ids.empty() ? "" : "  ·  ") + i;
+      fl_draw(pb::fit(card_title.empty() ? tx::BIM_PICK : card_title, w() - 70).c_str(), x() + 46, ly + 2, w() - 70, 18, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+      fl_color(t.link);
+      fl_draw(pb::fit(ids.empty() ? std::string(pl ? tx::CAD_RO_HINT : tx::BIM_NOIDS) : ids, w() - 70).c_str(), x() + 46, ly + 18, w() - 70, 18, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    }
+    fl_pop_clip();
+  }
+
+  // ---- el ratón y el teclado
+  int handle(int e) override {
+    switch (e) {
+      case FL_ENTER:
+        inside = true;
+        if (window() && !ro) window()->cursor(FL_CURSOR_NONE);
+        redraw();
+        return 1;
+      case FL_LEAVE:
+        inside = false;
+        if (window()) window()->cursor(FL_CURSOR_DEFAULT);
+        redraw();
+        return 1;
+      case FL_FOCUS: case FL_UNFOCUS: return 1;
+      case FL_MOVE:
+        mouse = W(Fl::event_x(), Fl::event_y());
+        inside = true;
+        find_snap();
+        redraw();
+        if (on_move && !ro) on_move();   // la barra de abajo lleva las coordenadas
+        return 1;
+      case FL_MOUSEWHEEL:
+        if (sc <= 0) fit();
+        zoom_at(std::pow(1.15, -Fl::event_dy()), Fl::event_x(), Fl::event_y());
+        return 1;
+      case FL_PUSH: {
+        if (Fl::visible_focus() && !ro) take_focus();
+        int b = Fl::event_button();
+        mx0 = Fl::event_x();
+        my0 = Fl::event_y();
+        if (ro && b == FL_LEFT_MOUSE && Fl::event_clicks() > 0) { Fl::event_clicks(0); if (on_open) on_open(); return 1; }
+        if (b == FL_MIDDLE_MOUSE || ro || (b == FL_LEFT_MOUSE && Fl::event_key(' '))) {
+          panning = 1;
+          pcx = cx;
+          pcy = cy;
+          return 1;
+        }
+        if (b == FL_RIGHT_MOUSE) { enter(); return 1; }
+        mouse = W(mx0, my0);
+        find_snap();
+        if (tool == CT_SELECT || step < 0) {
+          int id = pick(mx0, my0);
+          if (id) {
+            if (Fl::event_shift()) { if (!sel.erase(id)) sel.insert(id); }
+            else if (!sel.count(id)) sel = {id};
+            selected();
+            return 1;
+          }
+          boxing = true;
+          bx0 = bx1 = mx0;
+          by0 = by1 = my0;
+          return 1;
+        }
+        point(cursor());
+        return 1;
+      }
+      case FL_DRAG:
+        if (panning) {
+          cx = pcx - (Fl::event_x() - mx0) / sc;
+          cy = pcy + (Fl::event_y() - my0) / sc;
+          redraw();
+          return 1;
+        }
+        if (boxing) {
+          bx1 = Fl::event_x();
+          by1 = Fl::event_y();
+          redraw();
+        }
+        mouse = W(Fl::event_x(), Fl::event_y());
+        return 1;
+      case FL_RELEASE:
+        if (panning) { panning = 0; return 1; }
+        if (boxing) {
+          boxing = false;
+          if (std::abs(bx1 - bx0) < 3 && std::abs(by1 - by0) < 3) {   // un clic en vacío: nada elegido
+            if (!Fl::event_shift() && !sel.empty()) { sel.clear(); selected(); }
+            redraw();
+            return 1;
+          }
+          select_box(bx0, by0, bx1, by1, Fl::event_shift());
+        }
+        return 1;
+      case FL_KEYBOARD: {
+        if (ro) return 0;
+        int k = Fl::event_key();
+        if (k == FL_Escape) { cancel(); return 1; }
+        if (k == FL_Enter || k == FL_KP_Enter) { enter(); return 1; }
+        if (k == FL_Delete || k == FL_BackSpace) { if (tool == CT_SELECT) erase_sel(); return 1; }
+        if (k == FL_F + 8) { ortho = !ortho; redraw(); if (on_move) on_move(); return 1; }
+        if (k == FL_F + 3) { osnap = !osnap; redraw(); if (on_move) on_move(); return 1; }
+        if (k == FL_F + 7) { grid = !grid; redraw(); if (on_move) on_move(); return 1; }
+        if (Fl::event_state() & (FL_COMMAND | FL_CTRL | FL_ALT)) return 0;
+        const char* t = Fl::event_text();
+        if (t && *t && (unsigned char)t[0] >= 32 && on_type) { on_type(t); return 1; }
+        return 0;
+      }
+      default: return Fl_Widget::handle(e);
+    }
+  }
+  void select_box(int ax, int ay, int bx, int by, bool add_to) {
+    if (!pl) return;
+    CPt p0 = W(std::min(ax, bx), std::max(ay, by)), p1 = W(std::max(ax, bx), std::min(ay, by));
+    CBox r{p0.x, p0.y, p1.x, p1.y};
+    bool cross = bx < ax;
+    if (!add_to) sel.clear();
+    for (auto& x : pl->e)
+      if (pl->shown(x) && cad_in_box(x, r, cross)) sel.insert(x.id);
+    selected();
+  }
+};
+
+// ---- a la derecha del plano: los planos de la obra, las capas y lo elegido
+class CadSide : public Fl_Widget {
+public:
+  CadPlan* pl = nullptr;
+  std::vector<std::string> plans;
+  int cur_plan = 0;
+  std::vector<std::pair<std::string, std::string>> info;   // etiqueta vacía: un título
+  std::function<void(int)> on_plan;
+  std::function<void(int, int)> on_layer;   // capa, parte: 0 el nombre (la actual), 1 el ojo, 2 el candado
+  struct Hit {
+    int x, y, w, h, kind, i, part;
+  };
+  std::vector<Hit> hits;
+  CadSide(int x, int y, int w, int h) : Fl_Widget(x, y, w, h) {}
+  void head(int& Y, const char* s) {
+    const Theme& t = T();
+    fl_font(FL_HELVETICA_BOLD, 11);
+    fl_color(t.muted);
+    fl_draw(s, x() + 12, Y, w() - 24, 20, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    Y += 22;
+  }
+  void draw() override {
+    const Theme& t = T();
+    hits.clear();
+    fl_push_clip(x(), y(), w(), h());
+    fl_color(t.card);
+    fl_rectf(x(), y(), w(), h());
+    fl_color(t.border);
+    fl_yxline(x(), y(), y() + h());
+    int Y = y() + 8;
+    head(Y, tx::CAD_S_PLANS);
+    for (size_t i = 0; i < plans.size(); i++) {
+      bool on = (int)i == cur_plan;
+      if (on) { fl_color(t.sel); fl_rectf(x() + 6, Y, w() - 12, 24); }
+      icon(I_CAD, x() + 12, Y + 3, 18, on ? t.accent : t.muted);
+      fl_font(on ? FL_HELVETICA_BOLD : FL_HELVETICA, 12);
+      fl_color(t.ink);
+      fl_draw(fit(plans[i], w() - 50).c_str(), x() + 36, Y, w() - 44, 24, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+      hits.push_back({x() + 6, Y, w() - 12, 24, 0, (int)i, 0});
+      Y += 25;
+    }
+    if (plans.empty()) {
+      fl_font(FL_HELVETICA, 12);
+      fl_color(t.muted);
+      fl_draw(tx::CAD_S_NOPLANS, x() + 12, Y, w() - 24, 40, FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_WRAP | FL_ALIGN_INSIDE);
+      Y += 44;
+    }
+    Y += 8;
+    if (pl) {
+      head(Y, tx::CAD_S_LAYERS);
+      for (size_t i = 0; i < pl->layers.size() && Y < y() + h() - 60; i++) {
+        const CadLayer& l = pl->layers[i];
+        bool cur = l.name == pl->cur;
+        if (cur) { fl_color(t.sel); fl_rectf(x() + 6, Y, w() - 12, 22); }
+        // el ojo, el candado y el color
+        int ex = x() + 12;
+        fl_color(l.on ? t.ink2 : t.border);
+        fl_arc(ex, Y + 6, 14, 10, 0, 360);
+        if (l.on) fl_pie(ex + 4, Y + 8, 6, 6, 0, 360);
+        else fl_line(ex, Y + 16, ex + 14, Y + 4);
+        hits.push_back({ex - 2, Y, 18, 22, 1, (int)i, 1});
+        int lx = ex + 22;
+        fl_color(l.locked ? 0xd9770600 : t.border);
+        fl_rect(lx, Y + 10, 10, 8);
+        fl_arc(lx + 1, Y + 4, 8, 10, 0, 180);
+        hits.push_back({lx - 2, Y, 16, 22, 1, (int)i, 2});
+        int cxx = lx + 18;
+        unsigned c = aci_rgb(std::abs(l.color));
+        fl_color(fl_rgb_color((uchar)(c >> 16), (uchar)(c >> 8), (uchar)c));
+        fl_rectf(cxx, Y + 6, 12, 12);
+        fl_color(t.border);
+        fl_rect(cxx, Y + 6, 12, 12);
+        fl_font(cur ? FL_HELVETICA_BOLD : FL_HELVETICA, 12);
+        fl_color(l.on ? t.ink : t.muted);
+        fl_draw(fit(l.name, w() - (cxx - x()) - 30).c_str(), cxx + 18, Y, w() - (cxx - x()) - 24, 22, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+        hits.push_back({cxx, Y, w() - (cxx - x()) - 6, 22, 1, (int)i, 0});
+        Y += 23;
+      }
+      Y += 8;
+    }
+    for (auto& [k, v] : info) {
+      if (Y > y() + h() - 20) break;
+      if (k.empty()) { head(Y, v.c_str()); continue; }
+      fl_font(FL_HELVETICA, 12);
+      fl_color(t.muted);
+      int kw = std::min(w() / 2, 110);
+      fl_draw(fit(k, kw - 6).c_str(), x() + 12, Y, kw, 20, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+      fl_font(FL_HELVETICA_BOLD, 12);
+      fl_color(t.ink);
+      fl_draw(fit(v, w() - kw - 24).c_str(), x() + 12 + kw, Y, w() - kw - 24, 20, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+      Y += 20;
+    }
+    fl_pop_clip();
+  }
+  int handle(int e) override {
+    if (e == FL_PUSH) {
+      for (auto& h : hits)
+        if (Fl::event_x() >= h.x && Fl::event_x() < h.x + h.w && Fl::event_y() >= h.y && Fl::event_y() < h.y + h.h) {
+          if (h.kind == 0 && on_plan) on_plan(h.i);
+          if (h.kind == 1 && on_layer) on_layer(h.i, h.part);
+          return 1;
+        }
+      return 1;
+    }
+    return Fl_Widget::handle(e);
+  }
+};
+
+// ---- la línea de órdenes: Intro la manda, Esc cancela, ↑ y ↓ recorren las de antes
+class CadCmd : public Fl_Input {
+public:
+  std::function<void(const std::string&)> on_enter;
+  std::function<void()> on_escape;
+  std::vector<std::string> hist;
+  int hpos = -1;
+  CadCmd(int x, int y, int w, int h) : Fl_Input(x, y, w, h) {}
+  int handle(int e) override {
+    if (e == FL_KEYBOARD) {
+      int k = Fl::event_key();
+      if (k == FL_Enter || k == FL_KP_Enter || (k == ' ' && std::string(value()).find_first_not_of(' ') != std::string::npos && !std::strchr(value(), ' ') && !std::strchr(value(), ','))) {
+        std::string v = value();
+        // el espacio también manda la orden (como en los programas de CAD), salvo en un texto
+        if (!v.empty() && (hist.empty() || hist.back() != v)) hist.push_back(v);
+        hpos = -1;
+        value("");
+        if (on_enter) on_enter(v);
+        return 1;
+      }
+      if (k == FL_Escape) { value(""); if (on_escape) on_escape(); return 1; }
+      if ((k == FL_Up || k == FL_Down) && !hist.empty()) {
+        if (hpos < 0) hpos = (int)hist.size();
+        hpos = std::max(0, std::min((int)hist.size(), hpos + (k == FL_Up ? -1 : 1)));
+        value(hpos < (int)hist.size() ? hist[(size_t)hpos].c_str() : "");
+        insert_position(size());
+        return 1;
+      }
+    }
+    return Fl_Input::handle(e);
+  }
+};
+
+// ---- debajo del plano: lo que pide la orden, la línea donde se escribe (va encima) y
+// los botones de orto, forzado y rejilla con las coordenadas del ratón
+class CadBar : public Fl_Widget {
+public:
+  CadView* v = nullptr;
+  std::string coords;
+  int in_x = 0, in_w = 0;
+  struct Hit {
+    int x, w, which;
+  };
+  std::vector<Hit> hits;
+  std::function<void()> on_toggle;
+  CadBar(int x, int y, int w, int h) : Fl_Widget(x, y, w, h) {}
+  // Dónde va la línea de órdenes (entre lo que pide y los botones).
+  void place_input() {
+    fl_font(FL_HELVETICA_BOLD, 12);
+    int pw = v ? std::min(w() * 45 / 100, (int)fl_width(v->prompt.c_str()) + 26) : 120;
+    in_x = x() + 10 + pw;
+    in_w = std::max(80, w() - pw - 10 - 340);
+  }
+  void draw() override {
+    const Theme& t = T();
+    place_input();
+    hits.clear();
+    fl_color(t.card);
+    fl_rectf(x(), y(), w(), h());
+    fl_color(t.border);
+    fl_xyline(x(), y(), x() + w());
+    if (v) {
+      fl_font(FL_HELVETICA_BOLD, 12);
+      fl_color(t.accent);
+      fl_draw(pb::fit(v->prompt, in_x - x() - 20).c_str(), x() + 12, y(), in_x - x() - 16, h(), FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    }
+    // el marco de la línea de órdenes (la entrada va dentro)
+    fl_color(t.input);
+    fl_rounded_rectf(in_x, y() + 5, in_w, h() - 10, 4);
+    fl_color(t.border);
+    fl_rounded_rect(in_x, y() + 5, in_w, h() - 10, 4);
+    int bx = in_x + in_w + 10;
+    fl_font(FL_HELVETICA, 11);
+    fl_color(t.muted);
+    fl_draw(coords.c_str(), bx, y(), 130, h(), FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    bx += 134;
+    const char* names[3] = {tx::CAD_ORTHO, tx::CAD_SNAP, tx::CAD_GRID};
+    bool on[3] = {v && v->ortho, v && v->osnap, v && v->grid};
+    for (int i = 0; i < 3; i++) {
+      fl_font(FL_HELVETICA_BOLD, 11);
+      int bw = (int)fl_width(names[i]) + 16;
+      fl_color(on[i] ? mix(t.card, t.accent, 0.18f) : t.card);
+      fl_rounded_rectf(bx, y() + 6, bw, h() - 12, 4);
+      fl_color(on[i] ? t.accent : t.border);
+      fl_rounded_rect(bx, y() + 6, bw, h() - 12, 4);
+      fl_color(on[i] ? t.accent : t.muted);
+      fl_draw(names[i], bx, y(), bw, h(), FL_ALIGN_CENTER);
+      hits.push_back({bx, bw, i});
+      bx += bw + 4;
+    }
+  }
+  int handle(int e) override {
+    if (e == FL_PUSH && v) {
+      for (auto& h : hits)
+        if (Fl::event_x() >= h.x && Fl::event_x() < h.x + h.w) {
+          if (h.which == 0) v->ortho = !v->ortho;
+          else if (h.which == 1) v->osnap = !v->osnap;
+          else v->grid = !v->grid;
+          v->redraw();
+          redraw();
+          if (on_toggle) on_toggle();
+          return 1;
+        }
+      return 1;
+    }
+    return Fl_Widget::handle(e);
+  }
+};
+
+}  // namespace pb
+''';

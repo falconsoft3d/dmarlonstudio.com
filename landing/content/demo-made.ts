@@ -2399,6 +2399,19 @@ class AboutSheet : public Fl_Group {
 // Ayuda → Acerca de
 else if (item == tx::MP_ABOUT) show_about();
 `;
+const pbCad = String.raw`// El plano va dentro de la obra: con deshacer (una copia del Budget) y en el .b30.
+struct CadEnt { int id, type; std::vector<CPt> p; double r, a0, a1, height; std::string layer, bim; };
+struct CadPlan { std::string name; std::vector<CadLayer> layers; std::vector<CadEnt> e; };
+struct Budget { /* … */ std::vector<CadPlan> plans; };
+// Una línea de medición vinculada guarda el plano, qué mide y los objetos:
+struct MLine { /* … */ std::string cplan; int ckind = -1; std::vector<int> cids; };
+// Tras cada cambio del plano, las mediciones vinculadas siguen a sus objetos.
+for (auto& l : me.lines)
+  if (l.ckind >= 0) l.f[0] = plain(cad_measure(*plan(l.cplan), l.cids, l.ckind), 6);
+// Dibujar con JSON: las operaciones del CAD de ERPSqlite (lo que escribe una IA).
+// {"ops":[{"op":"layer","name":"Muros"},{"op":"add","entities":[{"t":"pline","p":[[0,0],[6,0]],"hz":2.7}]}]}
+int n = cad_json_apply(plan, text, selected, message);
+`;
 const pbPdfNote = String.raw`// Guardar las notas: una actualización incremental al final del mismo archivo. Lo que
 // había no se toca; la página se reescribe con su /Annots y la nueva tabla apunta a /Prev.
 out = raw;                                        // el PDF tal cual
@@ -3804,6 +3817,11 @@ const es: Record<string, DemoMade> = {
         text: "Antes, Ayuda → Acerca de era un fl_message con todo el texto en una línea que no cabía en la pantalla. Ahora es una hoja encima de la ventana, como la de la licencia: a la izquierda la marca con el icono, la versión y la licencia de ahora; a la derecha, qué es la app y ocho tarjetas con lo que hace, cada una con su icono dibujado en código. Sus botones llevan a la licencia, a bim30.com y al manual. Es un widget más, así que sale igual en las capturas del manual, y las pruebas comprueban que se abre, que lleva a la licencia y que se cierra.",
         code: { file: "Form1.cpp", text: pbAbout },
       },
+      {
+        title: "26. El plano (CAD)",
+        text: "El visor BIM pasó a ser un CAD: el modelo (capas, objetos con su altura, medir, leer y escribir DXF) y el editor (órdenes con la línea de órdenes, forzado a puntos, orto, ventanas de selección) están portados del módulo CAD de ERPSqlite a C++ y FLTK. Los planos van dentro del Budget, así que deshacer y guardar en el .b30 funcionan sin código aparte. Vincular a la partida añade una línea de medición que recuerda el plano, qué mide (según la unidad) y los objetos; tras cada cambio del plano se vuelven a medir. Los dibujos en JSON usan las mismas operaciones que el CAD de ERPSqlite, para que una IA pueda dibujar. Las pruebas dibujan escribiendo órdenes, deshacen, vinculan una línea, la escalan con JSON y comprueban que la medición la sigue, exportan y vuelven a leer DXF y JSON y guardan la obra.",
+        code: { file: "Form1.cpp", text: pbCad },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -5185,6 +5203,11 @@ const en: Record<string, DemoMade> = {
         title: "25. About",
         text: "Help → About used to be an fl_message with all the text on one line that did not fit on the screen. Now it is a sheet over the window, like the license one: on the left the brand with the icon, the version and the current license; on the right, what the app is and eight cards with what it does, each with its icon drawn in code. Its buttons go to the license, to bim30.com and to the manual. It is one more widget, so it looks the same in the manual screenshots, and the tests check that it opens, leads to the license and closes.",
         code: { file: "Form1.cpp", text: pbAbout },
+      },
+      {
+        title: "26. The plan (CAD)",
+        text: "The BIM viewer became a CAD: the model (layers, objects with their height, measuring, reading and writing DXF) and the editor (commands on a command line, object snap, ortho, selection windows) are ported from the ERPSqlite CAD module to C++ and FLTK. Plans live inside the Budget, so undo and saving in the .b30 work with no extra code. Link to the item adds a measurement line that remembers the plan, what it measures (by the unit) and the objects; after every change to the plan they are measured again. JSON drawings use the same operations as the ERPSqlite CAD, so an AI can draw. The tests draw by typing commands, undo, link a line, scale it with JSON and check that the measurement follows, export and read back DXF and JSON and save the project.",
+        code: { file: "Form1.cpp", text: pbCad },
       },
     ],
   },

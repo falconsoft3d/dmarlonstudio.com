@@ -294,7 +294,163 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "La columna **Enlace BIM** de cada línea de medición guarda el identificador IFC del elemento medido. El **Visor BIM** de la derecha resalta en el edificio los elementos vinculados de la partida elegida, y la pestaña **Propiedades BIM** muestra su código, naturaleza, unidad, identificadores, elementos vinculados, margen, coste unitario y dónde se usa.",
+              text: "La columna **Enlace BIM** de cada línea de medición guarda el identificador IFC del elemento medido. El **Visor BIM** de la derecha resalta los elementos vinculados de la partida elegida (en el plano de la obra, si tiene uno; si no, en el esquema del edificio), y la pestaña **Propiedades BIM** muestra su código, naturaleza, unidad, identificadores, elementos vinculados, margen, coste unitario y dónde se usa.",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ 3b
+    {
+      slug: "plano",
+      title: "El plano (CAD)",
+      summary: "Un CAD dentro de la obra: dibujar y editar en 2D, capas, DXF, DWG y JSON, y objetos que miden las partidas.",
+      sections: [
+        {
+          id: "plano-pestana",
+          title: "La pestaña Plano",
+          blocks: [
+            {
+              type: "p",
+              text: "La obra lleva sus **planos** dentro, en el mismo archivo `.b30`, con deshacer como todo lo demás. La pestaña **Plano** de la cinta los abre: el árbol de capítulos y partidas sigue a la izquierda, el plano en el centro, la **línea de órdenes** debajo y a la derecha los **planos de la obra**, sus **capas**, **lo elegido** y **la partida**.",
+            },
+            {
+              type: "img",
+              src: shot("cad"),
+              alt: "La pestaña Plano con la planta del ejemplo, la fachada de la partida resaltada y el panel de capas",
+              caption: "La planta del ejemplo: al elegir la partida de fachada en el árbol, sus objetos se resaltan en el plano.",
+            },
+            {
+              type: "p",
+              text: "Al elegir una partida en el árbol, sus objetos se **resaltan** (los de sus elementos BIM y los vinculados a sus mediciones). **Abrir el ejemplo** trae una planta tipo con fachadas, tabiques, zapatas, forjado, ascensor y cotas, enlazada con las partidas del presupuesto.",
+            },
+            {
+              type: "table",
+              head: ["Botón", "Qué hace"],
+              rows: [
+                ["**Nuevo plano**", "Un plano vacío en la obra, con las capas Tabiques, Cotas y Textos."],
+                ["**Abrir plano**", "Lee un **DXF**, un **DWG** o un **JSON** y lo añade a la obra (si no hay obra abierta, crea una)."],
+                ["**Exportar DXF/JSON**", "Guarda el plano como DXF (R12, que lee cualquier programa de CAD) o como JSON."],
+                ["**Línea**, **Polilínea**, **Rectángulo**, **Círculo**, **Arco**, **Texto**, **Cota**", "Las órdenes de dibujo."],
+                ["**Mover**, **Copiar**, **Girar**, **Simetría**, **Desfase**, **Borrar**", "Las órdenes de edición sobre lo elegido."],
+                ["**Medir** y **Área**", "La distancia entre dos puntos, o el área y el perímetro de un contorno."],
+                ["**Vincular a la partida**", "Lo elegido mide la partida del árbol (ver más abajo)."],
+                ["**Dibujar con JSON**", "Pegar un dibujo en JSON, el mismo formato que escribe una IA."],
+                ["**Encajar**", "Ver todo el plano."],
+              ],
+            },
+          ],
+        },
+        {
+          id: "plano-dibujar",
+          title: "Dibujar y editar",
+          blocks: [
+            {
+              type: "p",
+              text: "Como en los programas de CAD, cada orden pide lo que necesita en la **línea de órdenes**: se contesta con un clic en el plano o escribiendo. Basta con empezar a escribir sobre el plano y lo escrito va a la línea de órdenes; **Intro** o **espacio** la mandan, **Esc** cancela y **↑ ↓** recuperan las anteriores.",
+            },
+            {
+              type: "table",
+              head: ["Se escribe", "Qué es"],
+              rows: [
+                ["`L`, `PL`, `REC`, `C`, `A`, `T`, `COTA`", "Línea, polilínea, rectángulo, círculo, arco, texto y cota (también en inglés: `LINE`, `CIRCLE`, `DIM`…)."],
+                ["`M`, `CO`, `GI`, `ES`, `SI`, `EQ`, `E`", "Mover, copiar, girar, escalar, simetría, desfase y borrar (también `MOVE`, `COPY`, `ROTATE`, `SCALE`, `MIRROR`, `OFFSET`, `ERASE`)."],
+                ["`12,5`", "El punto de coordenadas x = 12, y = 5."],
+                ["`@4,3`", "Relativo: 4 a la derecha y 3 arriba del último punto."],
+                ["`@6<90`", "Polar: 6 de distancia con un ángulo de 90° desde el último punto."],
+                ["`5`", "Una distancia hacia donde está el ratón (o el radio, el ángulo o el factor que se pida)."],
+                ["`C`", "En una línea o polilínea, cierra el contorno."],
+                ["`Z`, `U`, `TODO`", "Encajar, deshacer y elegir todo."],
+              ],
+            },
+            {
+              type: "ul",
+              items: [
+                "**Elegir**: clic en un objeto (con ⇧ se añade o se quita); una ventana de izquierda a derecha elige lo que queda dentro y de derecha a izquierda lo que toca. **Supr** borra lo elegido.",
+                "**Forzado (REFENT, F3)**: el cursor se engancha a los extremos, puntos medios, centros, cuadrantes e intersecciones.",
+                "**ORTO (F8)** dibuja solo en horizontal y vertical; **REJILLA (F7)** enciende o apaga la rejilla.",
+                "**Rueda** para acercar y alejar donde está el ratón; botón central o **espacio + arrastrar** para desplazar; **clic derecho** es Intro.",
+              ],
+            },
+            {
+              type: "p",
+              text: "A la derecha, **Capas**: clic en el nombre la hace la actual (en la que se dibuja), el **ojo** la apaga o enciende y el **candado** la bloquea para no cambiarla. Debajo, **Lo elegido** dice qué es, su capa, su elemento BIM, su altura y lo que mide.",
+            },
+          ],
+        },
+        {
+          id: "plano-medir",
+          title: "Medir las partidas desde el plano",
+          blocks: [
+            {
+              type: "p",
+              text: "Elija la partida en el árbol, los objetos en el plano y pulse **Vincular a la partida**: se añade una **línea de medición** con lo que miden, según la unidad de la partida:",
+            },
+            {
+              type: "table",
+              head: ["Unidad de la partida", "Lo que se mide"],
+              rows: [
+                ["m", "La **longitud** (líneas, polilíneas, arcos, perímetros)."],
+                ["m²", "El **área** de las formas cerradas; si son líneas con altura (muros, fachadas), la **superficie de sus lados**: largo por altura."],
+                ["m³", "El **volumen**: el área por la altura."],
+                ["ud y las demás", "Cuántos objetos hay."],
+              ],
+            },
+            {
+              type: "p",
+              text: "La línea queda **vinculada**: al mover, estirar, escalar o borrar esos objetos, la medición y el importe de la partida se ponen al día solos (y con deshacer vuelven). Los vínculos se guardan con la obra.",
+            },
+            {
+              type: "note",
+              text: "La altura de los objetos (para la superficie de los lados y el volumen) viene del DXF (el grosor de cada objeto) o del JSON (`hz`).",
+            },
+            {
+              type: "img",
+              src: shot("cad-viewer"),
+              alt: "El presupuesto con el plano a la derecha y las zapatas de la partida resaltadas",
+              caption: "El visor del panel de la derecha es el plano: aquí, las zapatas de la partida 02.001.",
+            },
+            {
+              type: "p",
+              text: "En la vista del presupuesto, el **Visor BIM** de la derecha enseña el plano de la obra con los objetos de la partida elegida resaltados y, abajo, sus identificadores. Un **doble clic** abre el plano en su pestaña.",
+            },
+          ],
+        },
+        {
+          id: "plano-archivos",
+          title: "DXF, DWG y JSON",
+          blocks: [
+            {
+              type: "ul",
+              items: [
+                "**DXF**: lee líneas, polilíneas (con arcos), círculos, arcos, elipses, splines, textos, cotas, puntos, sólidos y los bloques insertados (también en matriz), con sus capas, colores y unidades. Al exportar, cada objeto lleva su elemento BIM, que vuelve al leerlo.",
+                "**DWG**: es un formato cerrado; para abrirlo hace falta un conversor gratuito instalado, **ODA File Converter** (opendesign.com) o **LibreDWG**. Si no hay ninguno, la app dice qué instalar. También puede guardarse como DXF desde el programa de CAD.",
+                "**JSON**: el formato del CAD de ERPSqlite, con sus capas y sus objetos o con operaciones.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "plano-json",
+          title: "Dibujar con JSON (y con una IA)",
+          blocks: [
+            {
+              type: "p",
+              text: "**Dibujar con JSON** abre un editor con un ejemplo. El JSON lleva un mensaje y una lista de **operaciones** que se hacen en orden: `layer` (crear una capa), `current_layer`, `add` (dibujar objetos), `move`, `copy`, `rotate`, `scale`, `mirror`, `set` (cambiar capa, color, elemento BIM, texto o altura) y `delete`. Las medidas van en metros y los ángulos en grados.",
+            },
+            {
+              type: "code",
+              code: "{\"message\": \"Una habitación\", \"ops\": [\n  {\"op\": \"layer\", \"name\": \"Tabiques\", \"color\": 8},\n  {\"op\": \"add\", \"entities\": [\n    {\"t\": \"pline\", \"p\": [[0,0],[6,0],[6,4],[0,4]], \"cl\": true, \"hz\": 2.7},\n    {\"t\": \"dim\", \"p\": [[0,0],[6,0],[3,-0.8]]}\n  ]}\n]}",
+            },
+            {
+              type: "p",
+              text: "**Copiar las instrucciones para la IA** copia la descripción del formato: péguela en su IA junto con lo que quiere dibujar («un local de 8 × 5 m con dos puertas») y pegue su respuesta en el editor. Lo dibujado queda elegido, listo para moverlo o vincularlo a una partida.",
+            },
+            {
+              type: "img",
+              src: shot("cad-json"),
+              alt: "Una habitación dibujada desde el JSON de ejemplo",
+              caption: "El JSON de ejemplo, dibujado: los muros con su altura, una cota y un texto.",
             },
           ],
         },

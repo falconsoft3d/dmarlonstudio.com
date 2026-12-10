@@ -10,6 +10,7 @@ import { SiteHeader } from "@/components/site-header";
 import { TechChip } from "@/components/tech-chip";
 import { contentOf } from "@/content";
 import { APP_MANUALS, appManualPdf } from "@/content/app-manuals";
+import { EXAMPLES, exampleAlternates } from "@/content/examples";
 import { GUIDES, stepImage } from "@/content/demo-guides";
 import { apkUrl, demoAlternates, demoPath, liveUrl } from "@/lib/demos";
 import { PATHS, type Lang } from "@/lib/i18n";
@@ -19,6 +20,8 @@ const TEXT = {
     back: "Todas las demos",
     manual: "Manual completo en PDF",
     manualText: "Cómo funciona cada parte de la app, paso a paso y con capturas.",
+    examples: "Obras de ejemplo",
+    examplesText: "Hechas con esta app por su API: planos, presupuesto, programación y todo para descargar.",
     how: "Cómo funciona",
     step: "Paso",
     previous: "Anterior",
@@ -31,6 +34,8 @@ const TEXT = {
     back: "All demos",
     manual: "Full manual (PDF)",
     manualText: "How every part of the app works, step by step and with screenshots.",
+    examples: "Sample projects",
+    examplesText: "Made with this app through its API: drawings, budget, schedule and everything to download.",
     how: "How it works",
     step: "Step",
     previous: "Previous",
@@ -119,6 +124,21 @@ export function DemoDetail({ lang, seed }: { lang: Lang; seed: string }) {
                       {y.manual}
                     </a>
                     <p className="mt-1.5 text-xs text-muted">{y.manualText}</p>
+                  </div>
+                )}
+                {seed === "cpp_budget" && EXAMPLES.length > 0 && (
+                  <div className="mt-4 rounded-md border border-line bg-soft p-3">
+                    <p className="text-sm font-medium">{y.examples}</p>
+                    <ul className="mt-1.5 space-y-1 text-sm">
+                      {EXAMPLES.map((e) => (
+                        <li key={e.slug}>
+                          <a href={exampleAlternates(e.slug)[lang]} className="text-accent hover:underline">
+                            {e.data[lang].name} →
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-1.5 text-xs text-muted">{y.examplesText}</p>
                   </div>
                 )}
               </div>

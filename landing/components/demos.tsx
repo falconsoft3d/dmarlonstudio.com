@@ -1,3 +1,4 @@
+import { EXAMPLES_UI } from "@/content/examples";
 import { Blocks, Code2, Package } from "lucide-react";
 import { DemoDownloads } from "@/components/demo-downloads";
 import { DemoFilter } from "@/components/demo-filter";
@@ -1004,6 +1005,12 @@ export function Demos({ lang }: { lang: Lang }) {
                 {x.sections[k].title}
               </a>
             ))}
+            <a
+              href={PATHS.examples[lang]}
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-accent transition-colors hover:bg-soft"
+            >
+              {EXAMPLES_UI[lang].title} →
+            </a>
           </div>
           <div className="mx-auto max-w-6xl overflow-x-auto border-t border-line px-4 py-2 sm:px-6">
             <DemoFilter langs={demoLangs()} all={x.filterAll} label={x.filter} />

@@ -163,6 +163,32 @@ const es: Record<string, DemoFeature[]> = {
       ],
       manual: "El manual en PDF lo explica en su capítulo «La base de precios», con un ejemplo paso a paso.",
     },
+    {
+      id: "api",
+      tag: "API para una IA",
+      title: "Claude, ChatGPT u otro asistente trabajando en su presupuesto",
+      intro: "La API para una IA abre la app a un asistente de fuera: Claude Code, Claude Desktop, ChatGPT u otro programa puede dibujar los planos, crear el presupuesto, programarlo y escribir su documentación en Word y Excel, con su propio token y solo desde este equipo.",
+      flowTitle: "Conectar un asistente, en tres pasos",
+      flow: [
+        "En la pestaña IA, pulse API para una IA y active la API: queda abierta solo en este equipo.",
+        "Pulse «Copiar la guía para la IA»: crea un token y copia una guía con todo lo que el asistente necesita saber.",
+        "Péguela en el chat de su IA (o la línea de Claude Code): desde ahí dibuja los planos, crea el presupuesto, lo programa y escribe la documentación, y usted lo ve en la app.",
+      ],
+      items: [
+        {
+          title: "Lo que hace la IA se ve y se deshace",
+          text: "Cada llamada se nota en la app al momento: la partida nueva sale en el árbol y en la tabla, y la barra de estado dice qué ruta se usó y qué cambió. Todo pasa por el mismo deshacer que lo que hace usted.",
+          points: [
+            "API REST en /api/v1 y servidor MCP en /mcp, con 29 herramientas",
+            "Planos, presupuesto, programación, documentos en Word y Excel y exportar",
+            "Tokens con nombre, caducidad y solo lectura; se guarda solo su huella",
+          ],
+          image: "api",
+          alt: "La pestaña IA con una partida que acaba de añadir un asistente por la API",
+        },
+      ],
+      manual: "El manual en PDF lo explica en el capítulo del asistente IA, en «API para una IA», con la configuración de Claude Code, Claude Desktop y ChatGPT.",
+    },
   ],
 };
 
@@ -310,6 +336,32 @@ const en: Record<string, DemoFeature[]> = {
         },
       ],
       manual: "The PDF manual explains it in its chapter “The price database”, with a step-by-step example.",
+    },
+    {
+      id: "api",
+      tag: "API for AI",
+      title: "Claude, ChatGPT or another assistant working on your budget",
+      intro: "The API for AI opens the app to an outside assistant: Claude Code, Claude Desktop, ChatGPT or another program can draw the plans, build the budget, schedule it and write its documents in Word and Excel, with its own token and only from this computer.",
+      flowTitle: "Connect an assistant, in three steps",
+      flow: [
+        "In the AI tab, click API for AI and turn the API on: it stays open on this computer only.",
+        "Click “Copy the guide for the AI”: it creates a token and copies a guide with everything the assistant needs to know.",
+        "Paste it into your AI's chat (or the Claude Code line): from there it draws the plans, builds the budget, schedules it and writes the documents, and you see it in the app.",
+      ],
+      items: [
+        {
+          title: "What the AI does is visible and undoable",
+          text: "Each call shows in the app at once: the new item appears in the tree and the table, and the status bar says which route was used and what changed. Everything goes through the same undo as your own work.",
+          points: [
+            "REST API at /api/v1 and MCP server at /mcp, with 29 tools",
+            "Plans, budget, schedule, Word and Excel documents and export",
+            "Tokens with a name, an expiry and read-only; only their fingerprint is kept",
+          ],
+          image: "api",
+          alt: "The AI tab with an item an assistant just added through the API",
+        },
+      ],
+      manual: "The PDF manual explains it in the AI assistant chapter, under “API for AI”, with the setup for Claude Code, Claude Desktop and ChatGPT.",
     },
   ],
 };

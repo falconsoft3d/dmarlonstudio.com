@@ -3913,6 +3913,11 @@ msgstr "  ·  MCP: {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "  ·  solo lectura"
+msgstr "  ·  read-only"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid " · enlazada a {0}"
 msgstr " · linked to {0}"
 
@@ -3968,6 +3973,11 @@ msgstr "/day"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "A los 30 días|A los 90 días|Nunca"
+msgstr "In 30 days|In 90 days|Never"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "A origen"
 msgstr "To date"
 
@@ -3985,6 +3995,20 @@ msgstr "ABOUT"
 msgctxt "obra"
 msgid "AIU ({0} %)"
 msgstr "AIU ({0} %)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"API para\n"
+"una IA"
+msgstr ""
+"API for\n"
+"AI"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "API para una IA"
+msgstr "API for AI"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4213,6 +4237,11 @@ msgstr "Turn on / off"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Activar la API en este equipo"
+msgstr "Turn on the API on this computer"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Actividad"
 msgstr "Activity"
 
@@ -4318,6 +4347,11 @@ msgstr "Previous"
 msgctxt "obra"
 msgid "Análisis de precios unitarios (APU)"
 msgstr "Unit price analysis (APU)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Apagada: actívela para que una IA pueda entrar"
+msgstr "Off: turn it on so an AI can get in"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4431,6 +4465,11 @@ msgstr "AI assistant: service and key"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Asistente de IA"
+msgstr "AI assistant"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Asociar a la partida"
 msgstr "Link to item"
 
@@ -4487,6 +4526,11 @@ msgstr "Add an MCP server"
 msgctxt "obra"
 msgid "Añadir…"
 msgstr "Add…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Aún no hay tokens: cree uno con «Nuevo token» o con «Copiar la guía para la IA»."
+msgstr "No tokens yet: create one with “New token” or with “Copy the guide for the AI”."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4596,6 +4640,11 @@ msgstr "Lock with PIN"
 msgctxt "obra"
 msgid "Bloquear con PIN (Cmd/Ctrl+L)"
 msgstr "Lock with PIN (Cmd/Ctrl+L)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Bordillo de hormigón prefabricado 100x20x10 cm"
+msgstr "Precast concrete curb 100x20x10 cm"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4710,6 +4759,11 @@ msgstr "CPI (COST)"
 msgctxt "obra"
 msgid "Cada uno se abre en su pestaña; Esc para no crear nada."
 msgstr "Each one opens in its own tab; Esc to create nothing."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Caduca"
+msgstr "Expires"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5116,8 +5170,18 @@ msgstr "Collapse"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Copiada la guía con un token nuevo: péguela en el chat de su IA (Claude, ChatGPT, Gemini…)"
+msgstr "Copied the guide with a new token: paste it into your AI's chat (Claude, ChatGPT, Gemini…)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Copiada la lista de {0} archivos, con lo que tiene cada uno (para pegar en Excel)."
 msgstr "Copied the list of {0} files with what each holds (to paste into Excel)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Copiada: {0}"
+msgstr "Copied: {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5161,6 +5225,16 @@ msgid ""
 msgstr ""
 "Copy the\n"
 "answer"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Copiar la URL de MCP"
+msgstr "Copy the MCP URL"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Copiar la guía para la IA"
+msgstr "Copy the guide for the AI"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5398,6 +5472,11 @@ msgstr "Must start on"
 msgctxt "obra"
 msgid "Debe terminar el"
 msgstr "Must finish on"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Deje que un asistente de IA (Claude, ChatGPT u otro) lea y cambie el presupuesto abierto: la app sirve una API REST y un servidor MCP solo en este equipo (127.0.0.1). Cada asistente entra con su token; usted ve cada cambio y lo puede deshacer."
+msgstr "Let an AI assistant (Claude, ChatGPT or another) read and change the open budget: the app serves a REST API and an MCP server on this computer only (127.0.0.1). Each assistant gets in with its own token; you see every change and can undo it."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5728,6 +5807,11 @@ msgstr "The budget is divided into the following chapters, with their material e
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "El puerto va de 1024 a 65535"
+msgstr "The port goes from 1024 to 65535"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "El servicio de imágenes contestó: {0}"
 msgstr "The image service answered: {0}"
 
@@ -5913,6 +5997,11 @@ msgstr "In the plan"
 msgctxt "obra"
 msgid "En internet (URL https)|En este equipo (un programa)"
 msgstr "On the internet (https URL)|On this computer (a program)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "En marcha en {0}  (REST: /api/v1, MCP: /mcp)"
+msgstr "Running at {0}  (REST: /api/v1, MCP: /mcp)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6147,6 +6236,11 @@ msgstr "This chapter is empty."
 msgctxt "obra"
 msgid "Este capítulo está vacío: añada una partida o un subcapítulo desde la pestaña Presupuesto."
 msgstr "This chapter is empty: add an item or a subchapter from the Budget tab."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Este es el token (ya está copiado). Guárdelo: no se volverá a mostrar."
+msgstr "This is the token (already copied). Keep it: it will not be shown again."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6479,6 +6573,11 @@ msgstr "Chart"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Guardada la guía {0} con el token: désela a su asistente de IA"
+msgstr "Saved the guide {0} with the token: give it to your AI assistant"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Guardada una copia en «{0}»."
 msgstr "Saved a copy as «{0}»."
 
@@ -6534,6 +6633,16 @@ msgstr "Save the Word document"
 msgctxt "obra"
 msgid "Guardar el libro"
 msgstr "Save the workbook"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guardar la guía de la API para la IA"
+msgstr "Save the API guide for the AI"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guardar la guía…"
+msgstr "Save the guide…"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6674,6 +6783,11 @@ msgstr "Opening removed from the wall."
 msgctxt "obra"
 msgid "IA"
 msgstr "AI"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "IA: {0} {1}"
+msgstr "AI: {0} {1}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7332,6 +7446,11 @@ msgstr "Default margin (%)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Markdown (.md)|*.md"
+msgstr "Markdown (.md)|*.md"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Marque o elija una partida del origen."
 msgstr "Tick or choose an item from the source."
 
@@ -7655,6 +7774,11 @@ msgstr "Could not save the notes: the PDF has a structure that is not recognized
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No se pudo abrir el puerto {0}: ¿lo usa otro programa? Pruebe otro."
+msgstr "Could not open port {0}: is another program using it? Try another one."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No se pudo escribir el archivo {0}"
 msgstr "Could not write the file {0}"
 
@@ -7747,6 +7871,11 @@ msgstr "Finish no later than"
 msgctxt "obra"
 msgid "Nombre"
 msgstr "Name"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nombre (para quién es)"
+msgstr "Name (who it is for)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7902,6 +8031,11 @@ msgstr "New budget"
 msgctxt "obra"
 msgid "Nuevo subcapítulo dentro"
 msgstr "New subchapter inside"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Nuevo token"
+msgstr "New token"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8136,6 +8270,11 @@ msgstr "Item without breakdown: its price is the direct cost."
 msgctxt "obra"
 msgid "Partida sin descomponer: su precio se escribe en la tabla de arriba. Añada materiales, mano de obra, equipos o subcontratos desde la pestaña Recursos y precios."
 msgstr "Item without a breakdown: its price is typed in the table above. Add materials, labor, equipment or subcontracts from the Resources & prices tab."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Partida {0} añadida por la IA"
+msgstr "Item {0} added by the AI"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8620,6 +8759,11 @@ msgstr "Schedule exported: {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Programación: la obra empieza el {0}"
+msgstr "Schedule: the work starts on {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Programada: fin el {0} ({1} días laborables, {2} actividades críticas)"
 msgstr "Scheduled: finishes on {0} ({1} working days, {2} critical activities)"
 
@@ -8677,6 +8821,11 @@ msgstr "Door: click on a wall, on the side it opens to (width <{0}> m):"
 msgctxt "obra"
 msgid "Puertas"
 msgstr "Doors"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Puerto "
+msgstr "Port "
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9044,6 +9193,11 @@ msgstr "Check the quantity against the foundation drawing (rev. B)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Revocar"
+msgstr "Revoke"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Ruta\n"
 "crítica"
@@ -9250,6 +9404,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Solo lectura (puede ver, no cambiar)"
+msgstr "Read-only (can look, not change)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Sub-\n"
 "capítulo"
@@ -9432,6 +9591,16 @@ msgstr "All files|*"
 msgctxt "obra"
 msgid "Token (si lo pide)"
 msgstr "Token (if required)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Token creado y copiado: péguelo en su asistente de IA"
+msgstr "Token created and copied: paste it into your AI assistant"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Token «{0}» revocado"
+msgstr "Token “{0}” revoked"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9841,6 +10010,16 @@ msgstr "bim30.com"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "caduca el {0}"
+msgstr "expires {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "caducado"
+msgstr "expired"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "coste directo"
 msgstr "direct cost"
 
@@ -9936,6 +10115,11 @@ msgstr "May"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "no caduca"
+msgstr "never expires"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "no contesta a tiempo."
 msgstr "it does not answer in time."
 
@@ -9958,6 +10142,11 @@ msgstr "could not connect: check the URL and the internet connection."
 msgctxt "obra"
 msgid "nov"
 msgstr "Nov"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "nunca"
+msgstr "never"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -10046,6 +10235,11 @@ msgstr "{0}     Sum: {1}     Average: {2}     Count: {3}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0}     creado {1}  ·  último uso {2}  ·  {3}"
+msgstr "{0}     created {1}  ·  last used {2}  ·  {3}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0}   ·   en este equipo   ·   {1}"
 msgstr "{0}   ·   on this computer   ·   {1}"
 
@@ -10111,6 +10305,11 @@ msgstr "{0} added to {1}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0} cambiado por la IA"
+msgstr "{0} changed by the AI"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0} capítulos o partidas importados de {1}"
 msgstr "{0} chapters or items imported from {1}"
 
@@ -10148,6 +10347,11 @@ msgstr "{0} on page {1}. Saving keeps it in the PDF."
 msgctxt "obra"
 msgid "{0} en la página {1}{2}. Intro cambia el comentario; Supr lo borra."
 msgstr "{0} on page {1}{2}. Enter changes the comment; Delete removes it."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} escrito por la IA"
+msgstr "{0} written by the AI"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -10233,6 +10437,11 @@ msgstr "{0} items moved to stay within {1} units of {2}"
 msgctxt "obra"
 msgid "{0} precios cambiados un {1} %"
 msgstr "{0} prices changed by {1} %"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} quitado por la IA"
+msgstr "{0} removed by the AI"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -10368,6 +10577,11 @@ msgstr "Remove the server «{0}»?"
 msgctxt "obra"
 msgid "¿Qué quiere crear?"
 msgstr "What do you want to create?"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "¿Revocar el token «{0}»? El asistente que lo use ya no podrá entrar."
+msgstr "Revoke the token “{0}”? The assistant using it will no longer get in."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

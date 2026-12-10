@@ -2415,6 +2415,20 @@ for (auto& tc : d["tool_calls"].a) {
 // …y el resultado de cada herramienta MCP vuelve como un mensaje «tool»:
 out += ",{\"role\":\"tool\",\"tool_call_id\":" + pb::jstr(c.id) + ",\"content\":" + pb::jstr(pb::mcp_result_text(content)) + "}";`;
 
+const pbApi = String.raw`// La API para una IA: el servidor escucha en su hilo (solo 127.0.0.1) y cada
+// petición se contesta en el hilo de la ventana, que es el único que toca la obra.
+static pb::HttpRes api_dispatch(const pb::HttpReq& r) {
+  auto c = std::make_shared<ApiCall>();
+  c->req = r;
+  Fl::awake(api_awake, new std::shared_ptr<ApiCall>(c));   // api_handle, en la ventana
+  std::unique_lock<std::mutex> lk(c->m);
+  for (int i = 0; i < 1800 && !c->done; i++) c->cv.wait_for(lk, std::chrono::milliseconds(100));
+  return c->res;
+}
+// Del token solo se guarda su SHA-256; MCP es JSON-RPC sobre las mismas rutas REST.
+ApiToken* t = api_check(bearer);            // 401 si falta, no vale o caducó
+if (r.path == "/mcp") res = api_mcp(r, t->ro);   // tools/call → api_route(...)
+else res.status = api_route(r.method, seg, query, body, t->ro, out);`;
 const pbPriceDb = String.raw`// Copiar de la base de precios: el concepto elegido (con todo lo que cuelga de él)
 // va al capítulo que se ve, o a la partida elegida si es un recurso. «paste» usa los
 // códigos que ya están iguales y pone otro código a los que cambian.
@@ -3953,6 +3967,11 @@ const es: Record<string, DemoMade> = {
         text: "La base de precios abre obras o BC3 en un Budget aparte, sin pestaña de documento, y los guarda en la configuración para volver a abrirlos. La pestaña funciona con o sin obra: la disposición la elige la pestaña de la cinta antes que la pantalla de inicio. La ficha es un widget propio que pinta el precio, la etiqueta y las cajas de la mano de obra (horas por unidad y lo que rinde una jornada de 8 horas); el descompuesto usa la misma tabla que el presupuesto, por grupos. Copiar reutiliza el copiar y pegar entre presupuestos. Las pruebas abren la base del ejemplo, buscan, comprueban la ficha y el descompuesto, copian sin obra abierta, un recurso a una partida y un capítulo entero, deshacen y leen las bases de la configuración. La base al lado del presupuesto es un segundo árbol con la misma selección; arrastrar no usa el arrastre del sistema: el árbol de la base sigue al ratón y, al soltar, busca qué nodo del árbol del presupuesto hay debajo (un capítulo recibe al final, una partida pone la nueva detrás o recibe el recurso).",
         code: { file: "Form1.cpp", text: pbPriceDb },
       },
+      {
+        title: "32. La API para una IA",
+        text: "La API no usa librerías: un servidor HTTP/1.1 pequeño con sockets (winsock en Windows) que solo escucha en 127.0.0.1, en su hilo. Como la obra solo se toca en el hilo de la ventana, cada petición se pasa con Fl::awake y el hilo del servidor espera la respuesta; mientras, los avisos (fl_alert) se callan para que un error no deje la llamada colgada. Las rutas REST y las 29 herramientas MCP (JSON-RPC por HTTP) comparten el mismo código, con before() y after() para que todo se pueda deshacer. Los tokens llevan 20 bytes al azar del sistema y solo se guarda su SHA-256. Para Claude Desktop, la misma app hace de puente MCP por stdio si arranca con BIM30_MCP_BRIDGE. Los documentos de Word se escriben desde Markdown (títulos, listas, negrita y tablas) con el mismo motor que abre y guarda los .docx en la app. Las pruebas llaman a cada ruta y a cada herramienta (también programan dos partidas con un vínculo, comprueban que un vínculo en bucle se deshace y exportan a cada formato), con token bueno, malo, caducado y de solo lectura, abren un puerto libre de verdad para una ida y vuelta con 300 KB, prueban el puente con la app abierta y cerrada y comprueban la guía que se da a la IA.",
+        code: { file: "Form1.cpp", text: pbApi },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -5364,6 +5383,11 @@ const en: Record<string, DemoMade> = {
         title: "31. The price database",
         text: "The price database opens projects or BC3 files into a separate Budget, with no document tab, and keeps them in the settings to open them again. The tab works with or without a project: the layout follows the ribbon tab before the start screen. The card is its own widget that paints the price, the tag and the labor boxes (hours per unit and the output of an 8-hour day); the breakdown uses the same table as the budget, by group. Copying reuses copy and paste between budgets. The tests open the sample database, search, check the card and the breakdown, copy with no project open, a resource into an item and a whole chapter, undo and read the databases from the settings. The database alongside the budget is a second tree with the same selection; dragging does not use the system's drag and drop: the database tree follows the mouse and, on release, looks up which node of the budget tree is underneath (a chapter takes it at the end, an item puts the new one after it or takes the resource).",
         code: { file: "Form1.cpp", text: pbPriceDb },
+      },
+      {
+        title: "32. The API for AI",
+        text: "The API uses no libraries: a small HTTP/1.1 server with sockets (winsock on Windows) that listens only on 127.0.0.1, on its own thread. Since the project is only touched on the window's thread, each request is handed over with Fl::awake and the server thread waits for the answer; meanwhile alerts (fl_alert) stay quiet so an error never leaves the call hanging. The REST routes and the 29 MCP tools (JSON-RPC over HTTP) share the same code, with before() and after() so everything can be undone. Tokens carry 20 random bytes from the system and only their SHA-256 is kept. For Claude Desktop, the app itself acts as a stdio MCP bridge when started with BIM30_MCP_BRIDGE. Word documents are written from Markdown (headings, lists, bold and tables) with the same engine that opens and saves .docx files in the app. The tests call every route and every tool (they also schedule two items with a link, check that a looping link is undone and export to every format) with a good, bad, expired and read-only token, open a real free port for a 300 KB round trip, try the bridge with the app open and closed and check the guide given to the AI.",
+        code: { file: "Form1.cpp", text: pbApi },
       },
     ],
   },

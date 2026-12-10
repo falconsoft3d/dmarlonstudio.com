@@ -10,7 +10,7 @@ export const budgetEs: Manual = {
   ui: {
     title: "Presupuestos de obra",
     subtitle:
-      "Manual completo: presupuesto, mediciones, el plano (CAD) con muros, puertas y ventanas, recursos, base de precios, programación de obra, seguimiento, certificación, asistente IA, documentos (Excel, imágenes y PDF) y licencia, con BC3, Excel BIM30, Plantilla 2000 y el archivo .b30",
+      "Manual completo: presupuesto, mediciones, el plano (CAD) con muros, puertas y ventanas, recursos, base de precios, programación de obra, seguimiento, certificación, asistente IA y su API para Claude o ChatGPT, documentos (Excel, imágenes y PDF) y licencia, con BC3, Excel BIM30, Plantilla 2000 y el archivo .b30",
     intro:
       "Cómo se usa la app de presupuestos de obra hecha con DMarlon Studio en C++: cada pestaña de la cinta, cada panel y cada formato de archivo, con ejemplos sobre la obra de muestra.",
     contents: "Contenido",
@@ -1555,6 +1555,59 @@ export const budgetEs: Manual = {
                 "La lista se guarda en `mcp.json`, en la carpeta de configuración, con el mismo formato que la de Claude Desktop y solo legible por el usuario (puede llevar tokens).",
                 "Los programas se arrancan con el PATH de su terminal (Homebrew, nvm…), la primera vez que pregunte en el chat, y siguen abiertos mientras la app lo esté.",
                 "La respuesta enseña en gris qué herramientas usó («Usó proveedor · buscar_precio»). Lo que devuelven las herramientas va al servicio de IA con la conversación: conecte solo servidores de confianza.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "api-ia",
+          title: "API para una IA: Claude, ChatGPT y otros asistentes en la app",
+          blocks: [
+            {
+              type: "p",
+              text: "Al revés que los servidores MCP de arriba (herramientas de fuera para la IA de la app), la **API para una IA** abre la propia app a un asistente de fuera: **Claude Code**, **Claude Desktop**, **ChatGPT** u otro programa puede leer el presupuesto abierto y trabajar en él como usted: **dibujar los planos**, **crear el presupuesto** (capítulos, partidas, recursos, mediciones y precios, o copiados de la base de precios), **programarlo** (fecha de comienzo, duraciones y vínculos), **escribir la documentación** en Word y Excel, exportar (PDF, Excel, BC3, Word, PowerPoint, XML, DXF) y guardar. Cada cambio se ve al momento en la app, con la ruta en la barra de estado («IA: POST /api/v1/items · Partida 02.003 añadida por la IA»), y se deshace con **Deshacer**.",
+            },
+            {
+              type: "img",
+              src: shot("api"),
+              alt: "La pestaña IA con la partida que acaba de añadir un asistente por la API",
+              caption: "El asistente añadió el bordillo al capítulo 02 con una llamada a la API: sale seleccionado en el árbol y en la tabla, y la barra de estado dice qué hizo. El botón **API para una IA** está a la derecha de la cinta.",
+            },
+            {
+              type: "table",
+              head: ["Parte", "Qué es"],
+              rows: [
+                ["**API REST** (`/api/v1`)", "Rutas en JSON: `GET /project`, `GET /tree`, `GET /items?q=`, `POST /items`, `PATCH /items/{código}`, `POST /items/{código}/resources`, `POST /items/{código}/measurements`, `GET /resources`, `GET /plans`, `POST /plans/{n}/draw`, `POST /price-databases/copy`, `GET /schedule`, `PATCH /schedule/{código}`, `POST /export`, `POST /documents`, `POST /save`, `POST /undo`… `GET /api/v1` las lista todas."],
+                ["**Servidor MCP** (`/mcp`)", "Las mismas operaciones como 29 herramientas (`draw_plan`, `add_item`, `add_resource`, `update_task`, `create_word_document`…), por HTTP, para Claude Code y otros clientes MCP."],
+                ["**Tokens**", "Cada asistente entra con su token (`b30_` y 40 cifras), con un nombre, una caducidad (30 días, 90 días o nunca) y, si se quiere, **solo lectura**. La app guarda solo su huella (SHA-256): el token se ve una vez, al crearlo, y se copia solo."],
+              ],
+            },
+            {
+              type: "table",
+              head: ["En la ventana API para una IA", "Qué hace"],
+              rows: [
+                ["**Activar la API en este equipo**", "Abre el servidor en `127.0.0.1` (puerto 7130, se puede cambiar): solo este ordenador puede entrar. Se recuerda al cerrar la app."],
+                ["**Nuevo token / Revocar**", "Crea un token o lo anula al momento; la lista dice cuándo se usó por última vez."],
+                ["**Copiar la guía para la IA**", "Crea un token y copia una guía en inglés (la entienden todas) con el token ya puesto: cómo trabajar paso a paso (planos, presupuesto, programación, documentos), todas las rutas, los errores, ejemplos con `curl`, el formato JSON del plano y cómo conectarse desde Claude Code, Claude Desktop y ChatGPT. **Péguela en el chat de cualquier IA** que pueda hacer llamadas HTTP o usar MCP."],
+                ["**Guardar la guía…**", "Lo mismo, en un archivo `BIM30-API.md` para dárselo al asistente o guardarlo."],
+                ["**Copiar la URL de MCP**", "Copia `http://127.0.0.1:7130/mcp`."],
+              ],
+            },
+            {
+              type: "p",
+              text: "Para **Claude Code** basta una línea en la terminal (la guía la trae con su token):",
+            },
+            {
+              type: "code",
+              code: "claude mcp add --transport http bim30 http://127.0.0.1:7130/mcp \\\n  --header \"Authorization: Bearer b30_…\"",
+            },
+            {
+              type: "ul",
+              items: [
+                "**Claude Desktop** arranca los servidores como programas: la guía trae el bloque para `claude_desktop_config.json`, que usa la propia app como puente (`BIM30_MCP_BRIDGE=1`) hacia la que está abierta.",
+                "**ChatGPT** y otros asistentes de la web no llegan a `127.0.0.1`: hace falta un túnel HTTPS (por ejemplo `cloudflared`) y el token en la URL. Quien tenga esa URL entra en sus presupuestos: cierre el túnel y revoque el token al acabar.",
+                "La app tiene que estar abierta con la API activada. Si hay un diálogo abierto, la llamada espera; los errores llegan en JSON (`401` token, `403` solo lectura, `404` no existe, `409` no hay obra abierta o el precio sale del descompuesto).",
+                "Los tokens se guardan en `api-tokens.json`, en la carpeta de configuración, solo legible por el usuario.",
               ],
             },
           ],

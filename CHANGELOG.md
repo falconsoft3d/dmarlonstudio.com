@@ -3,6 +3,11 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.190 — 2026-12-10
+
+- **Presupuestos de obra (C++)**: **API para una IA** (pestaña IA). Cualquier asistente (Claude Code, Claude Desktop, ChatGPT, Gemini u otro que haga llamadas HTTP o use MCP) se conecta a la app y trabaja en la obra abierta: **dibuja los planos** (JSON del CAD), **crea el presupuesto** (capítulos, partidas, recursos, mediciones, precios o copiados de la base de precios), **lo programa** (fecha de comienzo, semana laboral, duraciones, vínculos FS/SS/FF/SF y avance; un vínculo en bucle se deshace), **escribe la documentación** en Word (desde Markdown, con títulos, listas, negrita y tablas) y Excel (columnas y filas) y la abre en la app, **exporta** (PDF, Excel, BC3, Word, PowerPoint, XML de programación y DXF) y guarda. Son una API REST en `/api/v1` y un servidor MCP en `/mcp` con 29 herramientas, solo en este equipo (127.0.0.1, puerto 7130). Cada asistente entra con su **token** (nombre, caducidad de 30 o 90 días o ninguna, y solo lectura si se quiere); la app guarda solo su huella SHA-256. **Copiar la guía para la IA** copia una guía con el token, los pasos y todas las rutas para pegarla en el chat de cualquier IA (o **Guardar la guía…** en `BIM30-API.md`). Cada cambio se ve al momento, la barra de estado dice qué hizo la IA y todo se deshace. Para Claude Desktop, la propia app hace de puente MCP por stdio.
+- Su manual en PDF explica la API en el capítulo del asistente IA («API para una IA»).
+
 ## 1.0.189 — 2026-12-10
 
 - **Presupuestos de obra (C++)**: la **base de precios al lado del presupuesto**. **Base al lado** (en Presupuesto, Base de precios y Vista) la pone a la derecha, de arriba abajo, con su árbol, su buscador y una ficha estrecha (precio por unidad, mano de obra y rendimiento por jornada); se oculta con el mismo botón y la app lo recuerda. **Arrastre** una partida o un capítulo de la base a un capítulo del árbol del presupuesto (entra al final), a una partida (entra detrás, en su capítulo) o a la tabla; un recurso, a una partida. El destino se marca mientras arrastra y se deshace como todo lo demás.

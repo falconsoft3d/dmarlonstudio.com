@@ -2,7 +2,11 @@ part of 'tk_examples.dart';
 
 // El código en C++ de Presupuestos de obra (tk_showcase_cpp_budget.dart): va
 // tal cual en Form1.cpp, después de los textos (namespace tx).
-const _budgetIncludes = r'''#include <algorithm>
+const _budgetIncludes = r'''#ifdef _WIN32
+#include <winsock2.h>   // la API para una IA: antes que windows.h
+#include <ws2tcpip.h>
+#endif
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -50,9 +54,15 @@ const _budgetIncludes = r'''#include <algorithm>
 #include <FL/fl_draw.H>
 #include <FL/fl_utf8.h>
 #include <FL/platform.H>
+#include <iostream>
 #ifdef _WIN32
 #include <windows.h>
+#include <wincrypt.h>
 #else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/select.h>
+#include <sys/socket.h>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -16914,6 +16924,17 @@ struct Json {
     j.b = v;
     return j;
   }
+  static Json number(double v) {
+    Json j;
+    j.t = NUM;
+    j.n = v;
+    return j;
+  }
+  Json& push(Json v) {
+    t = ARR;
+    a.push_back(std::move(v));
+    return a.back();
+  }
 };
 struct JsonIn {
   const std::string& s;
@@ -17081,6 +17102,330 @@ inline std::string json_text(const Json& j) {
   std::string o;
   json_write(j, o);
   return o;
+}
+
+// ---- la API para una IA: un servidor HTTP pequeño que solo escucha en este
+// equipo (127.0.0.1), un cliente para las pruebas y el puente MCP por stdio.
+#ifdef _WIN32
+typedef SOCKET sock_t;
+const sock_t BAD_SOCK = INVALID_SOCKET;
+inline void sock_close(sock_t s) { closesocket(s); }
+inline bool sock_init() {
+  static bool ok = [] {
+    WSADATA w;
+    return WSAStartup(MAKEWORD(2, 2), &w) == 0;
+  }();
+  return ok;
+}
+#else
+typedef int sock_t;
+const sock_t BAD_SOCK = -1;
+inline void sock_close(sock_t s) { ::close(s); }
+inline bool sock_init() {
+  static bool ok = [] {
+    signal(SIGPIPE, SIG_IGN);   // un cliente que cuelga no cierra la app
+    return true;
+  }();
+  return ok;
+}
+#endif
+inline void sock_timeout(sock_t s, int secs) {
+#ifdef _WIN32
+  DWORD ms = (DWORD)secs * 1000;
+  setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char*)&ms, sizeof ms);
+  setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, (const char*)&ms, sizeof ms);
+#else
+  timeval tv{secs, 0};
+  setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+  setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+#endif
+}
+inline bool sock_send_all(sock_t s, const std::string& d) {
+  size_t at = 0;
+  while (at < d.size()) {
+    int k = (int)send(s, d.data() + at, (int)std::min<size_t>(d.size() - at, 65536), 0);
+    if (k <= 0) return false;
+    at += (size_t)k;
+  }
+  return true;
+}
+// Bytes al azar del sistema (los tokens de la API).
+inline std::string random_bytes(size_t n) {
+  std::string r;
+#ifdef _WIN32
+  HCRYPTPROV h = 0;
+  if (CryptAcquireContextW(&h, nullptr, nullptr, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT)) {
+    r.resize(n);
+    if (!CryptGenRandom(h, (DWORD)n, (BYTE*)&r[0])) r.clear();
+    CryptReleaseContext(h, 0);
+  }
+#else
+  if (FILE* f = std::fopen("/dev/urandom", "rb")) {
+    r.resize(n);
+    if (std::fread(&r[0], 1, n, f) != n) r.clear();
+    std::fclose(f);
+  }
+#endif
+  while (r.size() < n) r += random_salt();
+  return r.substr(0, n);
+}
+struct HttpReq {
+  std::string method, path, query, body;
+  std::map<std::string, std::string> head;   // los nombres, en minúsculas
+};
+struct HttpRes {
+  int status = 200;
+  std::string type = "application/json; charset=utf-8", body;
+  std::vector<std::pair<std::string, std::string>> head;
+};
+inline std::string url_decode(const std::string& s) {
+  std::string o;
+  for (size_t i = 0; i < s.size(); i++) {
+    if (s[i] == '+') o += ' ';
+    else if (s[i] == '%' && i + 2 < s.size() && std::isxdigit((unsigned char)s[i + 1]) && std::isxdigit((unsigned char)s[i + 2])) {
+      o += (char)std::strtol(s.substr(i + 1, 2).c_str(), nullptr, 16);
+      i += 2;
+    } else o += s[i];
+  }
+  return o;
+}
+inline std::string url_encode(const std::string& s) {
+  static const char* d = "0123456789ABCDEF";
+  std::string o;
+  for (unsigned char c : s) {
+    if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') o += (char)c;
+    else { o += '%'; o += d[c >> 4]; o += d[c & 15]; }
+  }
+  return o;
+}
+inline std::map<std::string, std::string> query_map(const std::string& q) {
+  std::map<std::string, std::string> m;
+  for (auto& part : split(q, '&')) {
+    if (part.empty()) continue;
+    size_t eq = part.find('=');
+    m[url_decode(part.substr(0, eq))] = eq == std::string::npos ? "" : url_decode(part.substr(eq + 1));
+  }
+  return m;
+}
+inline const char* http_reason(int c) {
+  switch (c) {
+    case 200: return "OK";
+    case 201: return "Created";
+    case 202: return "Accepted";
+    case 204: return "No Content";
+    case 400: return "Bad Request";
+    case 401: return "Unauthorized";
+    case 403: return "Forbidden";
+    case 404: return "Not Found";
+    case 405: return "Method Not Allowed";
+    case 409: return "Conflict";
+    case 413: return "Payload Too Large";
+    case 503: return "Service Unavailable";
+    default: return c >= 500 ? "Internal Server Error" : "Error";
+  }
+}
+// Una petición entera en «raw»: 1 completa, 0 falta, -1 no vale.
+inline int http_parse(const std::string& raw, HttpReq& r) {
+  size_t he = raw.find("\r\n\r\n");
+  if (he == std::string::npos) return raw.size() > 65536 ? -1 : 0;
+  auto lines = split(raw.substr(0, he), '\n');
+  if (lines.empty()) return -1;
+  auto first = split(trim(lines[0]), ' ');
+  if (first.size() < 2) return -1;
+  r.method = upper(first[0]);
+  std::string target = first[1];
+  r.head.clear();
+  for (size_t i = 1; i < lines.size(); i++) {
+    size_t c = lines[i].find(':');
+    if (c == std::string::npos) continue;
+    std::string k = lines[i].substr(0, c);
+    for (auto& ch : k) ch = (char)std::tolower((unsigned char)ch);
+    r.head[trim(k)] = trim(lines[i].substr(c + 1));
+  }
+  size_t n = 0;
+  if (r.head.count("content-length")) {
+    long long v = std::atoll(r.head["content-length"].c_str());
+    if (v < 0 || v > 16 * 1024 * 1024) return -1;
+    n = (size_t)v;
+  }
+  if (raw.size() < he + 4 + n) return 0;
+  r.body = raw.substr(he + 4, n);
+  size_t q = target.find('?');
+  r.path = url_decode(target.substr(0, q));
+  r.query = q == std::string::npos ? "" : target.substr(q + 1);
+  return 1;
+}
+inline std::string http_text(const HttpRes& r) {
+  std::string o = "HTTP/1.1 " + std::to_string(r.status) + " " + http_reason(r.status) + "\r\n";
+  if (!r.body.empty() || r.status == 200) o += "Content-Type: " + r.type + "\r\n";
+  o += "Content-Length: " + std::to_string(r.body.size()) + "\r\nConnection: close\r\nCache-Control: no-store\r\n";
+  for (auto& [k, v] : r.head) o += k + ": " + v + "\r\n";
+  return o + "\r\n" + r.body;
+}
+inline std::string api_error_body(const std::string& code, const std::string& msg) {
+  return "{\"error\":{\"code\":" + jstr(code) + ",\"message\":" + jstr(msg) + "}}";
+}
+// El servidor: un hilo que acepta en 127.0.0.1 y llama a «handler» (en ese hilo)
+// con cada petición; una a una, y cada conexión se cierra al contestar.
+class HttpServer {
+public:
+  std::function<HttpRes(const HttpReq&)> handler;
+  int port = 0;
+  std::string err;
+  bool running() const { return th.joinable(); }
+  bool stopping() const { return quit; }
+  bool start(int want) {
+    halt();
+    err.clear();
+    if (!sock_init()) { err = "sockets"; return false; }
+    sock_t s = socket(AF_INET, SOCK_STREAM, 0);
+    if (s == BAD_SOCK) { err = "socket"; return false; }
+    int one = 1;
+    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (const char*)&one, sizeof one);
+    sockaddr_in a{};
+    a.sin_family = AF_INET;
+    a.sin_port = htons((unsigned short)want);
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (bind(s, (sockaddr*)&a, sizeof a) != 0 || listen(s, 16) != 0) {
+      err = "bind";
+      sock_close(s);
+      return false;
+    }
+    socklen_t len = sizeof a;
+    getsockname(s, (sockaddr*)&a, &len);
+    port = ntohs(a.sin_port);
+    fd = s;
+    quit = false;
+    th = std::thread([this] { loop(); });
+    return true;
+  }
+  void halt() {
+    quit = true;
+    if (th.joinable()) th.join();
+    if (fd != BAD_SOCK) sock_close(fd);
+    fd = BAD_SOCK;
+    port = 0;
+  }
+  ~HttpServer() { halt(); }
+
+private:
+  sock_t fd = BAD_SOCK;
+  std::thread th;
+  std::atomic<bool> quit{false};
+  void loop() {
+    while (!quit) {
+      fd_set rs;
+      FD_ZERO(&rs);
+      FD_SET(fd, &rs);
+      timeval tv{0, 200000};
+      if (select((int)fd + 1, &rs, nullptr, nullptr, &tv) <= 0) continue;
+      sock_t c = accept(fd, nullptr, nullptr);
+      if (c == BAD_SOCK) continue;
+      serve(c);
+      sock_close(c);
+    }
+  }
+  void serve(sock_t c) {
+    sock_timeout(c, 15);
+    std::string raw;
+    char buf[16384];
+    HttpReq r;
+    int st;
+    while ((st = http_parse(raw, r)) == 0) {
+      int k = (int)recv(c, buf, sizeof buf, 0);
+      if (k <= 0) return;
+      raw.append(buf, (size_t)k);
+    }
+    HttpRes res;
+    if (st < 0) {
+      res.status = 400;
+      res.body = api_error_body("bad_request", "The request could not be read.");
+    } else if (handler)
+      res = handler(r);
+    sock_timeout(c, 60);
+    sock_send_all(c, http_text(res));
+  }
+};
+// Un cliente HTTP (sin TLS) para http://127.0.0.1:puerto/ruta: el puente y las pruebas.
+inline bool http_call(const std::string& url, const std::string& method, const std::vector<std::string>& heads, const std::string& body, int& status,
+                      std::string& out, std::string& err, int timeout = 60) {
+  status = 0;
+  out.clear();
+  if (url.rfind("http://", 0) != 0) { err = "only http:// URLs"; return false; }
+  std::string rest = url.substr(7), host = rest, path = "/";
+  size_t sl = rest.find('/');
+  if (sl != std::string::npos) { host = rest.substr(0, sl); path = rest.substr(sl); }
+  int port = 80;
+  size_t co = host.rfind(':');
+  if (co != std::string::npos) { port = std::atoi(host.c_str() + co + 1); host = host.substr(0, co); }
+  if (host == "localhost") host = "127.0.0.1";
+  if (!sock_init()) { err = "sockets"; return false; }
+  sockaddr_in a{};
+  a.sin_family = AF_INET;
+  a.sin_port = htons((unsigned short)port);
+  if (inet_pton(AF_INET, host.c_str(), &a.sin_addr) != 1) { err = "bad host " + host; return false; }
+  sock_t s = socket(AF_INET, SOCK_STREAM, 0);
+  if (s == BAD_SOCK) { err = "socket"; return false; }
+  sock_timeout(s, timeout);
+  if (connect(s, (sockaddr*)&a, sizeof a) != 0) {
+    sock_close(s);
+    err = "connect";
+    return false;
+  }
+  std::string req = method + " " + path + " HTTP/1.1\r\nHost: " + host + ":" + std::to_string(port) +
+                    "\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nConnection: close\r\nContent-Length: " +
+                    std::to_string(body.size()) + "\r\n";
+  for (auto& h : heads) req += h + "\r\n";
+  req += "\r\n" + body;
+  if (!sock_send_all(s, req)) {
+    sock_close(s);
+    err = "send";
+    return false;
+  }
+  std::string raw;
+  char buf[16384];
+  for (;;) {
+    int k = (int)recv(s, buf, sizeof buf, 0);
+    if (k <= 0) break;
+    raw.append(buf, (size_t)k);
+  }
+  sock_close(s);
+  size_t he = raw.find("\r\n\r\n");
+  if (raw.compare(0, 5, "HTTP/") != 0 || he == std::string::npos) { err = "bad answer"; return false; }
+  size_t sp = raw.find(' ');
+  status = std::atoi(raw.c_str() + sp + 1);
+  out = raw.substr(he + 4);
+  return true;
+}
+// El puente MCP por stdio (para Claude Desktop): cada línea JSON-RPC de la entrada
+// va a la API de la app y su respuesta sale en una línea.
+inline void mcp_bridge_line(const std::string& url, const std::string& token, const std::string& line, std::ostream& out) {
+  bool ok = false;
+  Json j = parse_json(line, &ok);
+  bool has_id = ok && j["id"].t != Json::NUL;
+  int st = 0;
+  std::string body, err;
+  bool sent = http_call(url, "POST", {"Authorization: Bearer " + token}, line, st, body, err, 300);
+  body = trim(body);
+  if (sent && st == 200 && !body.empty()) {
+    for (auto& ch : body)
+      if (ch == '\n' || ch == '\r') ch = ' ';
+    out << body << "\n" << std::flush;
+    return;
+  }
+  if (!has_id || (sent && st == 202)) return;
+  std::string msg = !sent ? "BIM30 is not running, or its API for AI is off: open BIM30 and turn on AI > API for AI." :
+                    st == 401 ? "The BIM30 token is not valid or has expired: create a new one in AI > API for AI." :
+                                "BIM30 answered HTTP " + std::to_string(st) + ".";
+  out << "{\"jsonrpc\":\"2.0\",\"id\":" << json_text(j["id"]) << ",\"error\":{\"code\":-32000,\"message\":" << jstr(msg) << "}}\n" << std::flush;
+}
+inline int mcp_bridge(const std::string& url, const std::string& token, std::istream& in, std::ostream& out) {
+  std::string line;
+  while (std::getline(in, line)) {
+    line = trim(line);
+    if (!line.empty()) mcp_bridge_line(url, token, line, out);
+  }
+  return 0;
 }
 
 // ---- la conversación
@@ -22725,7 +23070,7 @@ enum Action {
   A_CAD, A_CAD_NEW, A_CAD_OPEN, A_CAD_SAVE, A_CAD_LINE, A_CAD_PLINE, A_CAD_RECT, A_CAD_CIRCLE, A_CAD_ARC, A_CAD_TEXT, A_CAD_DIM,
   A_CAD_MOVE, A_CAD_COPY, A_CAD_ROTATE, A_CAD_MIRROR, A_CAD_OFFSET, A_CAD_ERASE, A_CAD_DIST, A_CAD_AREA, A_CAD_LINK, A_CAD_JSON, A_CAD_FIT,
   A_CAD_WALL, A_CAD_DOOR, A_CAD_WINDOW, A_CAD_ROOM, A_CAD_FLIP, A_CAD_3D, A_CAD_CUT, A_CAD_MAT, A_CAD_RENDER,
-  A_PDB_OPEN, A_PDB_SAMPLE, A_PDB_DOC, A_PDB_CLOSE, A_PDB_COPY, A_PDB_SIDE
+  A_PDB_OPEN, A_PDB_SAMPLE, A_PDB_DOC, A_PDB_CLOSE, A_PDB_COPY, A_PDB_SIDE, A_API
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI, M_CAD };
 // Las pestañas de la cinta del plano (CAD), de la base de precios, de los documentos y de Vista.
@@ -22898,6 +23243,11 @@ public:
   std::string ai_mock;                   // pruebas y capturas: la respuesta, sin red
   std::deque<std::string> ai_mock_sse;   // pruebas: las respuestas (SSE) de cada vuelta, sin red
   std::vector<pb::McpServer> mcp_list;   // los servidores MCP (mcp.json)
+  // La API para una IA (presupuestos.cfg: api=, api_port=; los tokens, en api-tokens.json).
+  bool api_on = false, api_quiet = false, api_tokens_loaded = false;
+  int api_port = 7130;
+  std::string api_err;
+  pb::HttpServer api_srv;
   bool mcp_loaded = false;
   std::set<std::string> mcp_allowed;     // herramientas permitidas siempre (en esta sesión)
   std::string ai_key_cache;
@@ -22950,6 +23300,11 @@ public:
     std::exit(ok ? 0 : 1);
   }
     if (const char* p = fl_getenv("DMS_BUDGET_PPTRENDER")) { set_fonts(); std::exit(pb::ppt_render_probe(p)); }
+    if (fl_getenv("BIM30_MCP_BRIDGE")) {   // Claude Desktop: el puente MCP por stdio a la app abierta
+      const char* u = fl_getenv("BIM30_URL");
+      const char* k = fl_getenv("BIM30_TOKEN");
+      std::exit(pb::mcp_bridge(u && *u ? u : "http://127.0.0.1:7130/mcp", k ? k : "", std::cin, std::cout));
+    }
     if (fl_getenv("DMS_BUDGET_UITEST")) { set_fonts(); std::exit(ui_test()); }
     if (const char* d = fl_getenv("DMS_BUDGET_SHOT")) { set_fonts(); std::exit(shots(d)); }
   }
@@ -23014,6 +23369,8 @@ public:
     std::string o;
     for (size_t i = 0; i < pdb_paths.size(); i++) o += "pdb." + std::to_string(i) + "=" + pdb_paths[i] + "\n";
     if (pdb_side) o += "pdb_side=1\n";
+    if (api_on) o += "api=1\n";
+    if (api_port != 7130) o += "api_port=" + std::to_string(api_port) + "\n";
     return o;
   }
   std::string ai_config_text() const {
@@ -23051,6 +23408,8 @@ public:
       for (auto& [i, v] : pd) pdb_paths.push_back(v);
       pdb_side = kv["pdb_side"] == "1";
     }
+    api_on = kv["api"] == "1";
+    if (int p = std::atoi(kv["api_port"].c_str()); p >= 1024 && p <= 65535) api_port = p;
     // El idioma lo decide al abrir el menú Idioma / Language (el archivo «lang» de las demos):
     // aquí queda el de la app abierta.
     lang_pref = tx::LANG_CODE;
@@ -23575,6 +23934,7 @@ public:
       pdb_load_saved();
       pdb_fill();
     }
+    if (api_on && live) api_start();   // la API para una IA, si se dejó encendida
   }
   void build_ribbon() {
     using pb::RButton;
@@ -23627,7 +23987,7 @@ public:
           {{pb::I_SUMMARY, A_AI_SUMMARY, tx::B_AI_SUMMARY, blue}, {pb::I_SEARCH, A_AI_REVIEW, tx::B_AI_REVIEW, teal}, {pb::I_ITEM, A_AI_EXPLAIN, tx::B_AI_EXPLAIN, gold},
            {pb::I_IDEA, A_AI_SAVE, tx::B_AI_SAVE, green}, {pb::I_WRITE, A_AI_MEMO, tx::B_AI_MEMO, violet}},
           {{pb::I_COPY, A_AI_COPY, tx::B_AI_COPY, blue}, {pb::I_CLOSE, A_AI_STOP, tx::B_AI_STOP, red}},
-          {{pb::I_KEY, A_AI_KEY, tx::B_AI_KEY, gray}, {pb::I_TOOL, A_AI_MCP, tx::B_AI_MCP, teal}}}},
+          {{pb::I_KEY, A_AI_KEY, tx::B_AI_KEY, gray}, {pb::I_TOOL, A_AI_MCP, tx::B_AI_MCP, teal}, {pb::I_LINK, A_API, tx::B_API, violet}}}},
         {tx::R_CAD,
          {{{pb::I_CAD, A_CAD_NEW, tx::B_CAD_NEW, blue}, {pb::I_OPEN, A_CAD_OPEN, tx::B_CAD_OPEN, gold}, {pb::I_EXPORT, A_CAD_SAVE, tx::B_CAD_SAVE, teal}},
           {{pb::I_LINE, A_CAD_LINE, tx::B_CAD_LINE, blue}, {pb::I_PLINE, A_CAD_PLINE, tx::B_CAD_PLINE, blue}, {pb::I_RECT, A_CAD_RECT, tx::B_CAD_RECT, blue},
@@ -26285,7 +26645,7 @@ public:
   void fail(const std::string& e) {
     message = e;
     dms_center_ask();
-    if (live) fl_alert("%s", e.c_str());
+    if (live && !api_quiet) fl_alert("%s", e.c_str());
     status();
   }
 
@@ -29244,6 +29604,1456 @@ public:
     }
     if (has_doc() && mode == M_AI) fill_ai();
   }
+  // ---- la API para una IA: REST en /api/v1 y MCP en /mcp, en 127.0.0.1, con tokens
+  struct ApiToken {
+    std::string id, name, hash;   // del token solo se guarda su SHA-256
+    long long created = 0, used = 0, expires = 0;   // segundos; expires 0: no caduca
+    bool ro = false;                                 // solo lectura
+  };
+  std::vector<ApiToken> api_tokens;
+  std::string api_tokens_path() { return config_dir() + "/api-tokens.json"; }
+  bool api_disk() const { return live || fl_getenv("DMS_BUDGET_CONFIG"); }
+  void api_load() {
+    if (api_tokens_loaded) return;
+    api_tokens_loaded = true;
+    std::string raw;
+    if (!api_disk() || !pb::read_file(api_tokens_path(), raw)) return;
+    pb::Json j = pb::parse_json(raw);
+    for (auto& t : j["tokens"].a) {
+      ApiToken x;
+      x.id = t["id"].str();
+      x.name = t["name"].str();
+      x.hash = t["hash"].str();
+      x.created = (long long)t["created"].n;
+      x.used = (long long)t["used"].n;
+      x.expires = (long long)t["expires"].n;
+      x.ro = t["read_only"].b;
+      if (x.hash.size() == 64) api_tokens.push_back(x);
+    }
+  }
+  std::string api_tokens_json() const {
+    pb::Json arr = pb::Json::array();
+    for (auto& x : api_tokens) {
+      pb::Json o = pb::Json::object();
+      o.set("id", pb::Json::text(x.id));
+      o.set("name", pb::Json::text(x.name));
+      o.set("hash", pb::Json::text(x.hash));
+      o.set("created", pb::Json::number((double)x.created));
+      o.set("used", pb::Json::number((double)x.used));
+      o.set("expires", pb::Json::number((double)x.expires));
+      o.set("read_only", pb::Json::boolean(x.ro));
+      arr.push(o);
+    }
+    pb::Json root = pb::Json::object();
+    root.set("tokens", arr);
+    return pb::json_text(root);
+  }
+  void api_save() {
+    if (!api_disk()) return;
+    fl_make_path(config_dir().c_str());
+    pb::write_private(api_tokens_path(), api_tokens_json());
+  }
+  // Un token nuevo: «b30_» y 40 cifras hexadecimales al azar; se devuelve una vez y se guarda su hash.
+  std::string api_new_token(const std::string& name, int days, bool ro) {
+    api_load();
+    std::string raw = "b30_" + pb::hex(pb::random_bytes(20));
+    ApiToken x;
+    x.id = pb::hex(pb::random_bytes(4));
+    x.name = pb::trim(name).empty() ? std::string(tx::API_DEF_NAME) : pb::trim(name);
+    x.hash = pb::hex(pb::sha256(raw));
+    x.created = (long long)std::time(nullptr);
+    x.expires = days > 0 ? x.created + (long long)days * 86400 : 0;
+    x.ro = ro;
+    api_tokens.push_back(x);
+    api_save();
+    return raw;
+  }
+  ApiToken* api_check(const std::string& raw) {
+    api_load();
+    if (raw.size() < 10) return nullptr;
+    std::string h = pb::hex(pb::sha256(raw));
+    long long now = (long long)std::time(nullptr);
+    for (auto& x : api_tokens)
+      if (x.hash == h && (x.expires == 0 || now < x.expires)) return &x;
+    return nullptr;
+  }
+  std::string api_url() const { return "http://127.0.0.1:" + std::to_string(api_srv.running() ? api_srv.port : api_port); }
+  bool api_start() {
+    api_srv.handler = [](const pb::HttpReq& r) { return api_dispatch(r); };
+    if (!api_srv.start(api_port)) {
+      api_err = pb::fmt(tx::API_ERR_PORT, {std::to_string(api_port)});
+      return false;
+    }
+    api_err.clear();
+    return true;
+  }
+  void api_set_on(bool on) {
+    api_on = on;
+    if (on) api_start();
+    else api_srv.halt();
+    save_config();
+  }
+  // Cada petición llega en el hilo del servidor y se contesta en el de la ventana
+  // (la obra solo se toca allí); el hilo espera la respuesta.
+  struct ApiCall {
+    pb::HttpReq req;
+    pb::HttpRes res;
+    std::mutex m;
+    std::condition_variable cv;
+    bool done = false;
+  };
+  static void api_awake(void* v) {
+    auto* sp = (std::shared_ptr<ApiCall>*)v;
+    pb::HttpRes res;
+    if (self()) res = self()->api_handle((*sp)->req);
+    else res.status = 503;
+    {
+      std::lock_guard<std::mutex> lk((*sp)->m);
+      (*sp)->res = res;
+      (*sp)->done = true;
+    }
+    (*sp)->cv.notify_all();
+    delete sp;
+  }
+  static pb::HttpRes api_dispatch(const pb::HttpReq& r) {
+    auto c = std::make_shared<ApiCall>();
+    c->req = r;
+    Fl::awake(api_awake, new std::shared_ptr<ApiCall>(c));
+    std::unique_lock<std::mutex> lk(c->m);
+    for (int i = 0; i < 1800 && !c->done; i++) {   // hasta 3 minutos
+      c->cv.wait_for(lk, std::chrono::milliseconds(100));
+      if (self() && self()->api_srv.stopping()) break;
+    }
+    if (!c->done) {
+      pb::HttpRes busy;
+      busy.status = 503;
+      busy.body = pb::api_error_body("busy", "BIM30 is busy (a dialog may be open): try again.");
+      return busy;
+    }
+    return c->res;
+  }
+  pb::HttpRes api_handle(const pb::HttpReq& r) {
+    pb::HttpRes res;
+    if (r.path == "/" || r.path == "/api" || r.path == "/api/") {   // sin token: solo dónde está cada cosa
+      res.body = "{\"app\":\"BIM30\",\"version\":" + pb::jstr(tx::APP_VERSION) + ",\"api\":\"/api/v1\",\"mcp\":\"/mcp\",\"auth\":\"Authorization: Bearer <token>\"}";
+      return res;
+    }
+    std::string tok;
+    auto a = r.head.find("authorization");
+    if (a != r.head.end() && pb::fold(a->second).rfind("bearer ", 0) == 0) tok = pb::trim(a->second.substr(7));
+    if (tok.empty()) tok = pb::query_map(r.query)["token"];
+    ApiToken* t = api_check(tok);
+    if (!t) {
+      res.status = 401;
+      res.body = pb::api_error_body("unauthorized", "Missing, revoked or expired token. Send Authorization: Bearer <token>; create tokens in BIM30, AI > API for AI.");
+      res.head.push_back({"WWW-Authenticate", "Bearer"});
+      return res;
+    }
+    long long now = (long long)std::time(nullptr);
+    if (now - t->used > 60) {
+      t->used = now;
+      api_save();
+    }
+    bool ro = t->ro;
+    api_quiet = true;
+    std::string keep = message;
+    if (r.path == "/mcp" || r.path == "/mcp/") res = api_mcp(r, ro);
+    else if (r.path.rfind("/api/v1", 0) == 0) {
+      std::vector<std::string> seg;
+      for (auto& p : pb::split(r.path.substr(7), '/'))
+        if (!p.empty()) seg.push_back(p);
+      bool ok = true;
+      pb::Json in = pb::trim(r.body).empty() ? pb::Json::object() : pb::parse_json(r.body, &ok);
+      pb::Json out;
+      if (!ok) res.status = api_fail(out, 400, "bad_json", "The body is not valid JSON.");
+      else res.status = api_route(r.method, seg, pb::query_map(r.query), in, ro, out);
+      res.body = pb::json_text(out);
+    } else {
+      res.status = 404;
+      res.body = pb::api_error_body("not_found", "Use /api/v1/... or /mcp.");
+    }
+    api_quiet = false;
+    std::string did = message;   // lo que hizo, si cambió el mensaje
+    message = pb::fmt(tx::API_MSG_CALL, {r.method, r.path}) + (did != keep && !did.empty() ? "  ·  " + did : "");
+    status();
+    ribbon->redraw();
+    return res;
+  }
+  static int api_fail(pb::Json& out, int st, const std::string& code, const std::string& msg) {
+    out = pb::Json::object();
+    pb::Json e = pb::Json::object();
+    e.set("code", pb::Json::text(code));
+    e.set("message", pb::Json::text(msg));
+    out.set("error", e);
+    return st;
+  }
+  static const char* api_kind(pb::Kind k) {
+    switch (k) {
+      case pb::K_ROOT: return "project";
+      case pb::K_CHAPTER: return "chapter";
+      case pb::K_ITEM: return "item";
+      case pb::K_MATERIAL: return "material";
+      case pb::K_LABOR: return "labor";
+      case pb::K_EQUIP: return "equipment";
+      case pb::K_SUB: return "subcontract";
+      case pb::K_PCT: return "percent";
+      default: return "other";
+    }
+  }
+  static int api_kind_of(const std::string& s0) {
+    std::string s = pb::fold(pb::trim(s0));
+    if (s == "material" || s == "materials") return pb::K_MATERIAL;
+    if (s == "labor" || s == "labour" || s == "mano de obra") return pb::K_LABOR;
+    if (s == "equipment" || s == "machinery" || s == "equipo" || s == "maquinaria") return pb::K_EQUIP;
+    if (s == "subcontract" || s == "subcontrato") return pb::K_SUB;
+    if (s == "percent" || s == "%") return pb::K_PCT;
+    if (s == "other" || s == "otro") return pb::K_OTHER;
+    return -1;
+  }
+  static double api_num(const pb::Json& j, double def) {
+    if (j.t == pb::Json::NUM) return j.n;
+    if (j.t == pb::Json::STR) {
+      double v;
+      std::string s = j.s;
+      for (auto& ch : s)
+        if (ch == ',') ch = '.';
+      if (pb::num(s, v)) return v;
+    }
+    return def;
+  }
+  static bool api_has(const pb::Json& in, const char* k) { return in[k].t != pb::Json::NUL; }
+  static pb::Json jS(const std::string& v) { return pb::Json::text(v); }
+  static pb::Json jN(double v) { return pb::Json::number(v); }
+  // Un código tal cual o sin la «#» de los capítulos.
+  std::string api_code(const std::string& c0) {
+    std::string c = pb::trim(c0);
+    if (c.empty()) return "";
+    for (const std::string& k : {c, c + "#", c + "##"})
+      if (B().get(k)) return k;
+    return "";
+  }
+  pb::Json api_brief(const std::string& code, double qty = -1) {
+    const pb::Concept* x = B().get(code);
+    pb::Json o = pb::Json::object();
+    o.set("code", jS(pb::Budget::bare(code)));
+    o.set("kind", jS(api_kind(x ? x->kind : pb::K_OTHER)));
+    o.set("name", jS(x ? x->name : ""));
+    o.set("unit", jS(x ? x->unit : ""));
+    double up = B().unit(code);
+    if (x && pb::is_group(x->kind)) o.set("amount", jN(pb::round2(B().total(code))));
+    else o.set("price", jN(pb::round2(up)));
+    if (qty >= 0) {
+      o.set("quantity", jN(qty));
+      if (x && !pb::is_group(x->kind)) o.set("amount", jN(pb::round2(up * qty)));
+    }
+    return o;
+  }
+  // Dónde está una partida: los capítulos que la tienen.
+  std::vector<std::string> api_parents(const std::string& code) {
+    std::vector<std::string> r;
+    for (auto& [k, x] : B().c)
+      for (auto& ch : x.kids)
+        if (ch.code == code && pb::is_group(x.kind)) { r.push_back(k); break; }
+    return r;
+  }
+  pb::Json api_item(const std::string& code) {
+    pb::Json o = api_brief(code);
+    const pb::Concept* x = B().get(code);
+    if (!x) return o;
+    o.set("text", jS(x->text));
+    pb::Json lines = pb::Json::array();
+    for (auto& l : B().lines(code)) {
+      pb::Json r = api_brief(l.code);
+      r.set("quantity", jN(l.qty));
+      r.set("price", jN(pb::round2(l.price)));
+      r.set("amount", jN(pb::round2(l.amount)));
+      lines.push(r);
+    }
+    o.set("breakdown", lines);
+    pb::Json used = pb::Json::array();
+    for (auto& p : api_parents(code)) {
+      const pb::Concept* pc = B().get(p);
+      double q = 0;
+      for (auto& ch : pc->kids)
+        if (ch.code == code) q += ch.qty;
+      pb::Json u = pb::Json::object();
+      u.set("chapter", jS(pb::Budget::bare(p)));
+      u.set("chapter_name", jS(pc->name));
+      u.set("quantity", jN(q));
+      u.set("amount", jN(pb::round2(q * B().unit(code))));
+      pb::Json ms = pb::Json::array();
+      if (const pb::Measure* me = B().measure(p, code))
+        for (auto& l : me->lines) {
+          pb::Json ml = pb::Json::object();
+          ml.set("comment", jS(l.comment));
+          static const char* const keys[4] = {"n", "length", "width", "height"};
+          for (int k = 0; k < 4; k++)
+            if (!pb::trim(l.f[k]).empty()) ml.set(keys[k], jS(l.f[k]));
+          if (!l.formula.empty()) ml.set("formula", jS(l.formula));
+          ml.set("partial", jN(l.partial));
+          ms.push(ml);
+        }
+      u.set("measurements", ms);
+      used.push(u);
+    }
+    o.set("used_in", used);
+    return o;
+  }
+  pb::Json api_tree(const std::string& code, int depth) {
+    pb::Json o = api_brief(code);
+    const pb::Concept* x = B().get(code);
+    if (!x || !pb::is_group(x->kind)) return o;
+    pb::Json kids = pb::Json::array();
+    for (auto& k : x->kids) {
+      pb::Kind kk = B().kind(k.code);
+      if (pb::is_group(kk) && depth > 1) {
+        pb::Json c = api_tree(k.code, depth - 1);
+        kids.push(c);
+      } else
+        kids.push(api_brief(k.code, k.qty));
+    }
+    o.set("children", kids);
+    return o;
+  }
+  pb::Json api_project() {
+    pb::Json o = pb::Json::object();
+    const pb::Concept* r = B().get(B().root);
+    o.set("name", jS(r ? r->name : D().name));
+    o.set("file", jS(D().path));
+    o.set("unsaved_changes", pb::Json::boolean(D().dirty));
+    o.set("currency", jS(B().currency));
+    o.set("calculation", jS(B().calc == 1 ? "apu" : "standard"));
+    double t = B().total(B().root), sl = B().sale_total(B().root);
+    o.set("cost", jN(pb::round2(t)));
+    o.set("sale", jN(pb::round2(sl)));
+    int nc = 0, ni = 0, nr = 0;
+    for (auto& [k, x] : B().c) {
+      if (x.kind == pb::K_CHAPTER) nc++;
+      else if (x.kind == pb::K_ITEM) ni++;
+      else if (x.kind != pb::K_ROOT) nr++;
+    }
+    o.set("chapters", jN(nc));
+    o.set("items", jN(ni));
+    o.set("resources", jN(nr));
+    o.set("plans", jN((double)B().plans.size()));
+    return o;
+  }
+  // Todas las rutas de /api/v1. Devuelve el código HTTP; «out», el JSON.
+  int api_route(const std::string& method, const std::vector<std::string>& seg, std::map<std::string, std::string> q, const pb::Json& in, bool ro,
+                pb::Json& out) {
+    out = pb::Json::object();
+    std::string s0 = seg.empty() ? "" : seg[0];
+    bool get = method == "GET";
+    auto bad_method = [&] { return api_fail(out, 405, "method_not_allowed", "That method is not used on this path."); };
+    if (ro && !get) return api_fail(out, 403, "read_only", "This token is read-only.");
+    if (s0.empty()) {
+      if (!get) return bad_method();
+      out.set("app", jS("BIM30"));
+      out.set("version", jS(tx::APP_VERSION));
+      out.set("project", has_doc() ? jS(D().name) : pb::Json());
+      pb::Json eps = pb::Json::array();
+      for (const char* e : {"GET /projects", "POST /projects", "POST /projects/{id}/select", "GET /project", "GET /tree?depth=3", "GET /items?q=&limit=50",
+                            "GET /items/{code}", "POST /items", "PATCH /items/{code}", "DELETE /items/{code}?chapter=", "POST /items/{code}/resources",
+                            "POST /items/{code}/measurements", "POST /chapters", "GET /resources?kind=&q=", "PATCH /resources/{code}", "GET /plans",
+                            "GET /plans/{index}", "POST /plans/{index}/draw", "GET /price-databases?q=", "POST /price-databases/copy", "GET /schedule", "PATCH /schedule",
+                            "PATCH /schedule/{code}", "POST /export", "POST /documents", "POST /save", "POST /undo"})
+        eps.push(jS(e));
+      out.set("endpoints", eps);
+      return 200;
+    }
+    if (s0 == "projects") {
+      if (seg.size() == 1 && get) {
+        pb::Json arr = pb::Json::array();
+        for (size_t i = 0; i < docs.size(); i++) {
+          pb::Json o = pb::Json::object();
+          const pb::Concept* r = docs[i]->b.get(docs[i]->b.root);
+          o.set("id", jN((double)i));
+          o.set("name", jS(r ? r->name : docs[i]->name));
+          o.set("file", jS(docs[i]->path));
+          o.set("current", pb::Json::boolean((int)i == cur));
+          o.set("cost", jN(pb::round2(docs[i]->b.total(docs[i]->b.root))));
+          arr.push(o);
+        }
+        out.set("projects", arr);
+        return 200;
+      }
+      if (seg.size() == 1 && method == "POST") {
+        if (in["sample"].b) open_sample();
+        else if (!in["path"].str().empty()) {
+          if (!open_path(in["path"].str())) return api_fail(out, 400, "open_failed", message);
+        } else if (api_has(in, "new")) {
+          new_doc();
+          if (!in["new"].str().empty())
+            if (pb::Concept* r = B().ptr(B().root)) r->name = in["new"].str();
+          refresh(true);
+        } else
+          return api_fail(out, 400, "missing", "Send {\"path\": \"...\"}, {\"sample\": true} or {\"new\": \"name\"}.");
+        out = api_project();
+        out.set("id", jN(cur));
+        return 201;
+      }
+      if (seg.size() == 3 && seg[2] == "select" && method == "POST") {
+        int i = std::atoi(seg[1].c_str());
+        if (i < 0 || i >= (int)docs.size()) return api_fail(out, 404, "not_found", "No project with that id.");
+        if (cur_book >= 0) leave_to_budget();
+        switch_doc(i);
+        out = api_project();
+        return 200;
+      }
+      return bad_method();
+    }
+    if (s0 == "price-databases") {
+      if (!pdb_loaded) pdb_load_saved();
+      if (seg.size() == 1 && get) {
+        pb::Json dbs = pb::Json::array();
+        for (size_t i = 0; i < pdbs.size(); i++) {
+          pb::Json o = pb::Json::object();
+          o.set("db", jN((double)i));
+          o.set("name", jS(pdbs[i]->name));
+          o.set("items", jN(pdb_count(pdbs[i]->b, true)));
+          o.set("resources", jN(pdb_count(pdbs[i]->b, false)));
+          dbs.push(o);
+        }
+        out.set("databases", dbs);
+        std::string qq = pb::fold(pb::trim(q["q"]));
+        if (!qq.empty()) {
+          pb::Json hits = pb::Json::array();
+          int lim = q.count("limit") ? std::max(1, std::atoi(q["limit"].c_str())) : 50;
+          for (size_t i = 0; i < pdbs.size() && (int)hits.a.size() < lim; i++)
+            for (auto& code : pdbs[i]->b.order) {
+              const pb::Concept* x = pdbs[i]->b.get(code);
+              if (!x || pb::is_group(x->kind) || (pb::fold(code).find(qq) == std::string::npos && pb::fold(x->name).find(qq) == std::string::npos)) continue;
+              pb::Json o = pb::Json::object();
+              o.set("db", jN((double)i));
+              o.set("code", jS(code));
+              o.set("kind", jS(api_kind(x->kind)));
+              o.set("name", jS(x->name));
+              o.set("unit", jS(x->unit));
+              o.set("price", jN(pb::round2(pdbs[i]->b.unit(code))));
+              hits.push(o);
+              if ((int)hits.a.size() >= lim) break;
+            }
+          out.set("matches", hits);
+        }
+        return 200;
+      }
+      if (seg.size() == 2 && seg[1] == "copy" && method == "POST") {
+        int db = (int)api_num(in["db"], 0);
+        if (db < 0 || db >= (int)pdbs.size()) return api_fail(out, 404, "not_found", "No price database with that number.");
+        const pb::Budget& b = pdbs[(size_t)db]->b;
+        std::string code = in["code"].str();
+        std::vector<std::string> path;
+        int idx = -1;
+        std::function<bool(const std::string&, std::vector<std::string>)> find = [&](const std::string& c, std::vector<std::string> p) {
+          const pb::Concept* x = b.get(c);
+          if (!x || p.size() > 30) return false;
+          for (size_t k = 0; k < x->kids.size(); k++) {
+            auto p2 = p;
+            p2.push_back(x->kids[k].code);
+            if (pb::Budget::bare(x->kids[k].code) == pb::Budget::bare(code)) { path = p2; idx = (int)k; return true; }
+            if (pb::is_group(b.kind(x->kids[k].code)) && find(x->kids[k].code, p2)) return true;
+          }
+          return false;
+        };
+        if (!find(b.root, {})) return api_fail(out, 404, "not_found", "That code is not in the price database.");
+        if (!has_doc()) new_doc();
+        pdb_cur = db;
+        pdb_path = path;
+        pdb_idx = idx;
+        pb::Kind sk = b.kind(path.back());
+        bool res = !pb::is_group(sk) && sk != pb::K_ITEM;
+        std::string to = in["to"].str().empty() ? (res ? "" : B().root) : api_code(in["to"].str());
+        if (to.empty()) return api_fail(out, 400, "missing", res ? "Send \"to\": the item that gets the resource." : "No such chapter in \"to\".");
+        if (!pdb_copy_into(to, -1)) return api_fail(out, 409, "copy_failed", message);
+        out = api_tree(to, 1);
+        return 201;
+      }
+      return bad_method();
+    }
+    if (!has_doc()) return api_fail(out, 409, "no_project", "No project is open: POST /projects with {\"path\"}, {\"sample\": true} or {\"new\": \"name\"}.");
+    if (cur_book >= 0 && !get) leave_to_budget();
+    if (s0 == "project") {
+      if (!get) return bad_method();
+      out = api_project();
+      return 200;
+    }
+    if (s0 == "tree") {
+      if (!get) return bad_method();
+      int depth = q.count("depth") ? std::max(1, std::min(30, std::atoi(q["depth"].c_str()))) : 3;
+      std::string from = q.count("chapter") ? api_code(q["chapter"]) : B().root;
+      if (from.empty()) return api_fail(out, 404, "not_found", "No such chapter.");
+      out = api_tree(from, depth);
+      return 200;
+    }
+    if (s0 == "chapters") {
+      if (method != "POST" || seg.size() != 1) return bad_method();
+      std::string parent = in["parent"].str().empty() ? B().root : api_code(in["parent"].str());
+      if (parent.empty() || !pb::is_group(B().kind(parent))) return api_fail(out, 404, "not_found", "No such parent chapter.");
+      std::string name = pb::trim(in["name"].str());
+      if (name.empty()) return api_fail(out, 400, "missing", "Send \"name\".");
+      std::string code = in["code"].str().empty() ? B().chapter_code(parent) : pb::Budget::bare(pb::trim(in["code"].str())) + "#";
+      if (B().get(code)) return api_fail(out, 409, "code_exists", "That code is already used.");
+      before();
+      B().create(pb::K_CHAPTER, code, name, "");
+      B().insert_child(parent, {code, 1});
+      after(pb::fmt(tx::MSG_NEW_CHAPTER, {pb::Budget::bare(code)}));
+      out = api_brief(code);
+      return 201;
+    }
+    if (s0 == "items") {
+      if (seg.size() == 1 && get) {
+        std::string qq = pb::fold(pb::trim(q["q"]));
+        int lim = q.count("limit") ? std::max(1, std::atoi(q["limit"].c_str())) : 50;
+        pb::Json arr = pb::Json::array();
+        std::set<std::string> seen;
+        std::function<void(const std::string&, int)> walk = [&](const std::string& p, int depth) {
+          const pb::Concept* x = B().get(p);
+          if (!x || depth > 30) return;
+          for (auto& k : x->kids) {
+            if ((int)arr.a.size() >= lim) return;
+            pb::Kind kk = B().kind(k.code);
+            if (pb::is_group(kk)) { walk(k.code, depth + 1); continue; }
+            if (kk != pb::K_ITEM || !seen.insert(k.code).second) continue;
+            const pb::Concept* y = B().get(k.code);
+            if (!qq.empty() && pb::fold(k.code).find(qq) == std::string::npos && pb::fold(y->name).find(qq) == std::string::npos) continue;
+            pb::Json o = api_brief(k.code, k.qty);
+            o.set("chapter", jS(pb::Budget::bare(p)));
+            o.set("chapter_name", jS(x->name));
+            arr.push(o);
+          }
+        };
+        walk(B().root, 0);
+        out.set("items", arr);
+        return 200;
+      }
+      if (seg.size() == 1 && method == "POST") {
+        std::string ch = in["chapter"].str().empty() ? B().root : api_code(in["chapter"].str());
+        if (ch.empty() || !pb::is_group(B().kind(ch))) return api_fail(out, 404, "not_found", "No such chapter.");
+        std::string name = pb::trim(in["name"].str());
+        if (name.empty()) return api_fail(out, 400, "missing", "Send \"name\".");
+        std::string code = in["code"].str().empty() ? B().item_code(ch) : pb::Budget::bare(pb::trim(in["code"].str()));
+        if (B().get(code)) return api_fail(out, 409, "code_exists", "That code is already used: pick another or leave \"code\" out.");
+        before();
+        pb::Concept& x = B().create(pb::K_ITEM, code, name, in["unit"].str().empty() ? "ud" : in["unit"].str(), api_num(in["price"], 0));
+        x.text = in["text"].str();
+        B().insert_child(ch, {code, api_num(in["quantity"], api_num(in["qty"], 1))});
+        after(pb::fmt(tx::API_MSG_NEW_ITEM, {code}));
+        out = api_item(code);
+        return 201;
+      }
+      if (seg.size() < 2) return bad_method();
+      std::string code = api_code(seg[1]);
+      if (code.empty() || B().kind(code) == pb::K_ROOT) return api_fail(out, 404, "not_found", "No concept with code " + seg[1] + ".");
+      if (seg.size() == 2 && get) {
+        out = api_item(code);
+        return 200;
+      }
+      // El capítulo de una línea: el que se da o el único que la tiene.
+      auto parent_of = [&](std::string& p, int& st) {
+        auto ps = api_parents(code);
+        if (!in["chapter"].str().empty() || q.count("chapter")) {
+          p = api_code(!in["chapter"].str().empty() ? in["chapter"].str() : q["chapter"]);
+          if (p.empty() || std::find(ps.begin(), ps.end(), p) == ps.end()) { st = api_fail(out, 404, "not_found", "The item is not in that chapter."); return false; }
+          return true;
+        }
+        if (ps.size() == 1) { p = ps[0]; return true; }
+        st = ps.empty() ? api_fail(out, 404, "not_found", "The item is in no chapter.") : api_fail(out, 409, "ambiguous", "The item is in several chapters: send \"chapter\".");
+        return false;
+      };
+      if (seg.size() == 2 && method == "PATCH") {
+        pb::Concept* x = B().ptr(code);
+        if (api_has(in, "price") && !x->kids.empty()) return api_fail(out, 409, "has_breakdown", "Its price comes from its breakdown: change the resources instead.");
+        std::string p;
+        int st = 0;
+        bool qty = api_has(in, "quantity");
+        if (qty && !parent_of(p, st)) return st;
+        if (qty && B().measure(p, code)) return api_fail(out, 409, "measured", "Its quantity comes from its measurements: add or change measurement lines.");
+        before();
+        x = B().ptr(code);
+        if (!in["name"].str().empty()) x->name = in["name"].str();
+        if (!in["unit"].str().empty()) x->unit = in["unit"].str();
+        if (api_has(in, "text")) x->text = in["text"].str();
+        if (api_has(in, "price")) x->price = api_num(in["price"], x->price);
+        if (qty)
+          for (auto& k : B().ptr(p)->kids)
+            if (k.code == code) k.qty = api_num(in["quantity"], k.qty);
+        after(pb::fmt(tx::API_MSG_CHANGED, {pb::Budget::bare(code)}));
+        out = api_item(code);
+        return 200;
+      }
+      if (seg.size() == 2 && method == "DELETE") {
+        std::string p;
+        int st = 0;
+        if (!parent_of(p, st)) return st;
+        const pb::Concept* pc = B().get(p);
+        int idx = -1;
+        for (size_t i = 0; i < pc->kids.size(); i++)
+          if (pc->kids[i].code == code) { idx = (int)i; break; }
+        before();
+        B().remove_child(p, idx);
+        after(pb::fmt(tx::API_MSG_DELETED, {pb::Budget::bare(code)}));
+        out.set("deleted", jS(pb::Budget::bare(code)));
+        out.set("chapter", jS(pb::Budget::bare(p)));
+        return 200;
+      }
+      if (seg.size() == 3 && seg[2] == "resources" && method == "POST") {
+        if (B().kind(code) != pb::K_ITEM) return api_fail(out, 400, "not_an_item", "Resources go inside an item.");
+        std::string rc = in["code"].str().empty() ? "" : api_code(in["code"].str());
+        int k = api_kind_of(in["kind"].str());
+        if (rc.empty()) {
+          if (k < 0) return api_fail(out, 400, "missing", "Send \"kind\": material, labor, equipment, subcontract, percent or other.");
+          if (pb::trim(in["name"].str()).empty()) return api_fail(out, 400, "missing", "Send \"name\".");
+        }
+        before();
+        if (rc.empty()) {
+          rc = in["code"].str().empty() ? B().resource_code((pb::Kind)k) : pb::Budget::bare(pb::trim(in["code"].str()));
+          B().create((pb::Kind)k, rc, pb::trim(in["name"].str()), in["unit"].str().empty() ? (k == pb::K_LABOR || k == pb::K_EQUIP ? "h" : k == pb::K_PCT ? "%" : "ud") : in["unit"].str(),
+                     api_num(in["price"], 0));
+        }
+        double qv = api_num(in["quantity"], api_num(in["qty"], 1));
+        if (B().kind(rc) == pb::K_PCT && qv > 1) qv /= 100;   // «2» es un 2 %
+        B().insert_child(code, {rc, qv});
+        after(pb::fmt(tx::API_MSG_CHANGED, {pb::Budget::bare(code)}));
+        out = api_item(code);
+        return 201;
+      }
+      if (seg.size() == 3 && seg[2] == "measurements" && method == "POST") {
+        std::string p;
+        int st = 0;
+        if (!parent_of(p, st)) return st;
+        pb::MLine l;
+        l.comment = in["comment"].str();
+        static const char* const keys[4] = {"n", "length", "width", "height"};
+        bool any = false;
+        for (int k = 0; k < 4; k++)
+          if (api_has(in, keys[k])) {
+            l.f[k] = pb::plain(api_num(in[keys[k]], 0), 4);
+            any = true;
+          }
+        if (!in["formula"].str().empty()) l.formula = in["formula"].str();
+        if (!any && l.formula.empty()) return api_fail(out, 400, "missing", "Send at least one of n, length, width, height (or formula).");
+        before();
+        B().m[pb::Budget::mkey(p, code)].lines.push_back(l);
+        B().measured(p, code);
+        after(pb::fmt(tx::API_MSG_CHANGED, {pb::Budget::bare(code)}));
+        out = api_item(code);
+        return 201;
+      }
+      return bad_method();
+    }
+    if (s0 == "resources") {
+      if (seg.size() == 1 && get) {
+        std::string qq = pb::fold(pb::trim(q["q"]));
+        int kf = q.count("kind") ? api_kind_of(q["kind"]) : -2;
+        std::map<std::string, int> uses;
+        for (auto& [k, x] : B().c)
+          if (x.kind == pb::K_ITEM)
+            for (auto& ch : x.kids) uses[ch.code]++;
+        pb::Json arr = pb::Json::array();
+        for (auto& code : B().order) {
+          const pb::Concept* x = B().get(code);
+          if (!x || pb::is_group(x->kind) || x->kind == pb::K_ITEM || (kf != -2 && x->kind != kf)) continue;
+          if (!qq.empty() && pb::fold(code).find(qq) == std::string::npos && pb::fold(x->name).find(qq) == std::string::npos) continue;
+          pb::Json o = api_brief(code);
+          o.set("used_in_items", jN(uses[code]));
+          arr.push(o);
+        }
+        out.set("resources", arr);
+        return 200;
+      }
+      if (seg.size() == 2 && method == "PATCH") {
+        std::string code = api_code(seg[1]);
+        pb::Concept* x = code.empty() ? nullptr : B().ptr(code);
+        if (!x || pb::is_group(x->kind) || x->kind == pb::K_ITEM) return api_fail(out, 404, "not_found", "No resource with that code.");
+        before();
+        x = B().ptr(code);
+        if (api_has(in, "price")) x->price = api_num(in["price"], x->price);
+        if (!in["name"].str().empty()) x->name = in["name"].str();
+        if (!in["unit"].str().empty()) x->unit = in["unit"].str();
+        after(pb::fmt(tx::API_MSG_CHANGED, {pb::Budget::bare(code)}));
+        out = api_brief(code);
+        return 200;
+      }
+      return bad_method();
+    }
+    if (s0 == "plans") {
+      if (seg.size() == 1 && get) {
+        pb::Json arr = pb::Json::array();
+        for (size_t i = 0; i < B().plans.size(); i++) {
+          pb::Json o = pb::Json::object();
+          o.set("index", jN((double)i));
+          o.set("name", jS(B().plans[i].name));
+          o.set("objects", jN((double)B().plans[i].e.size()));
+          arr.push(o);
+        }
+        out.set("plans", arr);
+        return 200;
+      }
+      if (seg.size() < 2) return bad_method();
+      int i = std::atoi(seg[1].c_str());
+      bool draw = seg.size() == 3 && seg[2] == "draw" && method == "POST";
+      if (i < 0 || i > (int)B().plans.size() || (i == (int)B().plans.size() && !draw)) return api_fail(out, 404, "not_found", "No plan with that index.");
+      if (seg.size() == 2 && get) {
+        bool ok = false;
+        out = pb::parse_json(pb::cad_to_json(B().plans[(size_t)i]), &ok);
+        return 200;
+      }
+      if (draw) {
+        std::string js = in["json"].t == pb::Json::STR ? in["json"].s : in["json"].t != pb::Json::NUL ? pb::json_text(in["json"]) : pb::json_text(in);
+        if (i == (int)B().plans.size()) new_plan();
+        else D().cplan = i;
+        if (!apply_cad_json(js)) return api_fail(out, 400, "bad_plan_json", message);
+        out.set("index", jN(D().cplan));
+        out.set("objects", jN((double)cad_plan()->e.size()));
+        out.set("message", jS(message));
+        return 200;
+      }
+      return bad_method();
+    }
+    if (s0 == "schedule") {
+      if (seg.size() == 1 && get) {
+        out = api_schedule();
+        return 200;
+      }
+      if (seg.size() == 1 && method == "PATCH") {
+        pb::Plan p = B().plan;
+        if (!in["start"].str().empty()) {
+          int d = pb::parse_date(in["start"].str());
+          if (!d) return api_fail(out, 400, "bad_date", "\"start\" must be a date like 2027-03-01.");
+          p.start = d;
+        }
+        if (!in["week"].str().empty()) {
+          std::string w = in["week"].str();
+          if (w.size() != 7 || w.find_first_not_of("01") != std::string::npos || w.find('1') == std::string::npos)
+            return api_fail(out, 400, "bad_week", "\"week\" is 7 digits from Monday to Sunday, 1 = working day (1111100).");
+          p.week = w;
+        }
+        if (api_has(in, "hours_per_day")) p.hours = std::max(1.0, std::min(24.0, api_num(in["hours_per_day"], p.hours)));
+        if (api_has(in, "crew")) p.crew = std::max(1.0, api_num(in["crew"], p.crew));
+        if (in["holidays"].t == pb::Json::ARR) {
+          p.holidays.clear();
+          for (auto& h : in["holidays"].a)
+            if (int d = pb::parse_date(h.str())) p.holidays.insert(d);
+        }
+        before();
+        B().plan = p;
+        after(pb::fmt(tx::API_MSG_SCHED, {pb::show_date(p.start)}));
+        out = api_schedule();
+        return 200;
+      }
+      if (seg.size() == 2 && method == "PATCH") {
+        std::string code = api_code(seg[1]);
+        if (code.empty() || B().kind(code) != pb::K_ITEM) return api_fail(out, 404, "not_found", "Tasks are items: no item with code " + seg[1] + ".");
+        pb::Task t = B().plan.t[code];
+        if (api_has(in, "duration")) {
+          if (in["duration"].t == pb::Json::NUM && in["duration"].n > 0) t.dur = in["duration"].n;
+          else if (in["duration"].str() == "auto" || in["duration"].t == pb::Json::NUL || api_num(in["duration"], 0) <= 0) t.dur = -1;
+          else t.dur = api_num(in["duration"], t.dur);
+        }
+        if (api_has(in, "progress")) t.done = std::max(0.0, std::min(100.0, api_num(in["progress"], t.done)));
+        if (api_has(in, "crew")) t.crew = std::max(0.0, api_num(in["crew"], t.crew));
+        if (in["predecessors"].t == pb::Json::ARR) {
+          t.preds.clear();
+          for (auto& x : in["predecessors"].a) {
+            pb::Link l;
+            std::string pc = api_code(x.t == pb::Json::STR ? x.s : x["code"].str());
+            if (pc.empty() || B().kind(pc) != pb::K_ITEM || pc == code) return api_fail(out, 400, "bad_predecessor", "Each predecessor must be another item code.");
+            l.code = pc;
+            std::string ty = pb::upper(x["type"].str());
+            l.type = ty == "SS" ? pb::L_CC : ty == "FF" ? pb::L_FF : ty == "SF" ? pb::L_CF : pb::L_FC;
+            l.lag = api_num(x["lag"], 0);
+            t.preds.push_back(l);
+          }
+        }
+        before();
+        B().plan.t[code] = t;
+        after(pb::fmt(tx::API_MSG_CHANGED, {pb::Budget::bare(code)}));
+        if (pb::schedule(B()).cycle) {
+          undo(false);
+          return api_fail(out, 409, "cycle", "Those links make a loop: the change was undone.");
+        }
+        pb::Json all = api_schedule();
+        for (auto& r : all["tasks"].a)
+          if (r["code"].str() == pb::Budget::bare(code)) out = r;
+        return 200;
+      }
+      return bad_method();
+    }
+    if (s0 == "export") {
+      if (method != "POST") return bad_method();
+      std::string f = pb::fold(in["format"].str());
+      static const std::map<std::string, std::string> ext = {{"pdf", "pdf"}, {"report-xlsx", "xlsx"}, {"apu-pdf", "pdf"}, {"apu-xlsx", "xlsx"}, {"xlsx", "xlsx"},
+                                                            {"bc3", "bc3"}, {"docx", "docx"}, {"pptx", "pptx"}, {"schedule-xml", "xml"}, {"dxf", "dxf"}};
+      auto e = ext.find(f);
+      if (e == ext.end()) return api_fail(out, 400, "bad_format", "\"format\": pdf, report-xlsx, apu-pdf, apu-xlsx, xlsx, bc3, docx, pptx, schedule-xml or dxf.");
+      std::string p = api_out_path(in, e->second);
+      if (p.empty()) return api_fail(out, 400, "missing", "Send \"path\" (the project was never saved, so there is no folder to use).");
+      bool ok = false;
+      if (f == "pdf" || f == "report-xlsx" || f == "apu-pdf" || f == "apu-xlsx") ok = export_report(f.rfind("apu", 0) == 0, e->second == "pdf", p);
+      else if (f == "xlsx") ok = export_xlsx(p);
+      else if (f == "bc3") ok = export_bc3(p);
+      else if (f == "schedule-xml") ok = export_plan_xml(p);
+      else if (f == "dxf") {
+        if (in["plan"].t != pb::Json::NUL) {
+          int i = (int)api_num(in["plan"], -1);
+          if (i < 0 || i >= (int)B().plans.size()) return api_fail(out, 404, "not_found", "No plan with that index.");
+          D().cplan = i;
+        }
+        if (!cad_plan()) return api_fail(out, 409, "no_plan", "The project has no plan.");
+        ok = export_plan(p);
+      } else if (f == "docx") {
+        pb::Docx d;
+        pb::docx_from_budget(d, B());
+        ok = pb::write_file(p, pb::write_docx(d));
+      } else if (f == "pptx") {
+        pb::Pptx d;
+        pb::pptx_from_budget(d, B());
+        ok = pb::write_file(p, pb::write_pptx(d));
+      }
+      if (!ok) return api_fail(out, 500, "write_failed", message.empty() ? "Could not write " + p : message);
+      message = pb::fmt(tx::API_MSG_FILE, {pb::base_name(p)});
+      out.set("file", jS(p));
+      return 201;
+    }
+    if (s0 == "documents") {
+      if (method != "POST") return bad_method();
+      std::string f = pb::fold(in["format"].str());
+      if (f != "docx" && f != "xlsx") return api_fail(out, 400, "bad_format", "\"format\": docx (from \"markdown\") or xlsx (from \"columns\" and \"rows\").");
+      std::string p = api_out_path(in, f);
+      if (p.empty()) return api_fail(out, 400, "missing", "Send \"path\" (the project was never saved, so there is no folder to use).");
+      std::string data;
+      if (f == "docx") {
+        if (pb::trim(in["markdown"].str()).empty()) return api_fail(out, 400, "missing", "Send \"markdown\": the document's text.");
+        pb::Docx d;
+        api_docx_from_md(d, in["markdown"].str());
+        data = pb::write_docx(d);
+      } else {
+        if (in["rows"].t != pb::Json::ARR) return api_fail(out, 400, "missing", "Send \"rows\": an array of rows (arrays of cells).");
+        data = pb::report_xlsx(api_sheet(in));
+      }
+      if (!pb::write_file(p, data)) return api_fail(out, 500, "write_failed", "Could not write " + p);
+      bool show = !api_has(in, "open") || in["open"].b;
+      if (show && live) open_book(p);
+      message = pb::fmt(tx::API_MSG_FILE, {pb::base_name(p)});
+      out.set("file", jS(p));
+      out.set("opened", pb::Json::boolean(show && live));
+      return 201;
+    }
+    if (s0 == "save") {
+      if (method != "POST") return bad_method();
+      std::string p = in["path"].str().empty() ? D().path : in["path"].str();
+      if (p.empty()) return api_fail(out, 409, "no_file", "The project was never saved: send \"path\" (a .b30 file).");
+      if (!save_to(p)) return api_fail(out, 500, "save_failed", message);
+      out.set("file", jS(D().path));
+      return 200;
+    }
+    if (s0 == "undo") {
+      if (method != "POST") return bad_method();
+      if (D().undo.empty()) return api_fail(out, 409, "nothing_to_undo", "There is nothing to undo.");
+      undo(false);
+      out = api_project();
+      return 200;
+    }
+    return api_fail(out, 404, "not_found", "Unknown path: GET /api/v1 lists the endpoints.");
+  }
+  // ---- programación, exportar y documentos (para la IA)
+  static const char* api_link_name(int t) {
+    switch (t) {
+      case pb::L_CC: return "SS";
+      case pb::L_FF: return "FF";
+      case pb::L_CF: return "SF";
+      default: return "FS";
+    }
+  }
+  pb::Json api_schedule() {
+    pb::Sched s = pb::schedule(B());
+    pb::Cal cal(B().plan);
+    pb::Json o = pb::Json::object();
+    o.set("scheduled", pb::Json::boolean(B().plan.start != 0));
+    o.set("start", jS(pb::iso_date(cal.date(0))));
+    o.set("finish", jS(pb::iso_date(cal.finish(s.end))));
+    o.set("working_days", jN(s.end));
+    o.set("week", jS(B().plan.week));
+    o.set("hours_per_day", jN(B().plan.hours));
+    o.set("crew", jN(B().plan.crew));
+    o.set("has_cycle", pb::Json::boolean(s.cycle));
+    pb::Json rows = pb::Json::array();
+    for (auto& a : s.rows) {
+      const pb::Concept* x = B().get(a.code);
+      pb::Json r = pb::Json::object();
+      r.set("code", jS(pb::Budget::bare(a.code)));
+      r.set("name", jS(x ? x->name : ""));
+      r.set("level", jN(a.level));
+      r.set("summary", pb::Json::boolean(a.summary));
+      r.set("duration", jN(a.dur));
+      r.set("start", jS(pb::iso_date(cal.date(a.es))));
+      r.set("finish", jS(pb::iso_date(cal.finish(a.ef))));
+      r.set("critical", pb::Json::boolean(a.crit));
+      if (!a.summary) {
+        r.set("duration_from_yield", pb::Json::boolean(a.autodur));
+        r.set("total_float", jN(a.tf));
+        pb::Json ps = pb::Json::array();
+        if (const pb::Task* t = pb::task_of(B().plan, a.code)) {
+          r.set("progress", jN(t->done));
+          for (auto& l : t->preds) {
+            pb::Json pl = pb::Json::object();
+            pl.set("code", jS(pb::Budget::bare(l.code)));
+            pl.set("type", jS(api_link_name(l.type)));
+            pl.set("lag", jN(l.lag));
+            ps.push(pl);
+          }
+        }
+        r.set("predecessors", ps);
+      }
+      rows.push(r);
+    }
+    o.set("tasks", rows);
+    return o;
+  }
+  // Una ruta para lo que se escribe: la dada o, sin ella, junto a la obra con su nombre.
+  std::string api_out_path(const pb::Json& in, const std::string& ext) {
+    std::string p = pb::trim(in["path"].str());
+    if (p.empty()) {
+      if (D().path.empty()) return "";
+      std::string base = D().path.substr(0, D().path.size() - pb::ext_of(D().path).size() - (pb::ext_of(D().path).empty() ? 0 : 1));
+      p = base + (in["suffix"].str().empty() ? "" : "-" + in["suffix"].str());
+    }
+    if (pb::fold(pb::ext_of(p)) != pb::fold(ext)) p += "." + ext;
+    return p;
+  }
+  // Un párrafo de Markdown sencillo: **negrita** y *cursiva*.
+  static pb::DBlock api_md_para(const std::string& text, const std::string& style) {
+    pb::DBlock b = pb::docx_text_para("", style);
+    b.p.runs.clear();
+    std::string cur;
+    signed char bold = -1, it = -1;
+    auto flush = [&] {
+      if (cur.empty()) return;
+      pb::DRun r;
+      r.rpr = pb::XN::el("w:rPr");
+      r.text = cur;
+      r.b = bold;
+      r.i = it;
+      b.p.runs.push_back(r);
+      cur.clear();
+    };
+    for (size_t i = 0; i < text.size(); i++) {
+      if (text.compare(i, 2, "**") == 0) { flush(); bold = bold == 1 ? -1 : 1; i++; continue; }
+      if (text[i] == '*' && (i + 1 < text.size() && text[i + 1] != ' ')) { flush(); it = it == 1 ? -1 : 1; continue; }
+      if (text[i] == '*' && it == 1) { flush(); it = -1; continue; }
+      cur += text[i];
+    }
+    flush();
+    if (b.p.runs.empty()) {
+      pb::DRun r;
+      r.rpr = pb::XN::el("w:rPr");
+      b.p.runs.push_back(r);
+    }
+    return b;
+  }
+  static std::vector<std::string> api_md_cells(std::string l) {
+    l = pb::trim(l);
+    if (!l.empty() && l[0] == '|') l = l.substr(1);
+    if (!l.empty() && l.back() == '|') l.pop_back();
+    std::vector<std::string> c;
+    for (auto& x : pb::split(l, '|')) c.push_back(pb::trim(x));
+    return c;
+  }
+  // Un Word a partir de Markdown: títulos (#, ##, ###), párrafos, listas (- o 1.) y tablas (| a | b |).
+  static void api_docx_from_md(pb::Docx& d, const std::string& md) {
+    pb::new_docx(d);
+    d.body.clear();
+    std::string title = pb::docx_style_id(d, "Title"), h1 = pb::docx_style_id(d, "heading 1"), h2 = pb::docx_style_id(d, "heading 2"),
+                h3 = pb::docx_style_id(d, "heading 3"), li = pb::docx_style_id(d, "List Paragraph");
+    double cw = d.pw - d.ml - d.mr;
+    std::vector<std::vector<std::string>> table;
+    auto end_table = [&] {
+      if (table.empty()) return;
+      size_t nc = 0;
+      for (auto& r : table) nc = std::max(nc, r.size());
+      for (auto& r : table) r.resize(nc);
+      std::vector<int> right;
+      for (size_t c = 0; c < nc; c++) {
+        bool num = table.size() > 1;
+        for (size_t r = 1; r < table.size(); r++) {
+          double v;
+          std::string t = table[r][c];
+          t.erase(std::remove_if(t.begin(), t.end(), [](char ch) { return ch == '.' || ch == ' ' || ch == '%'; }), t.end());
+          for (auto& ch : t)
+            if (ch == ',') ch = '.';
+          if (!t.empty() && !pb::num(t, v) && t.find("\xE2\x82\xAC") == std::string::npos) num = false;
+        }
+        if (num) right.push_back((int)c);
+      }
+      pb::DBlock tb;
+      tb.kind = 1;
+      tb.t = pb::docx_make_table(table, std::vector<double>(nc, cw / (double)std::max<size_t>(1, nc)), true, right);
+      d.body.push_back(tb);
+      d.body.push_back(pb::docx_text_para(""));
+      table.clear();
+    };
+    bool first = true;
+    for (auto& raw : pb::split(md, '\n')) {
+      std::string l = raw;
+      while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
+      std::string t = pb::trim(l);
+      if (!t.empty() && t[0] == '|') {
+        auto c = api_md_cells(t);
+        bool sep = !c.empty();
+        for (auto& x : c)
+          if (x.find_first_not_of("-: ") != std::string::npos || x.empty()) sep = false;
+        if (!sep) table.push_back(c);
+        continue;
+      }
+      end_table();
+      if (t.empty()) continue;
+      if (t.rfind("### ", 0) == 0) d.body.push_back(api_md_para(t.substr(4), h3));
+      else if (t.rfind("## ", 0) == 0) d.body.push_back(api_md_para(t.substr(3), h2));
+      else if (t.rfind("# ", 0) == 0) d.body.push_back(api_md_para(t.substr(2), first ? title : h1));
+      else if (t.rfind("- ", 0) == 0 || t.rfind("* ", 0) == 0) d.body.push_back(api_md_para("\xE2\x80\xA2  " + t.substr(2), li));
+      else if (t.size() > 3 && std::isdigit((unsigned char)t[0]) && t.find(". ") != std::string::npos && t.find(". ") < 4)
+        d.body.push_back(api_md_para(t, li));
+      else d.body.push_back(api_md_para(t, ""));
+      first = false;
+    }
+    end_table();
+    if (d.body.empty()) d.body.push_back(pb::docx_text_para(""));
+  }
+  // Un Excel de una hoja: título, columnas y filas (los números, como números).
+  static pb::Report api_sheet(const pb::Json& in) {
+    pb::Report r;
+    r.title = in["title"].str();
+    r.sub = in["subtitle"].str();
+    r.sheet = in["sheet"].str().empty() ? "Hoja1" : in["sheet"].str().substr(0, 31);
+    for (auto& h : in["columns"].a) r.heads.push_back(h.t == pb::Json::NUM ? pb::plain(h.n, 4) : h.str());
+    size_t nc = r.heads.size();
+    for (auto& row : in["rows"].a) {
+      pb::RRow rr;
+      for (auto& c : row.a) rr.c.push_back(c.t == pb::Json::NUM ? pb::rn(c.n, std::abs(c.n - std::round(c.n)) < 1e-9 ? 0 : 2) : pb::rt(c.str()));
+      nc = std::max(nc, rr.c.size());
+      r.rows.push_back(rr);
+    }
+    r.heads.resize(nc);
+    for (auto& rr : r.rows) rr.c.resize(nc);
+    r.w.assign(nc, 10);
+    r.right.assign(nc, false);
+    for (size_t c = 0; c < nc; c++) {
+      double w = (double)api_u8len(r.heads[c]) + 2;
+      bool num = !r.rows.empty();
+      for (auto& rr : r.rows) {
+        w = std::max(w, (double)api_u8len(pb::cell_text(rr.c[c])) + 2);
+        if (rr.c[c].dec < 0 && !rr.c[c].s.empty()) num = false;
+      }
+      r.w[c] = std::min(60.0, std::max(8.0, w));
+      r.right[c] = num;
+    }
+    return r;
+  }
+  static size_t api_u8len(const std::string& s) {
+    size_t n = 0;
+    for (unsigned char ch : s)
+      if ((ch & 0xC0) != 0x80) n++;
+    return n;
+  }
+  // ---- el servidor MCP (JSON-RPC por HTTP): las mismas operaciones como herramientas
+  struct ApiTool {
+    const char* name;
+    const char* desc;
+    const char* schema;
+    bool write;
+  };
+  static const std::vector<ApiTool>& api_tools() {
+    static const std::vector<ApiTool> t = {
+        {"bim30_info", "What BIM30 is running and which project is open.", R"J({"type":"object","properties":{}})J", false},
+        {"list_projects", "List the projects (budgets) open in BIM30.", R"J({"type":"object","properties":{}})J", false},
+        {"open_project", "Open a .b30/BC3/Excel file, the sample project, or create a new empty budget. It becomes the current project.",
+         R"J({"type":"object","properties":{"path":{"type":"string","description":"File to open"},"sample":{"type":"boolean","description":"Open the sample building"},"new":{"type":"string","description":"Create a new budget with this name"}}})J", true},
+        {"select_project", "Make another open project the current one.", R"J({"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]})J", true},
+        {"get_project", "Summary of the current project: name, cost, sale price, counts.", R"J({"type":"object","properties":{}})J", false},
+        {"get_tree", "Chapters and items of the current project with quantities, prices and amounts.",
+         R"J({"type":"object","properties":{"depth":{"type":"integer","description":"Chapter levels (default 3)"},"chapter":{"type":"string","description":"Start at this chapter code"}}})J", false},
+        {"search_items", "Find items by code or description.", R"J({"type":"object","properties":{"q":{"type":"string"},"limit":{"type":"integer"}}})J", false},
+        {"get_item", "An item with its breakdown (resources), the chapters that use it and its measurement lines.",
+         R"J({"type":"object","properties":{"code":{"type":"string"}},"required":["code"]})J", false},
+        {"add_chapter", "Add a chapter.", R"J({"type":"object","properties":{"name":{"type":"string"},"parent":{"type":"string","description":"Parent chapter code (default: the project root)"},"code":{"type":"string"}},"required":["name"]})J", true},
+        {"add_item", "Add an item (partida) to a chapter.",
+         R"J({"type":"object","properties":{"chapter":{"type":"string"},"name":{"type":"string"},"unit":{"type":"string","description":"m, m2, m3, kg, ud..."},"price":{"type":"number","description":"Unit price if it has no breakdown"},"quantity":{"type":"number"},"code":{"type":"string"},"text":{"type":"string","description":"Long description"}},"required":["chapter","name","unit"]})J", true},
+        {"update_item", "Change an item's name, unit, long text, price (only without breakdown) or its quantity in a chapter (only without measurements).",
+         R"J({"type":"object","properties":{"code":{"type":"string"},"name":{"type":"string"},"unit":{"type":"string"},"text":{"type":"string"},"price":{"type":"number"},"quantity":{"type":"number"},"chapter":{"type":"string"}},"required":["code"]})J", true},
+        {"delete_item", "Remove an item line from its chapter.", R"J({"type":"object","properties":{"code":{"type":"string"},"chapter":{"type":"string"}},"required":["code"]})J", true},
+        {"add_resource", "Add a resource line (material, labor, equipment, subcontract, percent) to an item's breakdown. Reuse an existing resource with \"code\".",
+         R"J({"type":"object","properties":{"item":{"type":"string"},"kind":{"type":"string","enum":["material","labor","equipment","subcontract","percent","other"]},"name":{"type":"string"},"unit":{"type":"string"},"price":{"type":"number"},"quantity":{"type":"number","description":"Yield per unit of the item (for percent: 2 means 2 %)"},"code":{"type":"string","description":"An existing resource code to reuse"}},"required":["item","quantity"]})J", true},
+        {"add_measurement", "Add a measurement line to an item in a chapter; its quantity becomes the sum of the lines (n x length x width x height).",
+         R"J({"type":"object","properties":{"item":{"type":"string"},"chapter":{"type":"string"},"comment":{"type":"string"},"n":{"type":"number"},"length":{"type":"number"},"width":{"type":"number"},"height":{"type":"number"}},"required":["item"]})J", true},
+        {"list_resources", "List the project's resources (price bank).", R"J({"type":"object","properties":{"kind":{"type":"string"},"q":{"type":"string"}}})J", false},
+        {"update_resource", "Change a resource's price, name or unit everywhere it is used.",
+         R"J({"type":"object","properties":{"code":{"type":"string"},"price":{"type":"number"},"name":{"type":"string"},"unit":{"type":"string"}},"required":["code"]})J", true},
+        {"list_plans", "List the project's CAD plans.", R"J({"type":"object","properties":{}})J", false},
+        {"get_plan", "A CAD plan as JSON (layers and objects).", R"J({"type":"object","properties":{"index":{"type":"integer"}},"required":["index"]})J", false},
+        {"draw_plan", "Draw on a CAD plan with BIM30's CAD JSON (lines, polylines, walls with thickness and height, doors, windows, rooms, text...). Use index = number of plans to start a new plan.",
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"json":{"type":"object","description":"{\"ops\":[{\"op\":\"layer\",\"name\":\"Walls\",\"color\":8},{\"op\":\"current_layer\",\"name\":\"Walls\"},{\"op\":\"add\",\"entities\":[{\"t\":\"wall\",\"p\":[[0,0],[6,0],[6,4],[0,4]],\"cl\":true,\"hz\":2.7,\"xd\":{\"th\":0.2,\"ops\":[{\"k\":\"door\",\"at\":1,\"w\":0.825,\"h\":2.03},{\"k\":\"window\",\"at\":15,\"w\":1.2,\"h\":1.2,\"sill\":0.9}]}},{\"t\":\"text\",\"p\":[[0.4,4.5]],\"x\":\"Room\",\"h\":0.3}]}]} (metres; t: line, polyline, wall, circle, arc, rect, text, dim...)"}},"required":["index","json"]})J", true},
+        {"search_price_databases", "Search the open price databases (BC3 or projects) by code or description.",
+         R"J({"type":"object","properties":{"q":{"type":"string"},"limit":{"type":"integer"}},"required":["q"]})J", false},
+        {"copy_from_price_database", "Copy an item (with its breakdown), chapter or resource from a price database into the current project.",
+         R"J({"type":"object","properties":{"db":{"type":"integer"},"code":{"type":"string"},"to":{"type":"string","description":"Target chapter (item for a resource); default the root"}},"required":["db","code"]})J", true},
+        {"get_schedule", "The construction schedule (Gantt): start and finish of the work and of every chapter and item, durations, links and the critical path.",
+         R"J({"type":"object","properties":{}})J", false},
+        {"set_schedule", "Schedule settings: the start date of the work, working days of the week, hours per day, default crew and holidays.",
+         R"J({"type":"object","properties":{"start":{"type":"string","description":"YYYY-MM-DD"},"week":{"type":"string","description":"7 digits Monday..Sunday, 1 = working (1111100)"},"hours_per_day":{"type":"number"},"crew":{"type":"number"},"holidays":{"type":"array","items":{"type":"string"}}}})J", true},
+        {"update_task", "Change an item's task in the schedule: duration in working days (or auto to compute it from the labor yield), predecessors and progress.",
+         R"J({"type":"object","properties":{"code":{"type":"string"},"duration":{"description":"Working days, or the text auto"},"predecessors":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"type":{"type":"string","enum":["FS","SS","FF","SF"]},"lag":{"type":"number","description":"Days"}},"required":["code"]}},"progress":{"type":"number","description":"0-100 %"},"crew":{"type":"number"}},"required":["code"]})J", true},
+        {"export", "Export the project: pdf (budget report), report-xlsx, apu-pdf, apu-xlsx, xlsx (BIM30 Excel), bc3, docx (budget in Word), pptx (budget slides), schedule-xml or dxf (a plan). Without path it goes next to the project file.",
+         R"J({"type":"object","properties":{"format":{"type":"string","enum":["pdf","report-xlsx","apu-pdf","apu-xlsx","xlsx","bc3","docx","pptx","schedule-xml","dxf"]},"path":{"type":"string"},"suffix":{"type":"string","description":"Added to the project's file name when there is no path"},"plan":{"type":"integer","description":"For dxf: the plan index"}},"required":["format"]})J", true},
+        {"create_word_document", "Write a Word document (.docx) from Markdown (# headings, paragraphs, **bold**, - lists and | tables |), for example the project report, and open it in BIM30.",
+         R"J({"type":"object","properties":{"markdown":{"type":"string"},"path":{"type":"string"},"suffix":{"type":"string"},"open":{"type":"boolean"}},"required":["markdown"]})J", true},
+        {"create_excel_document", "Write an Excel workbook (.xlsx) with one sheet: a title, column headers and rows (numbers stay numbers), and open it in BIM30.",
+         R"J({"type":"object","properties":{"title":{"type":"string"},"subtitle":{"type":"string"},"sheet":{"type":"string"},"columns":{"type":"array","items":{"type":"string"}},"rows":{"type":"array","items":{"type":"array"}},"path":{"type":"string"},"suffix":{"type":"string"},"open":{"type":"boolean"}},"required":["columns","rows"]})J", true},
+        {"save_project", "Save the current project (.b30).", R"J({"type":"object","properties":{"path":{"type":"string","description":"Only for a project never saved"}}})J", true},
+        {"undo", "Undo the last change.", R"J({"type":"object","properties":{}})J", true},
+    };
+    return t;
+  }
+  // Una herramienta, como la ruta REST que le corresponde.
+  int api_tool(const std::string& name, const pb::Json& a, bool ro, pb::Json& out) {
+    const ApiTool* t = nullptr;
+    for (auto& x : api_tools())
+      if (name == x.name) t = &x;
+    if (!t) return api_fail(out, 404, "unknown_tool", "No tool called " + name + ".");
+    if (ro && t->write) return api_fail(out, 403, "read_only", "This token is read-only.");
+    auto S = [&](const char* k) { return a[k].t == pb::Json::NUM ? pb::plain(a[k].n, 0) : a[k].str(); };
+    std::map<std::string, std::string> q;
+    for (const char* k : {"q", "limit", "depth", "kind", "chapter"})
+      if (a[k].t != pb::Json::NUL) q[k] = S(k);
+    std::string n = name;
+    if (n == "bim30_info") return api_route("GET", {}, q, a, ro, out);
+    if (n == "list_projects") return api_route("GET", {"projects"}, q, a, ro, out);
+    if (n == "open_project") return api_route("POST", {"projects"}, q, a, ro, out);
+    if (n == "select_project") return api_route("POST", {"projects", S("id"), "select"}, q, a, ro, out);
+    if (n == "get_project") return api_route("GET", {"project"}, q, a, ro, out);
+    if (n == "get_tree") return api_route("GET", {"tree"}, q, a, ro, out);
+    if (n == "search_items") return api_route("GET", {"items"}, q, a, ro, out);
+    if (n == "get_item") return api_route("GET", {"items", S("code")}, q, a, ro, out);
+    if (n == "add_chapter") return api_route("POST", {"chapters"}, q, a, ro, out);
+    if (n == "add_item") return api_route("POST", {"items"}, q, a, ro, out);
+    if (n == "update_item") return api_route("PATCH", {"items", S("code")}, q, a, ro, out);
+    if (n == "delete_item") return api_route("DELETE", {"items", S("code")}, q, a, ro, out);
+    if (n == "add_resource") return api_route("POST", {"items", S("item"), "resources"}, q, a, ro, out);
+    if (n == "add_measurement") return api_route("POST", {"items", S("item"), "measurements"}, q, a, ro, out);
+    if (n == "list_resources") return api_route("GET", {"resources"}, q, a, ro, out);
+    if (n == "update_resource") return api_route("PATCH", {"resources", S("code")}, q, a, ro, out);
+    if (n == "list_plans") return api_route("GET", {"plans"}, q, a, ro, out);
+    if (n == "get_plan") return api_route("GET", {"plans", S("index")}, q, a, ro, out);
+    if (n == "draw_plan") return api_route("POST", {"plans", S("index"), "draw"}, q, a, ro, out);
+    if (n == "search_price_databases") return api_route("GET", {"price-databases"}, q, a, ro, out);
+    if (n == "copy_from_price_database") return api_route("POST", {"price-databases", "copy"}, q, a, ro, out);
+    if (n == "get_schedule") return api_route("GET", {"schedule"}, q, a, ro, out);
+    if (n == "set_schedule") return api_route("PATCH", {"schedule"}, q, a, ro, out);
+    if (n == "update_task") return api_route("PATCH", {"schedule", S("code")}, q, a, ro, out);
+    if (n == "export") return api_route("POST", {"export"}, q, a, ro, out);
+    if (n == "create_word_document") {
+      pb::Json b = a;
+      b.set("format", jS("docx"));
+      return api_route("POST", {"documents"}, q, b, ro, out);
+    }
+    if (n == "create_excel_document") {
+      pb::Json b = a;
+      b.set("format", jS("xlsx"));
+      return api_route("POST", {"documents"}, q, b, ro, out);
+    }
+    if (n == "save_project") return api_route("POST", {"save"}, q, a, ro, out);
+    if (n == "undo") return api_route("POST", {"undo"}, q, a, ro, out);
+    return api_fail(out, 404, "unknown_tool", "No tool called " + name + ".");
+  }
+  pb::HttpRes api_mcp(const pb::HttpReq& r, bool ro) {
+    pb::HttpRes res;
+    if (r.method == "DELETE") return res;   // cerrar la sesión: no hay nada que cerrar
+    if (r.method != "POST") {
+      res.status = 405;
+      res.head.push_back({"Allow", "POST"});
+      res.body = pb::api_error_body("method_not_allowed", "POST JSON-RPC messages to /mcp.");
+      return res;
+    }
+    bool ok = false;
+    pb::Json j = pb::parse_json(r.body, &ok);
+    auto reply = [&](const pb::Json& id, const std::string& result_or_error, bool error) {
+      res.body = "{\"jsonrpc\":\"2.0\",\"id\":" + pb::json_text(id) + (error ? ",\"error\":" : ",\"result\":") + result_or_error + "}";
+      return res;
+    };
+    if (!ok || j.t != pb::Json::OBJ) return reply(pb::Json(), "{\"code\":-32700,\"message\":\"Parse error\"}", true);
+    std::string m = j["method"].str();
+    const pb::Json& id = j["id"];
+    if (id.t == pb::Json::NUL) {   // una notificación: nada que contestar
+      res.status = 202;
+      res.type.clear();
+      return res;
+    }
+    if (m == "initialize") {
+      std::string pv = j["params"]["protocolVersion"].str().empty() ? "2025-06-18" : j["params"]["protocolVersion"].str();
+      res.head.push_back({"Mcp-Session-Id", pb::hex(pb::random_bytes(8))});
+      return reply(id,
+                   "{\"protocolVersion\":" + pb::jstr(pv) + ",\"capabilities\":{\"tools\":{\"listChanged\":false}},\"serverInfo\":{\"name\":\"bim30\",\"title\":\"BIM30\",\"version\":" +
+                       pb::jstr(tx::APP_VERSION) + "},\"instructions\":" +
+                       pb::jstr("BIM30 is a construction budget app. Tools act on the project open in the app (the user sees every change and can undo it). "
+                                "Codes: chapters like 01, items like 01.001, resources like MT001/MO001. Amounts are in the project's currency. "
+                                "Use get_project and get_tree first; save_project when the user asks to save.") +
+                       "}",
+                   false);
+    }
+    if (m == "ping") return reply(id, "{}", false);
+    if (m == "tools/list") {
+      std::string o = "{\"tools\":[";
+      bool first = true;
+      for (auto& t : api_tools()) {
+        if (ro && t.write) continue;
+        o += std::string(first ? "" : ",") + "{\"name\":" + pb::jstr(t.name) + ",\"description\":" + pb::jstr(t.desc) + ",\"inputSchema\":" + t.schema +
+             ",\"annotations\":{\"readOnlyHint\":" + (t.write ? "false" : "true") + "}}";
+        first = false;
+      }
+      return reply(id, o + "]}", false);
+    }
+    if (m == "tools/call") {
+      pb::Json out;
+      int st = api_tool(j["params"]["name"].str(), j["params"]["arguments"], ro, out);
+      return reply(id, "{\"content\":[{\"type\":\"text\",\"text\":" + pb::jstr(pb::json_text(out)) + "}],\"isError\":" + (st >= 400 ? "true" : "false") + "}", false);
+    }
+    return reply(id, "{\"code\":-32601,\"message\":" + pb::jstr("Method not found: " + m) + "}", true);
+  }
+  // ---- la documentación para la IA (en inglés: la entienden todas), con el token
+  std::string api_doc_md(const std::string& token, const std::string& base) {
+    std::string exe = pb::mcp_self_exe();
+    std::string o;
+    o += "# BIM30 API for AI assistants\n\n";
+    o += "BIM30 (construction budgets) exposes the project open on this computer through a local REST API and an MCP server. "
+         "Every change shows up in the app at once and can be undone there (Undo).\n\n";
+    o += "- Base URL: `" + base + "/api/v1`\n- MCP endpoint (Streamable HTTP, JSON responses): `" + base + "/mcp`\n";
+    o += "- Auth: `Authorization: Bearer " + token + "` (or `?token=` in the URL)\n";
+    o += "- Only this computer can connect (127.0.0.1). BIM30 must be open with AI > API for AI turned on.\n\n";
+    o += "Keep this token secret: it can read and change your budgets. Revoke it in BIM30 (AI > API for AI) if it leaks.\n\n";
+    o += "## How to work (for the AI)\n\n";
+    o += "Call the endpoints below with HTTP (curl, fetch or your HTTP tool), or connect the MCP server and use its tools. A typical job, in order:\n\n";
+    o += "1. `GET /api/v1` to check the connection, then open or create a project: `POST /api/v1/projects` with `{\"new\":\"House 120 m2\"}`, `{\"path\":\"/full/path.b30\"}` or `{\"sample\":true}`.\n";
+    o += "2. **Plans**: draw each floor with `POST /api/v1/plans/{index}/draw` (use index = number of plans for a new one). Walls carry their thickness, height, doors and windows.\n";
+    o += "3. **Budget**: chapters (`POST /chapters`), items (`POST /items`), their breakdown (`POST /items/{code}/resources`: labor, materials, equipment) and measurements (`POST /items/{code}/measurements`). Search the open price databases first (`GET /price-databases?q=`) and copy what fits (`POST /price-databases/copy`).\n";
+    o += "4. **Schedule**: set the start date (`PATCH /schedule`), link the items (`PATCH /schedule/{code}` with predecessors) and fix durations; durations default to the labor yield. Read the result with `GET /schedule`.\n";
+    o += "5. **Documents**: write the project report in Word (`POST /documents` with `format: docx` and Markdown), tables in Excel (`format: xlsx`), and export the budget (`POST /export`: pdf, xlsx, bc3, docx, pptx, schedule-xml, dxf).\n";
+    o += "6. `POST /api/v1/save` (with `path` the first time). Tell the user what you did: they see every change in BIM30 and can undo it.\n\n";
+    o += "## Concepts\n\n";
+    o += "- A **project** (budget) has **chapters** (codes like `01`, `01.02`), **items** (partidas, `01.001`) and **resources** "
+         "(materials `MT001`, labor `MO001`, equipment `EQ001`, subcontracts `SC001`, percentages `%MA`).\n";
+    o += "- An item's unit price is the sum of its breakdown (resource quantity per unit x resource price) or its own price if it has no breakdown.\n";
+    o += "- An item's quantity in a chapter is the sum of its measurement lines (n x length x width x height) or typed directly.\n\n";
+    o += "## REST endpoints\n\n| Method | Path | Body / query | What it does |\n|---|---|---|---|\n";
+    o += "| GET | /api/v1 | | App, version, open project, endpoint list |\n";
+    o += "| GET | /api/v1/projects | | Open projects |\n";
+    o += "| POST | /api/v1/projects | `{\"path\"}` or `{\"sample\":true}` or `{\"new\":\"name\"}` | Open or create a project (becomes current) |\n";
+    o += "| POST | /api/v1/projects/{id}/select | | Make it the current project |\n";
+    o += "| GET | /api/v1/project | | Summary: cost, sale, counts |\n";
+    o += "| GET | /api/v1/tree | `?depth=3&chapter=01` | Chapters and items with quantities and amounts |\n";
+    o += "| GET | /api/v1/items | `?q=concrete&limit=50` | Search items |\n";
+    o += "| GET | /api/v1/items/{code} | | Item with breakdown, chapters and measurements |\n";
+    o += "| POST | /api/v1/items | `{\"chapter\",\"name\",\"unit\",\"price\",\"quantity\",\"code\",\"text\"}` | New item |\n";
+    o += "| PATCH | /api/v1/items/{code} | `{\"name\",\"unit\",\"text\",\"price\",\"quantity\",\"chapter\"}` | Change an item |\n";
+    o += "| DELETE | /api/v1/items/{code} | `?chapter=01` | Remove the item from a chapter |\n";
+    o += "| POST | /api/v1/items/{code}/resources | `{\"kind\",\"name\",\"unit\",\"price\",\"quantity\"}` or `{\"code\",\"quantity\"}` | Add a breakdown line |\n";
+    o += "| POST | /api/v1/items/{code}/measurements | `{\"chapter\",\"comment\",\"n\",\"length\",\"width\",\"height\"}` | Add a measurement line |\n";
+    o += "| POST | /api/v1/chapters | `{\"name\",\"parent\",\"code\"}` | New chapter |\n";
+    o += "| GET | /api/v1/resources | `?kind=labor&q=` | Price bank of the project |\n";
+    o += "| PATCH | /api/v1/resources/{code} | `{\"price\",\"name\",\"unit\"}` | Change a resource everywhere |\n";
+    o += "| GET | /api/v1/plans | | CAD plans |\n";
+    o += "| GET | /api/v1/plans/{index} | | A plan as CAD JSON |\n";
+    o += "| POST | /api/v1/plans/{index}/draw | `{\"json\":{...}}` | Draw with CAD JSON (index = count: new plan) |\n";
+    o += "| GET | /api/v1/price-databases | `?q=footing` | Open price databases and matches |\n";
+    o += "| POST | /api/v1/price-databases/copy | `{\"db\":0,\"code\":\"02.001\",\"to\":\"03\"}` | Copy into the project |\n";
+    o += "| GET | /api/v1/schedule | | Gantt: start, finish, durations, links, critical path |\n";
+    o += "| PATCH | /api/v1/schedule | `{\"start\":\"2027-03-01\",\"week\":\"1111100\",\"hours_per_day\":8,\"crew\":2,\"holidays\":[...]}` | Schedule settings |\n";
+    o += "| PATCH | /api/v1/schedule/{code} | `{\"duration\":5 or \"auto\",\"predecessors\":[{\"code\":\"01.001\",\"type\":\"FS\",\"lag\":0}],\"progress\":0}` | An item's task |\n";
+    o += "| POST | /api/v1/export | `{\"format\":\"pdf|report-xlsx|apu-pdf|apu-xlsx|xlsx|bc3|docx|pptx|schedule-xml|dxf\",\"path\"}` | Export (no path: next to the .b30) |\n";
+    o += "| POST | /api/v1/documents | `{\"format\":\"docx\",\"markdown\",\"path\"}` or `{\"format\":\"xlsx\",\"title\",\"columns\",\"rows\",\"path\"}` | Write a Word or Excel document and open it in BIM30 |\n";
+    o += "| POST | /api/v1/save | `{\"path\"}` only if never saved | Save the .b30 |\n";
+    o += "| POST | /api/v1/undo | | Undo the last change |\n\n";
+    o += "Chapter codes can be sent with or without their trailing `#`. In URLs, encode `#` as `%23`.\n\n";
+    o += "## CAD JSON (draw_plan)\n\nCoordinates in metres. A plan is changed with a list of operations; `wall` takes its thickness (`th`), height (`hz`) and "
+         "openings (`ops`: doors and windows at a distance `at` along the wall). Example:\n\n```json\n" + cad_json_template() + "\n```\n\n";
+    o += "## Errors\n\nErrors come as `{\"error\":{\"code\":\"...\",\"message\":\"...\"}}` with HTTP 400 (bad input), 401 (token), 403 (read-only token), "
+         "404 (not found), 405 (method), 409 (no project open, code in use, ambiguous chapter, price from breakdown) or 503 (the app is busy with a dialog).\n\n";
+    o += "## Examples\n\n```sh\nTOKEN=" + token + "\n";
+    o += "curl -s -H \"Authorization: Bearer $TOKEN\" " + base + "/api/v1/project\n";
+    o += "curl -s -H \"Authorization: Bearer $TOKEN\" \"" + base + "/api/v1/items?q=hormig\"\n";
+    o += "curl -s -X POST -H \"Authorization: Bearer $TOKEN\" -H 'Content-Type: application/json' \\\n  -d '{\"chapter\":\"01\",\"name\":\"Concrete curb\",\"unit\":\"m\",\"price\":12.5,\"quantity\":40}' " + base + "/api/v1/items\n";
+    o += "curl -s -X POST -H \"Authorization: Bearer $TOKEN\" -H 'Content-Type: application/json' \\\n  -d '{\"kind\":\"labor\",\"name\":\"Laborer\",\"unit\":\"h\",\"price\":19.25,\"quantity\":0.2}' " + base + "/api/v1/items/01.001/resources\n```\n\n";
+    o += "## Connect it as an MCP server\n\n";
+    o += "Tools: ";
+    for (size_t i = 0; i < api_tools().size(); i++) o += std::string(i ? ", " : "") + "`" + api_tools()[i].name + "`";
+    o += ".\n\n### Claude Code\n\n```sh\nclaude mcp add --transport http bim30 " + base + "/mcp --header \"Authorization: Bearer " + token + "\"\n```\n\n";
+    o += "### Claude Desktop\n\nClaude Desktop starts local servers as programs: BIM30 itself works as a bridge. Add this to `claude_desktop_config.json` "
+         "(Settings > Developer > Edit Config) and restart Claude Desktop:\n\n```json\n{\n  \"mcpServers\": {\n    \"bim30\": {\n      \"command\": " +
+         pb::jstr(exe) + ",\n      \"env\": {\n        \"BIM30_MCP_BRIDGE\": \"1\",\n        \"BIM30_TOKEN\": " + pb::jstr(token) +
+         ",\n        \"BIM30_URL\": " + pb::jstr(base + "/mcp") + "\n      }\n    }\n  }\n}\n```\n\n";
+    o += "### ChatGPT and other web assistants\n\nThey run on the internet and cannot reach 127.0.0.1. Expose the port with an HTTPS tunnel "
+         "(for example `cloudflared tunnel --url " + base + "`) and add a custom MCP connector with `https://<tunnel>/mcp?token=" + token +
+         "`. Anyone with that URL can use your budgets: close the tunnel and revoke the token when you are done.\n";
+    return o;
+  }
+  std::string api_row(const ApiToken& x) {
+    auto day = [](long long t) {
+      if (t <= 0) return std::string(tx::API_NEVER);
+      std::time_t tt = (std::time_t)t;
+      char b[32];
+      std::strftime(b, sizeof b, "%Y-%m-%d", std::localtime(&tt));
+      return std::string(b);
+    };
+    long long now = (long long)std::time(nullptr);
+    std::string exp = x.expires == 0 ? std::string(tx::API_NOEXP) : x.expires <= now ? std::string(tx::API_EXPIRED) : pb::fmt(tx::API_EXPIRES, {day(x.expires)});
+    return pb::fmt(tx::API_ROW, {x.name, day(x.created), day(x.used), exp}) + (x.ro ? std::string(tx::API_RO) : "");
+  }
+  // Pide nombre, caducidad y si es de solo lectura; crea el token (vacío: cancelado).
+  std::string api_token_dialog(const char* def_name) {
+    std::vector<Field> f = {{tx::API_F_NAME, def_name}, {tx::API_F_EXPIRY, tx::API_F_EXP_OPTS, 2, 1}, {tx::API_F_RO, "0", 1}};
+    if (!form(tx::API_F_TITLE, f)) return "";
+    static const int days[3] = {30, 90, 0};
+    return api_new_token(f[0].value, days[std::max(0, std::min(2, f[1].sel))], f[2].value == "1");
+  }
+  void api_show_token(const std::string& raw) {
+    Fl::copy(raw.c_str(), (int)raw.size(), 1);
+    if (!live) return;
+    dms_center_ask();
+    fl_input("%s", raw.c_str(), tx::API_TOKEN_SHOW);
+  }
+  bool api_for_ai(const std::string& path, const std::string& raw) {
+    std::string p = pb::ends_with(pb::fold(path), ".md") ? path : path + ".md";
+    if (!pb::write_private(p, api_doc_md(raw, api_url()))) { fail(pb::fmt(tx::ERR_WRITE, {p})); return false; }
+    message = pb::fmt(tx::API_MSG_DOC, {pb::base_name(p)});
+    status();
+    return true;
+  }
+  void api_window() {
+    api_load();
+    const pb::Theme& t = pb::T();
+    Fl_Double_Window win(700, 520, tx::API_TITLE);
+    win.set_modal();
+    win.color(t.card);
+    Fl_Box help(16, 10, 668, 84, tx::API_HELP);
+    help.align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_WRAP | FL_ALIGN_TOP);
+    help.labelsize(13);
+    help.labelcolor(t.ink2);
+    Fl_Check_Button on(16, 100, 330, 28, tx::API_ON);
+    on.labelsize(13);
+    on.labelcolor(t.ink);
+    on.value(api_srv.running());
+    Fl_Input port(470, 100, 90, 28, tx::API_PORT);
+    port.labelsize(13);
+    port.labelcolor(t.ink);
+    port.textsize(13);
+    port.value(std::to_string(api_port).c_str());
+    port.when(FL_WHEN_ENTER_KEY_ALWAYS);
+    Fl_Box st(16, 132, 668, 24, "");
+    st.align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    st.labelsize(13);
+    Fl_Hold_Browser list(16, 162, 668, 228);
+    list.format_char(0);
+    list.color(t.input);
+    list.textcolor(t.ink);
+    list.selection_color(t.sel);
+    list.textsize(13);
+    Fl_Box msg(16, 396, 668, 36, "");
+    msg.align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
+    msg.labelsize(13);
+    msg.labelcolor(t.muted);
+    int act = 0;
+    win.user_data(&act);
+    struct Bt {
+      const char* l;
+      int code;
+      int x, y, w;
+    };
+    std::vector<Bt> bs = {{tx::API_NEW, 1, 16, 440, 150}, {tx::API_REVOKE, 2, 174, 440, 120}, {tx::API_COPY_URL, 4, 302, 440, 170},
+                          {tx::API_COPY_GUIDE, 8, 16, 478, 250}, {tx::API_FOR_AI, 3, 274, 478, 200}, {tx::MCP_CLOSE, 5, 544, 478, 140}};
+    for (auto& b : bs) {
+      auto* w = new Fl_Button(b.x, b.y, b.w, 32, b.l);
+      w->box(FL_FLAT_BOX);
+      w->color(b.code == 5 ? t.accent : b.code == 8 ? pb::mix(t.card, t.accent, 0.2f) : t.hover);
+      w->labelcolor(b.code == 5 ? FL_WHITE : t.ink);
+      w->labelsize(13);
+      w->callback([](Fl_Widget* w, void* v) { *(int*)w->window()->user_data() = (int)(intptr_t)v; }, (void*)(intptr_t)b.code);
+    }
+    on.callback([](Fl_Widget* w, void*) { *(int*)w->window()->user_data() = 6; });
+    port.callback([](Fl_Widget* w, void*) { *(int*)w->window()->user_data() = 7; });
+    win.end();
+    auto fill = [&](int keep) {
+      list.clear();
+      for (auto& x : api_tokens) list.add(api_row(x).c_str());
+      if (keep >= 0 && keep < (int)api_tokens.size()) list.value(keep + 1);
+      bool run = api_srv.running();
+      on.value(run);
+      std::string s2 = run ? pb::fmt(tx::API_ST_ON, {api_url()}) : !api_err.empty() ? api_err : std::string(tx::API_ST_OFF);
+      st.copy_label(s2.c_str());
+      st.labelcolor(run ? 0x16a34a00 : !api_err.empty() ? 0xdc262600 : t.muted);
+      if (api_tokens.empty() && msg.label() && !*msg.label()) msg.copy_label(tx::API_EMPTY);
+    };
+    fill(0);
+    center_on_app(win);
+    win.show();
+    while (win.shown()) {
+      Fl::wait();
+      if (!act) continue;
+      int a = act, sel = list.value() - 1;
+      act = 0;
+      std::string m;
+      if (a == 1) {
+        std::string raw = api_token_dialog(tx::API_DEF_NAME);
+        if (!raw.empty()) {
+          sel = (int)api_tokens.size() - 1;
+          api_show_token(raw);
+          m = tx::API_MSG_NEW;
+        }
+      } else if (a == 2 && sel >= 0) {
+        dms_center_ask();
+        if (fl_choice("%s", tx::BTN_CANCEL, tx::API_REVOKE, nullptr, pb::fmt(tx::ASK_API_REVOKE, {api_tokens[(size_t)sel].name}).c_str()) == 1) {
+          m = pb::fmt(tx::API_MSG_REVOKED, {api_tokens[(size_t)sel].name});
+          api_tokens.erase(api_tokens.begin() + sel);
+          api_save();
+          sel = std::min(sel, (int)api_tokens.size() - 1);
+        }
+      } else if (a == 3) {
+        if (!api_srv.running()) api_set_on(true);
+        std::string raw = api_token_dialog(tx::API_DEF_NAME);
+        if (!raw.empty()) {
+          sel = (int)api_tokens.size() - 1;
+          DlgSave.title(tx::API_DLG_DOC);
+          DlgSave.filter(tx::API_FILTER_MD);
+          DlgSave.filename("BIM30-API.md");
+          std::string p = DlgSave.execute();
+          if (!p.empty() && api_for_ai(p, raw)) m = message;
+        }
+      } else if (a == 8) {   // la guía con un token nuevo, al portapapeles: se pega en cualquier IA
+        if (!api_srv.running()) api_set_on(true);
+        std::string raw = api_token_dialog(tx::API_DEF_NAME);
+        if (!raw.empty()) {
+          sel = (int)api_tokens.size() - 1;
+          std::string g = api_doc_md(raw, api_url());
+          Fl::copy(g.c_str(), (int)g.size(), 1);
+          m = tx::API_MSG_GUIDE;
+        }
+      } else if (a == 4) {
+        std::string u = api_url() + "/mcp";
+        Fl::copy(u.c_str(), (int)u.size(), 1);
+        m = pb::fmt(tx::API_MSG_URL, {u});
+      } else if (a == 5) win.hide();
+      else if (a == 6) api_set_on(on.value() != 0);
+      else if (a == 7) {
+        int p = std::atoi(port.value());
+        if (p < 1024 || p > 65535) m = tx::API_ERR_PORT_RANGE;
+        else {
+          api_port = p;
+          if (api_srv.running()) api_start();
+          save_config();
+        }
+      }
+      if (!m.empty()) msg.copy_label(m.c_str());
+      fill(sel);
+    }
+    status();
+  }
   // Dos pasos: el servicio, su clave y su URL; después el modelo, de la lista que da el servicio.
   void ai_settings() {
     std::string names;
@@ -29601,6 +31411,7 @@ public:
       case A_PDB_CLOSE: return pdb() != nullptr;
       case A_PDB_COPY: return pdb() != nullptr && !pdb_path.empty() && pdb_idx >= 0;
       case A_PDB_SIDE: return has_doc();
+      case A_API: return true;
       default: break;
     }
     if (!has_doc()) {   // sin presupuesto: crear o abrir uno, y los documentos (que no se enlazan a ninguna partida)
@@ -29991,6 +31802,7 @@ public:
       case A_AI_COPY: ai_copy(); break;
       case A_AI_KEY: ai_settings(); break;
       case A_AI_MCP: mcp_window(); break;
+      case A_API: api_window(); break;
       case A_LICENSE: show_license(); break;
       case A_REP_CERT: case A_REP_CERT_X: {
         bool pdf = a == A_REP_CERT;
@@ -31410,6 +33222,34 @@ public:
       pdb_cur = -1;
       pdb_path.clear();
       pdb_open.clear();
+      ribbon->cur = 1;
+      refresh(true);
+    }
+    {   // La API para una IA: una partida que acaba de añadir el asistente, en la cinta IA
+      api_tokens.clear();
+      api_tokens_loaded = true;
+      std::string tk = api_new_token("Claude", 30, false);
+      switch_doc(0);
+      ribbon->cur = 1;
+      mode = M_BUDGET;
+      std::string ch = B().get(B().root)->kids.size() > 1 ? B().get(B().root)->kids[1].code : B().root;
+      message.clear();
+      pb::HttpReq r;
+      r.method = "POST";
+      r.path = "/api/v1/items";
+      r.head["authorization"] = "Bearer " + tk;
+      r.body = "{\"chapter\":" + pb::jstr(pb::Budget::bare(ch)) + ",\"name\":" + pb::jstr(tx::API_SHOT_ITEM) + ",\"unit\":\"m\",\"price\":12.5,\"quantity\":36}";
+      pb::HttpRes res = api_handle(r);
+      std::string code = pb::parse_json(res.body)["code"].str();
+      D().chap = {ch};
+      D().line = (int)B().get(ch)->kids.size() - 1;
+      ribbon->cur = 7;
+      refresh(true);
+      if (pb::Item* it = find_tree(tree->root(), {ch, code})) tree->select_only(it, 0);
+      status();
+      render_to(dir + "/api.png");
+      undo(false);
+      api_tokens.clear();
       ribbon->cur = 1;
       refresh(true);
     }
@@ -33501,6 +35341,254 @@ public:
       pdb_path.clear();
       ribbon->cur = 1;
       refresh(true);
+    }
+    {   // La API para una IA: tokens, REST, MCP, el servidor y el puente.
+      api_tokens.clear();
+      api_tokens_loaded = true;
+      std::string tk = api_new_token("Claude", 30, false), tro = api_new_token("", 0, true);
+      chk(tk.rfind("b30_", 0) == 0 && tk.size() == 44 && api_tokens.size() == 2 && api_tokens[0].hash == pb::hex(pb::sha256(tk)) &&
+              api_tokens_json().find(tk) == std::string::npos,
+          "api: del token se guarda solo su hash");
+      chk(api_check(tk) == &api_tokens[0] && api_check(tro) && !api_check(tk + "x") && !api_check("") && api_tokens[1].name == tx::API_DEF_NAME &&
+              api_tokens[1].expires == 0 && api_tokens[0].expires > api_tokens[0].created,
+          "api: comprobar un token");
+      api_tokens[0].expires = 1;
+      chk(!api_check(tk), "api: un token caducado no entra");
+      api_tokens[0].expires = 0;
+      auto call = [&](const std::string& m, const std::string& path, const std::string& body = "", const std::string& tok0 = "-") {
+        pb::HttpReq r;
+        r.method = m;
+        size_t qm = path.find('?');
+        r.path = path.substr(0, qm);
+        if (qm != std::string::npos) r.query = path.substr(qm + 1);
+        r.body = body;
+        std::string t2 = tok0 == "-" ? tk : tok0;
+        if (!t2.empty()) r.head["authorization"] = "Bearer " + t2;
+        return api_handle(r);
+      };
+      auto J = [](const pb::HttpRes& r) { return pb::parse_json(r.body); };
+      chk(call("GET", "/", "", "").status == 200 && J(call("GET", "/", "", ""))["mcp"].str() == "/mcp", "api: la raíz, sin token");
+      chk(call("GET", "/api/v1/project", "", "").status == 401 && call("GET", "/api/v1/project", "", "b30_nada").status == 401, "api: sin token o con uno malo, 401");
+      chk(call("GET", "/api/v1/project?token=" + tk, "", "").status == 200, "api: el token también en la URL");
+      auto pj = call("POST", "/api/v1/projects", "{\"sample\":true}");
+      chk(pj.status == 201 && J(pj)["items"].n > 5 && J(pj)["id"].n == cur, "api: abrir el ejemplo");
+      int sample_doc = cur;
+      auto pr = J(call("GET", "/api/v1/project"));
+      chk(pr["items"].n > 5 && std::abs(pr["cost"].n - pb::round2(B().total(B().root))) < 0.005 && pr["file"].t == pb::Json::STR, "api: la obra");
+      auto tr = J(call("GET", "/api/v1/tree?depth=1"));
+      chk(tr["kind"].str() == "project" && tr["children"].a.size() == B().get(B().root)->kids.size() && tr["children"].a[0]["children"].t == pb::Json::NUL,
+          "api: el árbol, por niveles");
+      auto it = J(call("GET", "/api/v1/items?q=zapata"));
+      chk(!it["items"].a.empty() && it["items"].a[0]["code"].str() == "02.001" && it["items"].a[0]["chapter"].str() == "02", "api: buscar partidas");
+      auto i1 = J(call("GET", "/api/v1/items/02.001"));
+      chk(i1["breakdown"].a.size() == 6 && std::abs(i1["price"].n - pb::round2(B().unit("02.001"))) < 0.005 && i1["used_in"].a.size() == 1 &&
+              i1["breakdown"].a[2]["kind"].str() == "labor",
+          "api: una partida con su descompuesto");
+      chk(call("GET", "/api/v1/items/NOEXISTE").status == 404 && call("GET", "/api/v1/nada").status == 404, "api: lo que no existe, 404");
+      size_t nund = D().undo.size();
+      auto c1 = call("POST", "/api/v1/chapters", "{\"name\":\"Urbanización\"}");
+      std::string chc = J(c1)["code"].str();
+      chk(c1.status == 201 && B().get(chc + "#") && B().get(B().root)->kids.back().code == chc + "#" && D().undo.size() == nund + 1, "api: un capítulo nuevo");
+      auto p1 = call("POST", "/api/v1/items", "{\"chapter\":\"" + chc + "\",\"name\":\"Bordillo\",\"unit\":\"m\",\"price\":12.5,\"quantity\":40}");
+      std::string pc = J(p1)["code"].str();
+      chk(p1.status == 201 && B().kind(pc) == pb::K_ITEM && std::abs(B().total(chc + "#") - 500) < 0.005, "api: una partida nueva");
+      chk(call("POST", "/api/v1/items", "{\"chapter\":\"" + chc + "\",\"name\":\"x\",\"code\":\"" + pc + "\"}").status == 409, "api: un código usado, 409");
+      chk(call("POST", "/api/v1/items", "{malo").status == 400, "api: un JSON malo, 400");
+      auto r1 = call("POST", "/api/v1/items/" + pc + "/resources", "{\"kind\":\"labor\",\"name\":\"Peón\",\"unit\":\"h\",\"price\":20,\"quantity\":0.5}");
+      chk(r1.status == 201 && B().get(pc)->kids.size() == 1 && std::abs(B().unit(pc) - 10) < 0.005, "api: un recurso en la partida");
+      chk(call("PATCH", "/api/v1/items/" + pc, "{\"price\":3}").status == 409, "api: el precio de una partida con descompuesto no se toca");
+      auto m1 = call("POST", "/api/v1/items/" + pc + "/measurements", "{\"comment\":\"Calle\",\"n\":2,\"length\":15}");
+      chk(m1.status == 201 && std::abs(B().get(chc + "#")->kids[0].qty - 30) < 1e-9 && J(m1)["used_in"].a[0]["measurements"].a.size() == 1, "api: una línea de medición");
+      chk(call("PATCH", "/api/v1/items/" + pc, "{\"quantity\":3}").status == 409, "api: la cantidad medida no se escribe");
+      auto u1 = call("PATCH", "/api/v1/items/" + pc, "{\"name\":\"Bordillo de hormigón\"}");
+      chk(u1.status == 200 && B().get(pc)->name == "Bordillo de hormigón", "api: cambiar una partida");
+      std::string rc = B().get(pc)->kids[0].code;
+      chk(call("PATCH", "/api/v1/resources/" + rc, "{\"price\":30}").status == 200 && std::abs(B().unit(pc) - 15) < 0.005, "api: cambiar un recurso");
+      auto rs = J(call("GET", "/api/v1/resources?kind=labor"));
+      bool alllab = !rs["resources"].a.empty();
+      for (auto& x : rs["resources"].a) alllab = alllab && x["kind"].str() == "labor";
+      chk(alllab, "api: los recursos, por tipo");
+      chk(call("GET", "/api/v1/project", "", tro).status == 200 && call("POST", "/api/v1/undo", "", tro).status == 403 &&
+              call("DELETE", "/api/v1/items/" + pc, "", tro).status == 403,
+          "api: el token de solo lectura no cambia nada");
+      auto d1 = call("DELETE", "/api/v1/items/" + pc);
+      chk(d1.status == 200 && B().get(chc + "#")->kids.empty(), "api: quitar una partida");
+      chk(call("POST", "/api/v1/undo").status == 200 && B().get(chc + "#")->kids.size() == 1, "api: deshacer");
+      auto pl = J(call("GET", "/api/v1/plans"));
+      size_t np = B().plans.size();
+      chk(pl["plans"].a.size() == np, "api: los planos");
+      auto dr = call("POST", "/api/v1/plans/" + std::to_string(np) + "/draw", "{\"json\":{\"ops\":[{\"op\":\"add\",\"entities\":[{\"t\":\"wall\",\"p\":[[0,0],[5,0]],\"hz\":2.7,\"xd\":{\"th\":0.2}}]}]}}");
+      chk(dr.status == 200 && B().plans.size() == np + 1 && !B().plans.back().e.empty(), "api: dibujar un plano nuevo con JSON");
+      chk(call("GET", "/api/v1/plans/" + std::to_string(np)).status == 200 && call("GET", "/api/v1/plans/99").status == 404, "api: leer un plano");
+      if (cur_book >= 0) leave_to_budget();
+      if (cur != sample_doc) switch_doc(sample_doc);
+      ribbon->cur = 1;
+      refresh(true);
+      chk(call("POST", "/api/v1/save", "{}").status == 409 || D().path.size(), "api: guardar sin archivo lo pide");
+      std::string sp = tmp + "/api.b30";
+      chk(call("POST", "/api/v1/save", "{\"path\":\"" + sp + "\"}").status == 200 && pb::file_exists(sp), "api: guardar");
+      std::remove(sp.c_str());
+      // Programación, exportar y documentos.
+      auto sc = call("PATCH", "/api/v1/schedule", "{\"start\":\"2027-03-01\",\"week\":\"1111100\",\"hours_per_day\":8}");
+      auto scj = J(sc);
+      chk(sc.status == 200 && B().plan.start == pb::parse_date("2027-03-01") && scj["start"].str() == "2027-03-01" && scj["scheduled"].b && !scj["tasks"].a.empty(),
+          "api: la fecha de comienzo de la obra");
+      chk(call("PATCH", "/api/v1/schedule", "{\"start\":\"mañana\"}").status == 400 && call("PATCH", "/api/v1/schedule", "{\"week\":\"0000000\"}").status == 400,
+          "api: una fecha o una semana malas, 400");
+      call("PATCH", "/api/v1/schedule/02.001", "{\"progress\":0}");   // el ejemplo va empezado: lo empezado no se mueve
+      auto tk1 = call("PATCH", "/api/v1/schedule/02.002", "{\"duration\":12,\"progress\":0,\"predecessors\":[{\"code\":\"02.001\",\"type\":\"FS\",\"lag\":2}]}");
+      auto tj = J(tk1);
+      chk(tk1.status == 200 && B().plan.t["02.002"].dur == 12 && B().plan.t["02.002"].preds.size() == 1 && tj["duration"].n == 12 &&
+              tj["predecessors"].a[0]["code"].str() == "02.001" && tj["predecessors"].a[0]["lag"].n == 2,
+          "api: la duración y los vínculos de una tarea");
+      std::string a1, a2;
+      pb::Json sch = J(call("GET", "/api/v1/schedule"));
+      for (auto& r : sch["tasks"].a) {
+        if (r["code"].str() == "02.001") a1 = r["finish"].str();
+        if (r["code"].str() == "02.002") a2 = r["start"].str();
+      }
+      chk(!a1.empty() && a2 > a1, "api: la tarea empieza después de su predecesora");
+      size_t nu = D().undo.size();
+      auto keep_preds = B().plan.t["02.001"].preds.size();
+      chk(call("PATCH", "/api/v1/schedule/02.001", "{\"predecessors\":[\"02.002\"]}").status == 409 && D().undo.size() == nu &&
+              B().plan.t["02.001"].preds.size() == keep_preds && (keep_preds == 0 || B().plan.t["02.001"].preds[0].code != "02.002"),
+          "api: un vínculo en bucle se deshace");
+      chk(call("PATCH", "/api/v1/schedule/02.002", "{\"duration\":\"auto\"}").status == 200 && B().plan.t["02.002"].dur < 0, "api: la duración por rendimiento");
+      for (const char* fm : {"pdf", "xlsx", "bc3", "docx", "pptx", "schedule-xml", "apu-pdf"}) {
+        std::string ep = tmp + "/exp-" + fm;
+        auto ex = call("POST", "/api/v1/export", "{\"format\":\"" + std::string(fm) + "\",\"path\":\"" + ep + "\"}");
+        std::string fp = J(ex)["file"].str(), raw;
+        chk(ex.status == 201 && pb::read_file(fp, raw) && raw.size() > 200, (std::string("api: exportar ") + fm).c_str());
+        std::remove(fp.c_str());
+      }
+      chk(call("POST", "/api/v1/export", "{\"format\":\"odt\",\"path\":\"/x\"}").status == 400, "api: un formato que no hay, 400");
+      std::string mdx = "# Memoria\n\nUna obra de **prueba** con *cursiva*.\n\n## Datos\n\n- Uno\n- Dos\n\n| Capítulo | Importe |\n|---|---:|\n| 01 | 1.234,50 |\n| 02 | 99 |\n";
+      auto dw = call("POST", "/api/v1/documents", "{\"format\":\"docx\",\"path\":\"" + tmp + "/memoria\",\"markdown\":" + pb::jstr(mdx) + "}");
+      std::string dwp = J(dw)["file"].str(), dwr;
+      pb::Docx dd;
+      api_docx_from_md(dd, mdx);
+      int tables = 0, bolds = 0;
+      for (auto& b : dd.body) {
+        if (b.kind == 1) tables++;
+        for (auto& r : b.p.runs)
+          if (r.b == 1 && r.text == "prueba") bolds++;
+      }
+      chk(dw.status == 201 && pb::ends_with(dwp, "memoria.docx") && pb::read_file(dwp, dwr) && dwr.compare(0, 2, "PK") == 0 && tables == 1 && bolds == 1 &&
+              dd.body.size() >= 6,
+          "api: un Word desde Markdown");
+      std::remove(dwp.c_str());
+      auto dx = call("POST", "/api/v1/documents", "{\"format\":\"xlsx\",\"path\":\"" + tmp + "/tabla.xlsx\",\"title\":\"Mediciones\",\"columns\":[\"Partida\",\"m2\"],\"rows\":[[\"Solera\",120.5],[\"Muro\",48]]}");
+      std::string dxp = J(dx)["file"].str(), dxr;
+      chk(dx.status == 201 && pb::read_file(dxp, dxr) && dxr.compare(0, 2, "PK") == 0, "api: un Excel con filas");
+      pb::Json sj = pb::parse_json("{\"columns\":[\"a\",\"b\"],\"rows\":[[\"x\",1.5],[\"y\",2]]}");
+      pb::Report rp = api_sheet(sj);
+      chk(rp.rows.size() == 2 && rp.rows[0].c[1].dec == 2 && rp.rows[1].c[1].dec == 0 && rp.right[1] && !rp.right[0], "api: el Excel, con números");
+      std::remove(dxp.c_str());
+      chk(call("POST", "/api/v1/documents", "{\"format\":\"docx\",\"path\":\"/x\"}").status == 400, "api: un Word sin texto, 400");
+      // MCP
+      auto mc = [&](const std::string& body, const std::string& tok0 = "-") { return call("POST", "/mcp", body, tok0); };
+      auto ini = mc("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-03-26\",\"capabilities\":{}}}");
+      auto ij = J(ini);
+      chk(ini.status == 200 && ij["result"]["protocolVersion"].str() == "2025-03-26" && ij["result"]["serverInfo"]["name"].str() == "bim30" &&
+              ij["id"].n == 1,
+          "mcp: initialize");
+      chk(mc("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}").status == 202, "mcp: una notificación, 202");
+      chk(call("GET", "/mcp").status == 405, "mcp: GET no");
+      auto tl = J(mc("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"));
+      auto tlr = J(mc("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}", tro));
+      chk(tl["result"]["tools"].a.size() == api_tools().size() && api_tools().size() >= 20 && tlr["result"]["tools"].a.size() < tl["result"]["tools"].a.size() &&
+              tl["result"]["tools"].a[0]["inputSchema"]["type"].str() == "object",
+          "mcp: la lista de herramientas (menos con solo lectura)");
+      for (auto& t : api_tools()) {
+        bool ok = false;
+        pb::parse_json(t.schema, &ok);
+        chk(ok, (std::string("mcp: el esquema de ") + t.name).c_str());
+      }
+      auto gp = J(mc("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"get_item\",\"arguments\":{\"code\":\"02.001\"}}}"));
+      chk(!gp["result"]["isError"].b && pb::parse_json(gp["result"]["content"].a[0]["text"].str())["breakdown"].a.size() == 6, "mcp: una herramienta");
+      auto ai = J(mc("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"add_item\",\"arguments\":{\"chapter\":\"02\",\"name\":\"Solera\",\"unit\":\"m2\",\"price\":20,\"quantity\":10}}}"));
+      chk(!ai["result"]["isError"].b && B().get("02#")->kids.back().code != "02.002", "mcp: añadir una partida");
+      auto ro1 = J(mc("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"undo\",\"arguments\":{}}}", tro));
+      chk(ro1["result"]["isError"].b, "mcp: solo lectura, error de herramienta");
+      chk(J(mc("{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"nada\"}"))["error"]["code"].n == -32601 && J(mc("{malo"))["error"]["code"].n == -32700,
+          "mcp: método desconocido y JSON malo");
+      // El servidor de verdad (un puerto libre) y el puente por stdio.
+      {
+        pb::HttpServer srv;
+        srv.handler = [&](const pb::HttpReq& r) {
+          pb::HttpRes x;
+          x.body = "{\"m\":" + pb::jstr(r.method) + ",\"p\":" + pb::jstr(r.path) + ",\"q\":" + pb::jstr(r.query) + ",\"a\":" + pb::jstr(r.head.count("authorization") ? r.head.at("authorization") : "") +
+                   ",\"n\":" + std::to_string(r.body.size()) + "}";
+          if (r.path == "/note") { x.status = 202; x.body.clear(); }
+          return x;
+        };
+        chk(srv.start(0) && srv.port > 0, "servidor: abre un puerto");
+        std::string base = "http://127.0.0.1:" + std::to_string(srv.port);
+        int st = 0;
+        std::string out, err, big(300000, 'x');
+        bool ok = pb::http_call(base + "/a/b?x=1%20y", "POST", {"Authorization: Bearer zz"}, big, st, out, err, 10);
+        auto ob = pb::parse_json(out);
+        chk(ok && st == 200 && ob["p"].str() == "/a/b" && ob["q"].str() == "x=1%20y" && ob["a"].str() == "Bearer zz" && ob["n"].n == 300000, "servidor: una petición de ida y vuelta");
+        std::istringstream in("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"ping\"}\n\n");
+        std::ostringstream o2;
+        pb::mcp_bridge(base + "/mcp", "zz", in, o2);
+        std::string o2s = o2.str();
+        chk(o2s.find("\"p\":\"/mcp\"") != std::string::npos && o2s.find("Bearer zz") != std::string::npos && !o2s.empty() && o2s.back() == '\n' &&
+                std::count(o2s.begin(), o2s.end(), '\n') == 1,
+            "puente: una línea, a la app y vuelta");
+        std::istringstream in2("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n");
+        std::ostringstream o3;
+        pb::mcp_bridge(base + "/note", "zz", in2, o3);
+        chk(o3.str().empty(), "puente: las notificaciones no contestan");
+        srv.halt();
+        chk(!srv.running(), "servidor: se para");
+        std::istringstream in3("{\"jsonrpc\":\"2.0\",\"id\":\"k\",\"method\":\"ping\"}\n");
+        std::ostringstream o4;
+        pb::mcp_bridge(base + "/mcp", "zz", in3, o4);
+        auto eo = pb::parse_json(o4.str());
+        chk(eo["id"].str() == "k" && eo["error"]["message"].str().find("not running") != std::string::npos, "puente: con la app cerrada lo dice");
+      }
+      // La API entera por el puerto, con su hilo y la ventana.
+      api_port = 0;
+      Fl::lock();   // como al abrir la app: así llegan los avisos del hilo
+      chk(api_start() && api_srv.running() && api_srv.port > 0, "api: arranca");
+      {
+        std::string base = api_url();
+        std::atomic<int> st{0};
+        std::string out;
+        std::thread th([&] {
+          int s2 = 0;
+          std::string err;
+          pb::http_call(base + "/api/v1/items/02.001", "GET", {"Authorization: Bearer " + tk}, "", s2, out, err, 10);
+          st = s2;
+        });
+        for (int i = 0; i < 300 && !st; i++) Fl::wait(0.02);
+        th.join();
+        chk(st == 200 && pb::parse_json(out)["code"].str() == "02.001", "api: por el puerto, contestada en la ventana");
+      }
+      api_srv.halt();
+      api_port = 7130;
+      // La guía para la IA y la configuración.
+      std::string md = api_doc_md(tk, "http://127.0.0.1:7130");
+      chk(md.find("/api/v1/schedule/{code}") != std::string::npos && md.find("/api/v1/documents") != std::string::npos && md.find("How to work") != std::string::npos,
+          "api: la guía explica planos, presupuesto, programación y documentos");
+      chk(md.find("Bearer " + tk) != std::string::npos && md.find("claude mcp add --transport http bim30 http://127.0.0.1:7130/mcp") != std::string::npos &&
+              md.find("BIM30_MCP_BRIDGE") != std::string::npos && md.find("/api/v1/items/{code}/resources") != std::string::npos && md.find("draw_plan") != std::string::npos,
+          "api: la guía para la IA");
+      std::string mdp = tmp + "/guia";
+      chk(api_for_ai(mdp, tk) && pb::file_exists(mdp + ".md"), "api: la guía se guarda");
+      std::remove((mdp + ".md").c_str());
+      api_on = true;
+      api_port = 7200;
+      std::string ct = config_text();
+      api_on = false;
+      api_port = 7130;
+      parse_config(ct);
+      chk(api_on && api_port == 7200, "api: encendida y su puerto, en la configuración");
+      api_on = false;
+      api_port = 7130;
+      api_tokens.clear();
+      chk(!api_quiet, "api: los avisos vuelven");
     }
     if (!f) std::printf("uitest ok\n");
     return f ? 1 : 0;

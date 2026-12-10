@@ -10,7 +10,7 @@ export const budgetEn: Manual = {
   ui: {
     title: "Construction Budgets",
     subtitle:
-      "Full manual: budget, measurements, the plan (CAD) with walls, doors and windows, resources, price database, construction scheduling, tracking, certification, AI assistant, documents (Excel, images and PDF) and license, with BC3, BIM30 Excel, Template 2000 and the .b30 file",
+      "Full manual: budget, measurements, the plan (CAD) with walls, doors and windows, resources, price database, construction scheduling, tracking, certification, AI assistant and its API for Claude or ChatGPT, documents (Excel, images and PDF) and license, with BC3, BIM30 Excel, Template 2000 and the .b30 file",
     intro:
       "How to use the construction budget app made with DMarlon Studio in C++: every ribbon tab, every panel and every file format, with examples on the sample project.",
     contents: "Contents",
@@ -1555,6 +1555,59 @@ export const budgetEn: Manual = {
                 "The list is saved in `mcp.json`, in the configuration folder, in the same format as Claude Desktop's and readable only by the user (it may hold tokens).",
                 "Programs start with your terminal's PATH (Homebrew, nvm…), the first time you ask in the chat, and stay open while the app is.",
                 "The answer shows in grey which tools it used («Used supplier · buscar_precio»). What the tools return goes to the AI service with the conversation: connect only servers you trust.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "ai-api",
+          title: "API for AI: Claude, ChatGPT and other assistants in the app",
+          blocks: [
+            {
+              type: "p",
+              text: "The other way round from the MCP servers above (outside tools for the app's AI), the **API for AI** opens the app itself to an outside assistant: **Claude Code**, **Claude Desktop**, **ChatGPT** or another program can read the open budget and work on it as you do: **draw the plans**, **build the budget** (chapters, items, resources, measurements and prices, or copied from the price database), **schedule it** (start date, durations and links), **write the documents** in Word and Excel, export (PDF, Excel, BC3, Word, PowerPoint, XML, DXF) and save. Every change shows up in the app at once, with the route in the status bar («AI: POST /api/v1/items · Item 02.003 added by the AI»), and is undone with **Undo**.",
+            },
+            {
+              type: "img",
+              src: shot("api"),
+              alt: "The AI tab with the item an assistant just added through the API",
+              caption: "The assistant added the curb to chapter 02 with one API call: it is selected in the tree and in the table, and the status bar says what it did. The **API for AI** button is on the right of the ribbon.",
+            },
+            {
+              type: "table",
+              head: ["Part", "What it is"],
+              rows: [
+                ["**REST API** (`/api/v1`)", "JSON routes: `GET /project`, `GET /tree`, `GET /items?q=`, `POST /items`, `PATCH /items/{code}`, `POST /items/{code}/resources`, `POST /items/{code}/measurements`, `GET /resources`, `GET /plans`, `POST /plans/{n}/draw`, `POST /price-databases/copy`, `GET /schedule`, `PATCH /schedule/{code}`, `POST /export`, `POST /documents`, `POST /save`, `POST /undo`… `GET /api/v1` lists them all."],
+                ["**MCP server** (`/mcp`)", "The same operations as 29 tools (`draw_plan`, `add_item`, `add_resource`, `update_task`, `create_word_document`…), over HTTP, for Claude Code and other MCP clients."],
+                ["**Tokens**", "Each assistant gets in with its own token (`b30_` and 40 digits), with a name, an expiry (30 days, 90 days or never) and, if you want, **read-only**. The app keeps only its fingerprint (SHA-256): the token is shown once, when it is created, and copied for you."],
+              ],
+            },
+            {
+              type: "table",
+              head: ["In the API for AI window", "What it does"],
+              rows: [
+                ["**Turn on the API on this computer**", "Opens the server on `127.0.0.1` (port 7130, it can be changed): only this computer can get in. It is remembered when the app closes."],
+                ["**New token / Revoke**", "Creates a token or cancels it at once; the list says when it was last used."],
+                ["**Copy the guide for the AI**", "Creates a token and copies a guide with the token already in: how to work step by step (plans, budget, schedule, documents), every route, the errors, `curl` examples, the plan's JSON format and how to connect from Claude Code, Claude Desktop and ChatGPT. **Paste it into the chat of any AI** that can make HTTP calls or use MCP."],
+                ["**Save the guide…**", "The same, in a `BIM30-API.md` file to give to the assistant or keep."],
+                ["**Copy the MCP URL**", "Copies `http://127.0.0.1:7130/mcp`."],
+              ],
+            },
+            {
+              type: "p",
+              text: "For **Claude Code** one line in the terminal is enough (the guide has it with your token):",
+            },
+            {
+              type: "code",
+              code: "claude mcp add --transport http bim30 http://127.0.0.1:7130/mcp \\\n  --header \"Authorization: Bearer b30_…\"",
+            },
+            {
+              type: "ul",
+              items: [
+                "**Claude Desktop** starts servers as programs: the guide has the block for `claude_desktop_config.json`, which uses the app itself as a bridge (`BIM30_MCP_BRIDGE=1`) to the one that is open.",
+                "**ChatGPT** and other web assistants cannot reach `127.0.0.1`: they need an HTTPS tunnel (for example `cloudflared`) and the token in the URL. Anyone with that URL gets into your budgets: close the tunnel and revoke the token when you are done.",
+                "The app has to be open with the API turned on. If a dialog is open, the call waits; errors come back as JSON (`401` token, `403` read-only, `404` not found, `409` no project open or the price comes from the breakdown).",
+                "Tokens are saved in `api-tokens.json`, in the configuration folder, readable only by the user.",
               ],
             },
           ],

@@ -379,6 +379,38 @@ export const budgetEn: Manual = {
           ],
         },
         {
+          id: "plan-architecture",
+          title: "Walls, doors and windows",
+          blocks: [
+            {
+              type: "p",
+              text: "The **Architecture** ribbon tab draws with building elements: **walls** with a thickness and a height, **rooms** (four walls at once) and the **doors** and **windows** that sit inside the walls. Openings belong to their wall: they move, copy, rotate and undo with it, and they are subtracted when measuring.",
+            },
+            {
+              type: "img",
+              src: shot("arch"),
+              alt: "The typical floor up close: walls with a thickness, doors with their swing and windows on the facade",
+              caption: "The walls of the typical floor, with the flats' doors and the facade windows; on the right, the chosen window and what the facade measures without its openings.",
+            },
+            {
+              type: "table",
+              head: ["Command", "What it does"],
+              rows: [
+                ["**Wall** (`W`, `WALL`)", "Mark the points of the **axis**; `C` closes and **Enter** ends. Before the first point, a number changes the **thickness** (0.20 m to start with) and `H` followed by a number, the **height** (2.70 m). Corners are mitred."],
+                ["**Room** (`ROOM`)", "Two corners (or `@width,depth`) give the four walls, closed, with the thickness and height of the Wall command."],
+                ["**Door** (`DO`, `DOOR`)", "Click on a wall, on the side it should open to: the door is centred there, with its leaf and swing. A number first changes the **width** (0.825 m; from 1.30 m it has two leaves)."],
+                ["**Window** (`WI`, `WINDOW`)", "Click on a wall: a 1.20 × 1.20 m window with a 0.90 m sill. A number first changes the width."],
+                ["**Flip the opening** (`F`)", "With a door chosen, it opens to the other side, then the hinge changes side."],
+                ["**Erase** (Delete)", "Clicking on a door or window chooses only the opening: Erase removes it and keeps the wall."],
+              ],
+            },
+            {
+              type: "p",
+              text: "If the opening does not fit (the segment is shorter or it overlaps another opening), the app says so and leaves it out. With a wall chosen, **Selection** shows its thickness, its height and how many doors and windows it has; if you clicked on an opening, its size too.",
+            },
+          ],
+        },
+        {
           id: "plan-measure",
           title: "Measuring the items from the plan",
           blocks: [
@@ -391,9 +423,9 @@ export const budgetEn: Manual = {
               head: ["Item unit", "What is measured"],
               rows: [
                 ["m", "The **length** (lines, polylines, arcs, perimeters)."],
-                ["m²", "The **area** of closed shapes; for lines with a height (walls, facades), the **area of their sides**: length by height."],
-                ["m³", "The **volume**: area by height."],
-                ["units and the rest", "How many objects there are."],
+                ["m²", "The **area** of closed shapes; for walls or lines with a height (facades), the **area of one face**: length by height, without the doors and windows of the walls."],
+                ["m³", "The **volume**: area by height (for walls, without their openings)."],
+                ["units", "How many objects there are; if the item is for **doors** or **windows** and the selection is walls, how many doors or windows they have."],
               ],
             },
             {
@@ -402,7 +434,7 @@ export const budgetEn: Manual = {
             },
             {
               type: "note",
-              text: "The objects' height (for side areas and volumes) comes from the DXF (each object's thickness) or from the JSON (`hz`).",
+              text: "The objects' height (for face areas and volumes) is the walls' own, or comes from the DXF (each object's thickness) or from the JSON (`hz`).",
             },
             {
               type: "img",
@@ -423,9 +455,9 @@ export const budgetEn: Manual = {
             {
               type: "ul",
               items: [
-                "**DXF**: reads lines, polylines (with arcs), circles, arcs, ellipses, splines, texts, dimensions, points, solids and inserted blocks (arrays too), with their layers, colors and units. On export each object keeps its BIM element, which comes back when it is read.",
+                "**DXF**: reads lines, polylines (with arcs), circles, arcs, ellipses, splines, texts, dimensions, points, solids and inserted blocks (arrays too), with their layers, colors and units. On export each object keeps its BIM element, which comes back when it is read; walls are written drawn (faces, jambs, doors and windows) with their height.",
                 "**DWG**: a closed format; opening it needs a free converter installed, **ODA File Converter** (opendesign.com) or **LibreDWG**. Without one, the app says what to install. You can also save it as DXF from your CAD program.",
-                "**JSON**: the ERPSqlite CAD format, with its layers and objects or with operations.",
+                "**JSON**: the ERPSqlite CAD format, with its layers and objects (walls too, with their thickness and openings) or with operations.",
               ],
             },
           ],
@@ -440,7 +472,11 @@ export const budgetEn: Manual = {
             },
             {
               type: "code",
-              code: "{\"message\": \"A room\", \"ops\": [\n  {\"op\": \"layer\", \"name\": \"Partitions\", \"color\": 8},\n  {\"op\": \"add\", \"entities\": [\n    {\"t\": \"pline\", \"p\": [[0,0],[6,0],[6,4],[0,4]], \"cl\": true, \"hz\": 2.7},\n    {\"t\": \"dim\", \"p\": [[0,0],[6,0],[3,-0.8]]}\n  ]}\n]}",
+              code: "{\"message\": \"A room\", \"ops\": [\n  {\"op\": \"layer\", \"name\": \"Partitions\", \"color\": 8},\n  {\"op\": \"add\", \"entities\": [\n    {\"t\": \"wall\", \"p\": [[0,0],[6,0],[6,4],[0,4]], \"cl\": true, \"hz\": 2.7,\n     \"xd\": {\"th\": 0.2, \"ops\": [\n       {\"k\": \"door\", \"at\": 1, \"w\": 0.825, \"h\": 2.03},\n       {\"k\": \"window\", \"at\": 15, \"w\": 1.2, \"h\": 1.2, \"sill\": 0.9}]}},\n    {\"t\": \"dim\", \"p\": [[0,0],[6,0],[3,-0.8]]}\n  ]}\n]}",
+            },
+            {
+              type: "p",
+              text: "A wall (`wall`) has the points of its axis and, in `xd`, its thickness (`th`) and openings (`ops`): `k` is `door` or `window`, `at` the distance from its centre to the first axis point, `w` and `h` its width and height and `sill` the sill height; `sd: -1` opens the door to the other side and `hg: \"e\"` puts the hinge at the end.",
             },
             {
               type: "p",
@@ -450,7 +486,7 @@ export const budgetEn: Manual = {
               type: "img",
               src: shot("cad-json"),
               alt: "A room drawn from the sample JSON",
-              caption: "The sample JSON, drawn: walls with their height, a dimension and a label.",
+              caption: "The sample JSON, drawn: walls with their doors and window, a dimension and a label.",
             },
           ],
         },

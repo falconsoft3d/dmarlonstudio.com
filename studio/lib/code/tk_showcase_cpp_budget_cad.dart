@@ -67,7 +67,16 @@ inline bool line_cross(CPt a, CPt b, CPt c, CPt d, CPt& out) {
   return true;
 }
 
-enum CadType { CE_LINE, CE_PLINE, CE_CIRCLE, CE_ARC, CE_TEXT, CE_DIM, CE_POINT, CE_COUNT };
+enum CadType { CE_LINE, CE_PLINE, CE_CIRCLE, CE_ARC, CE_TEXT, CE_DIM, CE_POINT, CE_WALL, CE_COUNT };
+// Un hueco de un muro: a [at] del inicio del eje, ancho, alto y antepecho; la hoja gira por el
+// inicio (o el final, hinge_end) y abre a la izquierda del eje (side 1) o a la derecha (-1).
+struct CadOpening {
+  bool door = true;
+  std::string op = "simple";   // puertas: simple, double, sliding, garage; ventanas: single, double, sliding, fixed, tilt
+  double at = 0, w = 0.825, h = 2.03, sill = 0;
+  bool hinge_end = false;
+  int side = 1;
+};
 // Un objeto del plano. Según el tipo, p lleva: línea, sus dos extremos; polilínea, los
 // vértices; círculo y arco, el centro; texto y punto, dónde va; cota, de dónde a dónde
 // mide y por dónde pasa la línea de cota.
@@ -81,6 +90,8 @@ struct CadEnt {
   double height = 0, elev = 0;     // 3D: la altura de la extrusión y la cota de la base
   std::string text, layer = "0";
   std::string bim;                 // el identificador del elemento (IFC) o su nombre
+  double wt = 0;                   // muro: su espesor
+  std::vector<CadOpening> ops;     // muro: sus puertas y ventanas
 };
 struct CadLayer {
   std::string name;
@@ -175,6 +186,238 @@ inline unsigned aci_rgb(int i) {
   return ch(r) << 16 | ch(g) << 8 | ch(b);
 }
 
+// ---- arquitectura: muros con espesor y altura, con sus puertas y ventanas (como en el CAD
+// de ERPSqlite: el muro guarda sus huecos, que se mueven, copian y deshacen con él)
+struct WSeg {
+  CPt a, b, u, n;   // inicio, fin, dirección y normal a la izquierda
+  double len = 0, start = 0;
+};
+inline std::vector<WSeg> wall_segs(const CadEnt& x) {
+  std::vector<WSeg> o;
+  const auto& p = x.p;
+  double start = 0;
+  size_t count = x.closed && p.size() > 2 ? p.size() : (p.empty() ? 0 : p.size() - 1);
+  for (size_t i = 0; i < count; i++) {
+    CPt a = p[i], b = p[(i + 1) % p.size()], d = b - a;
+    double len = std::hypot(d.x, d.y);
+    if (len < 1e-9) continue;
+    CPt u = d * (1 / len);
+    o.push_back({a, b, u, {-u.y, u.x}, len, start});
+    start += len;
+  }
+  return o;
+}
+inline double wall_len(const CadEnt& x) {
+  double l = 0;
+  for (auto& g : wall_segs(x)) l += g.len;
+  return l;
+}
+// Las esquinas de una cara (side 1 la izquierda, -1 la derecha) de cada tramo, con inglete.
+inline std::vector<std::pair<CPt, CPt>> wall_face(const CadEnt& x, const std::vector<WSeg>& segs, int side) {
+  double h = x.wt / 2 * side;
+  bool closed = x.closed && segs.size() > 2;
+  auto corner = [&](const WSeg& prev, const WSeg& next) {
+    CPt p = prev.b + prev.n * h, q = next.a + next.n * h, c;
+    if (!line_cross(p, p + prev.u, q, q + next.u, c) || cdist(c, next.a) > x.wt * 4) return q;
+    return c;
+  };
+  std::vector<std::pair<CPt, CPt>> o;
+  for (size_t i = 0; i < segs.size(); i++) {
+    CPt s = i > 0 ? corner(segs[i - 1], segs[i]) : closed ? corner(segs.back(), segs[i]) : segs[i].a + segs[i].n * h;
+    CPt e = i + 1 < segs.size() ? corner(segs[i], segs[i + 1]) : closed ? corner(segs[i], segs.front()) : segs[i].b + segs[i].n * h;
+    o.push_back({s, e});
+  }
+  return o;
+}
+// Los huecos de cada tramo, con su inicio y su fin en el tramo.
+struct WOpen {
+  int i;   // el hueco en x.ops
+  double s0, s1;
+};
+inline std::vector<std::vector<WOpen>> wall_open_by_seg(const CadEnt& x, const std::vector<WSeg>& segs) {
+  std::vector<std::vector<WOpen>> o(segs.size());
+  for (size_t k = 0; k < segs.size(); k++)
+    for (size_t i = 0; i < x.ops.size(); i++) {
+      const CadOpening& h = x.ops[i];
+      if (h.at >= segs[k].start && h.at < segs[k].start + segs[k].len + 1e-9)
+        o[k].push_back({(int)i, std::max(0.0, std::min(segs[k].len, h.at - segs[k].start - h.w / 2)),
+                        std::max(0.0, std::min(segs[k].len, h.at - segs[k].start + h.w / 2))});
+    }
+  for (auto& v : o) std::sort(v.begin(), v.end(), [](const WOpen& a, const WOpen& b) { return a.s0 < b.s0; });
+  return o;
+}
+// El contorno del muro (para elegirlo, la caja, el forzado y la ventana de selección).
+inline std::vector<CPt> wall_outline(const CadEnt& x) {
+  auto segs = wall_segs(x);
+  std::vector<CPt> o;
+  if (segs.empty()) return o;
+  auto L = wall_face(x, segs, 1), R = wall_face(x, segs, -1);
+  for (auto& f : L) { o.push_back(f.first); o.push_back(f.second); }
+  for (size_t i = R.size(); i-- > 0;) { o.push_back(R[i].second); o.push_back(R[i].first); }
+  return o;
+}
+// El arco de 90° del giro de una hoja: de [d1] a [d2], en tramos.
+inline void wall_swing(std::vector<std::vector<CPt>>& out, CPt c, double r, CPt d1, CPt d2) {
+  double a1 = deg(std::atan2(d1.y, d1.x)), a2 = deg(std::atan2(d2.y, d2.x));
+  if (ccross(d1, d2) < 0) std::swap(a1, a2);
+  double s = sweep(a1, a2);
+  std::vector<CPt> v;
+  for (int k = 0; k <= 16; k++) v.push_back(polar(c, r, a1 + s * k / 16));
+  out.push_back(v);
+}
+// El símbolo en planta de un hueco: la hoja y su giro, o el marco y el vidrio.
+inline void wall_symbol(std::vector<std::vector<CPt>>& out, const CadOpening& o, const WSeg& g, double s0, double s1, double h) {
+  auto at = [&](double s, double off) { return g.a + g.u * s + g.n * off; };
+  double w = s1 - s0, side = o.side;
+  auto seg = [&](CPt a, CPt b) { out.push_back({a, b}); };
+  if (o.door) {
+    if (o.op == "double") {
+      for (int k = 0; k < 2; k++) {
+        double s = k ? s1 : s0, along = k ? -1 : 1;
+        CPt hinge = at(s, h * side), leaf = g.n * side;
+        seg(hinge, hinge + leaf * (w / 2));
+        wall_swing(out, hinge, w / 2, leaf, g.u * along);
+      }
+    } else if (o.op == "sliding") {
+      double t = h * .3;
+      seg(at(s0, t), at(s0 + w * .55, t));
+      seg(at(s0, t * .4), at(s0 + w * .55, t * .4));
+      seg(at(s1 - w * .55, -t), at(s1, -t));
+      seg(at(s1 - w * .55, -t * .4), at(s1, -t * .4));
+    } else if (o.op == "garage") {
+      seg(at(s0, 0), at(s1, 0));
+      seg(at(s0, h * side), at(s1, -h * side));
+      seg(at(s0, -h * side), at(s1, h * side));
+    } else {
+      bool from_start = !o.hinge_end;
+      CPt hinge = at(from_start ? s0 : s1, h * side), leaf = g.n * side;
+      seg(hinge, hinge + leaf * w);
+      wall_swing(out, hinge, w, leaf, g.u * (from_start ? 1.0 : -1.0));
+    }
+  } else {
+    seg(at(s0, h), at(s1, h));
+    seg(at(s0, -h), at(s1, -h));
+    if (o.op == "sliding") {
+      double t = h * .25;
+      seg(at(s0, t), at(s0 + w * .55, t));
+      seg(at(s1 - w * .55, -t), at(s1, -t));
+    } else if (o.op == "double") {
+      seg(at(s0, 0), at(s1, 0));
+      seg(at((s0 + s1) / 2, h * .5), at((s0 + s1) / 2, -h * .5));
+    } else {
+      seg(at(s0, 0), at(s1, 0));
+    }
+  }
+}
+// Lo que se dibuja del muro en planta: las dos caras (cortadas en los huecos), las jambas,
+// los extremos y los símbolos de las puertas y ventanas.
+inline std::vector<std::vector<CPt>> wall_prims(const CadEnt& x) {
+  std::vector<std::vector<CPt>> out;
+  auto segs = wall_segs(x);
+  if (segs.empty()) return out;
+  double h = x.wt / 2;
+  auto L = wall_face(x, segs, 1), R = wall_face(x, segs, -1);
+  auto ops = wall_open_by_seg(x, segs);
+  for (size_t i = 0; i < segs.size(); i++) {
+    const WSeg& g = segs[i];
+    auto at = [&](double s, double off) { return g.a + g.u * s + g.n * off; };
+    for (int f = 0; f < 2; f++) {
+      const auto& face = f == 0 ? L[i] : R[i];
+      double off = f == 0 ? h : -h;
+      CPt from = face.first;
+      for (auto& w : ops[i]) {
+        out.push_back({from, at(w.s0, off)});
+        from = at(w.s1, off);
+      }
+      out.push_back({from, face.second});
+    }
+    for (auto& w : ops[i]) {
+      out.push_back({at(w.s0, h), at(w.s0, -h)});
+      out.push_back({at(w.s1, h), at(w.s1, -h)});
+      wall_symbol(out, x.ops[(size_t)w.i], g, w.s0, w.s1, h);
+    }
+  }
+  if (!(x.closed && segs.size() > 2)) {
+    out.push_back({L.front().first, R.front().first});
+    out.push_back({L.back().second, R.back().second});
+  }
+  return out;
+}
+// Lo macizo del muro en planta (para rellenarlo): un cuadrilátero por trozo entre huecos.
+inline std::vector<std::vector<CPt>> wall_solid(const CadEnt& x) {
+  std::vector<std::vector<CPt>> out;
+  auto segs = wall_segs(x);
+  if (segs.empty()) return out;
+  double h = x.wt / 2;
+  auto L = wall_face(x, segs, 1), R = wall_face(x, segs, -1);
+  auto ops = wall_open_by_seg(x, segs);
+  for (size_t i = 0; i < segs.size(); i++) {
+    const WSeg& g = segs[i];
+    auto at = [&](double s, double off) { return g.a + g.u * s + g.n * off; };
+    CPt l0 = L[i].first, r0 = R[i].first;
+    for (auto& w : ops[i]) {
+      out.push_back({l0, at(w.s0, h), at(w.s0, -h), r0});
+      l0 = at(w.s1, h);
+      r0 = at(w.s1, -h);
+    }
+    out.push_back({l0, L[i].second, R[i].second, r0});
+  }
+  return out;
+}
+// El tramo y la distancia sobre el eje del punto del muro más cercano a q (y el lado: 1 izquierda).
+inline bool wall_project(const CadEnt& x, CPt q, double& along, int& side, double& dist) {
+  dist = 1e300;
+  bool ok = false;
+  for (auto& g : wall_segs(x)) {
+    double t = std::max(0.0, std::min(g.len, cdot(q - g.a, g.u)));
+    CPt f = g.a + g.u * t;
+    double d = cdist(q, f);
+    if (d < dist) {
+      dist = d;
+      along = g.start + t;
+      side = cdot(q - f, g.n) >= 0 ? 1 : -1;
+      ok = true;
+    }
+  }
+  return ok;
+}
+// Pone un hueco centrado en [at] del muro (dentro de su tramo y sin pisar los otros); -1 si no cabe.
+inline int wall_insert(CadEnt& x, CadOpening o) {
+  auto segs = wall_segs(x);
+  for (auto& g : segs) {
+    if (o.at < g.start - 1e-9 || o.at > g.start + g.len + 1e-9) continue;
+    if (o.w > g.len - 1e-9) return -1;
+    double c = std::max(g.start + o.w / 2, std::min(g.start + g.len - o.w / 2, o.at));
+    for (auto& h : x.ops)
+      if (std::fabs(h.at - c) < (h.w + o.w) / 2 - 1e-9) return -1;
+    o.at = c;
+    x.ops.push_back(o);
+    std::sort(x.ops.begin(), x.ops.end(), [](const CadOpening& a, const CadOpening& b) { return a.at < b.at; });
+    for (size_t i = 0; i < x.ops.size(); i++)
+      if (std::fabs(x.ops[i].at - c) < 1e-12) return (int)i;
+    return 0;
+  }
+  return -1;
+}
+// El hueco del muro bajo el punto (dentro de su ancho), o -1.
+inline int wall_opening_at(const CadEnt& x, CPt q) {
+  double along, dist;
+  int side;
+  if (!wall_project(x, q, along, side, dist) || dist > x.wt / 2 + 1e-9) return -1;
+  for (size_t i = 0; i < x.ops.size(); i++)
+    if (std::fabs(x.ops[i].at - along) <= x.ops[i].w / 2) return (int)i;
+  return -1;
+}
+// Lo que se quita del muro por sus huecos (área de una cara, hasta la altura del muro).
+inline double wall_holes(const CadEnt& x) {
+  double a = 0, H = std::fabs(x.height);
+  for (auto& o : x.ops) {
+    double top = std::min(H > 0 ? H : o.sill + o.h, o.sill + o.h);
+    a += o.w * std::max(0.0, top - o.sill);
+  }
+  return a;
+}
+
 // ---- la geometría de un objeto
 // Su contorno como una línea quebrada (los círculos y arcos, en tramos cortos).
 inline std::vector<CPt> cad_path(const CadEnt& x, bool& loop, int segs = 72) {
@@ -183,6 +426,7 @@ inline std::vector<CPt> cad_path(const CadEnt& x, bool& loop, int segs = 72) {
   switch (x.type) {
     case CE_LINE: return x.p;
     case CE_PLINE: loop = x.closed && x.p.size() > 2; return x.p;
+    case CE_WALL: loop = true; return wall_outline(x);
     case CE_CIRCLE:
       if (x.p.empty()) return o;
       loop = true;
@@ -220,11 +464,13 @@ inline double cad_len(const CadEnt& x) {
     }
     case CE_CIRCLE: return 2 * CAD_PI * x.r;
     case CE_ARC: return x.r * rad(sweep(x.a0, x.a1));
+    case CE_WALL: return wall_len(x);
     default: return 0;
   }
 }
 inline double cad_area(const CadEnt& x) {
   if (x.type == CE_CIRCLE) return CAD_PI * x.r * x.r;
+  if (x.type == CE_WALL) return wall_len(x) * x.wt;   // lo que ocupa en planta
   if (x.type != CE_PLINE || !x.closed || x.p.size() < 3) return 0;
   double a = 0;
   for (size_t i = 0; i < x.p.size(); i++) a += ccross(x.p[i], x.p[(i + 1) % x.p.size()]);
@@ -269,6 +515,11 @@ inline double cad_hit(const CadEnt& x, CPt q) {
     return 1e300;
   }
   if (x.type == CE_POINT) return x.p.empty() ? 1e300 : cdist(q, x.p[0]);
+  if (x.type == CE_WALL) {   // dentro del espesor también vale
+    double along, dist;
+    int side;
+    if (wall_project(x, q, along, side, dist) && dist <= x.wt / 2) return 0;
+  }
   bool loop;
   auto pts = cad_path(x, loop);
   double d = 1e300;
@@ -314,6 +565,8 @@ inline void cad_scale(CadEnt& x, CPt c, double k) {
   for (auto& q : x.p) q = c + (q - c) * k;
   x.r *= k;
   x.th *= k;
+  x.wt *= k;   // el muro: su espesor y dónde van sus huecos y su ancho (no sus alturas)
+  for (auto& o : x.ops) { o.at *= k; o.w *= k; }
 }
 inline void cad_mirror(CadEnt& x, CPt a, CPt b) {
   for (auto& q : x.p) q = mirror_pt(q, a, b);
@@ -324,6 +577,7 @@ inline void cad_mirror(CadEnt& x, CPt a, CPt b) {
     x.a1 = n1;
   }
   // el texto se sigue leyendo al derecho: solo cambia de sitio
+  for (auto& o : x.ops) o.side = -o.side;   // los huecos abren al otro lado
 }
 // Una copia desplazada [d] hacia el lado de [side] (líneas, polilíneas, círculos y arcos).
 inline bool cad_offset(const CadEnt& x, double d, CPt side, CadEnt& out) {
@@ -336,12 +590,13 @@ inline bool cad_offset(const CadEnt& x, double d, CPt side, CadEnt& out) {
     out.r = r;
     return true;
   }
-  if ((x.type != CE_LINE && x.type != CE_PLINE) || x.p.size() < 2) return false;
+  if ((x.type != CE_LINE && x.type != CE_PLINE && x.type != CE_WALL) || x.p.size() < 2) return false;
+  out.ops.clear();   // un muro paralelo, sin los huecos
   // el lado: el del tramo más cercano al punto
   size_t best = 1;
   double bd = 1e300;
   size_t n = x.p.size();
-  bool loop = x.type == CE_PLINE && x.closed && n > 2;
+  bool loop = x.type != CE_LINE && x.closed && n > 2;
   for (size_t i = 1; i < n + (loop ? 1 : 0); i++) {
     double dd = seg_dist(side, x.p[i - 1], x.p[i % n]);
     if (dd < bd) { bd = dd; best = i; }
@@ -403,6 +658,14 @@ inline void cad_snaps(const CadEnt& x, std::vector<std::pair<CPt, int>>& out) {
     case CE_DIM:
       for (size_t i = 0; i < x.p.size() && i < 2; i++) out.push_back({x.p[i], SN_END});
       break;
+    case CE_WALL: {
+      for (auto& q : x.p) out.push_back({q, SN_END});   // el eje
+      auto segs = wall_segs(x);
+      for (auto& g : segs) out.push_back({(g.a + g.b) * 0.5, SN_MID});
+      for (int s : {1, -1})
+        for (auto& f : wall_face(x, segs, s)) { out.push_back({f.first, SN_END}); out.push_back({f.second, SN_END}); }
+      break;
+    }
     default: break;
   }
 }
@@ -415,7 +678,7 @@ inline void cad_segments(const CadEnt& x, std::vector<std::pair<CPt, CPt>>& out)
 }
 
 // ---- medir para el presupuesto: qué se mide según la unidad de la partida
-enum CadQty { CQ_COUNT, CQ_LEN, CQ_AREA, CQ_SIDE, CQ_VOL, CQ_N };
+enum CadQty { CQ_COUNT, CQ_LEN, CQ_AREA, CQ_SIDE, CQ_VOL, CQ_DOORS, CQ_WINDOWS, CQ_N };
 inline int cad_qty_for(const std::string& unit) {
   std::string u;
   for (char c : fold(unit))
@@ -426,7 +689,7 @@ inline int cad_qty_for(const std::string& unit) {
   return CQ_COUNT;
 }
 inline const char* cad_qty_key(int k) {
-  static const char* const n[CQ_N] = {"count", "length", "area", "side", "volume"};
+  static const char* const n[CQ_N] = {"count", "length", "area", "side", "volume", "doors", "windows"};
   return n[std::max(0, std::min(CQ_N - 1, k))];
 }
 inline int cad_qty_from_key(const std::string& s) {
@@ -441,12 +704,19 @@ inline double cad_measure(const CadPlan& pl, const std::vector<int>& ids, int ki
     const CadEnt* x = pl.find(id);
     if (!x) continue;
     if (kind == CQ_COUNT) { q += 1; continue; }
+    if (kind == CQ_DOORS || kind == CQ_WINDOWS) {   // las puertas o las ventanas de los muros
+      for (auto& o : x->ops)
+        if (o.door == (kind == CQ_DOORS)) q += 1;
+      continue;
+    }
     if (x->type == CE_TEXT || x->type == CE_DIM || x->type == CE_POINT) continue;
+    // un muro: una de sus caras sin los huecos, y su volumen sin ellos
+    double holes = x->type == CE_WALL ? wall_holes(*x) : 0;
     switch (kind) {
       case CQ_LEN: q += cad_len(*x) * u; break;
       case CQ_AREA: q += cad_area(*x) * u * u; break;
-      case CQ_SIDE: q += cad_len(*x) * std::fabs(x->height) * u * u; break;
-      default: q += cad_area(*x) * std::fabs(x->height) * u * u * u; break;
+      case CQ_SIDE: q += (cad_len(*x) * std::fabs(x->height) - holes) * u * u; break;
+      default: q += (cad_area(*x) * std::fabs(x->height) - holes * x->wt) * u * u * u; break;
     }
   }
   return std::round(q * 10000) / 10000;
@@ -495,6 +765,14 @@ inline std::string cad_to_text(const CadPlan& pl) {
     for (double v : {x.r, x.a0, x.a1, x.th, x.rot, x.height, x.elev}) o += "\t" + plain(v, 9);
     o += "\t" + cad_esc(x.text) + "\t" + cad_esc(x.bim) + "\t";
     for (size_t i = 0; i < x.p.size(); i++) o += (i ? " " : "") + plain(x.p[i].x, 9) + "," + plain(x.p[i].y, 9);
+    if (x.type == CE_WALL) {   // el espesor y los huecos (tipo, forma, sitio, ancho, alto, antepecho, bisagra y lado)
+      o += "\t" + plain(x.wt, 9) + "\t";
+      for (size_t i = 0; i < x.ops.size(); i++) {
+        const CadOpening& h = x.ops[i];
+        o += (i ? " " : "") + std::string(h.door ? "d" : "w") + "," + h.op + "," + plain(h.at, 9) + "," + plain(h.w, 9) + "," + plain(h.h, 9) + "," +
+             plain(h.sill, 9) + "," + (h.hinge_end ? "e" : "s") + "," + std::to_string(h.side);
+      }
+    }
     o += "\n";
   }
   return o;
@@ -533,6 +811,20 @@ inline bool cad_from_text(const std::string& s, CadPlan& pl) {
         num(pt.substr(c + 1), q.y);
         x.p.push_back(q);
       }
+      x.wt = d(16);
+      if (f.size() > 17)
+        for (auto& op : split(f[17], ' ')) {
+          auto v = split(op, ',');
+          if (v.size() < 8) continue;
+          CadOpening h;
+          h.door = v[0] != "w";
+          h.op = v[1];
+          num(v[2], h.at); num(v[3], h.w); num(v[4], h.h); num(v[5], h.sill);
+          h.hinge_end = v[6] == "e";
+          h.side = v[7] == "-1" ? -1 : 1;
+          x.ops.push_back(h);
+        }
+      if (x.type == CE_WALL && x.wt <= 0) x.wt = 0.2 / pl.unit_m();
       pl.e.push_back(x);
       pl.next = std::max(pl.next, x.id + 1);
     }
@@ -991,6 +1283,16 @@ inline std::string write_dxf(const CadPlan& pl) {
           }
         }
         break;
+      case CE_WALL: {
+        // el muro dibujado: sus caras, jambas y los símbolos de sus huecos (con su altura)
+        bool first = true;
+        for (auto& pr : wall_prims(x))
+          for (size_t i = 1; i < pr.size(); i++) {
+            line(x, pr[i - 1], pr[i]);
+            if (first) { xdata(x); first = false; }
+          }
+        break;
+      }
       case CE_POINT:
         if (x.p.empty()) break;
         g(0, "POINT"); common(x, x.layer); gd(10, x.p[0].x); gd(20, x.p[0].y); gd(30, x.elev);
@@ -1045,11 +1347,31 @@ inline CadPlan cad_sample() {
   // El sótano (vaciado) y el forjado de la planta
   rect(tx::CAD_L_FOUND, -3.2, 0.7, 32.4, 18.6, 3.2, "IFC_10021");
   rect(tx::CAD_L_STRUCT, 0, 0, 26, 20, 0.3, "IFC_10201");
-  // Fachadas: principal (sur), posterior (norte) y laterales
-  add(CE_LINE, tx::CAD_L_FACADE, {{0, 0}, {26, 0}}, 12.5, "IFC_10601");
-  add(CE_LINE, tx::CAD_L_FACADE, {{26, 20}, {0, 20}}, 12.5, "IFC_10602");
-  add(CE_LINE, tx::CAD_L_FACADE, {{26, 0}, {26, 20}}, 12.5, "IFC_10603");
-  add(CE_LINE, tx::CAD_L_FACADE, {{0, 20}, {0, 0}}, 12.5, "IFC_10603");
+  // Muros (con espesor) y sus huecos: a [at] metros del inicio del eje
+  auto wall = [&](const std::string& layer, std::vector<CPt> p, double th, double height, const std::string& bim, bool closed,
+                  std::vector<CadOpening> ops) {
+    CadEnt x;
+    x.type = CE_WALL;
+    x.layer = layer;
+    x.p = std::move(p);
+    x.wt = th;
+    x.height = height;
+    x.bim = bim;
+    x.closed = closed;
+    x.ops = std::move(ops);
+    return pl.add(x);
+  };
+  auto win = [](double at) { CadOpening o; o.door = false; o.op = "double"; o.at = at; o.w = 1.2; o.h = 1.2; o.sill = 0.9; return o; };
+  auto door = [](double at, double w, int side, bool hinge_end = false) {
+    CadOpening o;
+    o.at = at; o.w = w; o.h = w >= 0.9 ? 2.10 : 2.03; o.side = side; o.hinge_end = hinge_end;
+    return o;
+  };
+  // Fachadas de 30 cm: principal (sur), posterior (norte) y laterales, con las ventanas de la planta
+  wall(tx::CAD_L_FACADE, {{0, 0}, {26, 0}}, 0.3, 12.5, "IFC_10601", false, {win(3), win(9), win(17), win(23)});
+  wall(tx::CAD_L_FACADE, {{26, 20}, {0, 20}}, 0.3, 12.5, "IFC_10602", false, {win(3), win(9), win(17), win(23)});
+  wall(tx::CAD_L_FACADE, {{26, 0}, {26, 20}}, 0.3, 12.5, "IFC_10603", false, {win(4), win(16)});
+  wall(tx::CAD_L_FACADE, {{0, 20}, {0, 0}}, 0.3, 12.5, "IFC_10603", false, {win(4), win(16)});
   // Zapatas: 12 de 2,20 (Z1) en el perímetro y 8 de 1,80 (Z2) dentro
   for (int i = 0; i < 4; i++)
     for (int j : {0, 1, 2}) {
@@ -1061,15 +1383,15 @@ inline CadPlan cad_sample() {
       double cx = 5.3 + i * 5.1, cy = j == 0 ? 6 : 14;
       rect(tx::CAD_L_FOUND, cx - 0.9, cy - 0.9, 1.8, 1.8, 0.7, "IFC_10111");
     }
-  // Tabiques entre viviendas y el pasillo
-  add(CE_LINE, tx::CAD_L_WALLS, {{0, 8.5}, {11, 8.5}}, 2.7);
-  add(CE_LINE, tx::CAD_L_WALLS, {{15, 8.5}, {26, 8.5}}, 2.7);
-  add(CE_LINE, tx::CAD_L_WALLS, {{0, 11.5}, {11, 11.5}}, 2.7);
-  add(CE_LINE, tx::CAD_L_WALLS, {{15, 11.5}, {26, 11.5}}, 2.7);
-  add(CE_LINE, tx::CAD_L_WALLS, {{13, 0}, {13, 8.5}}, 2.7);
-  add(CE_LINE, tx::CAD_L_WALLS, {{13, 11.5}, {13, 20}}, 2.7);
-  // El núcleo: escalera y ascensor
-  rect(tx::CAD_L_WALLS, 11, 8.5, 4, 3, 2.7, "");
+  // Tabiques de 10 cm entre viviendas y el pasillo, con la puerta de entrada de cada vivienda
+  wall(tx::CAD_L_WALLS, {{0.15, 8.5}, {11, 8.5}}, 0.1, 2.7, "", false, {door(9.2, 0.925, -1)});
+  wall(tx::CAD_L_WALLS, {{15, 8.5}, {25.85, 8.5}}, 0.1, 2.7, "", false, {door(1.6, 0.925, -1, true)});
+  wall(tx::CAD_L_WALLS, {{0.15, 11.5}, {11, 11.5}}, 0.1, 2.7, "", false, {door(9.2, 0.925, 1)});
+  wall(tx::CAD_L_WALLS, {{15, 11.5}, {25.85, 11.5}}, 0.1, 2.7, "", false, {door(1.6, 0.925, 1, true)});
+  wall(tx::CAD_L_WALLS, {{13, 0.15}, {13, 8.5}}, 0.1, 2.7, "", false, {});
+  wall(tx::CAD_L_WALLS, {{13, 11.5}, {13, 19.85}}, 0.1, 2.7, "", false, {});
+  // El núcleo: escalera y ascensor, con su puerta al pasillo
+  wall(tx::CAD_L_WALLS, {{11, 8.5}, {15, 8.5}, {15, 11.5}, {11, 11.5}}, 0.2, 2.7, "", true, {door(12.5, 0.825, 1)});
   rect(tx::CAD_L_MEP, 11.4, 8.9, 1.6, 1.6, 0, "IFC_10701");
   add(CE_LINE, tx::CAD_L_MEP, {{11.4, 8.9}, {13, 10.5}}, 0, "IFC_10701");
   add(CE_LINE, tx::CAD_L_MEP, {{13, 8.9}, {11.4, 10.5}}, 0, "IFC_10701");
@@ -1122,6 +1444,11 @@ const _budgetCadView = r'''
 // ============================================================ el CAD: operaciones JSON, el visor y el editor
 namespace pb {
 
+// Una medida de puerta o ventana: con dos decimales, o tres si hace falta (0,825).
+inline std::string cad_size(double m) {
+  return number(m, std::fabs(m * 100 - std::round(m * 100)) > 1e-6 ? 3 : 2);
+}
+
 // ---- dibujar con JSON: las operaciones del CAD de ERPSqlite ({"ops": [...]}, ángulos en
 // grados) y el dibujo entero ({"entities": [...]}). Lo mismo que usará la IA para dibujar.
 inline bool jnum(const Json& j, double& v) {
@@ -1147,7 +1474,7 @@ inline bool jpt(const Json& j, CPt& p) {
   return false;
 }
 inline const char* cad_type_key(int t) {
-  static const char* const k[CE_COUNT] = {"line", "pline", "circle", "arc", "text", "dim", "point"};
+  static const char* const k[CE_COUNT] = {"line", "pline", "circle", "arc", "text", "dim", "point", "wall"};
   return k[std::max(0, std::min(CE_COUNT - 1, t))];
 }
 // Un objeto del formato JSON (radians: los ángulos del archivo de ERPSqlite).
@@ -1157,7 +1484,6 @@ inline bool cad_from_json(const Json& j, CadPlan& pl, CadEnt& x, bool radians) {
   for (int k = 0; k < CE_COUNT; k++)
     if (t == cad_type_key(k)) type = k;
   if (t == "polyline" || t == "lwpolyline") type = CE_PLINE;
-  if (t == "wall") type = CE_PLINE;
   if (type < 0) return false;
   x = CadEnt();
   x.type = type;
@@ -1166,7 +1492,7 @@ inline bool cad_from_json(const Json& j, CadPlan& pl, CadEnt& x, bool radians) {
     CPt p;
     if (jpt(q, p)) x.p.push_back(p);
   }
-  size_t need = type == CE_LINE ? 2 : type == CE_PLINE ? 2 : type == CE_DIM ? 3 : 1;
+  size_t need = type == CE_LINE || type == CE_PLINE || type == CE_WALL ? 2 : type == CE_DIM ? 3 : 1;
   if (x.p.size() < need) return false;
   if (type == CE_LINE) x.p.resize(2);
   x.layer = js(j, "l", "layer");
@@ -1185,6 +1511,28 @@ inline bool cad_from_json(const Json& j, CadPlan& pl, CadEnt& x, bool radians) {
   x.a1 = norm_deg(jd(j, "a1", nullptr, 0) * k);
   x.rot = jd(j, "rot", nullptr, 0) * k;
   if ((type == CE_CIRCLE || type == CE_ARC) && x.r <= 0) return false;
+  if (type == CE_WALL) {   // el muro de ERPSqlite: "xd": {"th": espesor, "ops": [huecos]}
+    const Json& xd = j["xd"].t == Json::OBJ ? j["xd"] : j;
+    x.wt = jd(xd, "th", "thickness", 0);
+    if (x.wt <= 0) x.wt = 0.2 / pl.unit_m();
+    if (x.height == 0) x.height = 2.7 / pl.unit_m();
+    for (auto& o : xd["ops"].a) {
+      CadOpening h;
+      h.door = o["k"].str() != "window" && o["kind"].str() != "window";
+      static const std::set<std::string> door_ops = {"simple", "double", "sliding", "garage"}, win_ops = {"single", "double", "sliding", "fixed", "tilt"};
+      std::string op = o["op"].str();
+      h.op = (h.door ? door_ops : win_ops).count(op) ? op : h.door ? "simple" : "single";
+      h.at = jd(o, "at", nullptr, 0);
+      h.w = jd(o, "w", "width", h.door ? 0.825 : 1.2) ;
+      h.h = jd(o, "h", "height", h.door ? 2.03 : 1.2);
+      h.sill = jd(o, "sill", nullptr, h.door ? 0 : 0.9);
+      h.hinge_end = o["hg"].str() == "e";
+      double sd;
+      h.side = jnum(o["sd"], sd) && sd < 0 ? -1 : 1;
+      if (h.w > 0 && h.h > 0) x.ops.push_back(h);
+    }
+    std::sort(x.ops.begin(), x.ops.end(), [](const CadOpening& a, const CadOpening& b) { return a.at < b.at; });
+  }
   if (type == CE_TEXT && x.th <= 0) x.th = 0.3 / pl.unit_m();
   if (type == CE_DIM && x.th <= 0) x.th = 0.25 / pl.unit_m();
   return true;
@@ -1211,6 +1559,24 @@ inline Json cad_to_json_ent(const CadEnt& x) {
   if (x.type == CE_DIM && !x.text.empty()) o.set("x", Json::text(x.text));
   if (x.height != 0) o.set("hz", n(x.height));
   if (x.elev != 0) o.set("z", n(x.elev));
+  if (x.type == CE_WALL) {
+    Json xd = Json::object(), ops = Json::array();
+    xd.set("th", n(x.wt));
+    for (auto& h : x.ops) {
+      Json k = Json::object();
+      k.set("k", Json::text(h.door ? "door" : "window"));
+      k.set("op", Json::text(h.op));
+      k.set("at", n(h.at));
+      k.set("w", n(h.w));
+      k.set("h", n(h.h));
+      if (h.sill != 0) k.set("sill", n(h.sill));
+      if (h.hinge_end) k.set("hg", Json::text("e"));
+      if (h.side != 1) k.set("sd", n(-1));
+      ops.a.push_back(k);
+    }
+    if (!ops.a.empty()) xd.set("ops", ops);
+    o.set("xd", xd);
+  }
   return o;
 }
 // El plano entero en JSON: sus capas y una operación «add» con los objetos (se vuelve a
@@ -1354,6 +1720,7 @@ inline int cad_json_apply(CadPlan& pl, const std::string& text, std::set<int>& s
         if (op["tag"].t == Json::STR) x->bim = op["tag"].s;
         if (op["text"].t == Json::STR) x->text = op["text"].s;
         if (jnum(op["hz"], v)) x->height = v;
+        if (x->type == CE_WALL && jnum(op["th"], v) && v > 0) x->wt = v;
         if (jnum(op["z"], v)) x->elev = v;
         changes++;
       }
@@ -1473,17 +1840,24 @@ Operations, run in order:
 - {"op":"set","sel":SEL,"layer":"Doors","color":1,"tag":"IFC_10601","text":"...","hz":2.7,"z":0}
 
 SEL = {"ids":[3,4]} or {"tags":["IFC_10601"]} or {"layer":"Walls"} or {"selected":true}
-ENTITY = {"t":"line"|"pline"|"circle"|"arc"|"text"|"point"|"dim", "p":[[x,y], ...], "l":"layer", "c":color,
+ENTITY = {"t":"line"|"pline"|"wall"|"circle"|"arc"|"text"|"point"|"dim", "p":[[x,y], ...], "l":"layer", "c":color,
   "g":"tag (the BIM id or the element name)", "cl":true (a closed polyline), "r":radius,
   "a0"/"a1":arc start and end angles in degrees, counterclockwise, "x":"text", "h":text height, "rot":text angle,
   "hz":height of the 3D extrusion (walls), "z":base elevation}
 A line needs 2 points; a dim needs 3 (start, end and a point on the dimension line); a circle or an arc, its center and "r".
-Units are metres; X points right and Y up. Draw walls as lines or closed polylines with "hz" (their height): the budget
-measures their length, their area (closed shapes), the area of their sides (length by height) or their volume (area by height).)SPEC";
+A wall: {"t":"wall","p":[axis points],"cl":true if it closes,"hz":height,"xd":{"th":thickness,"ops":[OPENING, ...]}}
+OPENING = {"k":"door"|"window","op":"simple"|"double"|"sliding"|"garage" (doors) or "single"|"double"|"sliding"|"fixed"|"tilt"
+  (windows),"at":distance of its centre from the first axis point, along the axis,"w":width,"h":height,"sill":height above
+  the floor (windows, usually 0.9),"hg":"e" (hinges at the end side),"sd":-1 (opens to the right of the axis)}
+Typical sizes: interior door 0.825 x 2.03, entrance door 0.925 x 2.10, window 1.20 x 1.20 with a 0.90 sill; exterior walls
+0.30 thick, partitions 0.10, height 2.70.
+Units are metres; X points right and Y up. Lines and closed polylines with "hz" also work as walls: the budget measures
+length, area (closed shapes), the area of one side (length by height, without the openings of a wall), volume, and counts
+the doors and windows of the walls.)SPEC";
 
 // ---- el plano en pantalla: ver, dibujar y editar (o solo ver, en el panel BIM)
 enum CadTool { CT_SELECT, CT_LINE, CT_PLINE, CT_RECT, CT_CIRCLE, CT_ARC, CT_TEXT, CT_DIM, CT_POINT, CT_MOVE, CT_COPY, CT_ROTATE,
-               CT_SCALE, CT_MIRROR, CT_OFFSET, CT_DIST, CT_AREA, CT_COUNT };
+               CT_SCALE, CT_MIRROR, CT_OFFSET, CT_DIST, CT_AREA, CT_WALL, CT_DOOR, CT_WINDOW, CT_ROOM, CT_COUNT };
 inline bool cad_needs_sel(int t) { return t == CT_MOVE || t == CT_COPY || t == CT_ROTATE || t == CT_SCALE || t == CT_MIRROR; }
 class CadView : public Fl_Widget {
 public:
@@ -1504,6 +1878,10 @@ public:
   double pcx = 0, pcy = 0;
   double off_dist = 1;
   int off_id = 0;
+  // Arquitectura (en metros): el espesor y la altura de los muros y el ancho de puertas y ventanas.
+  double wall_th = 0.2, wall_hz = 2.7, door_w = 0.825, win_w = 1.2;
+  int op_wall = 0, op_idx = -1;           // el hueco elegido (con un clic sobre él): Supr lo quita
+  bool height_next = false;               // «H»: el número que sigue es la altura de los muros
   std::string prompt, pending_text;
   // El panel BIM: el título de la partida y sus identificadores (abajo, en una tarjeta).
   std::string card_title;
@@ -1548,9 +1926,14 @@ public:
   void set_prompt() {
     static const char* const first[CT_COUNT] = {tx::CAD_P_SELECT, tx::CAD_P_LINE1, tx::CAD_P_PLINE1, tx::CAD_P_RECT1, tx::CAD_P_CIRC1, tx::CAD_P_ARC1,
                                                 tx::CAD_P_TEXT1, tx::CAD_P_DIM1, tx::CAD_P_POINT, tx::CAD_P_BASE, tx::CAD_P_BASE, tx::CAD_P_BASE,
-                                                tx::CAD_P_BASE, tx::CAD_P_MIR1, tx::CAD_P_OFF1, tx::CAD_P_DIST1, tx::CAD_P_AREA};
+                                                tx::CAD_P_BASE, tx::CAD_P_MIR1, tx::CAD_P_OFF1, tx::CAD_P_DIST1, tx::CAD_P_AREA,
+                                                tx::CAD_P_WALL1, tx::CAD_P_DOOR, tx::CAD_P_WINDOW, tx::CAD_P_ROOM1};
     if (step < 0) prompt = tx::CAD_P_PICK;
-    else if (step == 0) prompt = tool == CT_OFFSET ? fmt(tx::CAD_P_OFF1, {plain(off_dist, 4)}) : first[tool];
+    else if (step == 0 && tool == CT_OFFSET) prompt = fmt(tx::CAD_P_OFF1, {plain(off_dist, 4)});
+    else if (step == 0 && (tool == CT_WALL || tool == CT_ROOM)) prompt = fmt(first[tool], {plain(wall_th, 3), plain(wall_hz, 3)});
+    else if (step == 0 && tool == CT_DOOR) prompt = fmt(tx::CAD_P_DOOR, {plain(door_w, 3)});
+    else if (step == 0 && tool == CT_WINDOW) prompt = fmt(tx::CAD_P_WINDOW, {plain(win_w, 3)});
+    else if (step == 0) prompt = first[tool];
     else switch (tool) {
       case CT_LINE: prompt = tx::CAD_P_LINE2; break;
       case CT_PLINE: prompt = tx::CAD_P_PLINE2; break;
@@ -1567,6 +1950,8 @@ public:
       case CT_OFFSET: prompt = step == 1 ? tx::CAD_P_OFF2 : tx::CAD_P_OFF3; break;
       case CT_DIST: prompt = tx::CAD_P_DIST2; break;
       case CT_AREA: prompt = tx::CAD_P_AREA; break;
+      case CT_WALL: prompt = tx::CAD_P_WALL2; break;
+      case CT_ROOM: prompt = tx::CAD_P_ROOM2; break;
       default: prompt = first[tool];
     }
     if (on_prompt) on_prompt();
@@ -1575,6 +1960,8 @@ public:
     finish_area_if_any();
     tool = t;
     pts.clear();
+    height_next = false;
+    if (t != CT_SELECT) op_idx = -1;
     step = cad_needs_sel(t) && sel.empty() ? -1 : 0;
     set_prompt();
     redraw();
@@ -1582,6 +1969,7 @@ public:
   void cancel() {
     pts.clear();
     boxing = false;
+    op_idx = -1;
     if (tool == CT_SELECT && step == 0) { if (!sel.empty()) { sel.clear(); selected(); } }
     tool = CT_SELECT;
     step = 0;
@@ -1621,6 +2009,7 @@ public:
       return;
     }
     if (tool == CT_PLINE && pts.size() >= 2) { finish_pline(false); return; }
+    if (tool == CT_WALL && pts.size() >= 2) { finish_wall(false); return; }
     if (tool == CT_AREA && pts.size() >= 3) { finish_area_if_any(); return; }
     if (tool == CT_OFFSET && step == 0) { step = 1; set_prompt(); return; }
     if (tool != CT_SELECT) { cancel(); return; }
@@ -1634,6 +2023,95 @@ public:
     step = 0;
     add(x);
     set_prompt();
+  }
+  // ---- arquitectura: muros, habitaciones, puertas y ventanas
+  CadEnt new_wall(std::vector<CPt> p, bool close) const {
+    double u = pl ? pl->unit_m() : 1;
+    CadEnt x;
+    x.type = CE_WALL;
+    x.p = std::move(p);
+    x.closed = close && x.p.size() > 2;
+    x.wt = wall_th / u;
+    x.height = wall_hz / u;
+    return x;
+  }
+  void finish_wall(bool close) {
+    CadEnt x = new_wall(pts, close);
+    pts.clear();
+    step = 0;
+    if (wall_len(x) > 1e-12) add(x);
+    set_prompt();
+  }
+  // El muro bajo el punto (el más cercano, en una capa que se pueda cambiar), o nullptr.
+  CadEnt* wall_at(CPt q, double& along, int& side) {
+    if (!pl) return nullptr;
+    CadEnt* best = nullptr;
+    double bd = 1e300, tol = 6 / std::max(1e-9, sc);
+    for (auto& x : pl->e) {
+      if (x.type != CE_WALL || !pl->shown(x) || !pl->editable(x)) continue;
+      double a, d;
+      int sd;
+      if (wall_project(x, q, a, sd, d) && d <= x.wt / 2 + tol && d < bd) { bd = d; best = &x; along = a; side = sd; }
+    }
+    return best;
+  }
+  void place_opening(CPt q, bool door) {
+    double along = 0;
+    int side = 1;
+    CadEnt* x = wall_at(q, along, side);
+    if (!x) { say(tx::CAD_M_NOWALL); return; }
+    double u = pl->unit_m();
+    CadOpening o;
+    o.door = door;
+    o.at = along;
+    o.side = side;
+    if (door) {
+      o.w = door_w / u;
+      o.op = door_w >= 1.3 ? "double" : "simple";
+      o.h = (door_w >= 0.9 ? 2.10 : 2.03) / u;
+      o.sill = 0;
+    } else {
+      o.w = win_w / u;
+      o.op = win_w >= 1.0 ? "double" : "single";
+      o.h = 1.2 / u;
+      o.sill = 0.9 / u;
+    }
+    CadEnt test = *x;
+    int i = wall_insert(test, o);
+    if (i < 0) { say(tx::CAD_M_NOFIT); return; }
+    edit();
+    x->ops = test.ops;
+    op_wall = x->id;
+    op_idx = i;
+    sel = {x->id};
+    changed();
+    selected();
+    say(fmt(door ? tx::CAD_M_DOOR : tx::CAD_M_WINDOW, {cad_size(o.w * u), cad_size(o.h * u)}));
+  }
+  // Quita el hueco elegido (true si había uno).
+  bool erase_opening() {
+    if (!pl || op_idx < 0 || sel.size() != 1 || !sel.count(op_wall)) return false;
+    CadEnt* x = pl->find(op_wall);
+    if (!x || op_idx >= (int)x->ops.size()) return false;
+    if (!pl->editable(*x)) { say(tx::CAD_M_LOCKED); return true; }
+    edit();
+    x->ops.erase(x->ops.begin() + op_idx);
+    op_idx = -1;
+    changed();
+    say(tx::CAD_M_OPEN_DEL);
+    return true;
+  }
+  // Da la vuelta al hueco elegido: primero el lado al que abre, luego la bisagra.
+  bool flip_opening() {
+    if (!pl || op_idx < 0 || !sel.count(op_wall)) return false;
+    CadEnt* x = pl->find(op_wall);
+    if (!x || op_idx >= (int)x->ops.size() || !pl->editable(*x)) return false;
+    edit();
+    CadOpening& o = x->ops[(size_t)op_idx];
+    if (o.side == 1) o.side = -1;
+    else { o.side = 1; o.hinge_end = !o.hinge_end; }
+    changed();
+    return true;
   }
   void finish_area_if_any() {
     if (tool != CT_AREA || pts.size() < 3) return;
@@ -1657,6 +2135,7 @@ public:
     return o;
   }
   void erase_sel() {
+    if (erase_opening()) return;
     auto ids = editable_sel();
     if (ids.empty()) { say(sel.empty() ? tx::CAD_M_NOSEL : tx::CAD_M_LOCKED); return; }
     edit();
@@ -1817,6 +2296,23 @@ public:
         pts.push_back(p);
         step = 1;
         break;
+      case CT_WALL:
+        if (pts.size() > 2 && cdist(p, pts[0]) * sc < 6) { finish_wall(true); return; }
+        pts.push_back(p);
+        step = 1;
+        break;
+      case CT_ROOM:
+        if (pts.empty()) { pts = {p}; step = 1; }
+        else {
+          CPt a = pts[0];
+          pts.clear();
+          step = 0;
+          if (std::fabs(p.x - a.x) > 1e-12 && std::fabs(p.y - a.y) > 1e-12) add(new_wall({a, {p.x, a.y}, p, {a.x, p.y}}, true));
+        }
+        break;
+      case CT_DOOR: case CT_WINDOW:
+        place_opening(p, tool == CT_DOOR);
+        break;
       default: break;
     }
     set_prompt();
@@ -1914,14 +2410,19 @@ public:
         {"M", CT_MOVE}, {"D", CT_MOVE}, {"MOVE", CT_MOVE}, {"DESPLAZA", CT_MOVE}, {"MOVER", CT_MOVE}, {"CO", CT_COPY}, {"CP", CT_COPY}, {"COPY", CT_COPY}, {"COPIA", CT_COPY},
         {"RO", CT_ROTATE}, {"GI", CT_ROTATE}, {"ROTATE", CT_ROTATE}, {"GIRA", CT_ROTATE}, {"GIRAR", CT_ROTATE}, {"SC", CT_SCALE}, {"ES", CT_SCALE}, {"SCALE", CT_SCALE}, {"ESCALA", CT_SCALE},
         {"MI", CT_MIRROR}, {"SI", CT_MIRROR}, {"MIRROR", CT_MIRROR}, {"SIMETRIA", CT_MIRROR}, {"O", CT_OFFSET}, {"EQ", CT_OFFSET}, {"OFFSET", CT_OFFSET}, {"DESFASE", CT_OFFSET}, {"EQDIST", CT_OFFSET},
-        {"DI", CT_DIST}, {"DIST", CT_DIST}, {"DISTANCIA", CT_DIST}, {"AA", CT_AREA}, {"AREA", CT_AREA}};
-    if (u == "C" && (tool == CT_LINE || tool == CT_PLINE) && pts.size() > 2) {   // cerrar
+        {"DI", CT_DIST}, {"DIST", CT_DIST}, {"DISTANCIA", CT_DIST}, {"AA", CT_AREA}, {"AREA", CT_AREA},
+        {"MU", CT_WALL}, {"W", CT_WALL}, {"MURO", CT_WALL}, {"WALL", CT_WALL}, {"PU", CT_DOOR}, {"DO", CT_DOOR}, {"PUERTA", CT_DOOR}, {"DOOR", CT_DOOR},
+        {"VE", CT_WINDOW}, {"WI", CT_WINDOW}, {"VENTANA", CT_WINDOW}, {"WINDOW", CT_WINDOW}, {"HAB", CT_ROOM}, {"ROOM", CT_ROOM}, {"HABITACION", CT_ROOM}};
+    if (u == "C" && (tool == CT_LINE || tool == CT_PLINE || tool == CT_WALL) && pts.size() > 2) {   // cerrar
       if (tool == CT_PLINE) finish_pline(true);
+      else if (tool == CT_WALL) finish_wall(true);
       else { point(pts[0]); cancel(); }
       return true;
     }
     auto it = tools.find(u);
     if (it != tools.end()) { start(it->second); return true; }
+    if (u == "F" || u == "FLIP" || u == "VOLTEAR") { if (!flip_opening()) say(tx::CAD_M_NOOPEN); return true; }
+    if ((u == "H" || u == "ALTURA" || u == "HEIGHT") && (tool == CT_WALL || tool == CT_ROOM)) { height_next = true; say(tx::CAD_M_ASK_H); return true; }
     if (u == "E" || u == "B" || u == "ERASE" || u == "BORRA" || u == "BORRAR" || u == "SUPR") { erase_sel(); return true; }
     if (u == "Z" || u == "ZE" || u == "Z E" || u == "ZOOM" || u == "ZOOM E" || u == "EXT") { fit(); return true; }
     if (u == "U" || u == "UNDO" || u == "DESHACER") { if (on_undo) on_undo(); return true; }
@@ -1948,6 +2449,16 @@ public:
       else if (tool == CT_ROTATE && step == 1) angle(v);
       else if (tool == CT_SCALE && step == 1) factor(v);
       else if (tool == CT_OFFSET && step == 0) { if (v > 0) { off_dist = v; step = 1; set_prompt(); } }
+      else if ((tool == CT_WALL || tool == CT_ROOM) && step == 0) {   // el espesor (o la altura, tras «H»), en metros
+        double m = v * (pl ? pl->unit_m() : 1);
+        if (m > 0) { if (height_next) wall_hz = m; else wall_th = m; }
+        height_next = false;
+        set_prompt();
+      } else if ((tool == CT_DOOR || tool == CT_WINDOW) && step == 0) {   // el ancho del hueco
+        double m = v * (pl ? pl->unit_m() : 1);
+        if (m > 0) (tool == CT_DOOR ? door_w : win_w) = m;
+        set_prompt();
+      }
       else if (!pts.empty() && tool != CT_SELECT) {   // la distancia hacia el ratón desde el último punto
         CPt last = pts.back(), dir = cursor() - last;
         double l = std::hypot(dir.x, dir.y);
@@ -2087,9 +2598,23 @@ public:
     CPt at = rot_pt(mid + CPt{-tw / 2, 6 / sc}, mid, a);
     fl_draw((int)std::lround(a), v.c_str(), SX(at.x), SY(at.y));
   }
-  void draw_ent(const CadEnt& x) {
+  void draw_wall(const CadEnt& x, bool fill) {
+    if (fill) {   // lo macizo, con un tono suave del color de la línea
+      Fl_Color c = fl_color();
+      fl_color(mix(c, bg(), 0.8f));
+      for (auto& q : wall_solid(x)) {
+        fl_begin_polygon();
+        for (auto& v : q) fl_vertex(SX(v.x), SY(v.y));
+        fl_end_polygon();
+      }
+      fl_color(c);
+    }
+    for (auto& pr : wall_prims(x)) draw_poly(pr, false);
+  }
+  void draw_ent(const CadEnt& x, bool fill = true) {
     bool loop;
     switch (x.type) {
+      case CE_WALL: draw_wall(x, fill); break;
       case CE_TEXT: draw_text(x); break;
       case CE_DIM: draw_dim(x); break;
       case CE_POINT:
@@ -2133,6 +2658,15 @@ public:
         p.push_back(c);
         fl_line_style(FL_SOLID, 1);
         draw_poly(p, tool == CT_AREA);
+        break;
+      }
+      case CT_WALL: case CT_ROOM: {   // el muro que se va a dibujar, con su espesor
+        std::vector<CPt> p = pts;
+        if (tool == CT_ROOM) { CPt a = pts[0]; p = {a, {c.x, a.y}, c, {a.x, c.y}}; }
+        else p.push_back(c);
+        fl_line_style(FL_SOLID, 1);
+        CadEnt w = new_wall(p, tool == CT_ROOM);
+        draw_wall(w, true);
         break;
       }
       case CT_RECT: {
@@ -2194,7 +2728,7 @@ public:
         fl_color(mix(bg(), glow, 0.45f));
         fl_line_style(FL_SOLID | FL_CAP_ROUND | FL_JOIN_ROUND, 7);
         for (auto& x : pl->e)
-          if (hi.count(x.id) && pl->shown(x) && x.type != CE_TEXT) draw_ent(x);
+          if (hi.count(x.id) && pl->shown(x) && x.type != CE_TEXT) draw_ent(x, false);
         // las formas cerradas resaltadas, con un relleno suave
         for (auto& x : pl->e) {
           if (!hi.count(x.id) || !pl->shown(x) || !((x.type == CE_PLINE && x.closed) || x.type == CE_CIRCLE)) continue;
@@ -2218,6 +2752,23 @@ public:
         draw_ent(x);
       }
       fl_line_style(0);
+      // el hueco elegido: un recuadro sobre el muro
+      if (!ro && op_idx >= 0 && sel.count(op_wall))
+        if (const CadEnt* x = pl->find(op_wall); x && op_idx < (int)x->ops.size()) {
+          auto segs = wall_segs(*x);
+          auto by = wall_open_by_seg(*x, segs);
+          for (size_t k = 0; k < segs.size(); k++)
+            for (auto& w : by[k])
+              if (w.i == op_idx) {
+                const WSeg& g = segs[k];
+                double hh = x->wt / 2 + 3 / sc;
+                auto at = [&](double s, double off) { return g.a + g.u * s + g.n * off; };
+                fl_color(t.accent);
+                fl_line_style(FL_SOLID, 2);
+                draw_poly({at(w.s0, hh), at(w.s1, hh), at(w.s1, -hh), at(w.s0, -hh)}, true);
+                fl_line_style(0);
+              }
+        }
       // los pinzamientos de lo elegido
       if (!ro) {
         std::vector<std::pair<CPt, int>> g;
@@ -2323,9 +2874,12 @@ public:
         find_snap();
         if (tool == CT_SELECT || step < 0) {
           int id = pick(mx0, my0);
+          op_idx = -1;
+          if (id && tool == CT_SELECT && !Fl::event_shift())
+            if (const CadEnt* x = pl->find(id); x && x->type == CE_WALL) { op_wall = id; op_idx = wall_opening_at(*x, W(mx0, my0)); }
           if (id) {
             if (Fl::event_shift()) { if (!sel.erase(id)) sel.insert(id); }
-            else if (!sel.count(id)) sel = {id};
+            else if (!sel.count(id) || op_idx >= 0) sel = {id};
             selected();
             return 1;
           }
@@ -2386,6 +2940,7 @@ public:
     CBox r{p0.x, p0.y, p1.x, p1.y};
     bool cross = bx < ax;
     if (!add_to) sel.clear();
+    op_idx = -1;
     for (auto& x : pl->e)
       if (pl->shown(x) && cad_in_box(x, r, cross)) sel.insert(x.id);
     selected();

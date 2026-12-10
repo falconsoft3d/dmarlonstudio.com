@@ -4228,6 +4228,11 @@ msgstr "Administration ({0} %)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ahí no hay un muro: pulse sobre uno."
+msgstr "There is no wall there: click on one."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Ajustar"
 msgstr "Fit"
 
@@ -4334,6 +4339,11 @@ msgstr "Arc: end point:"
 msgctxt "obra"
 msgid "Arco: punto intermedio:"
 msgstr "Arc: middle point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Arquitectura"
+msgstr "Architecture"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5569,6 +5579,11 @@ msgstr "The Word document is password-protected."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "El hueco no cabe ahí: el tramo es más corto o pisa otro hueco."
+msgstr "The opening does not fit there: the wall segment is shorter or it overlaps another opening."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "El presupuesto se divide en los capítulos siguientes, con su importe de ejecución material y su peso en el total."
 msgstr "The budget is divided into the following chapters, with their material execution amount and their share of the total."
 
@@ -5861,6 +5876,11 @@ msgstr "Type the text and press Enter:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Escriba la altura de los muros (m):"
+msgstr "Type the height of the walls (m):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Escriba su identificador IFC en «Enlace BIM»"
 msgstr "Type its IFC identifier in “BIM link”"
 
@@ -5903,6 +5923,11 @@ msgstr "That text is not a valid JSON drawing: it needs “ops” (operations) o
 msgctxt "obra"
 msgid "Espacio / descripción"
 msgstr "Space / description"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Espesor"
+msgstr "Thickness"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6338,6 +6363,21 @@ msgstr "Save the image to a file first."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Habitación"
+msgstr "Room"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Habitación: esquina opuesta (o @ancho,fondo):"
+msgstr "Room: opposite corner (or @width,depth):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Habitación: primera esquina (muros de <{0}> m y <{1}> m de alto):"
+msgstr "Room: first corner (walls <{0}> m thick and <{1}> m high):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Hay vínculos en ciclo: revise las predecesoras"
 msgstr "There are circular links: check the predecessors"
 
@@ -6415,6 +6455,16 @@ msgstr ""
 "Concrete HA-25/B/20/IIa for footings and foundation trenches.\n"
 "Supplier: Vegamar Aggregates. Delivery planned: 3 June.\n"
 "Check the level of the section 2 trench before pouring the concrete."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Hueco"
+msgstr "Opening"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Hueco quitado del muro."
+msgstr "Opening removed from the wall."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6953,8 +7003,8 @@ msgstr "Line: first point:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Línea|Polilínea|Círculo|Arco|Texto|Cota|Punto"
-msgstr "Line|Polyline|Circle|Arc|Text|Dimension|Point"
+msgid "Línea|Polilínea|Círculo|Arco|Texto|Cota|Punto|Muro"
+msgstr "Line|Polyline|Circle|Arc|Text|Dimension|Point|Wall"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7174,6 +7224,21 @@ msgstr "Show in folder"
 msgctxt "obra"
 msgid "Mover"
 msgstr "Move"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Muro"
+msgstr "Wall"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Muro: primer punto del eje (espesor <{0}> m, altura <{1}> m: escriba otro espesor, o H y la altura):"
+msgstr "Wall: first axis point (thickness <{0}> m, height <{1}> m: type another thickness, or H and the height):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Muro: siguiente punto (C cierra, Intro termina):"
+msgstr "Wall: next point (C closes, Enter ends):"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7612,8 +7677,8 @@ msgstr "October"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Orden (L línea, PL polilínea, C círculo, M mover, E borrar…):"
-msgstr "Command (L line, PL polyline, C circle, M move, E erase…):"
+msgid "Orden (L línea, PL polilínea, MU muro, PU puerta, VE ventana, M mover, E borrar…):"
+msgstr "Command (L line, PL polyline, W wall, DO door, WI window, M move, E erase…):"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7786,8 +7851,8 @@ msgstr "Paste the key you received when you bought the license (it starts with B
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Pegue un dibujo en JSON (el formato del CAD de ERPSqlite, el mismo que puede escribir una IA): «ops» con layer, current_layer, add, move, copy, rotate, scale, mirror, set o delete. Las medidas van en las unidades del plano y los ángulos en grados."
-msgstr "Paste a JSON drawing (the ERPSqlite CAD format, the same an AI can write): “ops” with layer, current_layer, add, move, copy, rotate, scale, mirror, set or delete. Sizes are in the plan units and angles in degrees."
+msgid "Pegue un dibujo en JSON (el formato del CAD de ERPSqlite, el mismo que puede escribir una IA): «ops» con layer, current_layer, add, move, copy, rotate, scale, mirror, set o delete; los muros («wall») llevan su espesor y sus puertas y ventanas. Las medidas van en las unidades del plano y los ángulos en grados."
+msgstr "Paste a drawing in JSON (the format of the ERPSqlite CAD, the same one an AI can write): \"ops\" with layer, current_layer, add, move, copy, rotate, scale, mirror, set or delete; walls (\"wall\") carry their thickness and their doors and windows. Sizes are in the plan's units and angles in degrees."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8272,8 +8337,33 @@ msgstr "Suggest concrete ways to lower the cost of this project without losing q
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Puerta"
+msgstr "Door"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Puerta de {0} × {1} m en el muro (F la voltea, Supr la quita)."
+msgstr "Door of {0} × {1} m in the wall (F flips it, Delete removes it)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Puerta: pulse en un muro, del lado al que abre (ancho <{0}> m):"
+msgstr "Door: click on a wall, on the side it opens to (width <{0}> m):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Puertas"
+msgstr "Doors"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Puestos"
 msgstr "Seats"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Pulse primero sobre una puerta o ventana de un muro."
+msgstr "First click on a door or window of a wall."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9183,6 +9273,26 @@ msgstr "Sale"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ventana"
+msgstr "Window"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ventana de {0} × {1} m en el muro (Supr la quita)."
+msgstr "Window of {0} × {1} m in the wall (Delete removes it)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ventana: pulse en un muro (ancho <{0}> m):"
+msgstr "Window: click on a wall (width <{0}> m):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ventanas"
+msgstr "Windows"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Ver"
 msgstr "View"
 
@@ -9233,6 +9343,15 @@ msgstr "Flat {0}"
 msgctxt "obra"
 msgid "Viñetas"
 msgstr "Bullets"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Voltear\n"
+"el hueco"
+msgstr ""
+"Flip the\n"
+"opening"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9441,6 +9560,11 @@ msgstr "las-acacias-budget.pdf"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "puertas"
+msgstr "doors"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "rendimiento {0}"
 msgstr "yield {0}"
 
@@ -9468,6 +9592,11 @@ msgstr "side area"
 msgctxt "obra"
 msgid "unidades"
 msgstr "count"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "ventanas"
+msgstr "windows"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

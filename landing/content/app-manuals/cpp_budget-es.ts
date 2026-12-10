@@ -379,6 +379,38 @@ export const budgetEs: Manual = {
           ],
         },
         {
+          id: "plano-arquitectura",
+          title: "Muros, puertas y ventanas",
+          blocks: [
+            {
+              type: "p",
+              text: "La pestaña **Arquitectura** de la cinta dibuja con elementos de obra: **muros** con espesor y altura, **habitaciones** (cuatro muros de una vez) y las **puertas** y **ventanas** que van dentro de los muros. Los huecos son parte del muro: se mueven, copian, giran y deshacen con él, y al medir se descuentan solos.",
+            },
+            {
+              type: "img",
+              src: shot("arch"),
+              alt: "La planta tipo de cerca: muros con espesor, puertas con su giro y ventanas en la fachada",
+              caption: "Los muros de la planta tipo, con las puertas de las viviendas y las ventanas de la fachada; a la derecha, la ventana elegida y lo que mide la fachada sin sus huecos.",
+            },
+            {
+              type: "table",
+              head: ["Orden", "Qué hace"],
+              rows: [
+                ["**Muro** (`MU`, `WALL`)", "Se marcan los puntos del **eje**; `C` cierra y **Intro** termina. Antes del primer punto, un número cambia el **espesor** (0,20 m al empezar) y `H` seguido de un número, la **altura** (2,70 m). Las esquinas se ingletan."],
+                ["**Habitación** (`HAB`, `ROOM`)", "Dos esquinas (o `@ancho,fondo`) y quedan los cuatro muros, cerrados, con el espesor y la altura de la orden Muro."],
+                ["**Puerta** (`PU`, `DOOR`)", "Clic sobre un muro, del lado al que debe abrir: la puerta queda centrada ahí, con su hoja y su giro. Un número antes cambia el **ancho** (0,825 m; a partir de 1,30 m es de dos hojas)."],
+                ["**Ventana** (`VE`, `WINDOW`)", "Clic sobre un muro: una ventana de 1,20 × 1,20 m con el antepecho a 0,90 m. Un número antes cambia el ancho."],
+                ["**Voltear el hueco** (`F`)", "Con una puerta elegida, la abre al otro lado y luego cambia el lado de la bisagra."],
+                ["**Borrar** (Supr)", "Con un clic sobre una puerta o ventana, se elige solo el hueco: Borrar lo quita y deja el muro."],
+              ],
+            },
+            {
+              type: "p",
+              text: "Si el hueco no cabe (el tramo es más corto o pisa otro hueco), la app lo dice y no lo pone. Al elegir un muro, **Lo elegido** muestra su espesor, su altura y cuántas puertas y ventanas tiene; si se pulsó sobre un hueco, también su tamaño.",
+            },
+          ],
+        },
+        {
           id: "plano-medir",
           title: "Medir las partidas desde el plano",
           blocks: [
@@ -391,9 +423,9 @@ export const budgetEs: Manual = {
               head: ["Unidad de la partida", "Lo que se mide"],
               rows: [
                 ["m", "La **longitud** (líneas, polilíneas, arcos, perímetros)."],
-                ["m²", "El **área** de las formas cerradas; si son líneas con altura (muros, fachadas), la **superficie de sus lados**: largo por altura."],
-                ["m³", "El **volumen**: el área por la altura."],
-                ["ud y las demás", "Cuántos objetos hay."],
+                ["m²", "El **área** de las formas cerradas; si son muros o líneas con altura (fachadas), la **superficie de una cara**: largo por altura, sin las puertas y ventanas de los muros."],
+                ["m³", "El **volumen**: el área por la altura (en los muros, sin sus huecos)."],
+                ["ud", "Cuántos objetos hay; si la partida es de **puertas** o de **ventanas** y lo elegido son muros, cuántas puertas o ventanas tienen."],
               ],
             },
             {
@@ -402,7 +434,7 @@ export const budgetEs: Manual = {
             },
             {
               type: "note",
-              text: "La altura de los objetos (para la superficie de los lados y el volumen) viene del DXF (el grosor de cada objeto) o del JSON (`hz`).",
+              text: "La altura de los objetos (para la superficie de las caras y el volumen) es la de los muros, o viene del DXF (el grosor de cada objeto) o del JSON (`hz`).",
             },
             {
               type: "img",
@@ -423,9 +455,9 @@ export const budgetEs: Manual = {
             {
               type: "ul",
               items: [
-                "**DXF**: lee líneas, polilíneas (con arcos), círculos, arcos, elipses, splines, textos, cotas, puntos, sólidos y los bloques insertados (también en matriz), con sus capas, colores y unidades. Al exportar, cada objeto lleva su elemento BIM, que vuelve al leerlo.",
+                "**DXF**: lee líneas, polilíneas (con arcos), círculos, arcos, elipses, splines, textos, cotas, puntos, sólidos y los bloques insertados (también en matriz), con sus capas, colores y unidades. Al exportar, cada objeto lleva su elemento BIM, que vuelve al leerlo; los muros salen dibujados (sus caras, jambas, puertas y ventanas) con su altura.",
                 "**DWG**: es un formato cerrado; para abrirlo hace falta un conversor gratuito instalado, **ODA File Converter** (opendesign.com) o **LibreDWG**. Si no hay ninguno, la app dice qué instalar. También puede guardarse como DXF desde el programa de CAD.",
-                "**JSON**: el formato del CAD de ERPSqlite, con sus capas y sus objetos o con operaciones.",
+                "**JSON**: el formato del CAD de ERPSqlite, con sus capas y sus objetos (también los muros, con su espesor y sus huecos) o con operaciones.",
               ],
             },
           ],
@@ -440,7 +472,11 @@ export const budgetEs: Manual = {
             },
             {
               type: "code",
-              code: "{\"message\": \"Una habitación\", \"ops\": [\n  {\"op\": \"layer\", \"name\": \"Tabiques\", \"color\": 8},\n  {\"op\": \"add\", \"entities\": [\n    {\"t\": \"pline\", \"p\": [[0,0],[6,0],[6,4],[0,4]], \"cl\": true, \"hz\": 2.7},\n    {\"t\": \"dim\", \"p\": [[0,0],[6,0],[3,-0.8]]}\n  ]}\n]}",
+              code: "{\"message\": \"Una habitación\", \"ops\": [\n  {\"op\": \"layer\", \"name\": \"Tabiques\", \"color\": 8},\n  {\"op\": \"add\", \"entities\": [\n    {\"t\": \"wall\", \"p\": [[0,0],[6,0],[6,4],[0,4]], \"cl\": true, \"hz\": 2.7,\n     \"xd\": {\"th\": 0.2, \"ops\": [\n       {\"k\": \"door\", \"at\": 1, \"w\": 0.825, \"h\": 2.03},\n       {\"k\": \"window\", \"at\": 15, \"w\": 1.2, \"h\": 1.2, \"sill\": 0.9}]}},\n    {\"t\": \"dim\", \"p\": [[0,0],[6,0],[3,-0.8]]}\n  ]}\n]}",
+            },
+            {
+              type: "p",
+              text: "Un muro (`wall`) lleva los puntos de su eje y, en `xd`, su espesor (`th`) y sus huecos (`ops`): `k` es `door` o `window`, `at` la distancia de su centro al primer punto del eje, `w` y `h` su ancho y alto y `sill` el antepecho; `sd: -1` abre la puerta al otro lado y `hg: \"e\"` pone la bisagra al final.",
             },
             {
               type: "p",
@@ -450,7 +486,7 @@ export const budgetEs: Manual = {
               type: "img",
               src: shot("cad-json"),
               alt: "Una habitación dibujada desde el JSON de ejemplo",
-              caption: "El JSON de ejemplo, dibujado: los muros con su altura, una cota y un texto.",
+              caption: "El JSON de ejemplo, dibujado: los muros con sus puertas y su ventana, una cota y un texto.",
             },
           ],
         },

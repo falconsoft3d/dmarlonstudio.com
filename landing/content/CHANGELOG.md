@@ -3,6 +3,13 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.184 — 2026-12-10
+
+- **Presupuestos de obra (C++)**: **muros, puertas y ventanas** en el CAD de la obra (segunda fase, como en ERPSqlite). La pestaña nueva **Arquitectura** de la cinta dibuja **muros** con espesor y altura (esquinas en inglete; un número cambia el espesor y `H` la altura), **habitaciones** de cuatro muros de una vez, **puertas** (de una hoja, de dos, correderas o de garaje, con su hoja y su giro) y **ventanas** (con su marco, vidrio y antepecho), que se ponen con un clic sobre el muro, del lado al que abren. Los huecos van dentro del muro: se mueven, copian, giran y deshacen con él; un clic sobre uno lo elige para **voltearlo** o **quitarlo** sin tocar el muro. Órdenes nuevas: `MU`/`WALL`, `PU`/`DOOR`, `VE`/`WINDOW`, `HAB`/`ROOM` y `F`.
+- **Las mediciones descuentan los huecos**: en m² un muro mide una cara sin sus puertas ni ventanas, en m³ su volumen sin ellas, y las partidas de puertas o de ventanas en unidades cuentan las que tienen los muros elegidos. A la derecha, lo elegido dice el espesor, la altura, cuántas puertas y ventanas tiene y el tamaño del hueco elegido.
+- **JSON, DXF y la obra**: los muros van en JSON con el formato de ERPSqlite (`"t": "wall"` y `"xd": {"th", "ops"}`), así que una IA puede dibujarlos (las instrucciones para la IA los explican); se exportan a DXF dibujados (caras, jambas, puertas y ventanas) con su altura y se guardan en el `.b30`. La planta tipo del ejemplo tiene ahora fachadas de 30 cm con sus ventanas y tabiques con las puertas de las viviendas.
+- Su manual en PDF trae la sección «Muros, puertas y ventanas», con capturas nuevas en español e inglés.
+
 ## 1.0.183 — 2026-12-10
 
 - **Presupuestos de obra (C++)**: **un CAD dentro de la obra** (basado en el módulo CAD de ERPSqlite), primera fase. La pestaña **Plano** de la cinta abre los planos de la obra, que van dentro del mismo `.b30` y se deshacen como todo lo demás: dibujar **líneas, polilíneas, rectángulos, círculos, arcos, textos y cotas**; **mover, copiar, girar, escalar, simetría, desfase y borrar**; **medir** distancias y áreas; **capas** (actual, encender y apagar, bloquear); **línea de órdenes** con las órdenes de los programas de CAD en español e inglés (`L`, `PL`, `C`, `M`, `CO`…) y coordenadas absolutas, relativas (`@4,3`) y polares (`@6<90`); **forzado** a extremos, puntos medios, centros e intersecciones, **orto** y **rejilla**; ventanas de selección y zoom con la rueda.

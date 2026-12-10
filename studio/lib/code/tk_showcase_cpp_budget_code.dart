@@ -13788,7 +13788,7 @@ enum Icon {
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
   I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE,
   I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_PPT, I_PRESENT, I_FOLDER, I_FILE, I_MARKER, I_STICKY, I_FRAME, I_COLORS,
-  I_CAD, I_LINE, I_PLINE, I_RECT, I_CIRCLE, I_ARC, I_TEXT, I_DIM, I_MOVE, I_ROTATE, I_MIRROR, I_OFFSET, I_DIST, I_AREA, I_JSON, I_COUNT
+  I_CAD, I_LINE, I_PLINE, I_RECT, I_CIRCLE, I_ARC, I_TEXT, I_DIM, I_MOVE, I_ROTATE, I_MIRROR, I_OFFSET, I_DIST, I_AREA, I_JSON, I_WALL, I_DOOR, I_WINDOW, I_ROOM, I_FLIP, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -14131,6 +14131,38 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
     case I_JSON:
       fl_color(c); fl_font(FL_COURIER_BOLD, std::max(6, S(15))); fl_draw("{ }", X(0), Y(2), S(24), S(14), FL_ALIGN_CENTER);
       pen(c2, 1.6); L(5, 18, 19, 18); L(5, 21, 14, 21);
+      break;
+    // Un muro con espesor: dos caras en L, macizo por dentro.
+    case I_WALL:
+      fl_color(mix(c2, FL_WHITE, 0.55f));
+      fl_begin_polygon(); fl_vertex(X(3), Y(21)); fl_vertex(X(3), Y(3)); fl_vertex(X(21), Y(3)); fl_vertex(X(21), Y(8)); fl_vertex(X(8), Y(8)); fl_vertex(X(8), Y(21)); fl_end_polygon();
+      pen(c, 1.6);
+      fl_begin_loop(); fl_vertex(X(3), Y(21)); fl_vertex(X(3), Y(3)); fl_vertex(X(21), Y(3)); fl_vertex(X(21), Y(8)); fl_vertex(X(8), Y(8)); fl_vertex(X(8), Y(21)); fl_end_loop();
+      break;
+    // Una puerta en planta: el muro cortado, la hoja y su giro.
+    case I_DOOR:
+      pen(c, 2.2); L(2, 19, 6, 19); L(18, 19, 22, 19);
+      pen(c, 1.6); L(6, 19, 6, 6);
+      pen(c2, 1.4); fl_line_style(FL_DASH, std::max(1, S(1.2))); fl_arc(X(-7), Y(6), S(26), S(26), 0, 90);
+      break;
+    // Una ventana en planta: el muro cortado, el marco y el vidrio.
+    case I_WINDOW:
+      fl_color(mix(c2, FL_WHITE, 0.6f)); fl_rectf(X(6), Y(9), X(18) - X(6), Y(15) - Y(9));
+      pen(c, 1.6); fl_rect(X(2), Y(9), X(22) - X(2), Y(15) - Y(9));
+      L(6, 9, 6, 15); L(18, 9, 18, 15);
+      pen(c2, 1.6); L(6, 12, 18, 12);
+      break;
+    // Una habitación: cuatro muros y la puerta.
+    case I_ROOM:
+      pen(c, 2.6); fl_begin_line(); fl_vertex(X(9), Y(20)); fl_vertex(X(3), Y(20)); fl_vertex(X(3), Y(4)); fl_vertex(X(21), Y(4)); fl_vertex(X(21), Y(20)); fl_vertex(X(16), Y(20)); fl_end_line();
+      pen(c2, 1.3); L(16, 20, 16, 13); fl_arc(X(9), Y(13), S(14), S(14), 90, 180);
+      break;
+    // Dar la vuelta a un hueco: dos flechas curvas.
+    case I_FLIP:
+      pen(c, 1.7); fl_arc(X(4), Y(4), S(16), S(16), 20, 160);
+      L(4.4, 9, 4.6, 12.5); L(4.4, 9, 7.5, 10.4);
+      pen(c2, 1.7); fl_arc(X(4), Y(4), S(16), S(16), 200, 340);
+      L(19.6, 15, 19.4, 11.5); L(19.6, 15, 16.5, 13.6);
       break;
     case I_STICKY: {
       fl_color((Fl_Color)0xffd96600);
@@ -22139,11 +22171,12 @@ enum Action {
   A_DIR_OPENDIR, A_DIR_REFRESH, A_DIR_OPEN, A_DIR_SHOW, A_DIR_FIND, A_DIR_COPY, A_DIR_AI, A_DIR_LINKFILE, A_LINK_DIR, A_LINK_FILE,
   A_PDF_HL, A_PDF_NOTE, A_PDF_BOX, A_PDF_COLOR, A_PDF_NOTE_DEL, A_PDF_NOTES_COPY,
   A_CAD, A_CAD_NEW, A_CAD_OPEN, A_CAD_SAVE, A_CAD_LINE, A_CAD_PLINE, A_CAD_RECT, A_CAD_CIRCLE, A_CAD_ARC, A_CAD_TEXT, A_CAD_DIM,
-  A_CAD_MOVE, A_CAD_COPY, A_CAD_ROTATE, A_CAD_MIRROR, A_CAD_OFFSET, A_CAD_ERASE, A_CAD_DIST, A_CAD_AREA, A_CAD_LINK, A_CAD_JSON, A_CAD_FIT
+  A_CAD_MOVE, A_CAD_COPY, A_CAD_ROTATE, A_CAD_MIRROR, A_CAD_OFFSET, A_CAD_ERASE, A_CAD_DIST, A_CAD_AREA, A_CAD_LINK, A_CAD_JSON, A_CAD_FIT,
+  A_CAD_WALL, A_CAD_DOOR, A_CAD_WINDOW, A_CAD_ROOM, A_CAD_FLIP
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI, M_CAD };
 // Las pestañas de la cinta del plano (CAD), de los documentos y de Vista.
-const int RT_CAD = 8, RT_DOCS = 9, RT_VIEW = 10;
+const int RT_CAD = 8, RT_ARCH = 9, RT_DOCS = 10, RT_VIEW = 11;
 
 class Form1 : public FormDesign {
 public:
@@ -22513,7 +22546,7 @@ public:
         if (t == 0 || t == RT_VIEW) return;
         self()->leave_to_budget();
       }
-      if (t == RT_CAD) {   // Plano
+      if (t == RT_CAD || t == RT_ARCH) {   // Plano y Arquitectura
         if (self()->mode != M_CAD) self()->set_mode(M_CAD);
         return;
       }
@@ -22911,6 +22944,13 @@ public:
           {{pb::I_MOVE, A_CAD_MOVE, tx::B_CAD_MOVE, violet}, {pb::I_COPY, A_CAD_COPY, tx::B_CAD_COPY, violet}, {pb::I_ROTATE, A_CAD_ROTATE, tx::B_CAD_ROTATE, violet},
            {pb::I_MIRROR, A_CAD_MIRROR, tx::B_CAD_MIRROR, violet}, {pb::I_OFFSET, A_CAD_OFFSET, tx::B_CAD_OFFSET, violet}, {pb::I_DELETE, A_CAD_ERASE, tx::B_CAD_ERASE, red}},
           {{pb::I_DIST, A_CAD_DIST, tx::B_CAD_DIST, teal}, {pb::I_AREA, A_CAD_AREA, tx::B_CAD_AREA, teal}, {pb::I_LINK, A_CAD_LINK, tx::B_CAD_LINK, green}},
+          {{pb::I_JSON, A_CAD_JSON, tx::B_CAD_JSON, gold}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
+        {tx::R_ARCH,
+         {{{pb::I_WALL, A_CAD_WALL, tx::B_CAD_WALL, orange}, {pb::I_ROOM, A_CAD_ROOM, tx::B_CAD_ROOM, orange}},
+          {{pb::I_DOOR, A_CAD_DOOR, tx::B_CAD_DOOR, gold}, {pb::I_WINDOW, A_CAD_WINDOW, tx::B_CAD_WINDOW, blue}, {pb::I_FLIP, A_CAD_FLIP, tx::B_CAD_FLIP, violet},
+           {pb::I_DELETE, A_CAD_ERASE, tx::B_CAD_ERASE, red}},
+          {{pb::I_MOVE, A_CAD_MOVE, tx::B_CAD_MOVE, violet}, {pb::I_COPY, A_CAD_COPY, tx::B_CAD_COPY, violet}, {pb::I_MIRROR, A_CAD_MIRROR, tx::B_CAD_MIRROR, violet}},
+          {{pb::I_DIM, A_CAD_DIM, tx::B_CAD_DIM, orange}, {pb::I_AREA, A_CAD_AREA, tx::B_CAD_AREA, teal}, {pb::I_LINK, A_CAD_LINK, tx::B_CAD_LINK, green}},
           {{pb::I_JSON, A_CAD_JSON, tx::B_CAD_JSON, gold}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
         {tx::R_DOCS,
          {{{pb::I_OPEN, A_BOOK_OPEN, tx::B_BOOK_OPEN, gold}, {pb::I_XLSX, A_BOOK_NEW, tx::B_BOOK_NEW, green}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_BOOK_SAVE, blue},
@@ -24888,13 +24928,17 @@ public:
       case A_CAD_OFFSET: return pb::CT_OFFSET;
       case A_CAD_DIST: return pb::CT_DIST;
       case A_CAD_AREA: return pb::CT_AREA;
+      case A_CAD_WALL: return pb::CT_WALL;
+      case A_CAD_DOOR: return pb::CT_DOOR;
+      case A_CAD_WINDOW: return pb::CT_WINDOW;
+      case A_CAD_ROOM: return pb::CT_ROOM;
       default: return pb::CT_SELECT;
     }
   }
   void open_cad() {
     if (!has_doc()) return;
     if (cur_book >= 0) leave_to_budget();
-    ribbon->cur = RT_CAD;
+    if (ribbon->cur != RT_ARCH) ribbon->cur = RT_CAD;
     if (mode != M_CAD) set_mode(M_CAD);
     ribbon->redraw();
     if (live) cadv->take_focus();
@@ -25064,16 +25108,21 @@ public:
     return hi;
   }
   // Qué se mide según la unidad: en m² los muros dibujados como líneas con altura dan la superficie de sus lados.
-  static int cad_kind_for(const pb::CadPlan& pl, const std::vector<int>& ids, const std::string& unit) {
+  // Los muros: en m² una cara sin los huecos; en unidades, sus puertas o ventanas si la partida lo es.
+  static int cad_kind_for(const pb::CadPlan& pl, const std::vector<int>& ids, const std::string& unit, const std::string& name = "") {
     int k = pb::cad_qty_for(unit);
-    if (k == pb::CQ_AREA) {
-      bool shapes = false, walls = false;
-      for (int id : ids)
-        if (const pb::CadEnt* x = pl.find(id)) {
-          if ((x->type == pb::CE_PLINE && x->closed) || x->type == pb::CE_CIRCLE) shapes = true;
-          else if (x->height != 0 && (x->type == pb::CE_LINE || x->type == pb::CE_PLINE || x->type == pb::CE_ARC)) walls = true;
-        }
-      if (walls && !shapes) k = pb::CQ_SIDE;
+    bool shapes = false, walls = false, arch = !ids.empty();
+    for (int id : ids)
+      if (const pb::CadEnt* x = pl.find(id)) {
+        if (x->type != pb::CE_WALL) arch = false;
+        if ((x->type == pb::CE_PLINE && x->closed) || x->type == pb::CE_CIRCLE) shapes = true;
+        else if (x->type == pb::CE_WALL || (x->height != 0 && (x->type == pb::CE_LINE || x->type == pb::CE_PLINE || x->type == pb::CE_ARC))) walls = true;
+      }
+    if (k == pb::CQ_AREA && walls && !shapes) k = pb::CQ_SIDE;
+    if (k == pb::CQ_COUNT && arch) {
+      std::string n = pb::fold(name);
+      if (n.find("puerta") != std::string::npos || n.find("door") != std::string::npos) k = pb::CQ_DOORS;
+      else if (n.find("ventana") != std::string::npos || n.find("window") != std::string::npos) k = pb::CQ_WINDOWS;
     }
     return k;
   }
@@ -25083,6 +25132,8 @@ public:
       case pb::CQ_AREA: return tx::CAD_Q_AREA;
       case pb::CQ_SIDE: return tx::CAD_Q_SIDE;
       case pb::CQ_VOL: return tx::CAD_Q_VOL;
+      case pb::CQ_DOORS: return tx::CAD_Q_DOORS;
+      case pb::CQ_WINDOWS: return tx::CAD_Q_WINDOWS;
       default: return tx::CAD_Q_COUNT;
     }
   }
@@ -25095,7 +25146,7 @@ public:
     const pb::Concept* x = B().get(it);
     std::string unit = x ? x->unit : "";
     std::vector<int> ids(cadv->sel.begin(), cadv->sel.end());
-    int k = cad_kind_for(*pl, ids, unit);
+    int k = cad_kind_for(*pl, ids, unit, x ? x->name : "");
     double v = pb::cad_measure(*pl, ids, k);
     pb::MLine nl;
     nl.comment = pb::fmt(tx::CAD_LINK_COMMENT, {pl->name, std::to_string(ids.size()), cad_qty_name(k)});
@@ -25171,6 +25222,18 @@ public:
             info.push_back({tx::CAD_K_LAYER, x->layer});
             if (!x->bim.empty()) info.push_back({tx::CAD_K_BIM, x->bim});
             if (x->height != 0) info.push_back({tx::CAD_K_HEIGHT, pb::number(x->height * pl->unit_m(), 2) + " m"});
+            if (x->type == pb::CE_WALL) {   // el muro: su espesor, sus huecos y el elegido
+              double u = pl->unit_m();
+              info.push_back({tx::CAD_K_THICK, pb::number(x->wt * u, 2) + " m"});
+              int nd = 0, nw = 0;
+              for (auto& o : x->ops) (o.door ? nd : nw)++;
+              if (nd) info.push_back({tx::CAD_K_DOORS, std::to_string(nd)});
+              if (nw) info.push_back({tx::CAD_K_WINDOWS, std::to_string(nw)});
+              if (cadv->op_wall == x->id && cadv->op_idx >= 0 && cadv->op_idx < (int)x->ops.size()) {
+                const pb::CadOpening& o = x->ops[(size_t)cadv->op_idx];
+                info.push_back({tx::CAD_K_OPENING, std::string(o.door ? tx::CAD_DOOR : tx::CAD_WINDOW) + " " + pb::cad_size(o.w * u) + " \xc3\x97 " + pb::cad_size(o.h * u)});
+              }
+            }
           }
         } else info.push_back({tx::CAD_K_OBJECTS, std::to_string(ids.size())});
         double len = pb::cad_measure(*pl, ids, pb::CQ_LEN), area = pb::cad_measure(*pl, ids, pb::CQ_AREA);
@@ -25182,7 +25245,7 @@ public:
         const pb::Concept* x = B().get(it);
         info.push_back({"", tx::CAD_S_ITEM});
         info.push_back({tx::CAD_K_CODE, pb::Budget::bare(it) + (x ? "  " + x->name : std::string())});
-        if (!ids.empty() && x) info.push_back({tx::CAD_K_MEASURES, pb::qty(pb::cad_measure(*pl, ids, cad_kind_for(*pl, ids, x->unit))) + " " + x->unit});
+        if (!ids.empty() && x) info.push_back({tx::CAD_K_MEASURES, pb::qty(pb::cad_measure(*pl, ids, cad_kind_for(*pl, ids, x->unit, x->name))) + " " + x->unit});
         info.push_back({tx::CAD_K_LINKED, std::to_string(cadv->hi.size())});
       }
     }
@@ -25194,8 +25257,10 @@ public:
   {"op": "layer", "name": "{1}", "color": 8},
   {"op": "current_layer", "name": "{1}"},
   {"op": "add", "entities": [
-    {"t": "pline", "p": [[0, 0], [6, 0], [6, 4], [0, 4]], "cl": true, "hz": 2.7, "g": "{2}"},
-    {"t": "line", "p": [[3.5, 0], [3.5, 4]], "hz": 2.7},
+    {"t": "wall", "p": [[0, 0], [6, 0], [6, 4], [0, 4]], "cl": true, "hz": 2.7, "g": "{2}",
+     "xd": {"th": 0.2, "ops": [{"k": "door", "op": "simple", "at": 1, "w": 0.825, "h": 2.03},
+                              {"k": "window", "op": "double", "at": 15, "w": 1.2, "h": 1.2, "sill": 0.9}]}},
+    {"t": "wall", "p": [[3.5, 0], [3.5, 4]], "hz": 2.7, "xd": {"th": 0.1, "ops": [{"k": "door", "at": 2, "w": 0.725, "h": 2.03, "sd": -1}]}},
     {"t": "circle", "p": [[1.5, 2]], "r": 0.45},
     {"t": "text", "p": [[0.4, 4.5]], "x": "{2} 24 m²", "h": 0.3},
     {"t": "dim", "p": [[0, 0], [6, 0], [3, -0.8]]}
@@ -25217,7 +25282,7 @@ public:
     cadv->sel = sel;
     sync_cad_lines();
     mode = M_CAD;
-    ribbon->cur = RT_CAD;
+    if (ribbon->cur != RT_ARCH) ribbon->cur = RT_CAD;
     if (was_empty) cadv->sc = 0;
     std::string m = pb::fmt(tx::MSG_CAD_JSON, {std::to_string(n)});
     after(msg.empty() ? m : msg + "  \xc2\xb7  " + m);
@@ -27971,6 +28036,7 @@ public:
       case A_AI_COPY: return ai_last() != nullptr;
       case A_CAD_SAVE: case A_CAD_FIT: return cad_plan() != nullptr;
       case A_CAD_ERASE: return mode == M_CAD && !cadv->sel.empty();
+      case A_CAD_FLIP: return mode == M_CAD && cadv->op_idx >= 0 && cadv->sel.count(cadv->op_wall) > 0;
       case A_CAD_LINK: return mode == M_CAD && cad_plan() && !cadv->sel.empty() && !sel_item().empty();
       case A_UNLEVEL: {
         for (auto& [k, t] : B().plan.t)
@@ -28001,6 +28067,7 @@ public:
       case A_CAD: return mode == M_CAD;
       case A_CAD_LINE: case A_CAD_PLINE: case A_CAD_RECT: case A_CAD_CIRCLE: case A_CAD_ARC: case A_CAD_TEXT: case A_CAD_DIM: case A_CAD_MOVE:
       case A_CAD_COPY: case A_CAD_ROTATE: case A_CAD_MIRROR: case A_CAD_OFFSET: case A_CAD_DIST: case A_CAD_AREA:
+      case A_CAD_WALL: case A_CAD_DOOR: case A_CAD_WINDOW: case A_CAD_ROOM:
         return mode == M_CAD && cadv->tool == cad_tool_of(a);
       default: return false;
     }
@@ -28068,7 +28135,9 @@ public:
         break;
       }
       case A_CAD_LINE: case A_CAD_PLINE: case A_CAD_RECT: case A_CAD_CIRCLE: case A_CAD_ARC: case A_CAD_TEXT: case A_CAD_DIM: case A_CAD_MOVE:
-      case A_CAD_COPY: case A_CAD_ROTATE: case A_CAD_MIRROR: case A_CAD_OFFSET: case A_CAD_DIST: case A_CAD_AREA: cad_tool(cad_tool_of(a)); break;
+      case A_CAD_COPY: case A_CAD_ROTATE: case A_CAD_MIRROR: case A_CAD_OFFSET: case A_CAD_DIST: case A_CAD_AREA:
+      case A_CAD_WALL: case A_CAD_DOOR: case A_CAD_WINDOW: case A_CAD_ROOM: cad_tool(cad_tool_of(a)); break;
+      case A_CAD_FLIP: if (!cadv->flip_opening()) fail(tx::CAD_M_NOOPEN); break;
       case A_CAD_ERASE: cadv->erase_sel(); break;
       case A_CAD_LINK: cad_link(); break;
       case A_CAD_JSON: cad_json_dialog(); break;
@@ -29300,6 +29369,20 @@ public:
       fill_cad_side();
       status();
       render_to(dir + "/cad.png");
+      // Arquitectura: de cerca, los muros con sus puertas y ventanas; elegida una ventana de la fachada
+      ribbon->cur = RT_ARCH;
+      cadv->sel.clear();
+      for (auto& x : cad_plan()->e)
+        if (x.bim == "IFC_10601") { cadv->sel = {x.id}; cadv->op_wall = x.id; cadv->op_idx = 1; }
+      cadv->sc = 46;
+      cadv->cx = 11.5;
+      cadv->cy = 4.8;
+      fill_cad_side();
+      message = pb::fmt(tx::CAD_M_WINDOW, {pb::cad_size(1.2), pb::cad_size(1.2)});
+      status();
+      render_to(dir + "/arch.png");
+      cadv->op_idx = -1;
+      ribbon->cur = RT_CAD;
       new_plan();
       apply_cad_json(cad_json_template());
       cadv->sc = 0;
@@ -30400,8 +30483,83 @@ public:
         std::vector<int> fa;
         for (auto& x : cad_plan()->e)
           if (x.bim == "IFC_10601") fa.push_back(x.id);
-        chk(fa.size() == 1 && cad_kind_for(*cad_plan(), fa, "m2") == pb::CQ_SIDE && close_to(pb::cad_measure(*cad_plan(), fa, pb::CQ_SIDE), 325),
-            "plano: la fachada principal mide 26 x 12,5 m²");
+        chk(fa.size() == 1 && cad_kind_for(*cad_plan(), fa, "m2") == pb::CQ_SIDE && close_to(pb::cad_measure(*cad_plan(), fa, pb::CQ_SIDE), 325 - 4 * 1.2 * 1.2),
+            "plano: la fachada principal mide 26 x 12,5 m² menos sus cuatro ventanas");
+      }
+      // arquitectura: un muro escrito (espesor y altura), una puerta y una ventana en él
+      {
+        ribbon->cur = RT_ARCH;
+        ribbon->on_tab(RT_ARCH);
+        chk(mode == M_CAD && ribbon->cur == RT_ARCH, "muros: la pestaña Arquitectura abre el plano");
+        act(A_CAD_WALL);
+        chk(cadv->tool == pb::CT_WALL && ribbon->cur == RT_ARCH && checked(A_CAD_WALL), "muros: la orden Muro, sin salir de Arquitectura");
+        cad_command("0.25");
+        cad_command("H");
+        cad_command("3");
+        cad_command("40,0");
+        cad_command("@8,0");
+        cad_command("@0,5");
+        cad_command("");
+        const pb::CadEnt& w = cad_plan()->e.back();
+        int wid = w.id;
+        chk(w.type == pb::CE_WALL && close_to(w.wt, 0.25) && close_to(w.height, 3) && close_to(pb::cad_len(w), 13) && !w.closed,
+            "muros: un muro de 0,25 x 3 m y 13 m de eje");
+        chk(close_to(pb::cad_measure(*cad_plan(), {wid}, pb::CQ_SIDE), 39) && close_to(pb::cad_measure(*cad_plan(), {wid}, pb::CQ_VOL), 9.75),
+            "muros: una cara de 39 m² y 9,75 m³");
+        size_t u1 = D().undo.size();
+        act(A_CAD_DOOR);
+        cadv->point({42, 0.05});
+        const pb::CadEnt* w2 = cad_plan()->find(wid);
+        chk(w2 && w2->ops.size() == 1 && w2->ops[0].door && close_to(w2->ops[0].at, 2) && close_to(w2->ops[0].w, 0.825) && w2->ops[0].side == 1 && D().undo.size() == u1 + 1,
+            "muros: una puerta donde se pulsa, abriendo a ese lado");
+        act(A_CAD_WINDOW);
+        cad_command("1.5");
+        cadv->point({48.1, 2.5});
+        w2 = cad_plan()->find(wid);
+        chk(w2 && w2->ops.size() == 2 && !w2->ops[1].door && close_to(w2->ops[1].at, 10.5) && close_to(w2->ops[1].w, 1.5) && close_to(w2->ops[1].sill, 0.9),
+            "muros: una ventana de 1,5 m en el segundo tramo");
+        cadv->point({42.3, -0.05});
+        chk(cad_plan()->find(wid)->ops.size() == 2 && message == tx::CAD_M_NOFIT, "muros: un hueco que pisa otro no se pone");
+        cadv->point({60, 60});
+        chk(message == tx::CAD_M_NOWALL, "muros: fuera de un muro se avisa");
+        chk(close_to(pb::cad_measure(*cad_plan(), {wid}, pb::CQ_SIDE), 39 - 0.825 * 2.03 - 1.5 * 1.2), "muros: la cara sin la puerta ni la ventana");
+        chk(cad_kind_for(*cad_plan(), {wid}, "ud", "Puerta de paso") == pb::CQ_DOORS && pb::cad_measure(*cad_plan(), {wid}, pb::CQ_DOORS) == 1 &&
+                cad_kind_for(*cad_plan(), {wid}, "ud", "Ventana corredera") == pb::CQ_WINDOWS && cad_kind_for(*cad_plan(), {wid}, "m2", "") == pb::CQ_SIDE,
+            "muros: las partidas de puertas y ventanas cuentan los huecos");
+        // elegir la puerta con un clic, voltearla y quitarla
+        cadv->cancel();
+        cadv->sel = {wid};
+        cadv->op_wall = wid;
+        cadv->op_idx = pb::wall_opening_at(*cad_plan()->find(wid), {42, 0});
+        chk(cadv->op_idx == 0 && can(A_CAD_FLIP), "muros: la puerta se elige");
+        act(A_CAD_FLIP);
+        chk(cad_plan()->find(wid)->ops[0].side == -1, "muros: voltear la puerta la abre al otro lado");
+        act(A_CAD_ERASE);
+        chk(cad_plan()->find(wid) && cad_plan()->find(wid)->ops.size() == 1 && !cad_plan()->find(wid)->ops[0].door, "muros: Borrar quita la puerta y deja el muro");
+        act(A_UNDO);
+        chk(cad_plan()->find(wid)->ops.size() == 2, "muros: deshacer vuelve a poner la puerta");
+        // una habitación: un rectángulo de muros
+        act(A_CAD_ROOM);
+        cad_command("40,10");
+        cad_command("@4,3");
+        const pb::CadEnt& r = cad_plan()->e.back();
+        chk(r.type == pb::CE_WALL && r.closed && r.p.size() == 4 && close_to(pb::cad_len(r), 14) && close_to(r.wt, 0.25), "muros: una habitación de 4 x 3 con sus muros");
+        // el muro en JSON, en el plano guardado y en DXF
+        pb::CadPlan back;
+        std::set<int> none;
+        std::string m;
+        chk(pb::cad_json_apply(back, pb::cad_to_json(*cad_plan()), none, m) > 0, "muros: el plano en JSON se vuelve a leer");
+        const pb::CadEnt* jw = nullptr;
+        for (auto& x : back.e)
+          if (x.type == pb::CE_WALL && x.ops.size() == 2 && close_to(x.wt, 0.25)) jw = &x;
+        chk(jw && close_to(jw->ops[1].w, 1.5) && !jw->ops[1].door && close_to(jw->ops[0].at, 2), "muros: el JSON lleva el espesor y los huecos");
+        pb::CadPlan tp;
+        chk(pb::cad_from_text(pb::cad_to_text(*cad_plan()), tp) && tp.find(wid) && tp.find(wid)->ops.size() == 2 && tp.find(wid)->ops[0].side == -1 &&
+                close_to(tp.find(wid)->wt, 0.25),
+            "muros: se guardan con la obra");
+        chk(pb::write_dxf(*cad_plan()).find("IFC_10601") != std::string::npos, "muros: el DXF lleva las fachadas");
+        ribbon->cur = RT_CAD;
+        cadv->cancel();
       }
       // el JSON de ejemplo y uno que no vale
       size_t n1 = cad_plan()->e.size();

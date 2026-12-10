@@ -2399,6 +2399,45 @@ class AboutSheet : public Fl_Group {
 // Ayuda → Acerca de
 else if (item == tx::MP_ABOUT) show_about();
 `;
+const pbArch = String.raw`// Un muro guarda sus huecos: a [at] metros del inicio del eje. Lo que se ve en planta son
+// las dos caras cortadas en cada hueco, las jambas y el símbolo de la puerta o la ventana.
+inline std::vector<std::vector<CPt>> wall_prims(const CadEnt& x) {
+  std::vector<std::vector<CPt>> out;
+  auto segs = wall_segs(x);
+  if (segs.empty()) return out;
+  double h = x.wt / 2;
+  auto L = wall_face(x, segs, 1), R = wall_face(x, segs, -1);   // caras con las esquinas en inglete
+  auto ops = wall_open_by_seg(x, segs);
+  for (size_t i = 0; i < segs.size(); i++) {
+    const WSeg& g = segs[i];
+    auto at = [&](double s, double off) { return g.a + g.u * s + g.n * off; };
+    for (int f = 0; f < 2; f++) {
+      const auto& face = f == 0 ? L[i] : R[i];
+      double off = f == 0 ? h : -h;
+      CPt from = face.first;
+      for (auto& w : ops[i]) {
+        out.push_back({from, at(w.s0, off)});
+        from = at(w.s1, off);
+      }
+      out.push_back({from, face.second});
+    }
+    for (auto& w : ops[i]) {
+      out.push_back({at(w.s0, h), at(w.s0, -h)});
+      out.push_back({at(w.s1, h), at(w.s1, -h)});
+      wall_symbol(out, x.ops[(size_t)w.i], g, w.s0, w.s1, h);
+    }
+  }
+  return out;
+}
+
+// Medir: en m² una cara del muro sin sus huecos; en m³ su volumen sin ellos;
+// las partidas de puertas o ventanas cuentan los huecos de los muros elegidos.
+double holes = x->type == CE_WALL ? wall_holes(*x) : 0;
+switch (kind) {
+  case CQ_SIDE: q += (cad_len(*x) * std::fabs(x->height) - holes) * u * u; break;
+  case CQ_VOL: q += (cad_area(*x) * std::fabs(x->height) - holes * x->wt) * u * u * u; break;
+}`;
+
 const pbCad = String.raw`// El plano va dentro de la obra: con deshacer (una copia del Budget) y en el .b30.
 struct CadEnt { int id, type; std::vector<CPt> p; double r, a0, a1, height; std::string layer, bim; };
 struct CadPlan { std::string name; std::vector<CadLayer> layers; std::vector<CadEnt> e; };
@@ -3822,6 +3861,11 @@ const es: Record<string, DemoMade> = {
         text: "El visor BIM pasó a ser un CAD: el modelo (capas, objetos con su altura, medir, leer y escribir DXF) y el editor (órdenes con la línea de órdenes, forzado a puntos, orto, ventanas de selección) están portados del módulo CAD de ERPSqlite a C++ y FLTK. Los planos van dentro del Budget, así que deshacer y guardar en el .b30 funcionan sin código aparte. Vincular a la partida añade una línea de medición que recuerda el plano, qué mide (según la unidad) y los objetos; tras cada cambio del plano se vuelven a medir. Los dibujos en JSON usan las mismas operaciones que el CAD de ERPSqlite, para que una IA pueda dibujar. Las pruebas dibujan escribiendo órdenes, deshacen, vinculan una línea, la escalan con JSON y comprueban que la medición la sigue, exportan y vuelven a leer DXF y JSON y guardan la obra.",
         code: { file: "Form1.cpp", text: pbCad },
       },
+      {
+        title: "27. Muros, puertas y ventanas",
+        text: "La pestaña Arquitectura añade al CAD los muros del módulo de arquitectura de ERPSqlite: un tipo de objeto nuevo con su eje, su espesor, su altura y sus huecos. Las caras se calculan con las esquinas en inglete y se cortan en cada puerta o ventana; el contorno sirve para elegirlo, forzar a sus esquinas y la ventana de selección, así que mover, girar, simetría o deshacer funcionan sin código aparte (la simetría solo da la vuelta al lado al que abren). Al medir, el muro descuenta sus huecos y las partidas de puertas o ventanas los cuentan. El JSON usa el mismo «xd» que ERPSqlite. Las pruebas escriben un muro con su espesor y su altura, ponen una puerta y una ventana con clics, comprueban que un hueco que pisa otro no entra, miden la cara sin huecos, voltean y quitan la puerta, dibujan una habitación y leen el muro desde JSON y desde la obra guardada.",
+        code: { file: "Form1.cpp", text: pbArch },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -5208,6 +5252,11 @@ const en: Record<string, DemoMade> = {
         title: "26. The plan (CAD)",
         text: "The BIM viewer became a CAD: the model (layers, objects with their height, measuring, reading and writing DXF) and the editor (commands on a command line, object snap, ortho, selection windows) are ported from the ERPSqlite CAD module to C++ and FLTK. Plans live inside the Budget, so undo and saving in the .b30 work with no extra code. Link to the item adds a measurement line that remembers the plan, what it measures (by the unit) and the objects; after every change to the plan they are measured again. JSON drawings use the same operations as the ERPSqlite CAD, so an AI can draw. The tests draw by typing commands, undo, link a line, scale it with JSON and check that the measurement follows, export and read back DXF and JSON and save the project.",
         code: { file: "Form1.cpp", text: pbCad },
+      },
+      {
+        title: "27. Walls, doors and windows",
+        text: "The Architecture tab adds the walls of the ERPSqlite architecture module to the CAD: a new object type with its axis, thickness, height and openings. The faces are computed with mitred corners and cut at each door or window; the outline is used to pick it, to snap to its corners and for window selection, so move, rotate, mirror and undo work with no extra code (mirror just flips the side the openings swing to). When measuring, the wall subtracts its openings and door or window items count them. The JSON uses the same \"xd\" as ERPSqlite. The tests type a wall with its thickness and height, place a door and a window with clicks, check that an opening overlapping another is refused, measure the face without openings, flip and remove the door, draw a room and read the wall back from JSON and from the saved project.",
+        code: { file: "Form1.cpp", text: pbArch },
       },
     ],
   },

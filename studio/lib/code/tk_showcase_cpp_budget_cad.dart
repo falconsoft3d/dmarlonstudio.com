@@ -93,6 +93,7 @@ struct CadEnt {
   double wt = 0;                   // muro: su espesor
   std::vector<CadOpening> ops;     // muro: sus puertas y ventanas
   std::string mat;                 // el material (brick, block, concrete…; vacío: el color de su capa)
+  double pitch = 0;                // tejado: la pendiente en grados; una polilínea cerrada con pendiente es un tejado a cuatro aguas
 };
 struct CadLayer {
   std::string name;
@@ -894,7 +895,7 @@ inline std::vector<std::pair<V3, V3>> cad_mat_lines(int mk, const std::vector<V3
   const CadMatDef& m = cad_mats()[(size_t)mk];
   if (m.row_mm <= 0) return out;
   V3 n = vunit(normal);
-  bool vertical = std::fabs(n.z) < 0.9;
+  bool vertical = std::fabs(n.z) < 0.999;   // muros y faldones: las hiladas, paralelas al suelo (en un tejado, al alero)
   V3 u = vertical ? vunit(vcross({0, 0, 1}, n)) : V3{1, 0, 0};
   V3 v = vertical ? vunit(vcross(n, u)) : V3{0, 1, 0};
   double d = vdot(pts[0], n), s0 = 1e300, s1 = -1e300, t0 = 1e300, t1 = -1e300;
@@ -903,6 +904,36 @@ inline std::vector<std::pair<V3, V3>> cad_mat_lines(int mk, const std::vector<V3
     t0 = std::min(t0, vdot(p, v)); t1 = std::max(t1, vdot(p, v));
   }
   auto at = [&](double a, double b) { return u * a + v * b + n * d; };
+  // las juntas, solo dentro de la cara (un triángulo, un trapecio o una tapa cóncava): cada tramo se corta con su contorno
+  std::vector<CPt> poly;
+  for (auto& p : pts) poly.push_back({vdot(p, u), vdot(p, v)});
+  auto inside = [&](CPt q) {
+    bool in = false;
+    for (size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++)
+      if ((poly[i].y > q.y) != (poly[j].y > q.y) && q.x < (poly[j].x - poly[i].x) * (q.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x) in = !in;
+    return in;
+  };
+  std::vector<std::pair<V3, V3>> raw;
+  auto clip_all = [&] {
+    for (auto& [A, B] : raw) {
+      CPt a2 = {vdot(A, u), vdot(A, v)}, b2 = {vdot(B, u), vdot(B, v)}, dd = b2 - a2;
+      std::vector<double> ts = {0, 1};
+      for (size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++) {
+        CPt e0 = poly[j], e1 = poly[i], ed = e1 - e0;
+        double den = dd.x * ed.y - dd.y * ed.x;
+        if (std::fabs(den) < 1e-15) continue;
+        double t = ((e0.x - a2.x) * ed.y - (e0.y - a2.y) * ed.x) / den, w = ((e0.x - a2.x) * dd.y - (e0.y - a2.y) * dd.x) / den;
+        if (t > 0 && t < 1 && w >= 0 && w <= 1) ts.push_back(t);
+      }
+      std::sort(ts.begin(), ts.end());
+      for (size_t k = 1; k < ts.size(); k++) {
+        if (ts[k] - ts[k - 1] < 1e-9) continue;
+        double tm = (ts[k] + ts[k - 1]) / 2;
+        if (!inside({a2.x + dd.x * tm, a2.y + dd.y * tm})) continue;
+        out.push_back({A + (B - A) * ts[k - 1], A + (B - A) * ts[k]});
+      }
+    }
+  };
   double mm = 0.001 / unit_m, rowH = m.row_mm * mm, pieceL = m.piece_mm * mm;
   while (rowH < min_row || (t1 - t0) / rowH * std::max(1.0, (s1 - s0) / pieceL) > 3000) { rowH *= 2; pieceL *= 2; }   // sin miles de líneas
   std::string key = m.key;
@@ -910,29 +941,70 @@ inline std::vector<std::pair<V3, V3>> cad_mat_lines(int mk, const std::vector<V3
     for (double t = std::floor(t0 / rowH) * rowH; t < t1; t += rowH)
       for (double a = std::floor(s0 / pieceL) * pieceL; a < s1; a += pieceL) {
         double ss = a + cad_rand(a, t) * pieceL, tt = t + cad_rand(t, a) * rowH;
-        out.push_back({at(ss, tt), at(ss + pieceL * 0.2, tt + rowH * 0.5)});
+        raw.push_back({at(ss, tt), at(ss + pieceL * 0.2, tt + rowH * 0.5)});
       }
+    clip_all();
     return out;
   }
   bool grid_only = key == "tile" || key == "concrete";
   long row = (long)std::floor(t0 / rowH);
   for (double t = row * rowH; t < t1; t += rowH, row++) {
-    if (t > t0 + 1e-9) out.push_back({at(s0, t), at(s1, t)});
+    if (t > t0 + 1e-9) raw.push_back({at(s0, t), at(s1, t)});
     if (grid_only) continue;
     double shift = m.stagger && (row & 1) ? pieceL / 2 : 0;
     for (double a = std::floor(s0 / pieceL) * pieceL + shift; a < s1; a += pieceL) {
       double ss = key == "stone" ? a + (cad_rand(a, t) - 0.5) * pieceL * 0.5 : a;
       if (ss <= s0 || ss >= s1) continue;
-      out.push_back({at(ss, std::max(t, t0)), at(ss, std::min(t + rowH, t1))});
+      raw.push_back({at(ss, std::max(t, t0)), at(ss, std::min(t + rowH, t1))});
     }
   }
   if (grid_only)
     for (double a = std::floor(s0 / pieceL) * pieceL; a < s1; a += pieceL)
-      if (a > s0 + 1e-9) out.push_back({at(a, t0), at(a, t1)});
+      if (a > s0 + 1e-9) raw.push_back({at(a, t0), at(a, t1)});
+  clip_all();
   return out;
 }
 // La escena de un plano: lo que se ve (capas encendidas), hasta la altura [cut] si se corta.
 // Lo que no tiene altura queda como líneas en su cota.
+// Un tejado a cuatro aguas sobre el polígono [p] (antihorario), en la cota [z], con la pendiente [deg]:
+// en un rectángulo, dos faldones de trapecio y dos de triángulo con la cumbrera a lo largo del lado largo;
+// en otro polígono, una pirámide hacia su centro.
+inline std::vector<std::vector<V3>> hip_roof(const std::vector<CPt>& p, double z, double deg) {
+  std::vector<std::vector<V3>> out;
+  double tg = std::tan(std::max(0.0, std::min(75.0, deg)) * CAD_PI / 180);
+  if (p.size() < 3 || tg <= 0) return out;
+  bool rect = p.size() == 4;
+  for (size_t i = 0; rect && i < 4; i++) {
+    CPt a = p[(i + 1) % 4] - p[i], b = p[(i + 2) % 4] - p[(i + 1) % 4];
+    double la = std::hypot(a.x, a.y), lb = std::hypot(b.x, b.y);
+    rect = la > 1e-9 && lb > 1e-9 && std::fabs((a.x * b.x + a.y * b.y) / (la * lb)) < 1e-3;
+  }
+  if (rect) {
+    size_t s0 = cdist(p[0], p[1]) >= cdist(p[1], p[2]) ? 0 : 1;   // el lado largo, de q0 a q1
+    CPt q0 = p[s0], q1 = p[(s0 + 1) % 4], q2 = p[(s0 + 2) % 4], q3 = p[(s0 + 3) % 4];
+    double L = cdist(q0, q1), W = cdist(q1, q2), h = (L - W) / 2;
+    CPt c = {(q0.x + q2.x) / 2, (q0.y + q2.y) / 2}, u = {(q1.x - q0.x) / L, (q1.y - q0.y) / L};
+    double zt = z + W / 2 * tg;
+    V3 r1 = {c.x - u.x * h, c.y - u.y * h, zt}, r2 = {c.x + u.x * h, c.y + u.y * h, zt};
+    if (h > 1e-9) {
+      out.push_back({v3(q0, z), v3(q1, z), r2, r1});
+      out.push_back({v3(q2, z), v3(q3, z), r1, r2});
+    } else {
+      out.push_back({v3(q0, z), v3(q1, z), r1});
+      out.push_back({v3(q2, z), v3(q3, z), r1});
+    }
+    out.push_back({v3(q1, z), v3(q2, z), r2});
+    out.push_back({v3(q3, z), v3(q0, z), r1});
+    return out;
+  }
+  CPt c = {0, 0};
+  for (auto& q : p) c = {c.x + q.x / p.size(), c.y + q.y / p.size()};
+  double r = 1e300;
+  for (size_t i = 0; i < p.size(); i++) r = std::min(r, seg_dist(c, p[i], p[(i + 1) % p.size()]));
+  V3 apex = {c.x, c.y, z + r * tg};
+  for (size_t i = 0; i < p.size(); i++) out.push_back({v3(p[i], z), v3(p[(i + 1) % p.size()], z), apex});
+  return out;
+}
 inline Scene3 cad_scene(const CadPlan& pl, double cut = 0) {
   Scene3 s;
   for (auto& x : pl.e) {
@@ -976,7 +1048,14 @@ inline Scene3 cad_scene(const CadPlan& pl, double cut = 0) {
       std::vector<V3> t, b;
       for (auto& q : p) t.push_back(v3(q, z1));
       for (size_t i = p.size(); i-- > 0;) b.push_back(v3(p[i], z0));
-      face(t, {0, 0, 1}, false, true, z1 < top - 1e-9 ? MAT_CUT : MAT_OBJ);
+      std::vector<std::vector<V3>> roof = x.pitch > 0 && z1 >= top - 1e-9 ? hip_roof(p, top, x.pitch) : std::vector<std::vector<V3>>{};
+      if (cut > 0 && !roof.empty() && cut < top + 1e-9) roof.clear();
+      if (roof.empty()) face(t, {0, 0, 1}, false, true, z1 < top - 1e-9 ? MAT_CUT : MAT_OBJ);
+      for (auto& q : roof) {   // los faldones, hacia fuera y hacia arriba
+        V3 nn = vunit(vcross(q[1] - q[0], q[2] - q[0]));
+        if (nn.z < 0) { std::reverse(q.begin(), q.end()); nn = {-nn.x, -nn.y, -nn.z}; }
+        face(q, nn, false, false);
+      }
       face(b, {0, 0, -1}, false, true);
     } else {
       for (size_t i = 1; i < p.size(); i++) {
@@ -1026,7 +1105,7 @@ inline double cad_measure(const CadPlan& pl, const std::vector<int>& ids, int ki
     double holes = x->type == CE_WALL ? wall_holes(*x) : 0;
     switch (kind) {
       case CQ_LEN: q += cad_len(*x) * u; break;
-      case CQ_AREA: q += cad_area(*x) * u * u; break;
+      case CQ_AREA: q += cad_area(*x) * u * u / (x->pitch > 0 && x->closed ? std::cos(x->pitch * CAD_PI / 180) : 1.0); break;   // un tejado, en verdadera magnitud
       case CQ_SIDE: q += (cad_len(*x) * std::fabs(x->height) - holes) * u * u; break;
       default: q += (cad_area(*x) * std::fabs(x->height) - holes * x->wt) * u * u * u; break;
     }
@@ -1077,7 +1156,7 @@ inline std::string cad_to_text(const CadPlan& pl) {
     for (double v : {x.r, x.a0, x.a1, x.th, x.rot, x.height, x.elev}) o += "\t" + plain(v, 9);
     o += "\t" + cad_esc(x.text) + "\t" + cad_esc(x.bim) + "\t";
     for (size_t i = 0; i < x.p.size(); i++) o += (i ? " " : "") + plain(x.p[i].x, 9) + "," + plain(x.p[i].y, 9);
-    if (x.type == CE_WALL || !x.mat.empty()) {   // el espesor y los huecos (tipo, forma, sitio, ancho, alto, antepecho, bisagra y lado)
+    if (x.type == CE_WALL || !x.mat.empty() || x.pitch != 0) {   // el espesor y los huecos (tipo, forma, sitio, ancho, alto, antepecho, bisagra y lado)
       o += "\t" + plain(x.wt, 9) + "\t";
       for (size_t i = 0; i < x.ops.size(); i++) {
         const CadOpening& h = x.ops[i];
@@ -1085,7 +1164,8 @@ inline std::string cad_to_text(const CadPlan& pl) {
              plain(h.sill, 9) + "," + (h.hinge_end ? "e" : "s") + "," + std::to_string(h.side);
       }
     }
-    if (!x.mat.empty()) o += "\t" + cad_esc(x.mat);   // el material
+    if (!x.mat.empty() || x.pitch != 0) o += "\t" + cad_esc(x.mat);   // el material
+    if (x.pitch != 0) o += "\t" + plain(x.pitch, 6);                   // la pendiente del tejado
     o += "\n";
   }
   return o;
@@ -1126,6 +1206,7 @@ inline bool cad_from_text(const std::string& s, CadPlan& pl) {
       }
       x.wt = d(16);
       if (f.size() > 18) x.mat = cad_unesc(f[18]);
+      if (f.size() > 19) x.pitch = std::max(0.0, std::min(75.0, d(19)));
       if (f.size() > 17)
         for (auto& op : split(f[17], ' ')) {
           auto v = split(op, ',');
@@ -1842,6 +1923,7 @@ inline bool cad_from_json(const Json& j, CadPlan& pl, CadEnt& x, bool radians) {
   x.elev = jd(j, "z", "elev", 0);
   x.mat = js(j, "mt", "material");
   if (cad_mat_index(x.mat) < 0) x.mat.clear();
+  x.pitch = std::max(0.0, std::min(75.0, jd(j, "pt", "pitch", 0)));
   double k = radians ? 180 / CAD_PI : 1;
   x.a0 = norm_deg(jd(j, "a0", nullptr, 0) * k);
   x.a1 = norm_deg(jd(j, "a1", nullptr, 0) * k);
@@ -1896,6 +1978,7 @@ inline Json cad_to_json_ent(const CadEnt& x) {
   if (x.height != 0) o.set("hz", n(x.height));
   if (x.elev != 0) o.set("z", n(x.elev));
   if (!x.mat.empty()) o.set("mt", Json::text(x.mat));
+  if (x.pitch != 0) o.set("pt", n(x.pitch));
   if (x.type == CE_WALL) {
     Json xd = Json::object(), ops = Json::array();
     xd.set("th", n(x.wt));
@@ -2060,6 +2143,7 @@ inline int cad_json_apply(CadPlan& pl, const std::string& text, std::set<int>& s
         if (x->type == CE_WALL && jnum(op["th"], v) && v > 0) x->wt = v;
         if (jnum(op["z"], v)) x->elev = v;
         if (op["mt"].t == Json::STR) x->mat = cad_mat_index(op["mt"].s) >= 0 ? op["mt"].s : "";
+        if (jnum(op["pt"], v)) x->pitch = std::max(0.0, std::min(75.0, v));
         changes++;
       }
     }
@@ -2175,14 +2259,15 @@ Operations, run in order:
 - {"op":"rotate","sel":SEL,"base":[0,0],"angle":90}
 - {"op":"scale","sel":SEL,"base":[0,0],"factor":2}
 - {"op":"mirror","sel":SEL,"p1":[0,0],"p2":[0,10],"keep":true}
-- {"op":"set","sel":SEL,"layer":"Doors","color":1,"tag":"IFC_10601","text":"...","hz":2.7,"z":0,"mt":"brick"}
+- {"op":"set","sel":SEL,"layer":"Doors","color":1,"tag":"IFC_10601","text":"...","hz":2.7,"z":0,"mt":"brick","pt":30}
 
 SEL = {"ids":[3,4]} or {"tags":["IFC_10601"]} or {"layer":"Walls"} or {"selected":true}
 ENTITY = {"t":"line"|"pline"|"wall"|"circle"|"arc"|"text"|"point"|"dim", "p":[[x,y], ...], "l":"layer", "c":color,
   "g":"tag (the BIM id or the element name)", "cl":true (a closed polyline), "r":radius,
   "a0"/"a1":arc start and end angles in degrees, counterclockwise, "x":"text", "h":text height, "rot":text angle,
   "hz":height of the 3D extrusion (walls), "z":base elevation,
-  "mt":material for the 3D view and the render: "brick"|"block"|"concrete"|"stone"|"tile"|"wood"|"grass"|"glass"|"plaster"|"roof"}
+  "mt":material for the 3D view and the render: "brick"|"block"|"concrete"|"stone"|"tile"|"wood"|"grass"|"glass"|"plaster"|"roof",
+  "pt":roof pitch in degrees: a closed polyline with "pt" is a hipped roof in 3D (on its "z"+"hz"; a rectangle gets a ridge along its long side)}
 A line needs 2 points; a dim needs 3 (start, end and a point on the dimension line); a circle or an arc, its center and "r".
 A wall: {"t":"wall","p":[axis points],"cl":true if it closes,"hz":height,"xd":{"th":thickness,"ops":[OPENING, ...]}}
 OPENING = {"k":"door"|"window","op":"simple"|"double"|"sliding"|"garage" (doors) or "single"|"double"|"sliding"|"fixed"|"tilt"
@@ -2247,8 +2332,10 @@ inline std::string cad_render_prompt(const CadPlan& pl, const CadRenderOpts& o) 
                                                             {"roof", "terracotta roof tiles"}};
   std::set<std::string> mats;
   std::vector<std::string> named;
+  double roofs = 0;
   for (auto& x : pl.e) {
     if (!pl.shown(x) || x.mat.empty()) continue;
+    if (x.pitch > 0) roofs = std::max(roofs, x.pitch);
     auto it = mat_en.find(x.mat);
     std::string m = it != mat_en.end() ? it->second : x.mat;
     mats.insert(m);
@@ -2274,6 +2361,9 @@ inline std::string cad_render_prompt(const CadPlan& pl, const CadRenderOpts& o) 
     for (size_t i = 0; i < named.size(); i++) p += (i ? "; " : "") + named[i];
     p += ".";
   }
+  if (roofs > 0)
+    p += " The roofs are hipped (four sloping sides) with a pitch of about " + std::to_string((int)std::lround(roofs)) +
+         " degrees and overhanging eaves: keep every roof hipped, with the same ridges and hips as in the input.";
   p += " Glass in windows and doors must look like real glazing with reflections; frames thin and dark. Doors are wooden. Lighting: " + light + ".";
   p += o.garden ? " Surroundings: well-kept lawn, low shrubs and ornamental grasses, a few trees, a paved path, neighbouring buildings softly blurred in the background."
                 : " Surroundings: simple neutral ground, no extra landscaping.";
@@ -2598,6 +2688,19 @@ public:
     if (xs.empty()) return 0;
     edit();
     for (CadEnt* x : xs) x->mat = key;
+    changed();
+    return (int)xs.size();
+  }
+  // La pendiente de tejado de lo elegido (solo las polilíneas cerradas): cuántos cambian.
+  int set_pitch(double deg) {
+    if (!pl) return 0;
+    std::vector<CadEnt*> xs;
+    for (int id : sel)
+      if (CadEnt* x = pl->find(id))
+        if (pl->editable(*x) && x->type == CE_PLINE && x->closed && x->pitch != deg) xs.push_back(x);
+    if (xs.empty()) return 0;
+    edit();
+    for (CadEnt* x : xs) x->pitch = deg;
     changed();
     return (int)xs.size();
   }
@@ -2949,6 +3052,14 @@ public:
       } else if (w.empty()) { say(tx::CAD_M_MAT_ASK); return true; }
       int n = set_mat(key);
       say(fmt(tx::CAD_M_MAT, {std::to_string(n)}));
+      return true;
+    }
+    if (u == "PEND" || u == "PITCH" || u.rfind("PEND ", 0) == 0 || u.rfind("PITCH ", 0) == 0) {   // PEND 30: un tejado a cuatro aguas; PEND 0 lo quita
+      std::string w = trim(u.substr(u.find(' ') == std::string::npos ? u.size() : u.find(' ') + 1));
+      double v = 0;
+      if (w.empty() || !user_num(w, v) || v < 0 || v > 75) { say(tx::CAD_M_PITCH_ASK); return true; }
+      if (sel.empty()) { say(tx::CAD_M_NOSEL); return true; }
+      say(fmt(tx::CAD_M_PITCH, {std::to_string(set_pitch(v))}));
       return true;
     }
     if (u == "F" || u == "FLIP" || u == "VOLTEAR") { if (!flip_opening()) say(tx::CAD_M_NOOPEN); return true; }

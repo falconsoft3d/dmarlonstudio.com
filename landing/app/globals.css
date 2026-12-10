@@ -158,6 +158,15 @@ body {
   }
 }
 
+/* Las diapositivas de las obras de ejemplo: A4 apaisado, una por página. */
+@page slides {
+  size: A4 landscape;
+  margin: 0;
+  @bottom-center {
+    content: none;
+  }
+}
+
 @media print {
   :root,
   :root[data-theme="dark"],
@@ -214,6 +223,29 @@ body {
   }
 
   .dossier-sheet:last-child {
+    break-after: auto;
+  }
+
+  .example-deck {
+    overflow: visible;
+    min-height: 0;
+    background: #ffffff;
+  }
+
+  .example-slide {
+    page: slides;
+    break-after: page;
+    width: 297mm;
+    max-width: none;
+    height: 210mm;
+    aspect-ratio: auto;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #ffffff;
+  }
+
+  .example-slide:last-child {
     break-after: auto;
   }
 }

@@ -5436,6 +5436,11 @@ msgstr "Code"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "DIBUJADO CON"
+msgstr "DRAWN WITH"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Datos de\n"
 "la obra"
@@ -5697,6 +5702,11 @@ msgstr "EQUIP"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "ESCALA"
+msgstr "SCALE"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Edición"
 msgstr "Edit"
 
@@ -5904,6 +5914,11 @@ msgstr "Select objects and press Enter:"
 msgctxt "obra"
 msgid "Elija o marque una línea."
 msgstr "Choose or tick a line."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija polilíneas cerradas y escriba PEND y la pendiente en grados (por ejemplo PEND 30): son tejados a cuatro aguas; PEND 0 lo quita."
+msgstr "Pick closed polylines and type PITCH and the pitch in degrees (for example PITCH 30): they become hipped roofs; PITCH 0 removes it."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6389,6 +6404,11 @@ msgstr "FS"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "FECHA"
+msgstr "DATE"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "FF"
 msgstr "FF"
 
@@ -6663,6 +6683,11 @@ msgstr "Save the presentation"
 msgctxt "obra"
 msgid "Guardar libro"
 msgstr "Save workbook"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guardar los planos como láminas PDF"
+msgstr "Save the plans as PDF sheets"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7068,6 +7093,19 @@ msgstr "The URL of a server on the internet must start with https://"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"La app se ejecuta desde:\n"
+"{0}\n"
+"\n"
+"Clic para copiar la ruta."
+msgstr ""
+"The app runs from:\n"
+"{0}\n"
+"\n"
+"Click to copy the path."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "La base de precios, al lado: abra una base en la pestaña Base de precios"
 msgstr "The price database alongside: open a database on the Price database tab"
 
@@ -7128,6 +7166,11 @@ msgstr ""
 msgctxt "obra"
 msgid "La obra no tiene partidas que programar."
 msgstr "The budget has no items to schedule."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La obra no tiene planos"
+msgstr "The project has no plans"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7337,6 +7380,20 @@ msgstr "Monday to Friday|Monday to Saturday|Every day"
 msgctxt "obra"
 msgid "Luz"
 msgstr "Light"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "LÁMINA"
+msgstr "SHEET"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Láminas\n"
+"PDF"
+msgstr ""
+"PDF\n"
+"sheets"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7555,6 +7612,11 @@ msgstr "Would measure"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Metros"
+msgstr "Meters"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Modelo"
 msgstr "Model"
 
@@ -7626,6 +7688,11 @@ msgstr "Max. units"
 msgctxt "obra"
 msgid "N"
 msgstr "N"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "NOTA"
+msgstr "NOTE"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9207,6 +9274,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ruta de la app copiada al portapapeles"
+msgstr "App path copied to the clipboard"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "SPI (PLAZO)"
 msgstr "SPI (TIME)"
 
@@ -9510,6 +9582,11 @@ msgstr "Actual size"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Tejados con la pendiente nueva: {0}."
+msgstr "Roofs with the new pitch: {0}."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Texto"
 msgstr "Text"
 
@@ -9651,6 +9728,11 @@ msgstr "Heading 2"
 msgctxt "obra"
 msgid "Título de la presentación"
 msgstr "Presentation title"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "UNIDADES"
+msgstr "UNITS"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -10160,6 +10242,11 @@ msgstr "it asks for authorization: check the token."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "planos"
+msgstr "plans"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "presupuesto-las-acacias.pdf"
 msgstr "las-acacias-budget.pdf"
 
@@ -10367,6 +10454,11 @@ msgstr "{0} is rendering the 3D view: it takes between half a minute and two min
 msgctxt "obra"
 msgid "{0} h de mano de obra · {1} h de equipos"
 msgstr "{0} h of labor · {1} h of equipment"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} láminas en {1}"
+msgstr "{0} sheets in {1}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

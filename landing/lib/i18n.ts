@@ -16,6 +16,7 @@ export const PATHS = {
   dossier: { es: "/dosier", en: "/en/dossier" },
   changelog: { es: "/novedades", en: "/en/changelog" },
   demos: { es: "/demos", en: "/en/demos" },
+  examples: { es: "/ejemplos", en: "/en/examples" },
   courses: { es: "/cursos", en: "/en/courses" },
 } satisfies Record<string, Record<Lang, string>>;
 

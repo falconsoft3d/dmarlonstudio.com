@@ -5,7 +5,7 @@ import type { Lang } from "@/lib/i18n";
  * y «Cómo se hizo»: qué es, el flujo en pocos pasos y cada pieza con su
  * captura (las del manual de la app: /demos/<idioma>/<ejemplo>-m-<nombre>.jpg).
  */
-export type FeatureItem = { title: string; text: string; points: string[]; image: string; alt: string };
+export type FeatureItem = { title: string; text: string; points: string[]; image: string; alt: string; link?: { href: string; label: string } };
 export type DemoFeature = {
   id: string;
   tag: string;
@@ -74,6 +74,7 @@ const es: Record<string, DemoFeature[]> = {
             "La foto se guarda junto a la obra y va a las fotos de la partida",
             "La descripción nombra el material de cada elemento",
             "Lo enterrado no sale en la foto; la clave se guarda en el Llavero",
+            "Tejados a cuatro aguas: un contorno con su pendiente (PEND 25), medido en verdadera magnitud",
           ],
           image: "cad-mat",
           alt: "Una fachada de ladrillo elegida en la vista 3D, con su material a la derecha",
@@ -99,6 +100,19 @@ const es: Record<string, DemoFeature[]> = {
           ],
           image: "cad-json",
           alt: "Una habitación dibujada desde el JSON de ejemplo",
+        },
+        {
+          title: "Láminas PDF para imprimir",
+          text: "El botón Láminas PDF convierte todos los planos de la obra en láminas A3 apaisadas, en un solo PDF: el dibujo a una escala normal que cabe sola, el cajetín con la obra, el plano, la escala, el número de lámina y la fecha, y una barra de escala.",
+          points: [
+            "Vectoriales: se amplían sin perder calidad",
+            "La escala se elige sola: 1:50, 1:75, 1:100…",
+            "También por la API: plans-pdf y cada lámina en PNG",
+            "Con una partida, la lámina resalta en naranja los objetos que la miden",
+          ],
+          image: "laminas",
+          alt: "Lámina A3 de la planta baja de la casa de ejemplo, con su cajetín",
+          link: { href: "/ejemplos/casa-mediterranea", label: "Ver la obra de ejemplo: diez láminas, presupuesto y programación" },
         },
       ],
       manual: "El manual en PDF lo cuenta paso a paso en su capítulo «El plano (CAD)», con todas las órdenes, las unidades de medición y el formato JSON.",
@@ -179,7 +193,7 @@ const es: Record<string, DemoFeature[]> = {
           title: "Lo que hace la IA se ve y se deshace",
           text: "Cada llamada se nota en la app al momento: la partida nueva sale en el árbol y en la tabla, y la barra de estado dice qué ruta se usó y qué cambió. Todo pasa por el mismo deshacer que lo que hace usted.",
           points: [
-            "API REST en /api/v1 y servidor MCP en /mcp, con 29 herramientas",
+            "API REST en /api/v1 y servidor MCP en /mcp, con 31 herramientas",
             "Planos, presupuesto, programación, documentos en Word y Excel y exportar",
             "Tokens con nombre, caducidad y solo lectura; se guarda solo su huella",
           ],
@@ -248,6 +262,7 @@ const en: Record<string, DemoFeature[]> = {
             "The photo is saved next to the project and goes to the item's photos",
             "The description names each element's material",
             "What is underground is left out; the key is kept in the keychain",
+            "Hipped roofs: an outline with its pitch (PITCH 25), measured in true magnitude",
           ],
           image: "cad-mat",
           alt: "A brick facade selected in the 3D view, with its material on the right",
@@ -273,6 +288,19 @@ const en: Record<string, DemoFeature[]> = {
           ],
           image: "cad-json",
           alt: "A room drawn from the sample JSON",
+        },
+        {
+          title: "PDF sheets ready to print",
+          text: "The PDF sheets button turns every plan in the project into landscape A3 sheets, in a single PDF: the drawing at a standard scale that fits by itself, the title block with the project, the plan, the scale, the sheet number and the date, and a scale bar.",
+          points: [
+            "Vector graphics: they zoom without losing quality",
+            "The scale is chosen for you: 1:50, 1:75, 1:100…",
+            "Also through the API: plans-pdf and each sheet as PNG",
+            "With an item, the sheet shows the objects that measure it in orange",
+          ],
+          image: "laminas",
+          alt: "A3 sheet of the sample house's ground floor, with its title block",
+          link: { href: "/en/examples/casa-mediterranea", label: "See the sample project: ten sheets, budget and schedule" },
         },
       ],
       manual: "The PDF manual covers it step by step in its chapter “The plan (CAD)”, with every command, the measuring units and the JSON format.",
@@ -353,7 +381,7 @@ const en: Record<string, DemoFeature[]> = {
           title: "What the AI does is visible and undoable",
           text: "Each call shows in the app at once: the new item appears in the tree and the table, and the status bar says which route was used and what changed. Everything goes through the same undo as your own work.",
           points: [
-            "REST API at /api/v1 and MCP server at /mcp, with 29 tools",
+            "REST API at /api/v1 and MCP server at /mcp, with 31 tools",
             "Plans, budget, schedule, Word and Excel documents and export",
             "Tokens with a name, an expiry and read-only; only their fingerprint is kept",
           ],

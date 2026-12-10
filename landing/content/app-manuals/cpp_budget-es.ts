@@ -480,6 +480,10 @@ export const budgetEs: Manual = {
               text: "Cada objeto puede llevar un **material**: ladrillo, bloque de hormigón, hormigón, piedra, baldosa, madera, césped, vidrio, enlucido o teja. Elija los objetos y pulse **Material** (o escriba `MAT ladrillo`; `MAT -` lo quita). En la vista 3D se ven con su color y sus juntas (las hiladas del ladrillo, las piezas del bloque, las tablas de la madera), y a la derecha sale el material de lo elegido. Se guarda con la obra, se deshace y va en el JSON (`\"mt\": \"brick\"`).",
             },
             {
+              type: "p",
+              text: "Un **tejado** se dibuja en planta como una polilínea cerrada (el contorno del alero) con su **pendiente**: elíjala y escriba `PEND 25` (grados; `PEND 0` la quita). En la vista 3D se levanta a **cuatro aguas**: en un rectángulo, dos faldones y dos limas con la cumbrera a lo largo del lado largo; en otra forma, una pirámide. Con el material **teja**, las hiladas van paralelas al alero. Al medir su superficie se cuenta en **verdadera magnitud** (la planta entre el coseno de la pendiente), y el render con IA sabe que son tejados inclinados. En el JSON es `\"pt\": 25`.",
+            },
+            {
               type: "img",
               src: shot("cad-mat"),
               alt: "Una fachada de ladrillo elegida en la vista 3D, con su material a la derecha",
@@ -574,6 +578,31 @@ export const budgetEs: Manual = {
             {
               type: "p",
               text: "Lo mismo vale para cualquier objeto: una polilínea cerrada mide su área en m², una línea su longitud en m, y una partida en unidades de **puertas** o **ventanas** cuenta los huecos de los muros elegidos.",
+            },
+          ],
+        },
+        {
+          id: "plano-laminas",
+          title: "Láminas PDF: los planos para imprimir",
+          blocks: [
+            {
+              type: "p",
+              text: "**Láminas PDF**, en la pestaña **Plano**, convierte los planos de la obra en láminas **A3 apaisadas**, una por plano, en un solo PDF: el dibujo a escala, un **cajetín** con el nombre de la obra, el del plano, la escala, el número de lámina (`01/10`), la fecha y las unidades, y una **barra de escala**. Los muros salen rellenos de gris con sus caras, puertas y ventanas; los textos y las cotas, con el color de su capa (el blanco y el amarillo pasan a negro para que se vean en papel).",
+            },
+            {
+              type: "img",
+              src: shot("laminas"),
+              alt: "Lámina A3 de la planta baja de la casa de ejemplo, con cotas, recintos, cajetín y barra de escala",
+              caption: "La planta baja de la obra de ejemplo, a 1:75. La escala se elige sola: la mayor de las normales (1:20, 1:25, 1:50, 1:75, 1:100…) con la que el plano cabe con aire alrededor.",
+            },
+            {
+              type: "ul",
+              items: [
+                "El PDF lleva todos los planos de la obra, en su orden; el plano **Modelo 3D** (o cualquier otro) se puede dejar fuera desde la API.",
+                "Las láminas son vectoriales: se amplían sin perder calidad y el texto se puede buscar.",
+                "Desde la API, `POST /api/v1/export` con `\"format\": \"plans-pdf\"` hace el mismo PDF (con `plans` para elegir los planos y `scale` para fijar la escala) y `\"format\": \"plan-png\"` saca una lámina en PNG (con `dpi` y `number`; con `item`, los objetos que miden esa partida salen en naranja). Si la carpeta de destino no existe, se crea.",
+                "En la web hay una **obra de ejemplo** entera con sus diez láminas, la vista 3D, el presupuesto, la programación y los documentos, para descargar: [Obras de ejemplo](/ejemplos/casa-mediterranea).",
+              ],
             },
           ],
         },
@@ -1577,8 +1606,8 @@ export const budgetEs: Manual = {
               type: "table",
               head: ["Parte", "Qué es"],
               rows: [
-                ["**API REST** (`/api/v1`)", "Rutas en JSON: `GET /project`, `GET /tree`, `GET /items?q=`, `POST /items`, `PATCH /items/{código}`, `POST /items/{código}/resources`, `POST /items/{código}/measurements`, `GET /resources`, `GET /plans`, `POST /plans/{n}/draw`, `POST /price-databases/copy`, `GET /schedule`, `PATCH /schedule/{código}`, `POST /export`, `POST /documents`, `POST /save`, `POST /undo`… `GET /api/v1` las lista todas."],
-                ["**Servidor MCP** (`/mcp`)", "Las mismas operaciones como 29 herramientas (`draw_plan`, `add_item`, `add_resource`, `update_task`, `create_word_document`…), por HTTP, para Claude Code y otros clientes MCP."],
+                ["**API REST** (`/api/v1`)", "Rutas en JSON: `GET /project`, `GET /tree`, `GET /items?q=`, `POST /items`, `PATCH /items/{código}`, `POST /items/{código}/resources`, `POST /items/{código}/measurements`, `GET /resources`, `GET /plans`, `POST /plans/{n}/draw`, `POST /price-databases/copy`, `GET /schedule`, `PATCH /schedule/{código}`, `POST /export` (también las láminas: `plans-pdf` y `plan-png`), `POST /documents`, `POST /render`, `POST /save`, `POST /undo`… `GET /api/v1` las lista todas."],
+                ["**Servidor MCP** (`/mcp`)", "Las mismas operaciones como 31 herramientas (`draw_plan`, `add_item`, `add_resource`, `update_task`, `create_word_document`…), por HTTP, para Claude Code y otros clientes MCP."],
                 ["**Tokens**", "Cada asistente entra con su token (`b30_` y 40 cifras), con un nombre, una caducidad (30 días, 90 días o nunca) y, si se quiere, **solo lectura**. La app guarda solo su huella (SHA-256): el token se ve una vez, al crearlo, y se copia solo."],
               ],
             },
@@ -1604,10 +1633,12 @@ export const budgetEs: Manual = {
             {
               type: "ul",
               items: [
-                "**Claude Desktop** arranca los servidores como programas: la guía trae el bloque para `claude_desktop_config.json`, que usa la propia app como puente (`BIM30_MCP_BRIDGE=1`) hacia la que está abierta.",
+                "**Claude Desktop** arranca los servidores como programas: la guía trae el bloque para `claude_desktop_config.json`, que usa la propia app como puente (`BIM30_MCP_BRIDGE=1`) hacia la que está abierta. La ruta del programa está a la derecha de la barra de estado: un clic la copia.",
                 "**ChatGPT** y otros asistentes de la web no llegan a `127.0.0.1`: hace falta un túnel HTTPS (por ejemplo `cloudflared`) y el token en la URL. Quien tenga esa URL entra en sus presupuestos: cierre el túnel y revoque el token al acabar.",
                 "La app tiene que estar abierta con la API activada. Si hay un diálogo abierto, la llamada espera; los errores llegan en JSON (`401` token, `403` solo lectura, `404` no existe, `409` no hay obra abierta o el precio sale del descompuesto).",
                 "Los tokens se guardan en `api-tokens.json`, en la carpeta de configuración, solo legible por el usuario.",
+                "**Medir desde un plano**: `POST /items/{código}/measurements` con `plan` y `layer` (o `bim` o `ids`) y `measure` (`count`, `length`, `area`, `side`, `volume`, `doors`, `windows`) añade una línea vinculada al plano, como **Vincular a la partida**; con `factor` la multiplica (por ejemplo por la altura).",
+                "**Render**: `POST /render` hace el render con IA de la vista 3D de un plano (con `yaw`, `pitch` y `zoom` para encuadrarla) con la clave del usuario, y `GET /render` dice cuándo acaba. Con `snapshot` y una ruta guarda solo la vista 3D, sin llamar a ningún servicio.",
               ],
             },
           ],

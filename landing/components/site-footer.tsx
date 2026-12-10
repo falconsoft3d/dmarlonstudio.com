@@ -25,6 +25,9 @@ export function SiteFooter({ lang, t }: { lang: Lang; t: Content }) {
           <a href={PATHS.demos[lang]} className="hover:text-ink">
             {footer.demos}
           </a>
+          <a href={PATHS.examples[lang]} className="hover:text-ink">
+            {footer.examples}
+          </a>
           <a href={PATHS.manual[lang]} className="hover:text-ink">
             {footer.manual}
           </a>

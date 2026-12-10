@@ -1,0 +1,2733 @@
+{
+ "slug": "casa-mediterranea",
+ "es": {
+  "name": "Casa mediterránea de dos plantas",
+  "b30": "Casa mediterránea.b30",
+  "zip": {
+   "path": "casa-mediterranea-es.zip",
+   "size": 877418
+  },
+  "dirs": {
+   "planos": "01-planos",
+   "render": "02-render",
+   "pres": "03-presupuesto",
+   "prog": "04-programacion",
+   "docs": "05-documentos",
+   "data": "datos"
+  },
+  "plans": [
+   {
+    "name": "01 Planta baja",
+    "png": "01-planos/png/01.png"
+   },
+   {
+    "name": "02 Planta alta",
+    "png": "01-planos/png/02.png"
+   },
+   {
+    "name": "03 Planta de cubierta",
+    "png": "01-planos/png/03.png"
+   },
+   {
+    "name": "04 Alzado principal",
+    "png": "01-planos/png/04.png"
+   },
+   {
+    "name": "05 Alzado posterior",
+    "png": "01-planos/png/05.png"
+   },
+   {
+    "name": "06 Alzados laterales",
+    "png": "01-planos/png/06.png"
+   },
+   {
+    "name": "07 Corte A-A",
+    "png": "01-planos/png/07.png"
+   },
+   {
+    "name": "08 Planta de cimentación",
+    "png": "01-planos/png/08.png"
+   },
+   {
+    "name": "09 Instalación eléctrica",
+    "png": "01-planos/png/09.png"
+   },
+   {
+    "name": "10 Agua potable y alcantarillado",
+    "png": "01-planos/png/10.png"
+   }
+  ],
+  "view3d": "02-render/Vista 3D del modelo.png",
+  "rooms": {
+   "ground": [
+    [
+     "Dormitorio principal",
+     14.49,
+     false
+    ],
+    [
+     "Vestidor",
+     6.9,
+     false
+    ],
+    [
+     "Baño principal",
+     5.32,
+     true
+    ],
+    [
+     "Estar",
+     18.75,
+     false
+    ],
+    [
+     "Comedor",
+     9.75,
+     false
+    ],
+    [
+     "Cocina",
+     21.82,
+     false
+    ],
+    [
+     "Vestíbulo",
+     5.55,
+     false
+    ],
+    [
+     "Escalera",
+     3.36,
+     false
+    ],
+    [
+     "Aseo",
+     2.16,
+     true
+    ]
+   ],
+   "upper": [
+    [
+     "Dormitorio 2",
+     8.1,
+     false
+    ],
+    [
+     "Dormitorio 3",
+     9.9,
+     false
+    ],
+    [
+     "Baño",
+     4.93,
+     true
+    ],
+    [
+     "Pasillo",
+     3.99,
+     false
+    ],
+    [
+     "Escalera",
+     4.73,
+     false
+    ],
+    [
+     "Sala de estar",
+     12.04,
+     false
+    ]
+   ],
+   "porch": 5.89,
+   "terrace": 8.62
+  },
+  "built": {
+   "ground": 88.1,
+   "upper": 43.68
+  },
+  "budget": {
+   "currency": "EUR",
+   "cost": 73720.75,
+   "sale": 84779.84,
+   "items": 33,
+   "resources": 45,
+   "chapters": [
+    {
+     "code": "01",
+     "name": "Actuaciones previas y movimiento de tierras",
+     "amount": 394.92,
+     "items": 2
+    },
+    {
+     "code": "02",
+     "name": "Cimentación",
+     "amount": 6062.22,
+     "items": 3
+    },
+    {
+     "code": "03",
+     "name": "Estructura",
+     "amount": 7989.53,
+     "items": 3
+    },
+    {
+     "code": "04",
+     "name": "Albañilería",
+     "amount": 8563.87,
+     "items": 2
+    },
+    {
+     "code": "05",
+     "name": "Cubierta",
+     "amount": 9209.99,
+     "items": 2
+    },
+    {
+     "code": "06",
+     "name": "Revestimientos y pavimentos",
+     "amount": 12130.55,
+     "items": 5
+    },
+    {
+     "code": "07",
+     "name": "Carpintería",
+     "amount": 10305.75,
+     "items": 6
+    },
+    {
+     "code": "08",
+     "name": "Instalaciones",
+     "amount": 9137.94,
+     "items": 5
+    },
+    {
+     "code": "09",
+     "name": "Equipamiento",
+     "amount": 4300,
+     "items": 1
+    },
+    {
+     "code": "10",
+     "name": "Pintura",
+     "amount": 3485.78,
+     "items": 2
+    },
+    {
+     "code": "11",
+     "name": "Gestión de residuos y seguridad",
+     "amount": 2140.2,
+     "items": 2
+    }
+   ]
+  },
+  "schedule": {
+   "start": "2027-03-01",
+   "finish": "2027-08-17",
+   "days": 122,
+   "tasks": [
+    {
+     "code": "01",
+     "name": "Actuaciones previas y movimiento de tierras",
+     "level": 0,
+     "start": "2027-03-01",
+     "finish": "2027-03-08",
+     "duration": 6,
+     "critical": true
+    },
+    {
+     "code": "01.001",
+     "name": "Desbroce y limpieza del terreno",
+     "level": 1,
+     "start": "2027-03-01",
+     "finish": "2027-03-02",
+     "duration": 2,
+     "critical": true
+    },
+    {
+     "code": "01.002",
+     "name": "Excavación de zanjas de cimentación",
+     "level": 1,
+     "start": "2027-03-03",
+     "finish": "2027-03-08",
+     "duration": 4,
+     "critical": true
+    },
+    {
+     "code": "02",
+     "name": "Cimentación",
+     "level": 0,
+     "start": "2027-03-09",
+     "finish": "2027-03-31",
+     "duration": 17,
+     "critical": true
+    },
+    {
+     "code": "02.001",
+     "name": "Hormigón de limpieza HL-150, 10 cm",
+     "level": 1,
+     "start": "2027-03-09",
+     "finish": "2027-03-09",
+     "duration": 1,
+     "critical": true
+    },
+    {
+     "code": "02.002",
+     "name": "Zapata corrida de hormigón armado HA-25",
+     "level": 1,
+     "start": "2027-03-11",
+     "finish": "2027-03-17",
+     "duration": 5,
+     "critical": true
+    },
+    {
+     "code": "02.003",
+     "name": "Solera de hormigón HA-25 de 15 cm con mallazo",
+     "level": 1,
+     "start": "2027-03-29",
+     "finish": "2027-03-31",
+     "duration": 3,
+     "critical": true
+    },
+    {
+     "code": "03",
+     "name": "Estructura",
+     "level": 0,
+     "start": "2027-04-06",
+     "finish": "2027-05-14",
+     "duration": 29,
+     "critical": true
+    },
+    {
+     "code": "03.001",
+     "name": "Pilares y cadenas de hormigón armado (albañilería confinada)",
+     "level": 1,
+     "start": "2027-04-06",
+     "finish": "2027-04-15",
+     "duration": 8,
+     "critical": true
+    },
+    {
+     "code": "03.002",
+     "name": "Forjado unidireccional de viguetas y bovedillas, canto 25+5",
+     "level": 1,
+     "start": "2027-04-29",
+     "finish": "2027-05-10",
+     "duration": 8,
+     "critical": true
+    },
+    {
+     "code": "03.003",
+     "name": "Escalera de hormigón armado en U, con peldaños",
+     "level": 1,
+     "start": "2027-05-11",
+     "finish": "2027-05-14",
+     "duration": 4,
+     "critical": false
+    },
+    {
+     "code": "04",
+     "name": "Albañilería",
+     "level": 0,
+     "start": "2027-04-08",
+     "finish": "2027-06-07",
+     "duration": 43,
+     "critical": true
+    },
+    {
+     "code": "04.001",
+     "name": "Fábrica de bloque cerámico de 20 cm con mortero M-7,5",
+     "level": 1,
+     "start": "2027-04-08",
+     "finish": "2027-04-28",
+     "duration": 15,
+     "critical": true
+    },
+    {
+     "code": "04.002",
+     "name": "Tabique de ladrillo hueco doble",
+     "level": 1,
+     "start": "2027-05-25",
+     "finish": "2027-06-07",
+     "duration": 10,
+     "critical": true
+    },
+    {
+     "code": "05",
+     "name": "Cubierta",
+     "level": 0,
+     "start": "2027-05-31",
+     "finish": "2027-06-18",
+     "duration": 15,
+     "critical": false
+    },
+    {
+     "code": "05.001",
+     "name": "Cubierta inclinada de teja cerámica sobre estructura de madera",
+     "level": 1,
+     "start": "2027-05-31",
+     "finish": "2027-06-15",
+     "duration": 12,
+     "critical": false
+    },
+    {
+     "code": "05.002",
+     "name": "Canalón de zinc con bajantes",
+     "level": 1,
+     "start": "2027-06-16",
+     "finish": "2027-06-18",
+     "duration": 3,
+     "critical": false
+    },
+    {
+     "code": "06",
+     "name": "Revestimientos y pavimentos",
+     "level": 0,
+     "start": "2027-06-14",
+     "finish": "2027-07-29",
+     "duration": 34,
+     "critical": true
+    },
+    {
+     "code": "06.001",
+     "name": "Revestimiento exterior de mortero monocapa",
+     "level": 1,
+     "start": "2027-06-16",
+     "finish": "2027-07-01",
+     "duration": 12,
+     "critical": false
+    },
+    {
+     "code": "06.002",
+     "name": "Guarnecido y enlucido de yeso en paredes",
+     "level": 1,
+     "start": "2027-06-14",
+     "finish": "2027-07-02",
+     "duration": 15,
+     "critical": true
+    },
+    {
+     "code": "06.003",
+     "name": "Pavimento vinílico flotante",
+     "level": 1,
+     "start": "2027-07-22",
+     "finish": "2027-07-29",
+     "duration": 6,
+     "critical": true
+    },
+    {
+     "code": "06.004",
+     "name": "Pavimento de porcelánico en baños y porche",
+     "level": 1,
+     "start": "2027-07-15",
+     "finish": "2027-07-21",
+     "duration": 5,
+     "critical": true
+    },
+    {
+     "code": "06.005",
+     "name": "Alicatado de baños con azulejo hasta 2,20 m",
+     "level": 1,
+     "start": "2027-07-05",
+     "finish": "2027-07-14",
+     "duration": 8,
+     "critical": true
+    },
+    {
+     "code": "07",
+     "name": "Carpintería",
+     "level": 0,
+     "start": "2027-06-21",
+     "finish": "2027-08-03",
+     "duration": 32,
+     "critical": true
+    },
+    {
+     "code": "07.001",
+     "name": "Puerta interior de paso lacada",
+     "level": 1,
+     "start": "2027-07-30",
+     "finish": "2027-08-03",
+     "duration": 3,
+     "critical": true
+    },
+    {
+     "code": "07.002",
+     "name": "Puerta de entrada de seguridad",
+     "level": 1,
+     "start": "2027-06-25",
+     "finish": "2027-06-25",
+     "duration": 1,
+     "critical": false
+    },
+    {
+     "code": "07.003",
+     "name": "Puerta de servicio a la galería",
+     "level": 1,
+     "start": "2027-06-28",
+     "finish": "2027-06-28",
+     "duration": 1,
+     "critical": false
+    },
+    {
+     "code": "07.004",
+     "name": "Ventana de PVC folio madera con termopanel",
+     "level": 1,
+     "start": "2027-06-21",
+     "finish": "2027-06-24",
+     "duration": 4,
+     "critical": false
+    },
+    {
+     "code": "07.005",
+     "name": "Puertaventana corredera de PVC con termopanel",
+     "level": 1,
+     "start": "2027-06-25",
+     "finish": "2027-06-28",
+     "duration": 2,
+     "critical": false
+    },
+    {
+     "code": "07.006",
+     "name": "Barandilla de vidrio laminado en terraza",
+     "level": 1,
+     "start": "2027-06-29",
+     "finish": "2027-06-30",
+     "duration": 2,
+     "critical": false
+    },
+    {
+     "code": "08",
+     "name": "Instalaciones",
+     "level": 0,
+     "start": "2027-03-23",
+     "finish": "2027-07-19",
+     "duration": 85,
+     "critical": true
+    },
+    {
+     "code": "08.001",
+     "name": "Instalación eléctrica completa de la vivienda",
+     "level": 1,
+     "start": "2027-05-31",
+     "finish": "2027-06-11",
+     "duration": 10,
+     "critical": true
+    },
+    {
+     "code": "08.002",
+     "name": "Instalación de agua fría y caliente",
+     "level": 1,
+     "start": "2027-05-31",
+     "finish": "2027-06-09",
+     "duration": 8,
+     "critical": false
+    },
+    {
+     "code": "08.003",
+     "name": "Red de saneamiento enterrada de PVC",
+     "level": 1,
+     "start": "2027-03-23",
+     "finish": "2027-03-26",
+     "duration": 4,
+     "critical": true
+    },
+    {
+     "code": "08.004",
+     "name": "Aparatos sanitarios de baño (inodoro, lavabo y ducha)",
+     "level": 1,
+     "start": "2027-07-15",
+     "finish": "2027-07-19",
+     "duration": 3,
+     "critical": false
+    },
+    {
+     "code": "08.005",
+     "name": "Calentador de agua a gas",
+     "level": 1,
+     "start": "2027-06-10",
+     "finish": "2027-06-10",
+     "duration": 1,
+     "critical": false
+    },
+    {
+     "code": "09",
+     "name": "Equipamiento",
+     "level": 0,
+     "start": "2027-07-30",
+     "finish": "2027-08-04",
+     "duration": 4,
+     "critical": false
+    },
+    {
+     "code": "09.001",
+     "name": "Cocina equipada con cubierta de cuarzo, encimera, campana y horno eléctrico",
+     "level": 1,
+     "start": "2027-07-30",
+     "finish": "2027-08-04",
+     "duration": 4,
+     "critical": false
+    },
+    {
+     "code": "10",
+     "name": "Pintura",
+     "level": 0,
+     "start": "2027-07-06",
+     "finish": "2027-08-17",
+     "duration": 31,
+     "critical": true
+    },
+    {
+     "code": "10.001",
+     "name": "Pintura plástica lisa en paredes y techos interiores",
+     "level": 1,
+     "start": "2027-08-04",
+     "finish": "2027-08-17",
+     "duration": 10,
+     "critical": true
+    },
+    {
+     "code": "10.002",
+     "name": "Pintura de fachada sobre monocapa",
+     "level": 1,
+     "start": "2027-07-06",
+     "finish": "2027-07-13",
+     "duration": 6,
+     "critical": false
+    },
+    {
+     "code": "11",
+     "name": "Gestión de residuos y seguridad",
+     "level": 0,
+     "start": "2027-03-01",
+     "finish": "2027-08-17",
+     "duration": 122,
+     "critical": true
+    },
+    {
+     "code": "11.001",
+     "name": "Gestión de residuos de construcción",
+     "level": 1,
+     "start": "2027-03-01",
+     "finish": "2027-08-17",
+     "duration": 122,
+     "critical": true
+    },
+    {
+     "code": "11.002",
+     "name": "Seguridad y salud en la obra",
+     "level": 1,
+     "start": "2027-03-01",
+     "finish": "2027-08-17",
+     "duration": 122,
+     "critical": true
+    }
+   ]
+  },
+  "links": [
+   {
+    "code": "01.002",
+    "name": "Excavación de zanjas de cimentación",
+    "unit": "m3",
+    "price": 12.81,
+    "chapter": "Actuaciones previas y movimiento de tierras",
+    "quantity": 20.43,
+    "amount": 261.71,
+    "lines": [
+     {
+      "comment": "Zanjas de las zapatas F1 y F2 (plano 08)",
+      "partial": 20.43,
+      "plan": "08 Planta de cimentación",
+      "measure": "volume",
+      "objects": 21
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "08 Planta de cimentación",
+      "png": "cad/01.002-08.png"
+     }
+    ]
+   },
+   {
+    "code": "02.001",
+    "name": "Hormigón de limpieza HL-150, 10 cm",
+    "unit": "m2",
+    "price": 10.41,
+    "chapter": "Cimentación",
+    "quantity": 35.6,
+    "amount": 370.6,
+    "lines": [
+     {
+      "comment": "Fondo de las zanjas (plano 08)",
+      "partial": 35.6,
+      "plan": "08 Planta de cimentación",
+      "measure": "area",
+      "objects": 21
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "08 Planta de cimentación",
+      "png": "cad/02.001-08.png"
+     }
+    ]
+   },
+   {
+    "code": "02.002",
+    "name": "Zapata corrida de hormigón armado HA-25",
+    "unit": "m3",
+    "price": 175.22,
+    "chapter": "Cimentación",
+    "quantity": 20.43,
+    "amount": 3579.74,
+    "lines": [
+     {
+      "comment": "Zapatas F1 y F2 (plano 08)",
+      "partial": 20.43,
+      "plan": "08 Planta de cimentación",
+      "measure": "volume",
+      "objects": 21
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "08 Planta de cimentación",
+      "png": "cad/02.002-08.png"
+     }
+    ]
+   },
+   {
+    "code": "02.003",
+    "name": "Solera de hormigón HA-25 de 15 cm con mallazo",
+    "unit": "m2",
+    "price": 23.97,
+    "chapter": "Cimentación",
+    "quantity": 88.105,
+    "amount": 2111.88,
+    "lines": [
+     {
+      "comment": "Recintos secos de la planta baja (plano 01)",
+      "partial": 80.625,
+      "plan": "01 Planta baja",
+      "measure": "area",
+      "objects": 7
+     },
+     {
+      "comment": "Baños de la planta baja (plano 01)",
+      "partial": 7.48,
+      "plan": "01 Planta baja",
+      "measure": "area",
+      "objects": 2
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Planta baja",
+      "png": "cad/02.003-01.png"
+     }
+    ]
+   },
+   {
+    "code": "03.002",
+    "name": "Forjado unidireccional de viguetas y bovedillas, canto 25+5",
+    "unit": "m2",
+    "price": 62.21,
+    "chapter": "Estructura",
+    "quantity": 52.305,
+    "amount": 3253.89,
+    "lines": [
+     {
+      "comment": "Planta alta, recintos secos (plano 02)",
+      "partial": 38.75,
+      "plan": "02 Planta alta",
+      "measure": "area",
+      "objects": 5
+     },
+     {
+      "comment": "Planta alta, baño (plano 02)",
+      "partial": 4.93,
+      "plan": "02 Planta alta",
+      "measure": "area",
+      "objects": 1
+     },
+     {
+      "comment": "Terraza sobre el estar (plano 02)",
+      "partial": 8.625,
+      "plan": "02 Planta alta",
+      "measure": "area",
+      "objects": 1
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "02 Planta alta",
+      "png": "cad/03.002-02.png"
+     }
+    ]
+   },
+   {
+    "code": "04.001",
+    "name": "Fábrica de bloque cerámico de 20 cm con mortero M-7,5",
+    "unit": "m2",
+    "price": 45.46,
+    "chapter": "Albañilería",
+    "quantity": 152.71,
+    "amount": 6942.2,
+    "lines": [
+     {
+      "comment": "Fachada de la planta baja, sin huecos (plano 01)",
+      "partial": 95.31,
+      "plan": "01 Planta baja",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Fachada de la planta alta, sin huecos (plano 02)",
+      "partial": 57.4,
+      "plan": "02 Planta alta",
+      "measure": "side",
+      "objects": 1
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Planta baja",
+      "png": "cad/04.001-01.png"
+     },
+     {
+      "plan": "02 Planta alta",
+      "png": "cad/04.001-02.png"
+     }
+    ]
+   },
+   {
+    "code": "04.002",
+    "name": "Tabique de ladrillo hueco doble",
+    "unit": "m2",
+    "price": 23.74,
+    "chapter": "Albañilería",
+    "quantity": 68.3095,
+    "amount": 1621.67,
+    "lines": [
+     {
+      "comment": "Tabiques de la planta baja (plano 01)",
+      "partial": 44.2155,
+      "plan": "01 Planta baja",
+      "measure": "side",
+      "objects": 7
+     },
+     {
+      "comment": "Tabiques de la planta alta (plano 02)",
+      "partial": 24.094,
+      "plan": "02 Planta alta",
+      "measure": "side",
+      "objects": 3
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Planta baja",
+      "png": "cad/04.002-01.png"
+     },
+     {
+      "plan": "02 Planta alta",
+      "png": "cad/04.002-02.png"
+     }
+    ]
+   },
+   {
+    "code": "05.001",
+    "name": "Cubierta inclinada de teja cerámica sobre estructura de madera",
+    "unit": "m2",
+    "price": 68.16,
+    "chapter": "Cubierta",
+    "quantity": 111.2533,
+    "amount": 7583.02,
+    "lines": [
+     {
+      "comment": "Faldones en verdadera magnitud (plano 03)",
+      "partial": 111.2533,
+      "plan": "03 Planta de cubierta",
+      "measure": "area",
+      "objects": 4
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "03 Planta de cubierta",
+      "png": "cad/05.001-03.png"
+     }
+    ]
+   },
+   {
+    "code": "05.002",
+    "name": "Canalón de zinc con bajantes",
+    "unit": "m",
+    "price": 22.41,
+    "chapter": "Cubierta",
+    "quantity": 72.6,
+    "amount": 1626.97,
+    "lines": [
+     {
+      "comment": "Perímetro de los aleros (plano 03)",
+      "partial": 72.6,
+      "plan": "03 Planta de cubierta",
+      "measure": "length",
+      "objects": 4
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "03 Planta de cubierta",
+      "png": "cad/05.002-03.png"
+     }
+    ]
+   },
+   {
+    "code": "06.001",
+    "name": "Revestimiento exterior de mortero monocapa",
+    "unit": "m2",
+    "price": 23.34,
+    "chapter": "Revestimientos y pavimentos",
+    "quantity": 152.71,
+    "amount": 3564.25,
+    "lines": [
+     {
+      "comment": "Fachada de la planta baja (plano 01)",
+      "partial": 95.31,
+      "plan": "01 Planta baja",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Fachada de la planta alta (plano 02)",
+      "partial": 57.4,
+      "plan": "02 Planta alta",
+      "measure": "side",
+      "objects": 1
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Planta baja",
+      "png": "cad/06.001-01.png"
+     },
+     {
+      "plan": "02 Planta alta",
+      "png": "cad/06.001-02.png"
+     }
+    ]
+   },
+   {
+    "code": "06.002",
+    "name": "Guarnecido y enlucido de yeso en paredes",
+    "unit": "m2",
+    "price": 9.95,
+    "chapter": "Revestimientos y pavimentos",
+    "quantity": 289.329,
+    "amount": 2878.82,
+    "lines": [
+     {
+      "comment": "Cara interior de la fachada, planta baja",
+      "partial": 95.31,
+      "plan": "01 Planta baja",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Cara interior de la fachada, planta alta",
+      "partial": 57.4,
+      "plan": "02 Planta alta",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Tabiques de la planta baja, dos caras",
+      "partial": 88.431,
+      "plan": "01 Planta baja",
+      "measure": "side",
+      "objects": 7
+     },
+     {
+      "comment": "Tabiques de la planta alta, dos caras",
+      "partial": 48.188,
+      "plan": "02 Planta alta",
+      "measure": "side",
+      "objects": 3
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Planta baja",
+      "png": "cad/06.002-01.png"
+     },
+     {
+      "plan": "02 Planta alta",
+      "png": "cad/06.002-02.png"
+     }
+    ]
+   },
+   {
+    "code": "06.003",
+    "name": "Pavimento vinílico flotante",
+    "unit": "m2",
+    "price": 26.46,
+    "chapter": "Revestimientos y pavimentos",
+    "quantity": 119.375,
+    "amount": 3158.66,
+    "lines": [
+     {
+      "comment": "Planta baja, sin baños (plano 01)",
+      "partial": 80.625,
+      "plan": "01 Planta baja",
+      "measure": "area",
+      "objects": 7
+     },
+     {
+      "comment": "Planta alta, sin baño (plano 02)",
+      "partial": 38.75,
+      "plan": "02 Planta alta",
+      "measure": "area",
+      "objects": 5
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Planta baja",
+      "png": "cad/06.003-01.png"
+     },
+     {
+      "plan": "02 Planta alta",
+      "png": "cad/06.003-02.png"
+     }
+    ]
+   },
+   {
+    "code": "06.004",
+    "name": "Pavimento de porcelánico en baños y porche",
+    "unit": "m2",
+    "price": 41,
+    "chapter": "Revestimientos y pavimentos",
+    "quantity": 18.3,
+    "amount": 750.3,
+    "lines": [
+     {
+      "comment": "Baños de la planta baja",
+      "partial": 7.48,
+      "plan": "01 Planta baja",
+      "measure": "area",
+      "objects": 2
+     },
+     {
+      "comment": "Baño de la planta alta",
+      "partial": 4.93,
+      "plan": "02 Planta alta",
+      "measure": "area",
+      "objects": 1
+     },
+     {
+      "comment": "Porche (plano 01)",
+      "partial": 5.89,
+      "plan": "01 Planta baja",
+      "measure": "area",
+      "objects": 1
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Planta baja",
+      "png": "cad/06.004-01.png"
+     },
+     {
+      "plan": "02 Planta alta",
+      "png": "cad/06.004-02.png"
+     }
+    ]
+   },
+   {
+    "code": "07.001",
+    "name": "Puerta interior de paso lacada",
+    "unit": "ud",
+    "price": 208,
+    "chapter": "Carpintería",
+    "quantity": 7,
+    "amount": 1456,
+    "lines": [
+     {
+      "comment": "Puertas de la planta baja (plano 01)",
+      "partial": 4,
+      "plan": "01 Planta baja",
+      "measure": "doors",
+      "objects": 7
+     },
+     {
+      "comment": "Puertas de la planta alta (plano 02)",
+      "partial": 3,
+      "plan": "02 Planta alta",
+      "measure": "doors",
+      "objects": 3
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Planta baja",
+      "png": "cad/07.001-01.png"
+     },
+     {
+      "plan": "02 Planta alta",
+      "png": "cad/07.001-02.png"
+     }
+    ]
+   },
+   {
+    "code": "07.006",
+    "name": "Barandilla de vidrio laminado en terraza",
+    "unit": "m",
+    "price": 175,
+    "chapter": "Carpintería",
+    "quantity": 8.35,
+    "amount": 1461.25,
+    "lines": [
+     {
+      "comment": "Borde de la terraza (plano 02)",
+      "partial": 8.35,
+      "plan": "02 Planta alta",
+      "measure": "length",
+      "objects": 1
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "02 Planta alta",
+      "png": "cad/07.006-02.png"
+     }
+    ]
+   },
+   {
+    "code": "08.003",
+    "name": "Red de saneamiento enterrada de PVC",
+    "unit": "m",
+    "price": 26.15,
+    "chapter": "Instalaciones",
+    "quantity": 42.8466,
+    "amount": 1120.44,
+    "lines": [
+     {
+      "comment": "Desagües y colectores (plano 10)",
+      "partial": 42.8466,
+      "plan": "10 Agua potable y alcantarillado",
+      "measure": "length",
+      "objects": 21
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "10 Agua potable y alcantarillado",
+      "png": "cad/08.003-10.png"
+     }
+    ]
+   },
+   {
+    "code": "10.001",
+    "name": "Pintura plástica lisa en paredes y techos interiores",
+    "unit": "m2",
+    "price": 4.77,
+    "chapter": "Pintura",
+    "quantity": 408.704,
+    "amount": 1949.52,
+    "lines": [
+     {
+      "comment": "Cara interior de la fachada, planta baja",
+      "partial": 95.31,
+      "plan": "01 Planta baja",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Cara interior de la fachada, planta alta",
+      "partial": 57.4,
+      "plan": "02 Planta alta",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Tabiques de la planta baja, dos caras",
+      "partial": 88.431,
+      "plan": "01 Planta baja",
+      "measure": "side",
+      "objects": 7
+     },
+     {
+      "comment": "Tabiques de la planta alta, dos caras",
+      "partial": 48.188,
+      "plan": "02 Planta alta",
+      "measure": "side",
+      "objects": 3
+     },
+     {
+      "comment": "Techos de la planta baja",
+      "partial": 80.625,
+      "plan": "01 Planta baja",
+      "measure": "area",
+      "objects": 7
+     },
+     {
+      "comment": "Techos de la planta alta",
+      "partial": 38.75,
+      "plan": "02 Planta alta",
+      "measure": "area",
+      "objects": 5
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Planta baja",
+      "png": "cad/10.001-01.png"
+     },
+     {
+      "plan": "02 Planta alta",
+      "png": "cad/10.001-02.png"
+     }
+    ]
+   },
+   {
+    "code": "10.002",
+    "name": "Pintura de fachada sobre monocapa",
+    "unit": "m2",
+    "price": 10.06,
+    "chapter": "Pintura",
+    "quantity": 152.71,
+    "amount": 1536.26,
+    "lines": [
+     {
+      "comment": "Fachada de la planta baja",
+      "partial": 95.31,
+      "plan": "01 Planta baja",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Fachada de la planta alta",
+      "partial": 57.4,
+      "plan": "02 Planta alta",
+      "measure": "side",
+      "objects": 1
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Planta baja",
+      "png": "cad/10.002-01.png"
+     },
+     {
+      "plan": "02 Planta alta",
+      "png": "cad/10.002-02.png"
+     }
+    ]
+   }
+  ],
+  "files": [
+   {
+    "path": "01-planos/Planos.pdf",
+    "size": 210302
+   },
+   {
+    "path": "01-planos/dxf/01 Planta baja.dxf",
+    "size": 31268
+   },
+   {
+    "path": "01-planos/dxf/02 Planta alta.dxf",
+    "size": 19518
+   },
+   {
+    "path": "01-planos/dxf/03 Planta de cubierta.dxf",
+    "size": 5609
+   },
+   {
+    "path": "01-planos/dxf/04 Alzado principal.dxf",
+    "size": 6650
+   },
+   {
+    "path": "01-planos/dxf/05 Alzado posterior.dxf",
+    "size": 5976
+   },
+   {
+    "path": "01-planos/dxf/06 Alzados laterales.dxf",
+    "size": 9177
+   },
+   {
+    "path": "01-planos/dxf/07 Corte A-A.dxf",
+    "size": 7691
+   },
+   {
+    "path": "01-planos/dxf/08 Planta de cimentación.dxf",
+    "size": 9963
+   },
+   {
+    "path": "01-planos/dxf/09 Instalación eléctrica.dxf",
+    "size": 36692
+   },
+   {
+    "path": "01-planos/dxf/10 Agua potable y alcantarillado.dxf",
+    "size": 33331
+   },
+   {
+    "path": "01-planos/png/01.png",
+    "size": 82508
+   },
+   {
+    "path": "01-planos/png/02.png",
+    "size": 64537
+   },
+   {
+    "path": "01-planos/png/03.png",
+    "size": 62951
+   },
+   {
+    "path": "01-planos/png/04.png",
+    "size": 63070
+   },
+   {
+    "path": "01-planos/png/05.png",
+    "size": 62248
+   },
+   {
+    "path": "01-planos/png/06.png",
+    "size": 56401
+   },
+   {
+    "path": "01-planos/png/07.png",
+    "size": 72252
+   },
+   {
+    "path": "01-planos/png/08.png",
+    "size": 63053
+   },
+   {
+    "path": "01-planos/png/09.png",
+    "size": 92648
+   },
+   {
+    "path": "01-planos/png/10.png",
+    "size": 86518
+   },
+   {
+    "path": "02-render/Vista 3D del modelo.png",
+    "size": 96784
+   },
+   {
+    "path": "03-presupuesto/Presupuesto (BIM30 Excel).xlsx",
+    "size": 95143
+   },
+   {
+    "path": "03-presupuesto/Presupuesto (análisis de precios).pdf",
+    "size": 91071
+   },
+   {
+    "path": "03-presupuesto/Presupuesto (informe).xlsx",
+    "size": 23017
+   },
+   {
+    "path": "03-presupuesto/Presupuesto.bc3",
+    "size": 11209
+   },
+   {
+    "path": "03-presupuesto/Presupuesto.docx",
+    "size": 27924
+   },
+   {
+    "path": "03-presupuesto/Presupuesto.pdf",
+    "size": 18255
+   },
+   {
+    "path": "03-presupuesto/Presupuesto.pptx",
+    "size": 54736
+   },
+   {
+    "path": "04-programacion/Programación.xlsx",
+    "size": 27679
+   },
+   {
+    "path": "04-programacion/Programación.xml",
+    "size": 34197
+   },
+   {
+    "path": "05-documentos/Cuadro de superficies.xlsx",
+    "size": 8743
+   },
+   {
+    "path": "05-documentos/Memoria descriptiva.docx",
+    "size": 62698
+   },
+   {
+    "path": "Casa mediterránea.b30",
+    "size": 184320
+   }
+  ]
+ },
+ "en": {
+  "name": "Two-storey Mediterranean house",
+  "b30": "Mediterranean house.b30",
+  "zip": {
+   "path": "casa-mediterranea-en.zip",
+   "size": 862035
+  },
+  "dirs": {
+   "planos": "01-plans",
+   "render": "02-render",
+   "pres": "03-budget",
+   "prog": "04-schedule",
+   "docs": "05-documents",
+   "data": "data"
+  },
+  "plans": [
+   {
+    "name": "01 Ground floor",
+    "png": "01-plans/png/01.png"
+   },
+   {
+    "name": "02 Upper floor",
+    "png": "01-plans/png/02.png"
+   },
+   {
+    "name": "03 Roof plan",
+    "png": "01-plans/png/03.png"
+   },
+   {
+    "name": "04 Front elevation",
+    "png": "01-plans/png/04.png"
+   },
+   {
+    "name": "05 Rear elevation",
+    "png": "01-plans/png/05.png"
+   },
+   {
+    "name": "06 Side elevations",
+    "png": "01-plans/png/06.png"
+   },
+   {
+    "name": "07 Section A-A",
+    "png": "01-plans/png/07.png"
+   },
+   {
+    "name": "08 Foundation plan",
+    "png": "01-plans/png/08.png"
+   },
+   {
+    "name": "09 Electrical installation",
+    "png": "01-plans/png/09.png"
+   },
+   {
+    "name": "10 Water supply and drainage",
+    "png": "01-plans/png/10.png"
+   }
+  ],
+  "view3d": "02-render/3D model view.png",
+  "rooms": {
+   "ground": [
+    [
+     "Main bedroom",
+     14.49,
+     false
+    ],
+    [
+     "Walk-in closet",
+     6.9,
+     false
+    ],
+    [
+     "Main bathroom",
+     5.32,
+     true
+    ],
+    [
+     "Living room",
+     18.75,
+     false
+    ],
+    [
+     "Dining room",
+     9.75,
+     false
+    ],
+    [
+     "Kitchen",
+     21.82,
+     false
+    ],
+    [
+     "Hall",
+     5.55,
+     false
+    ],
+    [
+     "Stairs",
+     3.36,
+     false
+    ],
+    [
+     "Powder room",
+     2.16,
+     true
+    ]
+   ],
+   "upper": [
+    [
+     "Bedroom 2",
+     8.1,
+     false
+    ],
+    [
+     "Bedroom 3",
+     9.9,
+     false
+    ],
+    [
+     "Bathroom",
+     4.93,
+     true
+    ],
+    [
+     "Landing",
+     3.99,
+     false
+    ],
+    [
+     "Stairs",
+     4.73,
+     false
+    ],
+    [
+     "Family room",
+     12.04,
+     false
+    ]
+   ],
+   "porch": 5.89,
+   "terrace": 8.62
+  },
+  "built": {
+   "ground": 88.1,
+   "upper": 43.68
+  },
+  "budget": {
+   "currency": "EUR",
+   "cost": 73720.75,
+   "sale": 84779.84,
+   "items": 33,
+   "resources": 45,
+   "chapters": [
+    {
+     "code": "01",
+     "name": "Site preparation and earthworks",
+     "amount": 394.92,
+     "items": 2
+    },
+    {
+     "code": "02",
+     "name": "Foundations",
+     "amount": 6062.22,
+     "items": 3
+    },
+    {
+     "code": "03",
+     "name": "Structure",
+     "amount": 7989.53,
+     "items": 3
+    },
+    {
+     "code": "04",
+     "name": "Masonry",
+     "amount": 8563.87,
+     "items": 2
+    },
+    {
+     "code": "05",
+     "name": "Roof",
+     "amount": 9209.99,
+     "items": 2
+    },
+    {
+     "code": "06",
+     "name": "Finishes and flooring",
+     "amount": 12130.55,
+     "items": 5
+    },
+    {
+     "code": "07",
+     "name": "Doors and windows",
+     "amount": 10305.75,
+     "items": 6
+    },
+    {
+     "code": "08",
+     "name": "Building services",
+     "amount": 9137.94,
+     "items": 5
+    },
+    {
+     "code": "09",
+     "name": "Fittings",
+     "amount": 4300,
+     "items": 1
+    },
+    {
+     "code": "10",
+     "name": "Painting",
+     "amount": 3485.78,
+     "items": 2
+    },
+    {
+     "code": "11",
+     "name": "Waste and site safety",
+     "amount": 2140.2,
+     "items": 2
+    }
+   ]
+  },
+  "schedule": {
+   "start": "2027-03-01",
+   "finish": "2027-08-17",
+   "days": 122,
+   "tasks": [
+    {
+     "code": "01",
+     "name": "Site preparation and earthworks",
+     "level": 0,
+     "start": "2027-03-01",
+     "finish": "2027-03-08",
+     "duration": 6,
+     "critical": true
+    },
+    {
+     "code": "01.001",
+     "name": "Site clearing",
+     "level": 1,
+     "start": "2027-03-01",
+     "finish": "2027-03-02",
+     "duration": 2,
+     "critical": true
+    },
+    {
+     "code": "01.002",
+     "name": "Excavation of footing trenches",
+     "level": 1,
+     "start": "2027-03-03",
+     "finish": "2027-03-08",
+     "duration": 4,
+     "critical": true
+    },
+    {
+     "code": "02",
+     "name": "Foundations",
+     "level": 0,
+     "start": "2027-03-09",
+     "finish": "2027-03-31",
+     "duration": 17,
+     "critical": true
+    },
+    {
+     "code": "02.001",
+     "name": "Blinding concrete, 10 cm",
+     "level": 1,
+     "start": "2027-03-09",
+     "finish": "2027-03-09",
+     "duration": 1,
+     "critical": true
+    },
+    {
+     "code": "02.002",
+     "name": "C25 reinforced strip footing",
+     "level": 1,
+     "start": "2027-03-11",
+     "finish": "2027-03-17",
+     "duration": 5,
+     "critical": true
+    },
+    {
+     "code": "02.003",
+     "name": "15 cm C25 ground slab with mesh",
+     "level": 1,
+     "start": "2027-03-29",
+     "finish": "2027-03-31",
+     "duration": 3,
+     "critical": true
+    },
+    {
+     "code": "03",
+     "name": "Structure",
+     "level": 0,
+     "start": "2027-04-06",
+     "finish": "2027-05-14",
+     "duration": 29,
+     "critical": true
+    },
+    {
+     "code": "03.001",
+     "name": "Reinforced concrete tie columns and bond beams",
+     "level": 1,
+     "start": "2027-04-06",
+     "finish": "2027-04-15",
+     "duration": 8,
+     "critical": true
+    },
+    {
+     "code": "03.002",
+     "name": "One-way joist and block floor, 25+5",
+     "level": 1,
+     "start": "2027-04-29",
+     "finish": "2027-05-10",
+     "duration": 8,
+     "critical": true
+    },
+    {
+     "code": "03.003",
+     "name": "Reinforced concrete U-shaped staircase",
+     "level": 1,
+     "start": "2027-05-11",
+     "finish": "2027-05-14",
+     "duration": 4,
+     "critical": false
+    },
+    {
+     "code": "04",
+     "name": "Masonry",
+     "level": 0,
+     "start": "2027-04-08",
+     "finish": "2027-06-07",
+     "duration": 43,
+     "critical": true
+    },
+    {
+     "code": "04.001",
+     "name": "20 cm clay block masonry, M-7.5 mortar",
+     "level": 1,
+     "start": "2027-04-08",
+     "finish": "2027-04-28",
+     "duration": 15,
+     "critical": true
+    },
+    {
+     "code": "04.002",
+     "name": "Hollow brick partition",
+     "level": 1,
+     "start": "2027-05-25",
+     "finish": "2027-06-07",
+     "duration": 10,
+     "critical": true
+    },
+    {
+     "code": "05",
+     "name": "Roof",
+     "level": 0,
+     "start": "2027-05-31",
+     "finish": "2027-06-18",
+     "duration": 15,
+     "critical": false
+    },
+    {
+     "code": "05.001",
+     "name": "Pitched clay tile roof on timber structure",
+     "level": 1,
+     "start": "2027-05-31",
+     "finish": "2027-06-15",
+     "duration": 12,
+     "critical": false
+    },
+    {
+     "code": "05.002",
+     "name": "Zinc gutter with downpipes",
+     "level": 1,
+     "start": "2027-06-16",
+     "finish": "2027-06-18",
+     "duration": 3,
+     "critical": false
+    },
+    {
+     "code": "06",
+     "name": "Finishes and flooring",
+     "level": 0,
+     "start": "2027-06-14",
+     "finish": "2027-07-29",
+     "duration": 34,
+     "critical": true
+    },
+    {
+     "code": "06.001",
+     "name": "One-coat exterior render",
+     "level": 1,
+     "start": "2027-06-16",
+     "finish": "2027-07-01",
+     "duration": 12,
+     "critical": false
+    },
+    {
+     "code": "06.002",
+     "name": "Gypsum plaster on walls",
+     "level": 1,
+     "start": "2027-06-14",
+     "finish": "2027-07-02",
+     "duration": 15,
+     "critical": true
+    },
+    {
+     "code": "06.003",
+     "name": "Floating vinyl flooring",
+     "level": 1,
+     "start": "2027-07-22",
+     "finish": "2027-07-29",
+     "duration": 6,
+     "critical": true
+    },
+    {
+     "code": "06.004",
+     "name": "Porcelain tile in bathrooms and porch",
+     "level": 1,
+     "start": "2027-07-15",
+     "finish": "2027-07-21",
+     "duration": 5,
+     "critical": true
+    },
+    {
+     "code": "06.005",
+     "name": "Bathroom wall tiling up to 2.20 m",
+     "level": 1,
+     "start": "2027-07-05",
+     "finish": "2027-07-14",
+     "duration": 8,
+     "critical": true
+    },
+    {
+     "code": "07",
+     "name": "Doors and windows",
+     "level": 0,
+     "start": "2027-06-21",
+     "finish": "2027-08-03",
+     "duration": 32,
+     "critical": true
+    },
+    {
+     "code": "07.001",
+     "name": "Lacquered interior door",
+     "level": 1,
+     "start": "2027-07-30",
+     "finish": "2027-08-03",
+     "duration": 3,
+     "critical": true
+    },
+    {
+     "code": "07.002",
+     "name": "Security front door",
+     "level": 1,
+     "start": "2027-06-25",
+     "finish": "2027-06-25",
+     "duration": 1,
+     "critical": false
+    },
+    {
+     "code": "07.003",
+     "name": "Service door to the yard",
+     "level": 1,
+     "start": "2027-06-28",
+     "finish": "2027-06-28",
+     "duration": 1,
+     "critical": false
+    },
+    {
+     "code": "07.004",
+     "name": "PVC wood-effect double-glazed window",
+     "level": 1,
+     "start": "2027-06-21",
+     "finish": "2027-06-24",
+     "duration": 4,
+     "critical": false
+    },
+    {
+     "code": "07.005",
+     "name": "PVC double-glazed sliding patio door",
+     "level": 1,
+     "start": "2027-06-25",
+     "finish": "2027-06-28",
+     "duration": 2,
+     "critical": false
+    },
+    {
+     "code": "07.006",
+     "name": "Laminated glass terrace railing",
+     "level": 1,
+     "start": "2027-06-29",
+     "finish": "2027-06-30",
+     "duration": 2,
+     "critical": false
+    },
+    {
+     "code": "08",
+     "name": "Building services",
+     "level": 0,
+     "start": "2027-03-23",
+     "finish": "2027-07-19",
+     "duration": 85,
+     "critical": true
+    },
+    {
+     "code": "08.001",
+     "name": "Complete electrical installation",
+     "level": 1,
+     "start": "2027-05-31",
+     "finish": "2027-06-11",
+     "duration": 10,
+     "critical": true
+    },
+    {
+     "code": "08.002",
+     "name": "Hot and cold water installation",
+     "level": 1,
+     "start": "2027-05-31",
+     "finish": "2027-06-09",
+     "duration": 8,
+     "critical": false
+    },
+    {
+     "code": "08.003",
+     "name": "Buried PVC drainage network",
+     "level": 1,
+     "start": "2027-03-23",
+     "finish": "2027-03-26",
+     "duration": 4,
+     "critical": true
+    },
+    {
+     "code": "08.004",
+     "name": "Bathroom fixtures (WC, basin and shower)",
+     "level": 1,
+     "start": "2027-07-15",
+     "finish": "2027-07-19",
+     "duration": 3,
+     "critical": false
+    },
+    {
+     "code": "08.005",
+     "name": "Gas water heater",
+     "level": 1,
+     "start": "2027-06-10",
+     "finish": "2027-06-10",
+     "duration": 1,
+     "critical": false
+    },
+    {
+     "code": "09",
+     "name": "Fittings",
+     "level": 0,
+     "start": "2027-07-30",
+     "finish": "2027-08-04",
+     "duration": 4,
+     "critical": false
+    },
+    {
+     "code": "09.001",
+     "name": "Fitted kitchen with quartz top, hob, hood and electric oven",
+     "level": 1,
+     "start": "2027-07-30",
+     "finish": "2027-08-04",
+     "duration": 4,
+     "critical": false
+    },
+    {
+     "code": "10",
+     "name": "Painting",
+     "level": 0,
+     "start": "2027-07-06",
+     "finish": "2027-08-17",
+     "duration": 31,
+     "critical": true
+    },
+    {
+     "code": "10.001",
+     "name": "Interior emulsion on walls and ceilings",
+     "level": 1,
+     "start": "2027-08-04",
+     "finish": "2027-08-17",
+     "duration": 10,
+     "critical": true
+    },
+    {
+     "code": "10.002",
+     "name": "Exterior paint on render",
+     "level": 1,
+     "start": "2027-07-06",
+     "finish": "2027-07-13",
+     "duration": 6,
+     "critical": false
+    },
+    {
+     "code": "11",
+     "name": "Waste and site safety",
+     "level": 0,
+     "start": "2027-03-01",
+     "finish": "2027-08-17",
+     "duration": 122,
+     "critical": true
+    },
+    {
+     "code": "11.001",
+     "name": "Construction waste management",
+     "level": 1,
+     "start": "2027-03-01",
+     "finish": "2027-08-17",
+     "duration": 122,
+     "critical": true
+    },
+    {
+     "code": "11.002",
+     "name": "Site health and safety",
+     "level": 1,
+     "start": "2027-03-01",
+     "finish": "2027-08-17",
+     "duration": 122,
+     "critical": true
+    }
+   ]
+  },
+  "links": [
+   {
+    "code": "01.002",
+    "name": "Excavation of footing trenches",
+    "unit": "m3",
+    "price": 12.81,
+    "chapter": "Site preparation and earthworks",
+    "quantity": 20.43,
+    "amount": 261.71,
+    "lines": [
+     {
+      "comment": "F1 and F2 trenches (plan 08)",
+      "partial": 20.43,
+      "plan": "08 Foundation plan",
+      "measure": "volume",
+      "objects": 21
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "08 Foundation plan",
+      "png": "cad/01.002-08.png"
+     }
+    ]
+   },
+   {
+    "code": "02.001",
+    "name": "Blinding concrete, 10 cm",
+    "unit": "m2",
+    "price": 10.41,
+    "chapter": "Foundations",
+    "quantity": 35.6,
+    "amount": 370.6,
+    "lines": [
+     {
+      "comment": "Trench bottoms (plan 08)",
+      "partial": 35.6,
+      "plan": "08 Foundation plan",
+      "measure": "area",
+      "objects": 21
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "08 Foundation plan",
+      "png": "cad/02.001-08.png"
+     }
+    ]
+   },
+   {
+    "code": "02.002",
+    "name": "C25 reinforced strip footing",
+    "unit": "m3",
+    "price": 175.22,
+    "chapter": "Foundations",
+    "quantity": 20.43,
+    "amount": 3579.74,
+    "lines": [
+     {
+      "comment": "Footings F1 and F2 (plan 08)",
+      "partial": 20.43,
+      "plan": "08 Foundation plan",
+      "measure": "volume",
+      "objects": 21
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "08 Foundation plan",
+      "png": "cad/02.002-08.png"
+     }
+    ]
+   },
+   {
+    "code": "02.003",
+    "name": "15 cm C25 ground slab with mesh",
+    "unit": "m2",
+    "price": 23.97,
+    "chapter": "Foundations",
+    "quantity": 88.105,
+    "amount": 2111.88,
+    "lines": [
+     {
+      "comment": "Dry rooms, ground floor (plan 01)",
+      "partial": 80.625,
+      "plan": "01 Ground floor",
+      "measure": "area",
+      "objects": 7
+     },
+     {
+      "comment": "Ground floor bathrooms (plan 01)",
+      "partial": 7.48,
+      "plan": "01 Ground floor",
+      "measure": "area",
+      "objects": 2
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Ground floor",
+      "png": "cad/02.003-01.png"
+     }
+    ]
+   },
+   {
+    "code": "03.002",
+    "name": "One-way joist and block floor, 25+5",
+    "unit": "m2",
+    "price": 62.21,
+    "chapter": "Structure",
+    "quantity": 52.305,
+    "amount": 3253.89,
+    "lines": [
+     {
+      "comment": "Upper floor, dry rooms (plan 02)",
+      "partial": 38.75,
+      "plan": "02 Upper floor",
+      "measure": "area",
+      "objects": 5
+     },
+     {
+      "comment": "Upper floor, bathroom (plan 02)",
+      "partial": 4.93,
+      "plan": "02 Upper floor",
+      "measure": "area",
+      "objects": 1
+     },
+     {
+      "comment": "Terrace over the living room (plan 02)",
+      "partial": 8.625,
+      "plan": "02 Upper floor",
+      "measure": "area",
+      "objects": 1
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "02 Upper floor",
+      "png": "cad/03.002-02.png"
+     }
+    ]
+   },
+   {
+    "code": "04.001",
+    "name": "20 cm clay block masonry, M-7.5 mortar",
+    "unit": "m2",
+    "price": 45.46,
+    "chapter": "Masonry",
+    "quantity": 152.71,
+    "amount": 6942.2,
+    "lines": [
+     {
+      "comment": "Ground floor facade, less openings (plan 01)",
+      "partial": 95.31,
+      "plan": "01 Ground floor",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Upper floor facade, less openings (plan 02)",
+      "partial": 57.4,
+      "plan": "02 Upper floor",
+      "measure": "side",
+      "objects": 1
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Ground floor",
+      "png": "cad/04.001-01.png"
+     },
+     {
+      "plan": "02 Upper floor",
+      "png": "cad/04.001-02.png"
+     }
+    ]
+   },
+   {
+    "code": "04.002",
+    "name": "Hollow brick partition",
+    "unit": "m2",
+    "price": 23.74,
+    "chapter": "Masonry",
+    "quantity": 68.3095,
+    "amount": 1621.67,
+    "lines": [
+     {
+      "comment": "Ground floor partitions (plan 01)",
+      "partial": 44.2155,
+      "plan": "01 Ground floor",
+      "measure": "side",
+      "objects": 7
+     },
+     {
+      "comment": "Upper floor partitions (plan 02)",
+      "partial": 24.094,
+      "plan": "02 Upper floor",
+      "measure": "side",
+      "objects": 3
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Ground floor",
+      "png": "cad/04.002-01.png"
+     },
+     {
+      "plan": "02 Upper floor",
+      "png": "cad/04.002-02.png"
+     }
+    ]
+   },
+   {
+    "code": "05.001",
+    "name": "Pitched clay tile roof on timber structure",
+    "unit": "m2",
+    "price": 68.16,
+    "chapter": "Roof",
+    "quantity": 111.2533,
+    "amount": 7583.02,
+    "lines": [
+     {
+      "comment": "Roof planes, true area (plan 03)",
+      "partial": 111.2533,
+      "plan": "03 Roof plan",
+      "measure": "area",
+      "objects": 4
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "03 Roof plan",
+      "png": "cad/05.001-03.png"
+     }
+    ]
+   },
+   {
+    "code": "05.002",
+    "name": "Zinc gutter with downpipes",
+    "unit": "m",
+    "price": 22.41,
+    "chapter": "Roof",
+    "quantity": 72.6,
+    "amount": 1626.97,
+    "lines": [
+     {
+      "comment": "Eaves perimeter (plan 03)",
+      "partial": 72.6,
+      "plan": "03 Roof plan",
+      "measure": "length",
+      "objects": 4
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "03 Roof plan",
+      "png": "cad/05.002-03.png"
+     }
+    ]
+   },
+   {
+    "code": "06.001",
+    "name": "One-coat exterior render",
+    "unit": "m2",
+    "price": 23.34,
+    "chapter": "Finishes and flooring",
+    "quantity": 152.71,
+    "amount": 3564.25,
+    "lines": [
+     {
+      "comment": "Ground floor facade (plan 01)",
+      "partial": 95.31,
+      "plan": "01 Ground floor",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Upper floor facade (plan 02)",
+      "partial": 57.4,
+      "plan": "02 Upper floor",
+      "measure": "side",
+      "objects": 1
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Ground floor",
+      "png": "cad/06.001-01.png"
+     },
+     {
+      "plan": "02 Upper floor",
+      "png": "cad/06.001-02.png"
+     }
+    ]
+   },
+   {
+    "code": "06.002",
+    "name": "Gypsum plaster on walls",
+    "unit": "m2",
+    "price": 9.95,
+    "chapter": "Finishes and flooring",
+    "quantity": 289.329,
+    "amount": 2878.82,
+    "lines": [
+     {
+      "comment": "Inner face of the facade, ground floor",
+      "partial": 95.31,
+      "plan": "01 Ground floor",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Inner face of the facade, upper floor",
+      "partial": 57.4,
+      "plan": "02 Upper floor",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Ground floor partitions, both faces",
+      "partial": 88.431,
+      "plan": "01 Ground floor",
+      "measure": "side",
+      "objects": 7
+     },
+     {
+      "comment": "Upper floor partitions, both faces",
+      "partial": 48.188,
+      "plan": "02 Upper floor",
+      "measure": "side",
+      "objects": 3
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Ground floor",
+      "png": "cad/06.002-01.png"
+     },
+     {
+      "plan": "02 Upper floor",
+      "png": "cad/06.002-02.png"
+     }
+    ]
+   },
+   {
+    "code": "06.003",
+    "name": "Floating vinyl flooring",
+    "unit": "m2",
+    "price": 26.46,
+    "chapter": "Finishes and flooring",
+    "quantity": 119.375,
+    "amount": 3158.66,
+    "lines": [
+     {
+      "comment": "Ground floor, less bathrooms (plan 01)",
+      "partial": 80.625,
+      "plan": "01 Ground floor",
+      "measure": "area",
+      "objects": 7
+     },
+     {
+      "comment": "Upper floor, less bathroom (plan 02)",
+      "partial": 38.75,
+      "plan": "02 Upper floor",
+      "measure": "area",
+      "objects": 5
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Ground floor",
+      "png": "cad/06.003-01.png"
+     },
+     {
+      "plan": "02 Upper floor",
+      "png": "cad/06.003-02.png"
+     }
+    ]
+   },
+   {
+    "code": "06.004",
+    "name": "Porcelain tile in bathrooms and porch",
+    "unit": "m2",
+    "price": 41,
+    "chapter": "Finishes and flooring",
+    "quantity": 18.3,
+    "amount": 750.3,
+    "lines": [
+     {
+      "comment": "Ground floor bathrooms",
+      "partial": 7.48,
+      "plan": "01 Ground floor",
+      "measure": "area",
+      "objects": 2
+     },
+     {
+      "comment": "Upper floor bathroom",
+      "partial": 4.93,
+      "plan": "02 Upper floor",
+      "measure": "area",
+      "objects": 1
+     },
+     {
+      "comment": "Porch (plan 01)",
+      "partial": 5.89,
+      "plan": "01 Ground floor",
+      "measure": "area",
+      "objects": 1
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Ground floor",
+      "png": "cad/06.004-01.png"
+     },
+     {
+      "plan": "02 Upper floor",
+      "png": "cad/06.004-02.png"
+     }
+    ]
+   },
+   {
+    "code": "07.001",
+    "name": "Lacquered interior door",
+    "unit": "ud",
+    "price": 208,
+    "chapter": "Doors and windows",
+    "quantity": 7,
+    "amount": 1456,
+    "lines": [
+     {
+      "comment": "Ground floor doors (plan 01)",
+      "partial": 4,
+      "plan": "01 Ground floor",
+      "measure": "doors",
+      "objects": 7
+     },
+     {
+      "comment": "Upper floor doors (plan 02)",
+      "partial": 3,
+      "plan": "02 Upper floor",
+      "measure": "doors",
+      "objects": 3
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Ground floor",
+      "png": "cad/07.001-01.png"
+     },
+     {
+      "plan": "02 Upper floor",
+      "png": "cad/07.001-02.png"
+     }
+    ]
+   },
+   {
+    "code": "07.006",
+    "name": "Laminated glass terrace railing",
+    "unit": "m",
+    "price": 175,
+    "chapter": "Doors and windows",
+    "quantity": 8.35,
+    "amount": 1461.25,
+    "lines": [
+     {
+      "comment": "Terrace edge (plan 02)",
+      "partial": 8.35,
+      "plan": "02 Upper floor",
+      "measure": "length",
+      "objects": 1
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "02 Upper floor",
+      "png": "cad/07.006-02.png"
+     }
+    ]
+   },
+   {
+    "code": "08.003",
+    "name": "Buried PVC drainage network",
+    "unit": "m",
+    "price": 26.15,
+    "chapter": "Building services",
+    "quantity": 42.8466,
+    "amount": 1120.44,
+    "lines": [
+     {
+      "comment": "Drains and collectors (plan 10)",
+      "partial": 42.8466,
+      "plan": "10 Water supply and drainage",
+      "measure": "length",
+      "objects": 21
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "10 Water supply and drainage",
+      "png": "cad/08.003-10.png"
+     }
+    ]
+   },
+   {
+    "code": "10.001",
+    "name": "Interior emulsion on walls and ceilings",
+    "unit": "m2",
+    "price": 4.77,
+    "chapter": "Painting",
+    "quantity": 408.704,
+    "amount": 1949.52,
+    "lines": [
+     {
+      "comment": "Inner face of the facade, ground floor",
+      "partial": 95.31,
+      "plan": "01 Ground floor",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Inner face of the facade, upper floor",
+      "partial": 57.4,
+      "plan": "02 Upper floor",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Ground floor partitions, both faces",
+      "partial": 88.431,
+      "plan": "01 Ground floor",
+      "measure": "side",
+      "objects": 7
+     },
+     {
+      "comment": "Upper floor partitions, both faces",
+      "partial": 48.188,
+      "plan": "02 Upper floor",
+      "measure": "side",
+      "objects": 3
+     },
+     {
+      "comment": "Ground floor ceilings",
+      "partial": 80.625,
+      "plan": "01 Ground floor",
+      "measure": "area",
+      "objects": 7
+     },
+     {
+      "comment": "Upper floor ceilings",
+      "partial": 38.75,
+      "plan": "02 Upper floor",
+      "measure": "area",
+      "objects": 5
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Ground floor",
+      "png": "cad/10.001-01.png"
+     },
+     {
+      "plan": "02 Upper floor",
+      "png": "cad/10.001-02.png"
+     }
+    ]
+   },
+   {
+    "code": "10.002",
+    "name": "Exterior paint on render",
+    "unit": "m2",
+    "price": 10.06,
+    "chapter": "Painting",
+    "quantity": 152.71,
+    "amount": 1536.26,
+    "lines": [
+     {
+      "comment": "Ground floor facade",
+      "partial": 95.31,
+      "plan": "01 Ground floor",
+      "measure": "side",
+      "objects": 1
+     },
+     {
+      "comment": "Upper floor facade",
+      "partial": 57.4,
+      "plan": "02 Upper floor",
+      "measure": "side",
+      "objects": 1
+     }
+    ],
+    "sheets": [
+     {
+      "plan": "01 Ground floor",
+      "png": "cad/10.002-01.png"
+     },
+     {
+      "plan": "02 Upper floor",
+      "png": "cad/10.002-02.png"
+     }
+    ]
+   }
+  ],
+  "files": [
+   {
+    "path": "01-plans/Plans.pdf",
+    "size": 210059
+   },
+   {
+    "path": "01-plans/dxf/01 Ground floor.dxf",
+    "size": 31378
+   },
+   {
+    "path": "01-plans/dxf/02 Upper floor.dxf",
+    "size": 19635
+   },
+   {
+    "path": "01-plans/dxf/03 Roof plan.dxf",
+    "size": 5655
+   },
+   {
+    "path": "01-plans/dxf/04 Front elevation.dxf",
+    "size": 6739
+   },
+   {
+    "path": "01-plans/dxf/05 Rear elevation.dxf",
+    "size": 6062
+   },
+   {
+    "path": "01-plans/dxf/06 Side elevations.dxf",
+    "size": 9264
+   },
+   {
+    "path": "01-plans/dxf/07 Section A-A.dxf",
+    "size": 7769
+   },
+   {
+    "path": "01-plans/dxf/08 Foundation plan.dxf",
+    "size": 10009
+   },
+   {
+    "path": "01-plans/dxf/09 Electrical installation.dxf",
+    "size": 36726
+   },
+   {
+    "path": "01-plans/dxf/10 Water supply and drainage.dxf",
+    "size": 33321
+   },
+   {
+    "path": "01-plans/png/01.png",
+    "size": 82074
+   },
+   {
+    "path": "01-plans/png/02.png",
+    "size": 64594
+   },
+   {
+    "path": "01-plans/png/03.png",
+    "size": 59617
+   },
+   {
+    "path": "01-plans/png/04.png",
+    "size": 61801
+   },
+   {
+    "path": "01-plans/png/05.png",
+    "size": 60509
+   },
+   {
+    "path": "01-plans/png/06.png",
+    "size": 56506
+   },
+   {
+    "path": "01-plans/png/07.png",
+    "size": 71150
+   },
+   {
+    "path": "01-plans/png/08.png",
+    "size": 59631
+   },
+   {
+    "path": "01-plans/png/09.png",
+    "size": 91895
+   },
+   {
+    "path": "01-plans/png/10.png",
+    "size": 84380
+   },
+   {
+    "path": "02-render/3D model view.png",
+    "size": 96784
+   },
+   {
+    "path": "03-budget/Budget (BIM30 Excel).xlsx",
+    "size": 93300
+   },
+   {
+    "path": "03-budget/Budget (report).xlsx",
+    "size": 22571
+   },
+   {
+    "path": "03-budget/Budget (unit price analysis).pdf",
+    "size": 88740
+   },
+   {
+    "path": "03-budget/Budget.bc3",
+    "size": 10410
+   },
+   {
+    "path": "03-budget/Budget.docx",
+    "size": 27829
+   },
+   {
+    "path": "03-budget/Budget.pdf",
+    "size": 17852
+   },
+   {
+    "path": "03-budget/Budget.pptx",
+    "size": 54656
+   },
+   {
+    "path": "04-schedule/Schedule.xlsx",
+    "size": 27244
+   },
+   {
+    "path": "04-schedule/Schedule.xml",
+    "size": 33773
+   },
+   {
+    "path": "05-documents/Project description.docx",
+    "size": 62014
+   },
+   {
+    "path": "05-documents/Room areas.xlsx",
+    "size": 8725
+   },
+   {
+    "path": "Mediterranean house.b30",
+    "size": 184320
+   }
+  ]
+ }
+}

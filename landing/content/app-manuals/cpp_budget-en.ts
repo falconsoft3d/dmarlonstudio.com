@@ -480,6 +480,10 @@ export const budgetEn: Manual = {
               text: "Each object can carry a **material**: brick, concrete block, concrete, stone, tile, wood, grass, glass, plaster or roof tile. Select the objects and press **Material** (or type `MAT brick`; `MAT -` removes it). The 3D view shows them with their colour and joints (brick courses, block units, wood boards), and the panel on the right shows the material of the selection. It is saved with the project, can be undone and goes into the JSON (`\"mt\": \"brick\"`).",
             },
             {
+              type: "p",
+              text: "A **roof** is drawn in plan as a closed polyline (the outline of the eaves) with its **pitch**: select it and type `PITCH 25` (degrees; `PITCH 0` removes it). In the 3D view it rises as a **hipped roof**: on a rectangle, two roof planes and two hips with the ridge along the long side; on another shape, a pyramid. With the **tile** material, the courses run parallel to the eaves. Its area is measured in **true magnitude** (the plan area divided by the cosine of the pitch), and the AI render knows they are pitched roofs. In the JSON it is `\"pt\": 25`.",
+            },
+            {
               type: "img",
               src: shot("cad-mat"),
               alt: "A brick facade selected in the 3D view, with its material on the right",
@@ -574,6 +578,31 @@ export const budgetEn: Manual = {
             {
               type: "p",
               text: "The same goes for any object: a closed polyline measures its area in m², a line its length in m, and an item in units of **doors** or **windows** counts the openings of the chosen walls.",
+            },
+          ],
+        },
+        {
+          id: "plan-sheets",
+          title: "PDF sheets: plans ready to print",
+          blocks: [
+            {
+              type: "p",
+              text: "**PDF sheets**, on the **Plan** tab, turns the project's plans into **landscape A3 sheets**, one per plan, in a single PDF: the drawing to scale, a **title block** with the project name, the plan name, the scale, the sheet number (`01/10`), the date and the units, and a **scale bar**. Walls come out filled in grey with their faces, doors and windows; texts and dimensions keep their layer colour (white and yellow turn black so they show on paper).",
+            },
+            {
+              type: "img",
+              src: shot("laminas"),
+              alt: "A3 sheet of the sample house's ground floor, with dimensions, rooms, title block and scale bar",
+              caption: "The sample project's ground floor, at 1:75. The scale is chosen for you: the largest standard one (1:20, 1:25, 1:50, 1:75, 1:100…) at which the plan fits with room around it.",
+            },
+            {
+              type: "ul",
+              items: [
+                "The PDF holds every plan in the project, in order; the **3D model** plan (or any other) can be left out from the API.",
+                "The sheets are vector graphics: they zoom without losing quality and their text can be searched.",
+                "From the API, `POST /api/v1/export` with `\"format\": \"plans-pdf\"` makes the same PDF (with `plans` to choose the plans and `scale` to fix the scale) and `\"format\": \"plan-png\"` exports one sheet as PNG (with `dpi` and `number`; with `item`, the objects that measure that item are drawn in orange). If the destination folder does not exist, it is created.",
+                "The website has a whole **sample project** with its ten sheets, the 3D view, the budget, the schedule and the documents, to download: [Sample projects](/en/examples/casa-mediterranea).",
+              ],
             },
           ],
         },
@@ -1577,8 +1606,8 @@ export const budgetEn: Manual = {
               type: "table",
               head: ["Part", "What it is"],
               rows: [
-                ["**REST API** (`/api/v1`)", "JSON routes: `GET /project`, `GET /tree`, `GET /items?q=`, `POST /items`, `PATCH /items/{code}`, `POST /items/{code}/resources`, `POST /items/{code}/measurements`, `GET /resources`, `GET /plans`, `POST /plans/{n}/draw`, `POST /price-databases/copy`, `GET /schedule`, `PATCH /schedule/{code}`, `POST /export`, `POST /documents`, `POST /save`, `POST /undo`… `GET /api/v1` lists them all."],
-                ["**MCP server** (`/mcp`)", "The same operations as 29 tools (`draw_plan`, `add_item`, `add_resource`, `update_task`, `create_word_document`…), over HTTP, for Claude Code and other MCP clients."],
+                ["**REST API** (`/api/v1`)", "JSON routes: `GET /project`, `GET /tree`, `GET /items?q=`, `POST /items`, `PATCH /items/{code}`, `POST /items/{code}/resources`, `POST /items/{code}/measurements`, `GET /resources`, `GET /plans`, `POST /plans/{n}/draw`, `POST /price-databases/copy`, `GET /schedule`, `PATCH /schedule/{code}`, `POST /export` (also the sheets: `plans-pdf` and `plan-png`), `POST /documents`, `POST /render`, `POST /save`, `POST /undo`… `GET /api/v1` lists them all."],
+                ["**MCP server** (`/mcp`)", "The same operations as 31 tools (`draw_plan`, `add_item`, `add_resource`, `update_task`, `create_word_document`…), over HTTP, for Claude Code and other MCP clients."],
                 ["**Tokens**", "Each assistant gets in with its own token (`b30_` and 40 digits), with a name, an expiry (30 days, 90 days or never) and, if you want, **read-only**. The app keeps only its fingerprint (SHA-256): the token is shown once, when it is created, and copied for you."],
               ],
             },
@@ -1604,10 +1633,12 @@ export const budgetEn: Manual = {
             {
               type: "ul",
               items: [
-                "**Claude Desktop** starts servers as programs: the guide has the block for `claude_desktop_config.json`, which uses the app itself as a bridge (`BIM30_MCP_BRIDGE=1`) to the one that is open.",
+                "**Claude Desktop** starts servers as programs: the guide has the block for `claude_desktop_config.json`, which uses the app itself as a bridge (`BIM30_MCP_BRIDGE=1`) to the one that is open. The program's path is at the right of the status bar: one click copies it.",
                 "**ChatGPT** and other web assistants cannot reach `127.0.0.1`: they need an HTTPS tunnel (for example `cloudflared`) and the token in the URL. Anyone with that URL gets into your budgets: close the tunnel and revoke the token when you are done.",
                 "The app has to be open with the API turned on. If a dialog is open, the call waits; errors come back as JSON (`401` token, `403` read-only, `404` not found, `409` no project open or the price comes from the breakdown).",
                 "Tokens are saved in `api-tokens.json`, in the configuration folder, readable only by the user.",
+                "**Measure from a plan**: `POST /items/{code}/measurements` with `plan` and `layer` (or `bim` or `ids`) and `measure` (`count`, `length`, `area`, `side`, `volume`, `doors`, `windows`) adds a line linked to the plan, like **Link to item**; `factor` multiplies it (for example by the height).",
+                "**Render**: `POST /render` makes the AI render of a plan's 3D view (with `yaw`, `pitch` and `zoom` to frame it) with the user's key, and `GET /render` says when it ends. With `snapshot` and a path it saves just the 3D view, without calling any service.",
               ],
             },
           ],

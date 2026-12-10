@@ -2,13 +2,20 @@ import Image from "next/image";
 import { Info, TriangleAlert } from "lucide-react";
 import type { Block } from "@/content/manual";
 
-/** Texto con **interfaz** y `código`. */
+/** Texto con **interfaz**, `código` y [enlaces](/ruta). */
 export function Inline({ text }: { text: string }) {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g);
   return (
     <>
-      {parts.map((p, i) =>
-        p.startsWith("**") && p.endsWith("**") ? (
+      {parts.map((p, i) => {
+        const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(p);
+        if (link)
+          return (
+            <a key={i} href={link[2]} className="font-medium text-accent underline-offset-2 hover:underline">
+              {link[1]}
+            </a>
+          );
+        return p.startsWith("**") && p.endsWith("**") ? (
           <strong key={i} className="font-semibold text-ink">
             {/* **`código`**: el código va dentro de la negrita. */}
             <Inline text={p.slice(2, -2)} />
@@ -19,8 +26,8 @@ export function Inline({ text }: { text: string }) {
           </code>
         ) : (
           p
-        ),
-      )}
+        );
+      })}
     </>
   );
 }

@@ -1,0 +1,172 @@
+~V||FIEBDC-3/2020\10122026|DMarlon Studio|Two-storey Mediterranean house\|ANSI||2||||
+~K|\2\2\3\2\2\2\2\EUR\|0\13\6\0\21\|
+~X||MARGEN\Margen comercial\%\NATURALEZA\Naturaleza del recurso\\IFC\Identificador BIM (IFC)\\|
+~C|OBRA##||Two-storey Mediterranean house|73720.75|10122026|0|
+~D|OBRA##|01#\1\1\02#\1\1\03#\1\1\04#\1\1\05#\1\1\06#\1\1\07#\1\1\08#\1\1\09#\1\1\10#\1\1\11#\1\1\|
+~X|OBRA##|MARGEN\15\|
+~C|01#||Site preparation and earthworks|394.92|10122026|0|
+~D|01#|01.001\1\118.94\01.002\1\20.43\|
+~C|02#||Foundations|6062.22|10122026|0|
+~D|02#|02.001\1\35.6\02.002\1\20.43\02.003\1\88.105\|
+~C|03#||Structure|7989.53|10122026|0|
+~D|03#|03.001\1\6.912\03.002\1\52.305\03.003\1\1\|
+~C|04#||Masonry|8563.87|10122026|0|
+~D|04#|04.001\1\152.71\04.002\1\68.3095\|
+~C|05#||Roof|9209.99|10122026|0|
+~D|05#|05.001\1\111.2533\05.002\1\72.6\|
+~C|06#||Finishes and flooring|12130.55|10122026|0|
+~D|06#|06.001\1\152.71\06.002\1\289.329\06.003\1\119.375\06.004\1\18.3\06.005\1\55.44\|
+~C|07#||Doors and windows|10305.75|10122026|0|
+~D|07#|07.001\1\7\07.002\1\1\07.003\1\1\07.004\1\13.52\07.005\1\8.4\07.006\1\8.35\|
+~C|08#||Building services|9137.94|10122026|0|
+~D|08#|08.001\1\1\08.002\1\1\08.003\1\42.8466\08.004\1\3\08.005\1\1\|
+~C|09#||Fittings|4300|10122026|0|
+~D|09#|09.001\1\1\|
+~C|10#||Painting|3485.78|10122026|0|
+~D|10#|10.001\1\408.704\10.002\1\152.71\|
+~C|11#||Waste and site safety|2140.2|10122026|0|
+~D|11#|11.001\1\1\11.002\1\1\|
+~C|01.001|m2|Site clearing|1.12|10122026|0|
+~D|01.001|MO.PEO\1\0.02\EQ.RET\1\0.015\|
+~C|MO.PEO|h|Laborer|19.8|10122026|1|
+~C|EQ.RET|h|Backhoe loader|48|10122026|2|
+~C|01.002|m3|Excavation of footing trenches|12.81|10122026|0|
+~D|01.002|MO.PEO\1\0.25\EQ.RET\1\0.12\EQ.CAM\1\0.05\|
+~C|EQ.CAM|h|14 t dump truck|42|10122026|2|
+~C|02.001|m2|Blinding concrete, 10 cm|10.41|10122026|0|
+~D|02.001|MO.OF1\1\0.05\MO.PEO\1\0.05\MT.HL15\1\0.105\|
+~C|MO.OF1|h|Skilled builder|24.5|10122026|1|
+~C|MT.HL15|m3|Blinding concrete|78|10122026|3|
+~C|02.002|m3|C25 reinforced strip footing|175.22|10122026|0|
+~D|02.002|MO.OF1\1\0.6\MO.PEO\1\0.6\MT.HA25\1\1.05\MT.ACE\1\45\EQ.VIB\1\0.3\%MA\1\0.02\|
+~C|MT.HA25|m3|C25 ready-mix concrete|92|10122026|3|
+~C|MT.ACE|kg|B500S rebar|1.05|10122026|3|
+~C|EQ.VIB|h|Poker vibrator|4.5|10122026|2|
+~C|%MA|%|Ancillary means|0|10122026|0|
+~C|02.003|m2|15 cm C25 ground slab with mesh|23.97|10122026|0|
+~D|02.003|MO.OF1\1\0.15\MO.PEO\1\0.15\MT.HA25\1\0.158\MT.ACE\1\2.2\%MA\1\0.02\|
+~C|03.001|m3|Reinforced concrete tie columns and bond beams|497.1|10122026|0|
+~D|03.001|MO.OF1\1\6\MO.AYU\1\6\MT.HA25\1\1.05\MT.ACE\1\110\EQ.VIB\1\0.5\%MA\1\0.02\|
+~C|MO.AYU|h|Builder's helper|21|10122026|1|
+~C|03.002|m2|One-way joist and block floor, 25+5|62.21|10122026|0|
+~D|03.002|MO.OF1\1\0.45\MO.AYU\1\0.45\MT.FOR\1\1\MT.HA25\1\0.09\MT.ACE\1\4.5\%MA\1\0.02\|
+~C|MT.FOR|m2|Joists, blocks and mesh|27.5|10122026|3|
+~C|03.003|ud|Reinforced concrete U-shaped staircase|1299.68|10122026|0|
+~D|03.003|MO.OF1\1\22\MO.AYU\1\22\MT.HA25\1\1.6\MT.ACE\1\120\%MA\1\0.02\|
+~C|04.001|m2|20 cm clay block masonry, M-7.5 mortar|45.46|10122026|0|
+~D|04.001|MO.OF1\1\0.55\MO.AYU\1\0.55\MT.BLQ\1\17\MT.MOR\1\0.02\EQ.AND\1\1\%MA\1\0.02\|
+~C|MT.BLQ|ud|Clay block 30×19×19|0.86|10122026|3|
+~C|MT.MOR|m3|M-7.5 cement mortar|86|10122026|3|
+~C|EQ.AND|m2|Scaffolding (rental)|3.2|10122026|2|
+~C|04.002|m2|Hollow brick partition|23.74|10122026|0|
+~D|04.002|MO.OF1\1\0.38\MO.AYU\1\0.38\MT.LHD\1\33\MT.MOR\1\0.012\%MA\1\0.02\|
+~C|MT.LHD|ud|Hollow brick 24×11.5×7|0.15|10122026|3|
+~C|05.001|m2|Pitched clay tile roof on timber structure|68.16|10122026|0|
+~D|05.001|MO.TEJ\1\0.55\MO.AYU\1\0.45\MT.MAD\1\1\MT.ONT\1\1.05\MT.TEJ\1\12.5\%MA\1\0.02\|
+~C|MO.TEJ|h|Roofer|25|10122026|1|
+~C|MT.MAD|m2|Timber roof structure|26|10122026|3|
+~C|MT.ONT|m2|Under-tile sheet|9.4|10122026|3|
+~C|MT.TEJ|ud|Clay roof tile|0.62|10122026|3|
+~C|05.002|m|Zinc gutter with downpipes|22.41|10122026|0|
+~D|05.002|MO.TEJ\1\0.3\MT.CAN\1\1.05\|
+~C|MT.CAN|m|33 cm zinc gutter|14.2|10122026|3|
+~C|06.001|m2|One-coat exterior render|23.34|10122026|0|
+~D|06.001|MO.OF1\1\0.32\MO.AYU\1\0.32\MT.MON\1\18\EQ.AND\1\1\|
+~C|MT.MON|kg|One-coat render|0.31|10122026|3|
+~C|06.002|m2|Gypsum plaster on walls|9.95|10122026|0|
+~D|06.002|MO.OF1\1\0.25\MO.PEO\1\0.12\MT.YES\1\12\|
+~C|MT.YES|kg|Gypsum plaster|0.12|10122026|3|
+~C|06.003|m2|Floating vinyl flooring|26.46|10122026|0|
+~D|06.003|MO.SOL\1\0.18\MT.VIN\1\1.05\|
+~C|MO.SOL|h|Tiler|24.5|10122026|1|
+~C|MT.VIN|m2|Floating vinyl floor|21|10122026|3|
+~C|06.004|m2|Porcelain tile in bathrooms and porch|41|10122026|0|
+~D|06.004|MO.SOL\1\0.4\MO.AYU\1\0.2\MT.POR\1\1.05\MT.ADH\1\4\|
+~C|MT.POR|m2|60×60 porcelain tile|24|10122026|3|
+~C|MT.ADH|kg|C2 tile adhesive|0.45|10122026|3|
+~C|06.005|m2|Bathroom wall tiling up to 2.20 m|32.08|10122026|0|
+~D|06.005|MO.SOL\1\0.55\MT.AZU\1\1.05\MT.ADH\1\4\|
+~C|MT.AZU|m2|30×60 wall tile|16|10122026|3|
+~C|07.001|ud|Lacquered interior door|208|10122026|0|
+~D|07.001|MO.CAR\1\1.6\MT.PTI\1\1\|
+~C|MO.CAR|h|Carpenter|25|10122026|1|
+~C|MT.PTI|ud|Lacquered interior door|168|10122026|3|
+~C|07.002|ud|Security front door|790|10122026|0|
+~D|07.002|MO.CAR\1\4\MT.PTE\1\1\|
+~C|MT.PTE|ud|Security front door|690|10122026|3|
+~C|07.003|ud|Service door to the yard|402.5|10122026|0|
+~D|07.003|MO.CAR\1\2.5\MT.PTS\1\1\|
+~C|MT.PTS|ud|Service door|340|10122026|3|
+~C|07.004|m2|PVC wood-effect double-glazed window|275|10122026|0|
+~D|07.004|MO.CAR\1\1.2\MT.VEN\1\1\|
+~C|MT.VEN|m2|PVC wood-effect window, double glazed|245|10122026|3|
+~C|07.005|m2|PVC double-glazed sliding patio door|295|10122026|0|
+~D|07.005|MO.CAR\1\1.4\MT.COR\1\1\|
+~C|MT.COR|m2|PVC sliding patio door, double glazed|260|10122026|3|
+~C|07.006|m|Laminated glass terrace railing|175|10122026|0|
+~D|07.006|MO.CAR\1\0.8\MT.BAR\1\1\|
+~C|MT.BAR|m|Laminated glass railing|155|10122026|3|
+~C|08.001|ud|Complete electrical installation|3082|10122026|0|
+~D|08.001|MO.ELE\1\64\MT.ELE\1\1\|
+~C|MO.ELE|h|Electrician|25.5|10122026|1|
+~C|MT.ELE|ud|Electrical materials|1450|10122026|3|
+~C|08.002|ud|Hot and cold water installation|2000|10122026|0|
+~D|08.002|MO.FON\1\40\MT.FON\1\1\|
+~C|MO.FON|h|Plumber|25.5|10122026|1|
+~C|MT.FON|ud|Plumbing pipes and fittings|980|10122026|3|
+~C|08.003|m|Buried PVC drainage network|26.15|10122026|0|
+~D|08.003|MO.FON\1\0.35\MO.PEO\1\0.35\MT.SAN\1\1.05\|
+~C|MT.SAN|m|PVC drain pipe and fittings|9.8|10122026|3|
+~C|08.004|ud|Bathroom fixtures (WC, basin and shower)|793|10122026|0|
+~D|08.004|MO.FON\1\6\MT.APA\1\1\|
+~C|MT.APA|ud|Bathroom fixtures (one bathroom)|640|10122026|3|
+~C|08.005|ud|Gas water heater|556.5|10122026|0|
+~D|08.005|MO.FON\1\3\MT.CAL\1\1\|
+~C|MT.CAL|ud|14 l room-sealed gas water heater|480|10122026|3|
+~C|09.001|ud|Fitted kitchen with quartz top, hob, hood and electric oven|4300|10122026|0|
+~D|09.001|MO.CAR\1\16\MT.COC\1\1\|
+~C|MT.COC|ud|Kitchen: cabinets, quartz top, hob, hood and oven|3900|10122026|3|
+~C|10.001|m2|Interior emulsion on walls and ceilings|4.77|10122026|0|
+~D|10.001|MO.PIN\1\0.12\MT.PIN\1\0.3\|
+~C|MO.PIN|h|Painter|23.5|10122026|1|
+~C|MT.PIN|l|Interior emulsion|6.5|10122026|3|
+~C|10.002|m2|Exterior paint on render|10.06|10122026|0|
+~D|10.002|MO.PIN\1\0.15\MT.PEX\1\0.35\EQ.AND\1\1\|
+~C|MT.PEX|l|Exterior masonry paint|9.5|10122026|3|
+~C|11.001|ud|Construction waste management|811.2|10122026|0|
+~D|11.001|MO.PEO\1\24\EQ.CAM\1\8\|
+~C|11.002|ud|Site health and safety|1329|10122026|0|
+~D|11.002|MO.OF1\1\30\MO.PEO\1\30\|
+~M|01#\01.001||118.94|\Building footprint plus a working margin\1\118.94\\\|
+~M|01#\01.002||20.43|\F1 and F2 trenches (plan 08)\20.43\\\\|
+~M|02#\02.001||35.6|\Trench bottoms (plan 08)\35.6\\\\|
+~M|02#\02.002||20.43|\Footings F1 and F2 (plan 08)\20.43\\\\|
+~M|02#\02.003||88.105|\Dry rooms, ground floor (plan 01)\80.625\\\\\Ground floor bathrooms (plan 01)\7.48\\\\|
+~M|03#\03.001||6.912|\Columns: 16 of 20×20 × 5.05 m\16\5.05\0.2\0.2\\Bond beams: 2 levels\2\46\0.2\0.2\|
+~M|03#\03.002||52.305|\Upper floor, dry rooms (plan 02)\38.75\\\\\Upper floor, bathroom (plan 02)\4.93\\\\\Terrace over the living room (plan 02)\8.625\\\\|
+~M|03#\03.003||1|\Ground to upper floor stair\1\\\\|
+~M|04#\04.001||152.71|\Ground floor facade, less openings (plan 01)\95.31\\\\\Upper floor facade, less openings (plan 02)\57.4\\\\|
+~M|04#\04.002||68.3095|\Ground floor partitions (plan 01)\44.2155\\\\\Upper floor partitions (plan 02)\24.094\\\\|
+~M|05#\05.001||111.2533|\Roof planes, true area (plan 03)\111.2533\\\\|
+~M|05#\05.002||72.6|\Eaves perimeter (plan 03)\72.6\\\\|
+~M|06#\06.001||152.71|\Ground floor facade (plan 01)\95.31\\\\\Upper floor facade (plan 02)\57.4\\\\|
+~M|06#\06.002||289.329|\Inner face of the facade, ground floor\95.31\\\\\Inner face of the facade, upper floor\57.4\\\\\Ground floor partitions, both faces\44.2155\2\\\\Upper floor partitions, both faces\24.094\2\\\|
+~M|06#\06.003||119.375|\Ground floor, less bathrooms (plan 01)\80.625\\\\\Upper floor, less bathroom (plan 02)\38.75\\\\|
+~M|06#\06.004||18.3|\Ground floor bathrooms\7.48\\\\\Upper floor bathroom\4.93\\\\\Porch (plan 01)\5.89\\\\|
+~M|06#\06.005||55.44|\Main bathroom\1\9.4\\2.2\\Powder room\1\6.6\\2.2\\Upstairs bathroom\1\9.2\\2.2\|
+~M|07#\07.001||7|\Ground floor doors (plan 01)\4\\\\\Upper floor doors (plan 02)\3\\\\|
+~M|07#\07.002||1|\Main entrance\1\\\\|
+~M|07#\07.003||1|\Kitchen to yard\1\\\\|
+~M|07#\07.004||13.52|\Windows on both floors (plans 01 and 02)\1\13.52\\\|
+~M|07#\07.005||8.4|\Living room to garden\1\2.4\2.1\\\Family room to terrace\1\1.6\2.1\\|
+~M|07#\07.006||8.35|\Terrace edge (plan 02)\8.35\\\\|
+~M|08#\08.001||1|\As per plan 09: 5 circuits\1\\\\|
+~M|08#\08.002||1|\As per plan 10\1\\\\|
+~M|08#\08.003||42.8466|\Drains and collectors (plan 10)\42.8466\\\\|
+~M|08#\08.004||3|\Main bathroom, powder room and upstairs bathroom\3\\\\|
+~M|08#\08.005||1|\In the kitchen\1\\\\|
+~M|09#\09.001||1|\Kitchen with island\1\\\\|
+~M|10#\10.001||408.704|\Inner face of the facade, ground floor\95.31\\\\\Inner face of the facade, upper floor\57.4\\\\\Ground floor partitions, both faces\44.2155\2\\\\Upper floor partitions, both faces\24.094\2\\\\Ground floor ceilings\80.625\\\\\Upper floor ceilings\38.75\\\\|
+~M|10#\10.002||152.71|\Ground floor facade\95.31\\\\\Upper floor facade\57.4\\\\|
+~M|11#\11.001||1|\Whole works\1\\\\|
+~M|11#\11.002||1|\Whole works\1\\\\|

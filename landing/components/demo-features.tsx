@@ -56,6 +56,11 @@ export function DemoFeatures({ lang, seed, hasManual }: { lang: Lang; seed: stri
                         </li>
                       ))}
                     </ul>
+                    {it.link && (
+                      <a href={it.link.href} className="mt-4 inline-block text-sm font-medium text-accent hover:underline">
+                        {it.link.label} →
+                      </a>
+                    )}
                   </div>
                 </div>
               ))}

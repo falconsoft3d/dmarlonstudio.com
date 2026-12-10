@@ -12,6 +12,7 @@ import {
   publishedCourses,
 } from "@/content/courses";
 import { chapterAlternates, manualOf } from "@/content/manual";
+import { EXAMPLES, exampleAlternates, presentationAlternates } from "@/content/examples";
 import { demoAlternates } from "@/lib/demos";
 import { HOME, LANGS, PATHS, type Alternates } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
@@ -34,6 +35,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...manualOf("es").chapters.flatMap((_, i) => both(chapterAlternates(i), 0.7, "monthly")),
     ...both(PATHS.demos, 0.8, "weekly"),
     ...ALL_DEMOS.flatMap((d) => both(demoAlternates(d.seed), 0.7, "monthly")),
+    ...both(PATHS.examples, 0.8, "weekly"),
+    ...EXAMPLES.flatMap((e) => [...both(exampleAlternates(e.slug), 0.7, "monthly"), ...both(presentationAlternates(e.slug), 0.5, "monthly")]),
     ...both(PATHS.courses, 0.8, "weekly"),
     ...publishedCourses().flatMap((c) => [
       ...both(courseAlternates(c.id), 0.8, "weekly"),

@@ -4568,6 +4568,268 @@ inline std::string report_pdf(const Report& r) {
   return out;
 }
 
+// ============================================================ láminas del plano
+// El dibujo a escala en una hoja A3 apaisada, con su marco, el cajetín (obra, plano, número,
+// escala y fecha) y una escala gráfica: en PDF (vectorial) y en PNG.
+struct SheetInfo {
+  std::string project, title, number, date, note;
+  int scale = 0;       // 1:scale; 0: la mayor de las normales que quepa
+  std::set<int> hl;    // los objetos resaltados (los que miden una partida), en naranja y encima
+};
+struct SheetPrim {
+  int kind = 0;   // 0 trazo abierto, 1 relleno, 2 texto, 3 trazo cerrado
+  std::vector<CPt> p;   // en puntos (1/72"), con el origen abajo a la izquierda
+  unsigned rgb = 0;
+  double lw = 0.3;
+  std::string text;
+  double size = 8, rot = 0;
+  bool bold = false;
+};
+struct Sheet {
+  double W = 1190.55, H = 841.89;   // A3 apaisado
+  int scale = 100;
+  std::vector<SheetPrim> v;
+};
+// Los colores de las capas, para papel blanco: el blanco y el amarillo no se verían.
+inline unsigned sheet_rgb(int aci) {
+  switch (aci) {
+    case 7: case 256: case 0: return 0x000000;
+    case 2: return 0xA07800;
+    case 4: return 0x00809A;
+    case 3: return 0x1E8C2A;
+    case 9: return 0x9A9A9A;
+    case 8: return 0x6E6E6E;
+    default: break;
+  }
+  unsigned c = aci_rgb(aci);
+  unsigned r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+  if (r * 299 + g * 587 + b * 114 > 170000) { r = r * 6 / 10; g = g * 6 / 10; b = b * 6 / 10; }
+  return r << 16 | g << 8 | b;
+}
+inline int sheet_scale_for(double wm, double hm, double aw, double ah) {
+  static const int sc[] = {20, 25, 50, 75, 100, 125, 150, 200, 250, 500, 1000, 2000, 5000};
+  for (int s : sc)
+    if (wm * 1000 / s * 72 / 25.4 <= aw * 0.92 && hm * 1000 / s * 72 / 25.4 <= ah * 0.92) return s;   // con aire alrededor
+  return 10000;
+}
+inline Sheet sheet_make(const CadPlan& pl, const SheetInfo& in) {
+  Sheet s;
+  const double M = 24, TBH = 92;
+  auto add = [&](int kind, std::vector<CPt> p, unsigned rgb, double lw) {
+    SheetPrim q;
+    q.kind = kind;
+    q.p = std::move(p);
+    q.rgb = rgb;
+    q.lw = lw;
+    s.v.push_back(q);
+  };
+  auto text = [&](const std::string& t, double x, double y, double size, bool bold, unsigned rgb = 0, double rot = 0) {
+    SheetPrim q;
+    q.kind = 2;
+    q.p = {CPt{x, y}};
+    q.text = t;
+    q.size = size;
+    q.bold = bold;
+    q.rgb = rgb;
+    q.rot = rot;
+    s.v.push_back(q);
+  };
+  auto rect = [&](double x0, double y0, double x1, double y1, unsigned rgb, double lw) { add(3, {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}}, rgb, lw); };
+  // la zona de dibujo: el marco menos la franja del cajetín
+  double ax = M + 14, ay = M + TBH + 14, aw = s.W - 2 * M - 28, ah = s.H - 2 * M - TBH - 28;
+  CBox b = cad_extents(pl, true);
+  if (!b.ok()) b = {0, 0, 10, 10};
+  double u = pl.unit_m();
+  double wm = std::max(1e-6, (b.x1 - b.x0) * u), hm = std::max(1e-6, (b.y1 - b.y0) * u);
+  s.scale = in.scale > 0 ? in.scale : sheet_scale_for(wm, hm, aw, ah);
+  double k = u * 1000.0 / s.scale * 72 / 25.4;   // puntos por unidad del dibujo
+  double ox = ax + (aw - (b.x1 - b.x0) * k) / 2 - b.x0 * k, oy = ay + (ah - (b.y1 - b.y0) * k) / 2 - b.y0 * k;
+  auto T = [&](CPt p) { return CPt{ox + p.x * k, oy + p.y * k}; };
+  auto TT = [&](const std::vector<CPt>& v) {
+    std::vector<CPt> o;
+    for (auto& p : v) o.push_back(T(p));
+    return o;
+  };
+  for (int pass = 0; pass < (in.hl.empty() ? 1 : 2); pass++)   // lo resaltado, al final: encima de todo
+  for (auto& x : pl.e) {
+    if (!pl.shown(x)) continue;
+    bool hi = in.hl.count(x.id) > 0;
+    if (hi != (pass == 1)) continue;
+    const CadLayer* L = pl.layer(x.layer);
+    int aci = x.color == 256 ? (L ? L->color : 7) : x.color;
+    unsigned c = hi ? 0xE8590C : sheet_rgb(aci);
+    if (x.type == CE_WALL) {
+      for (auto& q : wall_solid(x)) add(1, TT(q), hi ? 0xF5A26B : 0x8E9196, 0);
+      for (auto& pr : wall_prims(x)) add(0, TT(pr), hi ? 0xB33F00 : 0x111111, hi ? 0.9 : 0.55);
+      continue;
+    }
+    if (x.type == CE_TEXT) {
+      if (x.p.empty()) continue;
+      double size = std::max(3.5, x.th * k);
+      auto lines = split(x.text, '\n');
+      for (size_t i = 0; i < lines.size(); i++) {
+        CPt at = rot_pt(x.p[0] - CPt{0, x.th * 1.5 * (double)i}, x.p[0], x.rot);
+        CPt q = T(at);
+        text(lines[i], q.x, q.y, size, false, c, x.rot);
+      }
+      continue;
+    }
+    bool loop = false;
+    auto p = cad_path(x, loop);
+    if (x.type == CE_DIM) {
+      if (p.size() < 4) continue;
+      add(0, {T(p[0]), T(p[1])}, c, 0.25);
+      add(0, {T(p[3]), T(p[2])}, c, 0.25);
+      add(0, {T(p[1]), T(p[2])}, c, 0.25);
+      for (CPt q0 : {p[1], p[2]}) {
+        CPt q = T(q0);
+        add(0, {{q.x - 2.2, q.y - 2.2}, {q.x + 2.2, q.y + 2.2}}, c, 0.6);
+      }
+      double a = deg(std::atan2(p[2].y - p[1].y, p[2].x - p[1].x));
+      if (a > 90.01 || a < -89.99) a += 180;
+      std::string v = x.text.empty() ? number(dim_value(x) * u, 2) : x.text;
+      double size = std::max(5.0, std::min(8.0, (x.th > 0 ? x.th : 0.2) * k));
+      double tw = pdf_width(to_ansi(v), false, size);
+      CPt mid = (T(p[1]) + T(p[2])) * 0.5;
+      CPt at = rot_pt(mid + CPt{-tw / 2, 1.8}, mid, a);
+      text(v, at.x, at.y, size, false, c, a);
+      continue;
+    }
+    if (x.type == CE_POINT) {
+      if (x.p.empty()) continue;
+      CPt q = T(x.p[0]);
+      add(1, {{q.x - 1, q.y - 1}, {q.x + 1, q.y - 1}, {q.x + 1, q.y + 1}, {q.x - 1, q.y + 1}}, c, 0);
+      continue;
+    }
+    if (p.size() < 2) continue;
+    add(loop ? 3 : 0, TT(p), c, hi ? 1.6 : x.layer == "0" ? 0.35 : 0.3);
+  }
+  // el marco
+  rect(M, M, s.W - M, s.H - M, 0x000000, 1.2);
+  rect(M + 4, M + 4, s.W - M - 4, s.H - M - 4, 0x000000, 0.4);
+  // el cajetín, abajo a la derecha
+  double tx0 = s.W - M - 4 - 430, ty0 = M + 4, tx1 = s.W - M - 4, ty1 = M + 4 + TBH;
+  rect(tx0, ty0, tx1, ty1, 0x000000, 0.8);
+  add(0, {{tx0, ty0 + 52}, {tx1, ty0 + 52}}, 0x000000, 0.4);
+  add(0, {{tx0 + 150, ty0}, {tx0 + 150, ty0 + 52}}, 0x000000, 0.4);
+  add(0, {{tx0 + 290, ty0}, {tx0 + 290, ty0 + 52}}, 0x000000, 0.4);
+  add(0, {{tx0, ty0 + 26}, {tx1, ty0 + 26}}, 0x000000, 0.25);
+  auto fit = [&](const std::string& t, bool bold, double size, double w) {
+    std::string a = to_ansi(t);
+    while (size > 5 && pdf_width(a, bold, size) > w) size -= 0.5;
+    return size;
+  };
+  text(in.project, tx0 + 8, ty1 - 16, fit(in.project, true, 11, 414), true);
+  text(in.title, tx0 + 8, ty1 - 34, fit(in.title, true, 13, 414), true, 0x1F4E8C);
+  auto cell = [&](double x, double y, const std::string& lab, const std::string& val) {
+    text(lab, x + 6, y + 17, 5.5, false, 0x6B7280);
+    text(val, x + 6, y + 6, fit(val, true, 8.5, 132), true);
+  };
+  cell(tx0, ty0 + 26, tx::SHEET_SCALE, "1:" + std::to_string(s.scale));
+  cell(tx0 + 150, ty0 + 26, tx::SHEET_NUMBER, in.number);
+  cell(tx0 + 290, ty0 + 26, tx::SHEET_DATE, in.date);
+  cell(tx0, ty0, tx::SHEET_UNITS, tx::SHEET_METERS);
+  cell(tx0 + 150, ty0, tx::SHEET_APP, std::string(tx::APP) + " · BIM30");
+  cell(tx0 + 290, ty0, tx::SHEET_NOTE, in.note.empty() ? std::string("—") : in.note);
+  // la escala gráfica: 0 a 1, 2, 5, 10 o 20 m, según la escala
+  double step = s.scale <= 50 ? 1 : s.scale <= 150 ? 2 : s.scale <= 500 ? 5 : 20;
+  double seg = step * 1000.0 / s.scale * 72 / 25.4, bx = M + 18, by = M + 30;
+  for (int i = 0; i < 5; i++) {
+    double x0 = bx + seg * i;
+    add(1, {{x0, by}, {x0 + seg, by}, {x0 + seg, by + 4}, {x0, by + 4}}, i % 2 ? 0xFFFFFF : 0x000000, 0);
+    rect(x0, by, x0 + seg, by + 4, 0x000000, 0.4);
+    text(number(step * i, 0), x0 - 2, by + 8, 6, false);
+  }
+  text(number(step * 5, 0) + " m", bx + seg * 5 - 2, by + 8, 6, false);
+  text("1:" + std::to_string(s.scale), bx, by - 10, 7, true);
+  return s;
+}
+// Las láminas en un PDF (una por página).
+inline std::string sheet_pdf(const std::vector<Sheet>& sheets) {
+  auto f = [](double v) { return plain(v, 2); };
+  auto col = [&](unsigned rgb) { return f((rgb >> 16 & 255) / 255.0) + " " + f((rgb >> 8 & 255) / 255.0) + " " + f((rgb & 255) / 255.0); };
+  std::vector<std::string> obj;
+  int n = (int)sheets.size();
+  std::string kids;
+  for (int p = 0; p < n; p++) kids += std::to_string(5 + 2 * p) + " 0 R ";
+  obj.push_back("<< /Type /Catalog /Pages 2 0 R >>");
+  obj.push_back("<< /Type /Pages /Kids [" + kids + "] /Count " + std::to_string(n) + " >>");
+  obj.push_back("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  obj.push_back("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  for (auto& s : sheets) {
+    std::string o = "1 J 1 j\n";
+    for (auto& q : s.v) {
+      if (q.kind == 2) {
+        double a = q.rot * CAD_PI / 180, c = std::cos(a), sn = std::sin(a);
+        o += col(q.rgb) + " rg BT /" + (q.bold ? "F2 " : "F1 ") + f(q.size) + " Tf " + plain(c, 4) + " " + plain(sn, 4) + " " + plain(-sn, 4) + " " + plain(c, 4) + " " +
+             f(q.p[0].x) + " " + f(q.p[0].y) + " Tm " + pdf_str(to_ansi(q.text)) + " Tj ET\n";
+        continue;
+      }
+      if (q.p.size() < 2) continue;
+      std::string path = f(q.p[0].x) + " " + f(q.p[0].y) + " m";
+      for (size_t i = 1; i < q.p.size(); i++) path += " " + f(q.p[i].x) + " " + f(q.p[i].y) + " l";
+      if (q.kind == 1) o += col(q.rgb) + " rg " + path + " h f\n";
+      else o += col(q.rgb) + " RG " + f(q.lw) + " w " + path + (q.kind == 3 ? " h S\n" : " S\n");
+    }
+    obj.push_back("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + f(s.W) + " " + f(s.H) + "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " +
+                  std::to_string(obj.size() + 2) + " 0 R >>");
+    obj.push_back("<< /Length " + std::to_string(o.size()) + " >>\nstream\n" + o + "endstream");
+  }
+  std::string out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+  std::vector<size_t> at;
+  for (size_t i = 0; i < obj.size(); i++) {
+    at.push_back(out.size());
+    out += std::to_string(i + 1) + " 0 obj\n" + obj[i] + "\nendobj\n";
+  }
+  size_t xref = out.size();
+  out += "xref\n0 " + std::to_string(obj.size() + 1) + "\n0000000000 65535 f \n";
+  for (size_t a : at) {
+    char b[24];
+    std::snprintf(b, sizeof b, "%010zu 00000 n \n", a);
+    out += b;
+  }
+  out += "trailer\n<< /Size " + std::to_string(obj.size() + 1) + " /Root 1 0 R >>\nstartxref\n" + std::to_string(xref) + "\n%%EOF\n";
+  return out;
+}
+// Una lámina en PNG, a [dpi] puntos por pulgada (para la web y las vistas previas).
+inline bool sheet_png(const Sheet& s, const std::string& file, double dpi = 150) {
+  double z = dpi / 72;
+  int W = (int)std::lround(s.W * z), H = (int)std::lround(s.H * z);
+  Fl_Image_Surface surf(W, H, 0);
+  Fl_Surface_Device::push_current(&surf);
+  fl_color(FL_WHITE);
+  fl_rectf(0, 0, W, H);
+  auto X = [&](double x) { return x * z; };
+  auto Y = [&](double y) { return H - y * z; };
+  for (auto& q : s.v) {
+    fl_color((Fl_Color)((q.rgb >> 16 & 255) << 24 | (q.rgb >> 8 & 255) << 16 | (q.rgb & 255) << 8));
+    if (q.kind == 2) {
+      int px = std::max(1, (int)std::lround(q.size * z));
+      fl_font(q.bold ? FL_HELVETICA_BOLD : FL_HELVETICA, px);
+      fl_draw((int)std::lround(q.rot), q.text.c_str(), (int)std::lround(X(q.p[0].x)), (int)std::lround(Y(q.p[0].y)));
+      continue;
+    }
+    if (q.p.size() < 2) continue;
+    if (q.kind == 1) {
+      fl_begin_complex_polygon();
+      for (auto& p : q.p) fl_vertex(X(p.x), Y(p.y));
+      fl_end_complex_polygon();
+      continue;
+    }
+    fl_line_style(FL_SOLID | FL_CAP_ROUND | FL_JOIN_ROUND, std::max(1, (int)std::lround(q.lw * z)));
+    fl_begin_line();
+    for (auto& p : q.p) fl_vertex(X(p.x), Y(p.y));
+    if (q.kind == 3) fl_vertex(X(q.p[0].x), Y(q.p[0].y));
+    fl_end_line();
+    fl_line_style(0);
+  }
+  Fl_RGB_Image* img = surf.image();
+  Fl_Surface_Device::pop_current();
+  bool ok = img && fl_write_png(file.c_str(), img) == 0;
+  delete img;
+  return ok;
+}
+
 // ============================================================ libros de Excel en pestañas
 // Un libro con sus hojas y sus celdas, las fórmulas (las de Excel más usadas, también
 // en español: SUMA, PROMEDIO…), y leer y guardar xlsx, leer xls (BIFF8) y CSV.
@@ -9154,6 +9416,10 @@ inline DTable docx_make_table(const std::vector<std::vector<std::string>>& rows,
       t.text = rows[r][c];
       t.sz = 10;
       if (head && r == 0) t.b = 1;
+      if (t.text.size() > 4 && t.text.compare(0, 2, "**") == 0 && t.text.compare(t.text.size() - 2, 2, "**") == 0) {   // **en negrita**
+        t.text = t.text.substr(2, t.text.size() - 4);
+        t.b = 1;
+      }
       b.p.runs.push_back(t);
       cell.blocks.push_back(b);
       row.cells.push_back(cell);
@@ -14929,6 +15195,57 @@ public:
         return 1;
       }
       default: return Fl_Widget::handle(e);
+    }
+  }
+};
+
+// ---- la ruta desde la que se ejecuta la app, a la derecha de la barra de estado; un clic la copia
+class PathTag : public Fl_Widget {
+public:
+  std::string path, shown, tip;
+  std::function<void()> on_click;
+  PathTag(int x, int y, int w, int h) : Fl_Widget(x, y, w, h) {}
+  // Lo que se ve: la carpeta de casa como ~ y, si no cabe, «…» en medio.
+  std::string fit(int room) const {
+    std::string s = path;
+    const char* home = fl_getenv("HOME");
+    if (home && *home && s.rfind(home, 0) == 0) s = "~" + s.substr(std::strlen(home));
+    fl_font(FL_HELVETICA, 11);
+    if (fl_width(s.c_str()) <= room) return s;
+    size_t keep = s.size();
+    while (keep > 8) {
+      keep--;
+      size_t a = keep / 2, b = keep - a;
+      while (a > 0 && (s[a] & 0xC0) == 0x80) a--;   // sin partir una letra con tilde
+      size_t from = s.size() - b;
+      while (from < s.size() && (s[from] & 0xC0) == 0x80) from++;
+      std::string t = s.substr(0, a) + "\xE2\x80\xA6" + s.substr(from);
+      if (fl_width(t.c_str()) <= room) return t;
+    }
+    return s.substr(s.size() - std::min<size_t>(s.size(), 8));
+  }
+  void draw() override {
+    const Theme& t = T();
+    bool hot = Fl::belowmouse() == this;
+    fl_color(hot ? t.hover : t.card);
+    fl_rectf(x(), y(), w(), h());
+    icon(I_COPY, x() + 6, y() + (h() - 14) / 2, 14, hot ? t.accent : t.muted);
+    fl_font(FL_HELVETICA, 11);
+    fl_color(hot ? t.ink : t.muted);
+    std::string s = fit(w() - 30);
+    fl_draw(s.c_str(), x() + 24, y(), w() - 30, h(), FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+  }
+  // Lo que ocupa: el texto entero, hasta max.
+  int want(int max) const {
+    fl_font(FL_HELVETICA, 11);
+    return std::min(max, (int)fl_width(fit(100000).c_str()) + 34);
+  }
+  int handle(int e) override {
+    switch (e) {
+      case FL_ENTER: case FL_LEAVE: redraw(); return 1;
+      case FL_PUSH: return 1;
+      case FL_RELEASE: if (Fl::event_inside(this) && on_click) on_click(); return 1;
+      default: return 0;
     }
   }
 };
@@ -23070,7 +23387,7 @@ enum Action {
   A_CAD, A_CAD_NEW, A_CAD_OPEN, A_CAD_SAVE, A_CAD_LINE, A_CAD_PLINE, A_CAD_RECT, A_CAD_CIRCLE, A_CAD_ARC, A_CAD_TEXT, A_CAD_DIM,
   A_CAD_MOVE, A_CAD_COPY, A_CAD_ROTATE, A_CAD_MIRROR, A_CAD_OFFSET, A_CAD_ERASE, A_CAD_DIST, A_CAD_AREA, A_CAD_LINK, A_CAD_JSON, A_CAD_FIT,
   A_CAD_WALL, A_CAD_DOOR, A_CAD_WINDOW, A_CAD_ROOM, A_CAD_FLIP, A_CAD_3D, A_CAD_CUT, A_CAD_MAT, A_CAD_RENDER,
-  A_PDB_OPEN, A_PDB_SAMPLE, A_PDB_DOC, A_PDB_CLOSE, A_PDB_COPY, A_PDB_SIDE, A_API
+  A_PDB_OPEN, A_PDB_SAMPLE, A_PDB_DOC, A_PDB_CLOSE, A_PDB_COPY, A_PDB_SIDE, A_API, A_CAD_SHEETS
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI, M_CAD };
 // Las pestañas de la cinta del plano (CAD), de la base de precios, de los documentos y de Vista.
@@ -23177,6 +23494,7 @@ public:
   std::string license_key, lic_pk = pb::lic::PUBLIC_KEY;
   pb::lic::License license;
   pb::Edge* edgeL = nullptr;
+  pb::PathTag* pathtag = nullptr;   // la ruta de la app, en la barra de estado
   pb::Edge* edgeR = nullptr;
   bool live = true, dark = false, show_panel = true, text_snap = false, filling = false;
   Mode mode = M_BUDGET;
@@ -23254,6 +23572,7 @@ public:
   bool ai_key_read = false;
   pb::CadRenderOpts rnd;          // el render con IA: el proveedor, el modelo y cómo se quiere
   bool rnd_busy = false;
+  std::string rnd_last, rnd_last_err;   // el último render: dónde quedó o por qué falló
   int rnd_seq = 0;
   pb::Grid* certgrid = nullptr;
   std::vector<pb::CertRow> crows;
@@ -23305,6 +23624,7 @@ public:
       const char* k = fl_getenv("BIM30_TOKEN");
       std::exit(pb::mcp_bridge(u && *u ? u : "http://127.0.0.1:7130/mcp", k ? k : "", std::cin, std::cout));
     }
+    if (const char* sc = fl_getenv("DMS_BUDGET_SCRIPT")) { set_fonts(); std::exit(run_script(sc)); }
     if (fl_getenv("DMS_BUDGET_UITEST")) { set_fonts(); std::exit(ui_test()); }
     if (const char* d = fl_getenv("DMS_BUDGET_SHOT")) { set_fonts(); std::exit(shots(d)); }
   }
@@ -23902,6 +24222,21 @@ public:
     if (live) Fl::lock();   // la IA contesta desde otro hilo (Fl::awake)
     WorkHost->resizable(nullptr);
 
+    // La ruta desde la que se ejecuta la app, a la derecha de la barra de estado: un clic la copia.
+    pathtag = new pb::PathTag(0, 0, 10, 10);
+    add(pathtag);
+    pathtag->path = pb::mcp_self_exe();
+    pathtag->tip = pb::fmt(tx::ST_PATH_TIP, {pathtag->path});
+    pathtag->tooltip(pathtag->tip.c_str());
+    pathtag->on_click = [] {
+      Form1* f = self();
+      if (!f || f->pathtag->path.empty()) return;
+      const std::string& p = f->pathtag->path;
+      if (f->live) Fl::copy(p.c_str(), (int)p.size(), 1);   // en las pruebas, sin tocar el portapapeles
+      f->message = tx::MSG_PATH_COPIED;
+      f->status();
+    };
+    if (pathtag->path.empty()) pathtag->hide();
     ghost = new pb::Ghost();
     add(ghost);
     ghost->hide();
@@ -23989,7 +24324,8 @@ public:
           {{pb::I_COPY, A_AI_COPY, tx::B_AI_COPY, blue}, {pb::I_CLOSE, A_AI_STOP, tx::B_AI_STOP, red}},
           {{pb::I_KEY, A_AI_KEY, tx::B_AI_KEY, gray}, {pb::I_TOOL, A_AI_MCP, tx::B_AI_MCP, teal}, {pb::I_LINK, A_API, tx::B_API, violet}}}},
         {tx::R_CAD,
-         {{{pb::I_CAD, A_CAD_NEW, tx::B_CAD_NEW, blue}, {pb::I_OPEN, A_CAD_OPEN, tx::B_CAD_OPEN, gold}, {pb::I_EXPORT, A_CAD_SAVE, tx::B_CAD_SAVE, teal}},
+         {{{pb::I_CAD, A_CAD_NEW, tx::B_CAD_NEW, blue}, {pb::I_OPEN, A_CAD_OPEN, tx::B_CAD_OPEN, gold}, {pb::I_EXPORT, A_CAD_SAVE, tx::B_CAD_SAVE, teal},
+           {pb::I_PDF, A_CAD_SHEETS, tx::B_CAD_SHEETS, red}},
           {{pb::I_LINE, A_CAD_LINE, tx::B_CAD_LINE, blue}, {pb::I_PLINE, A_CAD_PLINE, tx::B_CAD_PLINE, blue}, {pb::I_RECT, A_CAD_RECT, tx::B_CAD_RECT, blue},
            {pb::I_CIRCLE, A_CAD_CIRCLE, tx::B_CAD_CIRCLE, blue}, {pb::I_ARC, A_CAD_ARC, tx::B_CAD_ARC, blue}, {pb::I_TEXT, A_CAD_TEXT, tx::B_CAD_TEXT, gray},
            {pb::I_DIM, A_CAD_DIM, tx::B_CAD_DIM, orange}},
@@ -24116,6 +24452,10 @@ public:
     place(ribbon, 0, top, W, 108);
     int wy = top + 108, sh = 26;
     place(Status, 0, H - sh, W, sh);
+    if (pathtag && !pathtag->path.empty()) {
+      int pw = pathtag->want(std::max(120, W * 2 / 5));
+      place(pathtag, W - pw - 4, H - sh + 2, pw, sh - 4);
+    }
     place(WorkHost, 0, wy, W, H - sh - wy);
     place(doctabs, 0, wy, W, 36);
     int y0 = wy + 44, ch = H - sh - y0 - 8, x0 = 10, tw = tree_folded ? 30 : 290;
@@ -26588,7 +26928,12 @@ public:
   // obra) y abierta en su pestaña. Devuelve dónde quedó.
   std::string cad_render_done(const std::string& img, const std::string& err) {
     rnd_busy = false;
-    if (img.empty()) { fail(err.empty() ? std::string(tx::RND_ERR_NOIMG) : err); refresh(false); return ""; }
+    if (img.empty()) {
+      rnd_last_err = err.empty() ? std::string(tx::RND_ERR_NOIMG) : err;
+      fail(rnd_last_err);
+      refresh(false);
+      return "";
+    }
     if (!has_doc()) return "";
     bool jpg = img.size() > 2 && (unsigned char)img[0] == 0xff && (unsigned char)img[1] == 0xd8;
     size_t cut = D().path.find_last_of("/\\");
@@ -26609,6 +26954,7 @@ public:
     open_book(path);
     message = pb::fmt(tx::RND_DONE, {pb::base_name(path)});
     status();
+    rnd_last = path;
     return path;
   }
 
@@ -28928,7 +29274,7 @@ public:
     return k < 0 || k >= (int)B().certs.size() ? (int)B().certs.size() - 1 : k;
   }
   // ---- la IA: un chat con Claude sobre la obra abierta
-  bool ai_keychain() const { return live && !fl_getenv("DMS_BUDGET_CONFIG"); }
+  bool ai_keychain() const { return fl_getenv("DMS_BUDGET_KEYCHAIN") || (live && !fl_getenv("DMS_BUDGET_CONFIG")); }
   std::string ai_key() {
     if (!ai_key_read) {
       ai_key_cache = pb::ai_key_get(config_dir(), ai_keychain(), ai_prov);
@@ -29604,6 +29950,110 @@ public:
     }
     if (has_doc() && mode == M_AI) fill_ai();
   }
+  // ---- láminas: los planos de la obra en PDF (una página cada uno) o uno en PNG
+  pb::SheetInfo sheet_info(size_t i, size_t pos, size_t n) {
+    pb::SheetInfo s;
+    const pb::Concept* r = B().get(B().root);
+    s.project = r ? r->name : D().name;
+    s.title = i < B().plans.size() ? B().plans[i].name : "";
+    char b[32];
+    std::snprintf(b, sizeof b, "%02zu/%02zu", pos + 1, n);
+    s.number = b;
+    s.date = pb::show_date(pb::today_day());
+    return s;
+  }
+  bool export_sheets(const std::string& p0, std::vector<int> which, int scale = 0) {
+    if (!has_doc() || B().plans.empty()) { fail(tx::ERR_NO_PLANS); return false; }
+    std::string p = pb::ends_with(pb::fold(p0), ".pdf") ? p0 : p0 + ".pdf";
+    if (which.empty())
+      for (size_t i = 0; i < B().plans.size(); i++) which.push_back((int)i);
+    std::vector<pb::Sheet> v;
+    for (size_t k = 0; k < which.size(); k++) {
+      if (which[k] < 0 || which[k] >= (int)B().plans.size()) continue;
+      pb::SheetInfo in = sheet_info((size_t)which[k], k, which.size());
+      in.scale = scale;
+      v.push_back(pb::sheet_make(B().plans[(size_t)which[k]], in));
+    }
+    if (!pb::write_file(p, pb::sheet_pdf(v))) { fail(pb::fmt(tx::ERR_WRITE, {p})); return false; }
+    message = pb::fmt(tx::MSG_SHEETS, {std::to_string(v.size()), pb::base_name(p)});
+    status();
+    return true;
+  }
+  bool export_sheet_png(int i, const std::string& p0, int scale, double dpi, const std::string& number, const std::set<int>& hl = {}) {
+    if (!has_doc() || i < 0 || i >= (int)B().plans.size()) { fail(tx::ERR_NO_PLANS); return false; }
+    std::string p = pb::ends_with(pb::fold(p0), ".png") ? p0 : p0 + ".png";
+    pb::SheetInfo in = sheet_info((size_t)i, (size_t)i, B().plans.size());
+    if (!number.empty()) in.number = number;
+    in.scale = scale;
+    in.hl = hl;
+    if (!pb::sheet_png(pb::sheet_make(B().plans[(size_t)i], in), p, dpi)) { fail(pb::fmt(tx::ERR_WRITE, {p})); return false; }
+    message = pb::fmt(tx::MSG_SHEETS, {"1", pb::base_name(p)});
+    status();
+    return true;
+  }
+  // ---- un guion de la API (DMS_BUDGET_SCRIPT): las llamadas, una tras otra, sin ventana.
+  // Sirve para construir obras de ejemplo que se pueden repetir.
+  int api_call_local(const std::string& method, const std::string& path0, const std::string& body, std::string& out_body) {
+    std::string path = path0, query;
+    size_t qm = path.find('?');
+    if (qm != std::string::npos) { query = path.substr(qm + 1); path = path.substr(0, qm); }
+    if (path.rfind("/api/v1", 0) == 0) path = path.substr(7);
+    std::vector<std::string> seg;
+    for (auto& x : pb::split(path, '/'))
+      if (!x.empty()) seg.push_back(pb::url_decode(x));
+    bool ok = true;
+    pb::Json in = pb::trim(body).empty() ? pb::Json::object() : pb::parse_json(body, &ok);
+    pb::Json out;
+    int st = ok ? api_route(method, seg, pb::query_map(query), in, false, out) : api_fail(out, 400, "bad_json", "The body is not valid JSON.");
+    out_body = pb::json_text(out);
+    return st;
+  }
+  int run_script(const std::string& file) {
+    size(1440, 900);
+    start_hidden();   // como las pruebas: la ventana montada, sin enseñarla
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    Fl::lock();
+    api_quiet = true;
+    int r = script_calls(file);
+    api_quiet = false;
+    if (r == 0) std::printf("script ok\n");
+    return r;
+  }
+  // Las llamadas del guion, una tras otra: 0 si van todas, 1 si una falla (y para), 2 si el guion no se lee.
+  int script_calls(const std::string& file) {
+    std::string raw;
+    if (!pb::read_file(file, raw)) { std::fprintf(stderr, "script: cannot read %s\n", file.c_str()); return 2; }
+    bool ok = false;
+    pb::Json j = pb::parse_json(raw, &ok);
+    if (!ok) { std::fprintf(stderr, "script: bad JSON\n"); return 2; }
+    int n = 0;
+    for (auto& c : j["calls"].a) {
+      n++;
+      std::string method = c["method"].str().empty() ? "GET" : c["method"].str(), path = c["path"].str();
+      std::string body = c["body"].t == pb::Json::NUL ? "" : pb::json_text(c["body"]);
+      std::string out;
+      int st = api_call_local(method, path, body, out);
+      if (method == "POST" && path.find("/render") != std::string::npos && st == 202) {
+        for (int i = 0; i < 4000 && rnd_busy; i++) Fl::wait(0.1);   // hasta ~6 minutos
+        if (rnd_last_err.empty() && rnd_last.empty()) st = 504;
+        out = "{\"file\":" + pb::jstr(rnd_last) + ",\"error\":" + pb::jstr(rnd_last_err) + "}";
+        if (!rnd_last_err.empty()) st = 502;
+      }
+      if (!c["save"].str().empty() && st < 400) {   // la respuesta entera, a un archivo (y su carpeta)
+        std::string sp = c["save"].str();
+        size_t sl = sp.find_last_of('/');
+        if (sl != std::string::npos && sl > 0) fl_make_path(sp.substr(0, sl).c_str());
+        pb::write_file(sp, out);
+      }
+      std::printf("%3d %s %s -> %d %.200s\n", n, method.c_str(), path.c_str(), st, out.c_str());
+      std::fflush(stdout);
+      if (st >= 400 && !c["allow_fail"].b) {
+        std::fprintf(stderr, "script: call %d failed: %s\n", n, out.c_str());
+        return 1;
+      }
+    }
+    return 0;
+  }
   // ---- la API para una IA: REST en /api/v1 y MCP en /mcp, en 127.0.0.1, con tokens
   struct ApiToken {
     std::string id, name, hash;   // del token solo se guarda su SHA-256
@@ -29890,6 +30340,11 @@ public:
           for (int k = 0; k < 4; k++)
             if (!pb::trim(l.f[k]).empty()) ml.set(keys[k], jS(l.f[k]));
           if (!l.formula.empty()) ml.set("formula", jS(l.formula));
+          if (!l.cplan.empty()) {   // medida desde un plano: cuál, qué mide y cuántos objetos
+            ml.set("plan", jS(l.cplan));
+            ml.set("measure", jS(pb::cad_qty_key(l.ckind)));
+            ml.set("objects", jN((double)l.cids.size()));
+          }
           ml.set("partial", jN(l.partial));
           ms.push(ml);
         }
@@ -29956,7 +30411,7 @@ public:
                             "GET /items/{code}", "POST /items", "PATCH /items/{code}", "DELETE /items/{code}?chapter=", "POST /items/{code}/resources",
                             "POST /items/{code}/measurements", "POST /chapters", "GET /resources?kind=&q=", "PATCH /resources/{code}", "GET /plans",
                             "GET /plans/{index}", "POST /plans/{index}/draw", "GET /price-databases?q=", "POST /price-databases/copy", "GET /schedule", "PATCH /schedule",
-                            "PATCH /schedule/{code}", "POST /export", "POST /documents", "POST /save", "POST /undo"})
+                            "PATCH /schedule/{code}", "POST /export", "POST /documents", "POST /render", "GET /render", "POST /save", "POST /undo"})
         eps.push(jS(e));
       out.set("endpoints", eps);
       return 200;
@@ -30221,6 +30676,41 @@ public:
         std::string p;
         int st = 0;
         if (!parent_of(p, st)) return st;
+        if (api_has(in, "plan")) {   // medida del plano: una línea vinculada que se pone al día con él
+          int pi = (int)api_num(in["plan"], -1);
+          if (pi < 0 || pi >= (int)B().plans.size()) return api_fail(out, 404, "not_found", "No plan with that index.");
+          const pb::CadPlan& pl = B().plans[(size_t)pi];
+          std::vector<int> ids;
+          if (in["ids"].t == pb::Json::ARR)
+            for (auto& x : in["ids"].a) ids.push_back((int)api_num(x, -1));
+          else {
+            std::string lay = in["layer"].str(), bim = in["bim"].str();
+            if (lay.empty() && bim.empty()) return api_fail(out, 400, "missing", "Send \"ids\", \"layer\" or \"bim\" to pick the plan objects.");
+            for (auto& e : pl.e)
+              if ((lay.empty() || e.layer == lay) && (bim.empty() || e.bim == bim)) ids.push_back(e.id);
+          }
+          ids.erase(std::remove_if(ids.begin(), ids.end(), [&](int id) { return !pl.find(id); }), ids.end());
+          if (ids.empty()) return api_fail(out, 400, "no_objects", "No plan objects match.");
+          const pb::Concept* xc = B().get(code);
+          std::string mk = pb::fold(in["measure"].str());
+          int k = mk == "count" ? pb::CQ_COUNT : mk == "length" ? pb::CQ_LEN : mk == "area" ? pb::CQ_AREA : mk == "side" || mk == "wall-area" ? pb::CQ_SIDE
+                  : mk == "volume" ? pb::CQ_VOL : mk == "doors" ? pb::CQ_DOORS : mk == "windows" ? pb::CQ_WINDOWS
+                                   : cad_kind_for(pl, ids, xc ? xc->unit : "", xc ? xc->name : "");
+          double v = pb::cad_measure(pl, ids, k);
+          pb::MLine nl;
+          nl.comment = !in["comment"].str().empty() ? in["comment"].str() : pb::fmt(tx::CAD_LINK_COMMENT, {pl.name, std::to_string(ids.size()), cad_qty_name(k)});
+          nl.f[0] = pb::plain(v, 6);
+          if (api_has(in, "factor")) nl.f[1] = pb::plain(api_num(in["factor"], 1), 6);
+          nl.cplan = pl.name;
+          nl.ckind = k;
+          nl.cids = ids;
+          before();
+          B().m[pb::Budget::mkey(p, code)].lines.push_back(nl);
+          B().measured(p, code);
+          after(pb::fmt(tx::MSG_CAD_LINKED, {std::to_string(ids.size()), pb::Budget::bare(code), pb::qty(v), xc ? xc->unit : ""}));
+          out = api_item(code);
+          return 201;
+        }
         pb::MLine l;
         l.comment = in["comment"].str();
         static const char* const keys[4] = {"n", "length", "width", "height"};
@@ -30303,6 +30793,7 @@ public:
         if (i == (int)B().plans.size()) new_plan();
         else D().cplan = i;
         if (!apply_cad_json(js)) return api_fail(out, 400, "bad_plan_json", message);
+        if (!pb::trim(in["name"].str()).empty() && cad_plan()) cad_plan()->name = pb::trim(in["name"].str());   // el nombre del plano (la lámina)
         out.set("index", jN(D().cplan));
         out.set("objects", jN((double)cad_plan()->e.size()));
         out.set("message", jS(message));
@@ -30383,9 +30874,10 @@ public:
       if (method != "POST") return bad_method();
       std::string f = pb::fold(in["format"].str());
       static const std::map<std::string, std::string> ext = {{"pdf", "pdf"}, {"report-xlsx", "xlsx"}, {"apu-pdf", "pdf"}, {"apu-xlsx", "xlsx"}, {"xlsx", "xlsx"},
-                                                            {"bc3", "bc3"}, {"docx", "docx"}, {"pptx", "pptx"}, {"schedule-xml", "xml"}, {"dxf", "dxf"}};
+                                                            {"bc3", "bc3"}, {"docx", "docx"}, {"pptx", "pptx"}, {"schedule-xml", "xml"}, {"dxf", "dxf"},
+                                                            {"plans-pdf", "pdf"}, {"plan-png", "png"}};
       auto e = ext.find(f);
-      if (e == ext.end()) return api_fail(out, 400, "bad_format", "\"format\": pdf, report-xlsx, apu-pdf, apu-xlsx, xlsx, bc3, docx, pptx, schedule-xml or dxf.");
+      if (e == ext.end()) return api_fail(out, 400, "bad_format", "\"format\": pdf, report-xlsx, apu-pdf, apu-xlsx, xlsx, bc3, docx, pptx, schedule-xml, dxf, plans-pdf or plan-png.");
       std::string p = api_out_path(in, e->second);
       if (p.empty()) return api_fail(out, 400, "missing", "Send \"path\" (the project was never saved, so there is no folder to use).");
       bool ok = false;
@@ -30393,6 +30885,25 @@ public:
       else if (f == "xlsx") ok = export_xlsx(p);
       else if (f == "bc3") ok = export_bc3(p);
       else if (f == "schedule-xml") ok = export_plan_xml(p);
+      else if (f == "plans-pdf") {
+        std::vector<int> which;
+        for (auto& x : in["plans"].a) which.push_back((int)api_num(x, -1));
+        ok = export_sheets(p, which, (int)api_num(in["scale"], 0));
+      } else if (f == "plan-png") {
+        int i = (int)api_num(in["plan"], -1);
+        if (i < 0 || i >= (int)B().plans.size()) return api_fail(out, 404, "not_found", "Send \"plan\": the index of an existing plan.");
+        std::set<int> hl;   // con "item": los objetos que miden esa partida, resaltados
+        if (!in["item"].str().empty()) {
+          std::string code = api_code(in["item"].str());
+          if (!B().get(code)) return api_fail(out, 404, "not_found", "No item with that code.");
+          for (auto& pp : api_parents(code))
+            if (const pb::Measure* me = B().measure(pp, code))
+              for (auto& l : me->lines)
+                if (l.cplan == B().plans[(size_t)i].name) hl.insert(l.cids.begin(), l.cids.end());
+          if (hl.empty()) return api_fail(out, 409, "not_linked", "That item has no measurement linked to this plan.");
+        }
+        ok = export_sheet_png(i, p, (int)api_num(in["scale"], 0), std::max(50.0, std::min(300.0, api_num(in["dpi"], 150))), in["number"].str(), hl);
+      }
       else if (f == "dxf") {
         if (in["plan"].t != pb::Json::NUL) {
           int i = (int)api_num(in["plan"], -1);
@@ -30438,6 +30949,56 @@ public:
       out.set("file", jS(p));
       out.set("opened", pb::Json::boolean(show && live));
       return 201;
+    }
+    if (s0 == "render") {
+      if (get && seg.size() == 1) {
+        out.set("busy", pb::Json::boolean(rnd_busy));
+        out.set("file", jS(rnd_last));
+        out.set("error", jS(rnd_last_err));
+        return 200;
+      }
+      if (method != "POST" || seg.size() != 1) return bad_method();
+      if (rnd_busy) return api_fail(out, 409, "busy", "A render is already running: GET /render to see when it ends.");
+      if (api_has(in, "plan")) {
+        int i = (int)api_num(in["plan"], -1);
+        if (i < 0 || i >= (int)B().plans.size()) return api_fail(out, 404, "not_found", "No plan with that index.");
+        D().cplan = i;
+      }
+      if (!cad_plan()) return api_fail(out, 409, "no_plan", "The project has no plan to render.");
+      pb::CadRenderOpts o = rnd;
+      if (!in["provider"].str().empty()) o.provider = pb::fold(in["provider"].str()) == "openai" ? "openai" : "gemini";
+      else if (rnd_key(o.provider).empty() && !rnd_key("openai").empty()) o.provider = "openai";
+      if (!in["model"].str().empty()) o.model = in["model"].str();
+      if (!in["mood"].str().empty()) o.mood = in["mood"].str();
+      if (api_has(in, "garden")) o.garden = in["garden"].b;
+      if (api_has(in, "car")) o.car = in["car"].b;
+      if (api_has(in, "people")) o.people = in["people"].b;
+      if (api_has(in, "extra")) o.extra = in["extra"].str();
+      std::string key = rnd_key(o.provider), snap = in["snapshot"].str();
+      if (key.empty() && snap.empty()) return api_fail(out, 409, "no_key", "There is no " + o.provider + " key: the user sets it in BIM30, Plan > Render with AI.");
+      open_cad();
+      cadv->pl = cad_plan();
+      cadv->set_3d(true);
+      cadv->fit3();
+      if (api_has(in, "yaw")) cadv->yaw3 = api_num(in["yaw"], 0) * pb::CAD_PI / 180;
+      if (api_has(in, "pitch")) cadv->pitch3 = api_num(in["pitch"], 30) * pb::CAD_PI / 180;
+      if (api_has(in, "zoom")) cadv->dist3 /= std::max(0.2, api_num(in["zoom"], 1));
+      if (!snap.empty()) {   // solo la vista 3D que se mandaría, sin llamar a nadie: para encuadrar gratis
+        if (pb::fold(pb::ext_of(snap)) != "png") snap += ".png";
+        size_t cut = snap.find_last_of("/\\");
+        if (cut != std::string::npos && cut > 0) fl_make_path(snap.substr(0, cut).c_str());
+        if (!cad_render_snapshot(snap)) return api_fail(out, 500, "write_failed", tx::RND_ERR_SNAP);
+        out.set("file", jS(snap));
+        return 200;
+      }
+      rnd = o;
+      rnd_last.clear();
+      rnd_last_err.clear();
+      cad_render_start(key);
+      if (!rnd_busy) return api_fail(out, 500, "render_failed", message);
+      out.set("status", jS("rendering"));
+      out.set("provider", jS(o.provider));
+      return 202;
     }
     if (s0 == "save") {
       if (method != "POST") return bad_method();
@@ -30519,6 +31080,8 @@ public:
       p = base + (in["suffix"].str().empty() ? "" : "-" + in["suffix"].str());
     }
     if (pb::fold(pb::ext_of(p)) != pb::fold(ext)) p += "." + ext;
+    size_t cut = p.find_last_of("/\\");
+    if (cut != std::string::npos && cut > 0) fl_make_path(p.substr(0, cut).c_str());   // la carpeta, si no está
     return p;
   }
   // Un párrafo de Markdown sencillo: **negrita** y *cursiva*.
@@ -30691,7 +31254,7 @@ public:
         {"list_plans", "List the project's CAD plans.", R"J({"type":"object","properties":{}})J", false},
         {"get_plan", "A CAD plan as JSON (layers and objects).", R"J({"type":"object","properties":{"index":{"type":"integer"}},"required":["index"]})J", false},
         {"draw_plan", "Draw on a CAD plan with BIM30's CAD JSON (lines, polylines, walls with thickness and height, doors, windows, rooms, text...). Use index = number of plans to start a new plan.",
-         R"J({"type":"object","properties":{"index":{"type":"integer"},"json":{"type":"object","description":"{\"ops\":[{\"op\":\"layer\",\"name\":\"Walls\",\"color\":8},{\"op\":\"current_layer\",\"name\":\"Walls\"},{\"op\":\"add\",\"entities\":[{\"t\":\"wall\",\"p\":[[0,0],[6,0],[6,4],[0,4]],\"cl\":true,\"hz\":2.7,\"xd\":{\"th\":0.2,\"ops\":[{\"k\":\"door\",\"at\":1,\"w\":0.825,\"h\":2.03},{\"k\":\"window\",\"at\":15,\"w\":1.2,\"h\":1.2,\"sill\":0.9}]}},{\"t\":\"text\",\"p\":[[0.4,4.5]],\"x\":\"Room\",\"h\":0.3}]}]} (metres; t: line, polyline, wall, circle, arc, rect, text, dim...)"}},"required":["index","json"]})J", true},
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"name":{"type":"string","description":"The plan's name (the sheet title)"},"json":{"type":"object","description":"{\"ops\":[{\"op\":\"layer\",\"name\":\"Walls\",\"color\":8},{\"op\":\"current_layer\",\"name\":\"Walls\"},{\"op\":\"add\",\"entities\":[{\"t\":\"wall\",\"p\":[[0,0],[6,0],[6,4],[0,4]],\"cl\":true,\"hz\":2.7,\"xd\":{\"th\":0.2,\"ops\":[{\"k\":\"door\",\"at\":1,\"w\":0.825,\"h\":2.03},{\"k\":\"window\",\"at\":15,\"w\":1.2,\"h\":1.2,\"sill\":0.9}]}},{\"t\":\"text\",\"p\":[[0.4,4.5]],\"x\":\"Room\",\"h\":0.3}]}]} (metres; t: line, polyline, wall, circle, arc, rect, text, dim...)"}},"required":["index","json"]})J", true},
         {"search_price_databases", "Search the open price databases (BC3 or projects) by code or description.",
          R"J({"type":"object","properties":{"q":{"type":"string"},"limit":{"type":"integer"}},"required":["q"]})J", false},
         {"copy_from_price_database", "Copy an item (with its breakdown), chapter or resource from a price database into the current project.",
@@ -30703,11 +31266,16 @@ public:
         {"update_task", "Change an item's task in the schedule: duration in working days (or auto to compute it from the labor yield), predecessors and progress.",
          R"J({"type":"object","properties":{"code":{"type":"string"},"duration":{"description":"Working days, or the text auto"},"predecessors":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"type":{"type":"string","enum":["FS","SS","FF","SF"]},"lag":{"type":"number","description":"Days"}},"required":["code"]}},"progress":{"type":"number","description":"0-100 %"},"crew":{"type":"number"}},"required":["code"]})J", true},
         {"export", "Export the project: pdf (budget report), report-xlsx, apu-pdf, apu-xlsx, xlsx (BIM30 Excel), bc3, docx (budget in Word), pptx (budget slides), schedule-xml or dxf (a plan). Without path it goes next to the project file.",
-         R"J({"type":"object","properties":{"format":{"type":"string","enum":["pdf","report-xlsx","apu-pdf","apu-xlsx","xlsx","bc3","docx","pptx","schedule-xml","dxf"]},"path":{"type":"string"},"suffix":{"type":"string","description":"Added to the project's file name when there is no path"},"plan":{"type":"integer","description":"For dxf: the plan index"}},"required":["format"]})J", true},
+         R"J({"type":"object","properties":{"format":{"type":"string","enum":["pdf","report-xlsx","apu-pdf","apu-xlsx","xlsx","bc3","docx","pptx","schedule-xml","dxf","plans-pdf","plan-png"]},"path":{"type":"string"},"suffix":{"type":"string","description":"Added to the project's file name when there is no path"},"plan":{"type":"integer","description":"For dxf and plan-png: the plan index"},"plans":{"type":"array","items":{"type":"integer"},"description":"For plans-pdf: which plans, in order (default all)"},"scale":{"type":"integer","description":"For plans-pdf and plan-png: 100 means 1:100 (default: the largest that fits A3)"},"dpi":{"type":"number"},"item":{"type":"string","description":"For plan-png: highlight in orange the plan objects that measure this item"}},"required":["format"]})J", true},
         {"create_word_document", "Write a Word document (.docx) from Markdown (# headings, paragraphs, **bold**, - lists and | tables |), for example the project report, and open it in BIM30.",
          R"J({"type":"object","properties":{"markdown":{"type":"string"},"path":{"type":"string"},"suffix":{"type":"string"},"open":{"type":"boolean"}},"required":["markdown"]})J", true},
         {"create_excel_document", "Write an Excel workbook (.xlsx) with one sheet: a title, column headers and rows (numbers stay numbers), and open it in BIM30.",
          R"J({"type":"object","properties":{"title":{"type":"string"},"subtitle":{"type":"string"},"sheet":{"type":"string"},"columns":{"type":"array","items":{"type":"string"}},"rows":{"type":"array","items":{"type":"array"}},"path":{"type":"string"},"suffix":{"type":"string"},"open":{"type":"boolean"}},"required":["columns","rows"]})J", true},
+        {"measure_from_plan", "Add a measurement line to an item, measured on a CAD plan (lengths, areas, wall faces, volumes, counts, doors or windows of the chosen objects); it updates when the plan changes.",
+         R"J({"type":"object","properties":{"item":{"type":"string"},"chapter":{"type":"string"},"plan":{"type":"integer"},"layer":{"type":"string","description":"All objects on this layer"},"bim":{"type":"string","description":"All objects with this BIM name"},"ids":{"type":"array","items":{"type":"integer"}},"measure":{"type":"string","enum":["count","length","area","side","volume","doors","windows"]},"factor":{"type":"number","description":"Multiply by this (for example a height)"},"comment":{"type":"string"}},"required":["item","plan","measure"]})J", true},
+        {"render", "Start a photorealistic AI render of a plan's 3D view (OpenAI or Google Gemini, with the user's key). It takes about a minute: then call get_render.",
+         R"J({"type":"object","properties":{"plan":{"type":"integer"},"provider":{"type":"string","enum":["openai","gemini"]},"mood":{"type":"string","enum":["sunny","golden","overcast","night"]},"garden":{"type":"boolean"},"car":{"type":"boolean"},"people":{"type":"boolean"},"extra":{"type":"string","description":"More instructions for the image"},"yaw":{"type":"number","description":"Camera angle around the building, degrees"},"pitch":{"type":"number","description":"Camera height angle, degrees"},"zoom":{"type":"number"}}})J", true},
+        {"get_render", "Whether the render is still running, and the image file when it is done.", R"J({"type":"object","properties":{}})J", false},
         {"save_project", "Save the current project (.b30).", R"J({"type":"object","properties":{"path":{"type":"string","description":"Only for a project never saved"}}})J", true},
         {"undo", "Undo the last change.", R"J({"type":"object","properties":{}})J", true},
     };
@@ -30760,6 +31328,9 @@ public:
       b.set("format", jS("xlsx"));
       return api_route("POST", {"documents"}, q, b, ro, out);
     }
+    if (n == "measure_from_plan") return api_route("POST", {"items", S("item"), "measurements"}, q, a, ro, out);
+    if (n == "render") return api_route("POST", {"render"}, q, a, ro, out);
+    if (n == "get_render") return api_route("GET", {"render"}, q, a, ro, out);
     if (n == "save_project") return api_route("POST", {"save"}, q, a, ro, out);
     if (n == "undo") return api_route("POST", {"undo"}, q, a, ro, out);
     return api_fail(out, 404, "unknown_tool", "No tool called " + name + ".");
@@ -30835,7 +31406,7 @@ public:
     o += "2. **Plans**: draw each floor with `POST /api/v1/plans/{index}/draw` (use index = number of plans for a new one). Walls carry their thickness, height, doors and windows.\n";
     o += "3. **Budget**: chapters (`POST /chapters`), items (`POST /items`), their breakdown (`POST /items/{code}/resources`: labor, materials, equipment) and measurements (`POST /items/{code}/measurements`). Search the open price databases first (`GET /price-databases?q=`) and copy what fits (`POST /price-databases/copy`).\n";
     o += "4. **Schedule**: set the start date (`PATCH /schedule`), link the items (`PATCH /schedule/{code}` with predecessors) and fix durations; durations default to the labor yield. Read the result with `GET /schedule`.\n";
-    o += "5. **Documents**: write the project report in Word (`POST /documents` with `format: docx` and Markdown), tables in Excel (`format: xlsx`), and export the budget (`POST /export`: pdf, xlsx, bc3, docx, pptx, schedule-xml, dxf).\n";
+    o += "5. **Documents**: write the project report in Word (`POST /documents` with `format: docx` and Markdown), tables in Excel (`format: xlsx`), print the plans as A3 sheets with a title block (`POST /export` with `plans-pdf`, or `plan-png` for one) and export the budget (`pdf`, `xlsx`, `bc3`, `docx`, `pptx`, `schedule-xml`, `dxf`). An AI render of the 3D model: `POST /render`, then `GET /render`.\n";
     o += "6. `POST /api/v1/save` (with `path` the first time). Tell the user what you did: they see every change in BIM30 and can undo it.\n\n";
     o += "## Concepts\n\n";
     o += "- A **project** (budget) has **chapters** (codes like `01`, `01.02`), **items** (partidas, `01.001`) and **resources** "
@@ -30861,14 +31432,17 @@ public:
     o += "| PATCH | /api/v1/resources/{code} | `{\"price\",\"name\",\"unit\"}` | Change a resource everywhere |\n";
     o += "| GET | /api/v1/plans | | CAD plans |\n";
     o += "| GET | /api/v1/plans/{index} | | A plan as CAD JSON |\n";
-    o += "| POST | /api/v1/plans/{index}/draw | `{\"json\":{...}}` | Draw with CAD JSON (index = count: new plan) |\n";
+    o += "| POST | /api/v1/plans/{index}/draw | `{\"name\":\"Ground floor\",\"json\":{...}}` | Draw with CAD JSON (index = count: new plan) |\n";
     o += "| GET | /api/v1/price-databases | `?q=footing` | Open price databases and matches |\n";
     o += "| POST | /api/v1/price-databases/copy | `{\"db\":0,\"code\":\"02.001\",\"to\":\"03\"}` | Copy into the project |\n";
     o += "| GET | /api/v1/schedule | | Gantt: start, finish, durations, links, critical path |\n";
     o += "| PATCH | /api/v1/schedule | `{\"start\":\"2027-03-01\",\"week\":\"1111100\",\"hours_per_day\":8,\"crew\":2,\"holidays\":[...]}` | Schedule settings |\n";
     o += "| PATCH | /api/v1/schedule/{code} | `{\"duration\":5 or \"auto\",\"predecessors\":[{\"code\":\"01.001\",\"type\":\"FS\",\"lag\":0}],\"progress\":0}` | An item's task |\n";
-    o += "| POST | /api/v1/export | `{\"format\":\"pdf|report-xlsx|apu-pdf|apu-xlsx|xlsx|bc3|docx|pptx|schedule-xml|dxf\",\"path\"}` | Export (no path: next to the .b30) |\n";
+    o += "| POST | /api/v1/export | `{\"format\":\"pdf|report-xlsx|apu-pdf|apu-xlsx|xlsx|bc3|docx|pptx|schedule-xml|dxf|plans-pdf|plan-png\",\"path\"}` | Export (no path: next to the .b30); `plans-pdf` takes `plans` and `scale`, `plan-png` takes `plan`, `scale`, `dpi` |\n";
     o += "| POST | /api/v1/documents | `{\"format\":\"docx\",\"markdown\",\"path\"}` or `{\"format\":\"xlsx\",\"title\",\"columns\",\"rows\",\"path\"}` | Write a Word or Excel document and open it in BIM30 |\n";
+    o += "| POST | /api/v1/items/{code}/measurements | `{\"plan\":0,\"layer\":\"Walls\",\"measure\":\"side\",\"chapter\"}` | Measure on a plan (linked: it updates with the plan) |\n";
+    o += "| POST | /api/v1/render | `{\"plan\":0,\"provider\":\"openai\",\"mood\":\"sunny\",\"yaw\":-135,\"pitch\":20}` | AI render of the 3D view (about a minute) |\n";
+    o += "| GET | /api/v1/render | | `busy`, and the image `file` when done |\n";
     o += "| POST | /api/v1/save | `{\"path\"}` only if never saved | Save the .b30 |\n";
     o += "| POST | /api/v1/undo | | Undo the last change |\n\n";
     o += "Chapter codes can be sent with or without their trailing `#`. In URLs, encode `#` as `%23`.\n\n";
@@ -31485,7 +32059,7 @@ public:
       case A_AI_NEW: return !D().ai_job && !D().chat.empty();
       case A_AI_STOP: return (bool)D().ai_job;
       case A_AI_COPY: return ai_last() != nullptr;
-      case A_CAD_SAVE: case A_CAD_FIT: case A_CAD_3D: case A_CAD_CUT: return cad_plan() != nullptr;
+      case A_CAD_SAVE: case A_CAD_FIT: case A_CAD_3D: case A_CAD_CUT: case A_CAD_SHEETS: return cad_plan() != nullptr;
       case A_CAD_MAT: return cad_plan() != nullptr && mode == M_CAD && !cadv->sel.empty();
       case A_CAD_RENDER: return cad_plan() != nullptr && !rnd_busy;
       case A_CAD_ERASE: return mode == M_CAD && !cadv->sel.empty();
@@ -31608,6 +32182,16 @@ public:
       case A_CAD_FLIP: if (!cadv->flip_opening()) fail(tx::CAD_M_NOOPEN); break;
       case A_CAD_ERASE: cadv->erase_sel(); break;
       case A_CAD_LINK: cad_link(); break;
+      case A_CAD_SHEETS: {
+        if (!cad_plan()) break;
+        DlgSave.title(tx::DLG_SHEETS);
+        DlgSave.filter(tx::FILTER_PDF);
+        const pb::Concept* r = B().get(B().root);
+        DlgSave.filename((pb::safe_name(r ? r->name : D().name) + " - " + tx::SHEETS_FILE + ".pdf").c_str());
+        std::string p = DlgSave.execute();
+        if (!p.empty()) export_sheets(p, {});
+        break;
+      }
       case A_CAD_JSON: cad_json_dialog(); break;
       case A_CAD_MAT: cad_material_menu(); break;
       case A_CAD_RENDER: cad_render_dialog(); break;
@@ -32589,6 +33173,10 @@ public:
     fl_make_path(dir.c_str());
     size(1440, 900);
     start_hidden();
+    // En las capturas, la ruta de una app instalada (no la carpeta temporal de la prueba).
+    pathtag->path = std::string("/Applications/") + tx::APP + ".app/Contents/MacOS/app";
+    pathtag->tip = pb::fmt(tx::ST_PATH_TIP, {pathtag->path});
+    pathtag->tooltip(pathtag->tip.c_str());
     // La ventana principal, como en la imagen de referencia.
     go({"03#", "03.01#"}, "03.01.002");
     right_tab = 0;
@@ -34149,6 +34737,23 @@ public:
       act(A_REDO);
       chk(cad_plan()->find(rid) != nullptr, "plano: rehacer lo vuelve a poner");
       chk(!cadv->command("XYZ") && message.find("XYZ") != std::string::npos, "plano: una orden desconocida se avisa");
+      if (cadv->pl) {
+        int pid = 0;
+        for (auto& x : cadv->pl->e)
+          if (x.type == pb::CE_PLINE && x.closed && cadv->pl->editable(x)) { pid = x.id; break; }
+        chk(pid != 0, "plano: el ejemplo tiene una polilínea cerrada");
+        if (pid) {
+          auto keep = cadv->sel;
+          cadv->sel = {pid};
+          cadv->command("PEND 30");
+          bool on = std::abs(cadv->pl->find(pid)->pitch - 30) < 1e-9;
+          cadv->command("PEND 0");
+          chk(on && cadv->pl->find(pid)->pitch == 0, "plano: PEND 30 hace un tejado y PEND 0 lo quita");
+          cadv->command("PEND");
+          chk(message.find("PEND") != std::string::npos, "plano: PEND sin pendiente explica cómo");
+          cadv->sel = keep;
+        }
+      }
       // la partida en metros: la línea la mide
       go({"03#", "03.02#"}, "03.02.001");
       chk(mode == M_CAD, "plano: elegir otra partida no saca del plano");
@@ -34328,6 +34933,40 @@ public:
         chk(jn == 2 && jp.e.size() == 2 && jp.e[0].mat == "stone" && jp.e[1].mat.empty(), "material: el JSON lo pone (y no admite uno que no existe)");
         jn = pb::cad_json_apply(jp, R"({"ops":[{"op":"set","sel":{"ids":[1,2]},"mt":"wood"}]})", js, jm);
         chk(jn >= 0 && jp.e[0].mat == "wood" && jp.e[1].mat == "wood", "material: set con mt");
+        {   // tejados a cuatro aguas: una polilínea cerrada con pendiente
+          pb::CadPlan rp;
+          std::set<int> rjs;
+          std::string rjm;
+          int rn = pb::cad_json_apply(rp, R"({"ops":[{"op":"add","entities":[{"t":"polyline","p":[[0,0],[8,0],[8,4],[0,4]],"cl":true,"z":2.5,"hz":0.15,"mt":"roof","pt":30},
+            {"t":"polyline","p":[[10,0],[14,0],[14,4],[10,4]],"cl":true,"hz":0.1}]}]})", rjs, rjm);
+          chk(rn == 2 && std::abs(rp.e[0].pitch - 30) < 1e-9 && rp.e[1].pitch == 0, "tejado: el JSON pone la pendiente");
+          auto roof = pb::hip_roof(rp.e[0].p, 2.65, 30);
+          double ztop = -1;
+          for (auto& f : roof)
+            for (auto& q : f) ztop = std::max(ztop, q.z);
+          chk(roof.size() == 4 && roof[0].size() == 4 && roof[2].size() == 3 && std::abs(ztop - (2.65 + 2 * std::tan(30 * pb::CAD_PI / 180))) < 1e-9,
+              "tejado: dos faldones de trapecio y dos de triángulo, con la cumbrera a su altura");
+          chk(pb::hip_roof({{0, 0}, {4, 0}, {4, 4}, {0, 4}}, 0, 45).size() == 4 && pb::hip_roof({{0, 0}, {4, 0}, {2, 3}}, 0, 30).size() == 3,
+              "tejado: un cuadrado es una pirámide y un triángulo también");
+          pb::Scene3 sc = pb::cad_scene(rp);
+          int up = 0;
+          for (auto& f : sc.f)
+            if (f.owner == rp.e[0].id && f.n.z > 0.5 && f.n.z < 0.99) up++;
+          chk(up == 4 && std::abs(sc.hi.z - (2.65 + 2 * std::tan(30 * pb::CAD_PI / 180))) < 1e-6, "tejado: los faldones en la vista 3D, hacia arriba");
+          pb::Scene3 sc2 = pb::cad_scene(rp, 1.0);
+          bool flat = true;
+          for (auto& f : sc2.f)
+            if (f.owner == rp.e[0].id && f.n.z > 0.5 && f.n.z < 0.99) flat = false;
+          chk(flat, "tejado: con el corte por debajo no se dibuja");
+          double a_flat = pb::cad_measure(rp, {rp.e[1].id}, pb::CQ_AREA), a_roof = pb::cad_measure(rp, {rp.e[0].id}, pb::CQ_AREA);
+          chk(std::abs(a_flat - 16) < 1e-6 && std::abs(a_roof - 32 / std::cos(30 * pb::CAD_PI / 180)) < 1e-3, "tejado: su área, en verdadera magnitud");
+          pb::CadPlan rt;
+          chk(pb::cad_from_text(pb::cad_to_text(rp), rt) && std::abs(rt.e[0].pitch - 30) < 1e-9 && rt.e[0].mat == "roof" && rt.e[1].pitch == 0,
+              "tejado: se guarda con la obra");
+          rn = pb::cad_json_apply(rp, R"({"ops":[{"op":"set","sel":{"ids":[2]},"pt":25}]})", rjs, rjm);
+          chk(rn >= 0 && std::abs(rp.e[1].pitch - 25) < 1e-9 && pb::cad_render_prompt(rp, pb::CadRenderOpts{}).find("hipped") != std::string::npos,
+              "tejado: set con pt y el render lo pide a cuatro aguas");
+        }
         for (auto& x : cad_plan()->e)
           if (x.mat == "brick" && x.type == pb::CE_WALL) { fid = x.id; break; }
         chk(fid > 0, "material: la planta tipo tiene fachadas de ladrillo");
@@ -35116,6 +35755,13 @@ public:
       chk(docs.empty() && !has_doc() && start->visible() && !pTree->visible() && !pMain->visible() && !pBottom->visible(), "inicio: sin presupuestos, la pantalla de inicio");
       chk(header->title == app_name() && std::string(Status->text()).find(tx::ST_NO_DOC) != std::string::npos && win_title().find(" — ") == std::string::npos,
           "inicio: el título y la barra de estado sin obra");
+      chk(pathtag && !pathtag->path.empty() && pb::file_exists(pathtag->path) && pathtag->visible() && pathtag->x() + pathtag->w() <= w() && pathtag->y() >= Status->y() &&
+              pathtag->fit(60).size() < pathtag->path.size(),
+          "la ruta de la app, a la derecha de la barra de estado (acortada si no cabe)");
+      pathtag->on_click();
+      chk(std::string(Status->text()).find(tx::MSG_PATH_COPIED) != std::string::npos, "un clic en la ruta la copia");
+      message.clear();
+      status();
       chk(can(A_NEW) && can(A_OPEN) && can(A_SAMPLE) && can(A_BOOK_OPEN) && !can(A_SAVE) && !can(A_DELETE) && !can(A_EXPORT_BC3) && !can(A_LINK_DIR) && !can(A_GANTT),
           "inicio: solo crear o abrir");
       for (int a : {A_SAVE, A_DELETE, A_EXPORT_BC3, A_GANTT, A_UNDO, A_CHAPTER, A_ITEM, A_SUMMARY, A_BANK}) act(a);   // no hacen nada (ni se rompen)
@@ -35485,6 +36131,85 @@ public:
       chk(rp.rows.size() == 2 && rp.rows[0].c[1].dec == 2 && rp.rows[1].c[1].dec == 0 && rp.right[1] && !rp.right[0], "api: el Excel, con números");
       std::remove(dxp.c_str());
       chk(call("POST", "/api/v1/documents", "{\"format\":\"docx\",\"path\":\"/x\"}").status == 400, "api: un Word sin texto, 400");
+      {
+        pb::Docx bd;
+        api_docx_from_md(bd, "| a | b |\n|---|---|\n| **Total** | 3 |\n");
+        int bc = 0;
+        for (auto& b : bd.body)
+          if (b.kind == 1)
+            for (auto& r : b.t.rows)
+              for (auto& c : r.cells)
+                for (auto& cb : c.blocks)
+                  for (auto& rn : cb.p.runs)
+                    if (rn.b == 1 && rn.text == "Total") bc++;
+        chk(bc == 1, "api: negrita en una celda del Word");
+      }
+      // las láminas, los planos sueltos, la vista 3D sin render y medir desde un plano
+      chk(!B().plans.empty(), "láminas: el ejemplo tiene planos");
+      if (!B().plans.empty()) {
+        pb::SheetInfo si;
+        si.project = "Obra";
+        si.title = "01 Planta";
+        si.number = "01/02";
+        si.date = "10/12/2026";
+        pb::Sheet sh = pb::sheet_make(B().plans[0], si);
+        bool txt = false;
+        for (auto& q : sh.v)
+          if (q.kind == 2 && q.text == "01 Planta") txt = true;
+        chk(sh.scale > 0 && sh.v.size() > 20 && txt, "láminas: el dibujo, el cajetín y la escala");
+        std::string pdf = pb::sheet_pdf({sh, sh});
+        chk(pdf.compare(0, 5, "%PDF-") == 0 && pdf.find("/Count 2") != std::string::npos, "láminas: un PDF de dos páginas");
+        chk(pb::sheet_scale_for(10, 7, 1114, 673) == 50 && pb::sheet_scale_for(25, 12, 1114, 673) == 75, "láminas: la escala normal que cabe, con aire");
+        auto lp = call("POST", "/api/v1/export", "{\"format\":\"plans-pdf\",\"plans\":[0],\"path\":" + pb::jstr(tmp + "/lam/a/planos.pdf") + "}");
+        std::string lpp = J(lp)["file"].str(), lpr;
+        chk(lp.status == 201 && pb::read_file(lpp, lpr) && lpr.compare(0, 5, "%PDF-") == 0, "láminas: por la API, en una carpeta nueva");
+        auto lg = call("POST", "/api/v1/export", "{\"format\":\"plan-png\",\"plan\":0,\"dpi\":40,\"path\":" + pb::jstr(tmp + "/lam/b/1.png") + "}");
+        std::string lgp = J(lg)["file"].str(), lgr;
+        chk(lg.status == 201 && pb::read_file(lgp, lgr) && lgr.size() > 8 && lgr.compare(1, 3, "PNG") == 0, "láminas: un plano en PNG");
+        auto rs = call("POST", "/api/v1/render", "{\"plan\":0,\"snapshot\":" + pb::jstr(tmp + "/lam/vista") + "}");
+        std::string rsp = J(rs)["file"].str(), rsr;
+        chk(rs.status == 200 && pb::ends_with(rsp, "vista.png") && pb::read_file(rsp, rsr) && rsr.size() > 8 && rsr.compare(1, 3, "PNG") == 0 && !rnd_busy,
+            "render: la vista 3D, sin llamar a nadie");
+        std::string lay0;
+        for (auto& e : B().plans[0].e)
+          if (!e.layer.empty()) { lay0 = e.layer; break; }
+        auto linked = [&] {
+          size_t n = 0;
+          for (auto& [k, ml] : B().m)
+            for (auto& l : ml.lines)
+              if (!l.cplan.empty()) n++;
+          return n;
+        };
+        size_t lk = linked();
+        auto mp = call("POST", "/api/v1/items/02.001/measurements", "{\"plan\":0,\"layer\":" + pb::jstr(lay0) + ",\"measure\":\"count\",\"factor\":2}");
+        chk(mp.status == 201 && linked() == lk + 1, "api: medir desde un plano, con su vínculo");
+        bool shows = false;
+        pb::Json mj = J(mp);
+        for (auto& u : mj["used_in"].a)
+          for (auto& m : u["measurements"].a)
+            if (m["plan"].str() == B().plans[0].name && m["measure"].str() == "count" && m["objects"].n > 0) shows = true;
+        chk(shows, "api: la medición dice de qué plano sale");
+        auto hp = call("POST", "/api/v1/export", "{\"format\":\"plan-png\",\"plan\":0,\"dpi\":40,\"item\":\"02.001\",\"path\":" + pb::jstr(tmp + "/lam/b/02.001.png") + "}");
+        chk(hp.status == 201 && pb::file_exists(J(hp)["file"].str()), "láminas: un plano con los objetos de la partida resaltados");
+        {
+          pb::SheetInfo h1;
+          h1.hl = {B().plans[0].e.empty() ? 0 : B().plans[0].e[0].id};
+          pb::Sheet a1 = pb::sheet_make(B().plans[0], pb::SheetInfo{}), a2 = pb::sheet_make(B().plans[0], h1);
+          bool orange = false;
+          for (auto& q : a2.v) orange = orange || q.rgb == 0xE8590C || q.rgb == 0xF5A26B;
+          chk(a1.v.size() == a2.v.size() && orange, "láminas: lo resaltado, en naranja y sin perder nada");
+        }
+        chk(call("POST", "/api/v1/export", "{\"format\":\"plan-png\",\"plan\":0,\"item\":\"01.001\",\"path\":" + pb::jstr(tmp + "/lam/b/x.png") + "}").status == 409,
+            "láminas: una partida sin vínculo con el plano, 409");
+        chk(call("POST", "/api/v1/items/02.001/measurements", "{\"plan\":0,\"layer\":\"no-hay\",\"measure\":\"count\"}").status == 400, "api: medir sin objetos, 400");
+        call("POST", "/api/v1/undo");
+        chk(linked() == lk, "api: medir desde un plano se deshace");
+        std::string scp = tmp + "/lam/guion.json", sv = tmp + "/lam/datos/nueva/proyecto.json";
+        pb::write_file(scp, "{\"calls\":[{\"path\":\"/api/v1/project\",\"save\":" + pb::jstr(sv) + "},{\"path\":\"/api/v1/items/NOPE\",\"allow_fail\":true}]}");
+        chk(script_calls(scp) == 0 && pb::file_exists(sv), "guion: las llamadas, una tras otra (y crea la carpeta de lo guardado)");
+        pb::write_file(scp, "{\"calls\":[{\"path\":\"/api/v1/items/NOPE\"}]}");
+        chk(script_calls(scp) == 1 && script_calls(tmp + "/lam/no-hay.json") == 2, "guion: para en el primer error");
+      }
       // MCP
       auto mc = [&](const std::string& body, const std::string& tok0 = "-") { return call("POST", "/mcp", body, tok0); };
       auto ini = mc("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-03-26\",\"capabilities\":{}}}");

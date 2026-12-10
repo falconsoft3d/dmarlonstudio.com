@@ -96,6 +96,7 @@ export type Content = {
     manual: string;
     dossier: string;
     demos: string;
+    examples: string;
     courses: string;
   };
   mock: {

@@ -13,6 +13,7 @@ export const es: Content = {
       { href: "/#disenador", label: "Diseñador" },
       { href: "/#editor", label: "Editor" },
       { href: "/demos", label: "Demos" },
+      { href: "/ejemplos", label: "Ejemplos" },
       { href: "/cursos", label: "Cursos" },
       { href: "/manual", label: "Manual" },
       { href: "/dosier", label: "Dossier" },
@@ -277,6 +278,7 @@ export const es: Content = {
     manual: "Manual",
     dossier: "Dossier",
     demos: "Demos",
+    examples: "Ejemplos",
     courses: "Cursos",
   },
   mock: {

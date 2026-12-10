@@ -2415,6 +2415,37 @@ for (auto& tc : d["tool_calls"].a) {
 // …y el resultado de cada herramienta MCP vuelve como un mensaje «tool»:
 out += ",{\"role\":\"tool\",\"tool_call_id\":" + pb::jstr(c.id) + ",\"content\":" + pb::jstr(pb::mcp_result_text(content)) + "}";`;
 
+const pbSheets = String.raw`// Láminas: el plano a la mayor escala normal que cabe en el A3 con aire alrededor…
+inline int sheet_scale_for(double wm, double hm, double aw, double ah) {
+  static const int sc[] = {20, 25, 50, 75, 100, 125, 150, 200, 250, 500, 1000, 2000, 5000};
+  for (int s : sc)
+    if (wm * 1000 / s * 72 / 25.4 <= aw * 0.92 && hm * 1000 / s * 72 / 25.4 <= ah * 0.92) return s;
+  return 10000;
+}
+// …centrado en la zona de dibujo (el marco menos la franja del cajetín), en puntos:
+CBox b = cad_extents(pl, true);
+s.scale = in.scale > 0 ? in.scale : sheet_scale_for(wm, hm, aw, ah);
+double k = u * 1000.0 / s.scale * 72 / 25.4;   // puntos por unidad del dibujo
+double ox = ax + (aw - (b.x1 - b.x0) * k) / 2 - b.x0 * k, oy = ay + (ah - (b.y1 - b.y0) * k) / 2 - b.y0 * k;
+for (auto& x : pl.e) {
+  if (x.type == CE_WALL) {
+    for (auto& q : wall_solid(x)) add(1, TT(q), 0x8E9196, 0);        // el muro, relleno
+    for (auto& pr : wall_prims(x)) add(0, TT(pr), 0x111111, 0.55);   // sus caras, puertas y ventanas
+  }
+  …
+}
+
+// Un guion de la API (DMS_BUDGET_SCRIPT): las llamadas, una tras otra, sin ventana.
+// Así se construye entera la obra de ejemplo de la web.
+for (auto& c : j["calls"].a) {
+  std::string out;
+  int st = api_call_local(method, path, body, out);
+  if (method == "POST" && path.find("/render") != std::string::npos && st == 202)
+    for (int i = 0; i < 4000 && rnd_busy; i++) Fl::wait(0.1);   // el render, hasta que acabe
+  if (!c["save"].str().empty() && st < 400) pb::write_file(c["save"].str(), out);
+  if (st >= 400 && !c["allow_fail"].b) return 1;
+}`;
+
 const pbApi = String.raw`// La API para una IA: el servidor escucha en su hilo (solo 127.0.0.1) y cada
 // petición se contesta en el hilo de la ventana, que es el único que toca la obra.
 static pb::HttpRes api_dispatch(const pb::HttpReq& r) {
@@ -3969,8 +4000,13 @@ const es: Record<string, DemoMade> = {
       },
       {
         title: "32. La API para una IA",
-        text: "La API no usa librerías: un servidor HTTP/1.1 pequeño con sockets (winsock en Windows) que solo escucha en 127.0.0.1, en su hilo. Como la obra solo se toca en el hilo de la ventana, cada petición se pasa con Fl::awake y el hilo del servidor espera la respuesta; mientras, los avisos (fl_alert) se callan para que un error no deje la llamada colgada. Las rutas REST y las 29 herramientas MCP (JSON-RPC por HTTP) comparten el mismo código, con before() y after() para que todo se pueda deshacer. Los tokens llevan 20 bytes al azar del sistema y solo se guarda su SHA-256. Para Claude Desktop, la misma app hace de puente MCP por stdio si arranca con BIM30_MCP_BRIDGE. Los documentos de Word se escriben desde Markdown (títulos, listas, negrita y tablas) con el mismo motor que abre y guarda los .docx en la app. Las pruebas llaman a cada ruta y a cada herramienta (también programan dos partidas con un vínculo, comprueban que un vínculo en bucle se deshace y exportan a cada formato), con token bueno, malo, caducado y de solo lectura, abren un puerto libre de verdad para una ida y vuelta con 300 KB, prueban el puente con la app abierta y cerrada y comprueban la guía que se da a la IA.",
+        text: "La API no usa librerías: un servidor HTTP/1.1 pequeño con sockets (winsock en Windows) que solo escucha en 127.0.0.1, en su hilo. Como la obra solo se toca en el hilo de la ventana, cada petición se pasa con Fl::awake y el hilo del servidor espera la respuesta; mientras, los avisos (fl_alert) se callan para que un error no deje la llamada colgada. Las rutas REST y las 31 herramientas MCP (JSON-RPC por HTTP) comparten el mismo código, con before() y after() para que todo se pueda deshacer. Los tokens llevan 20 bytes al azar del sistema y solo se guarda su SHA-256. Para Claude Desktop, la misma app hace de puente MCP por stdio si arranca con BIM30_MCP_BRIDGE. Los documentos de Word se escriben desde Markdown (títulos, listas, negrita y tablas) con el mismo motor que abre y guarda los .docx en la app. Las pruebas llaman a cada ruta y a cada herramienta (también programan dos partidas con un vínculo, comprueban que un vínculo en bucle se deshace y exportan a cada formato), con token bueno, malo, caducado y de solo lectura, abren un puerto libre de verdad para una ida y vuelta con 300 KB, prueban el puente con la app abierta y cerrada y comprueban la guía que se da a la IA.",
         code: { file: "Form1.cpp", text: pbApi },
+      },
+      {
+        title: "33. Láminas PDF y una obra de ejemplo hecha por la API",
+        text: "Las láminas no usan librerías: cada plano se pasa a una lista de trazos, rellenos y textos en puntos (el muro relleno de gris con sus caras, las cotas, los textos y el cajetín), y esa lista se escribe como PDF vectorial con Helvetica o se pinta con Fl_Image_Surface para el PNG. La escala es la mayor de las normales con la que el plano cabe con aire alrededor. La obra de ejemplo de la web se construye entera con la API: un guion en Python escribe unas 290 llamadas (dibujar los once planos, crear capítulos, partidas y recursos, medir desde los planos con su vínculo, programar con duraciones y esperas de fraguado, exportar) y la app las hace una tras otra sin ventana con DMS_BUDGET_SCRIPT. Una segunda pasada lee la programación y el presupuesto que salieron y escribe la memoria en Word y los cuadros en Excel. Las pruebas hacen las láminas del ejemplo, un PDF de dos páginas, un PNG en una carpeta nueva, la vista 3D sin llamar a ningún servicio, una medición desde un plano que se deshace y un guion que para en el primer error.",
+        code: { file: "Form1.cpp", text: pbSheets },
       },
     ],
   },
@@ -5386,8 +5422,13 @@ const en: Record<string, DemoMade> = {
       },
       {
         title: "32. The API for AI",
-        text: "The API uses no libraries: a small HTTP/1.1 server with sockets (winsock on Windows) that listens only on 127.0.0.1, on its own thread. Since the project is only touched on the window's thread, each request is handed over with Fl::awake and the server thread waits for the answer; meanwhile alerts (fl_alert) stay quiet so an error never leaves the call hanging. The REST routes and the 29 MCP tools (JSON-RPC over HTTP) share the same code, with before() and after() so everything can be undone. Tokens carry 20 random bytes from the system and only their SHA-256 is kept. For Claude Desktop, the app itself acts as a stdio MCP bridge when started with BIM30_MCP_BRIDGE. Word documents are written from Markdown (headings, lists, bold and tables) with the same engine that opens and saves .docx files in the app. The tests call every route and every tool (they also schedule two items with a link, check that a looping link is undone and export to every format) with a good, bad, expired and read-only token, open a real free port for a 300 KB round trip, try the bridge with the app open and closed and check the guide given to the AI.",
+        text: "The API uses no libraries: a small HTTP/1.1 server with sockets (winsock on Windows) that listens only on 127.0.0.1, on its own thread. Since the project is only touched on the window's thread, each request is handed over with Fl::awake and the server thread waits for the answer; meanwhile alerts (fl_alert) stay quiet so an error never leaves the call hanging. The REST routes and the 31 MCP tools (JSON-RPC over HTTP) share the same code, with before() and after() so everything can be undone. Tokens carry 20 random bytes from the system and only their SHA-256 is kept. For Claude Desktop, the app itself acts as a stdio MCP bridge when started with BIM30_MCP_BRIDGE. Word documents are written from Markdown (headings, lists, bold and tables) with the same engine that opens and saves .docx files in the app. The tests call every route and every tool (they also schedule two items with a link, check that a looping link is undone and export to every format) with a good, bad, expired and read-only token, open a real free port for a 300 KB round trip, try the bridge with the app open and closed and check the guide given to the AI.",
         code: { file: "Form1.cpp", text: pbApi },
+      },
+      {
+        title: "33. PDF sheets and a sample project built through the API",
+        text: "The sheets use no libraries: each plan becomes a list of strokes, fills and texts in points (the wall filled in grey with its faces, the dimensions, the texts and the title block), and that list is written as a vector PDF with Helvetica or painted with Fl_Image_Surface for the PNG. The scale is the largest standard one at which the plan fits with room around it. The website's sample project is built entirely through the API: a Python script writes about 290 calls (draw the eleven plans, create chapters, items and resources, measure from the plans with their links, schedule with durations and curing waits, export) and the app makes them one after another with no window, through DMS_BUDGET_SCRIPT. A second pass reads the resulting schedule and budget and writes the project description in Word and the tables in Excel. The tests make the sample's sheets, a two-page PDF, a PNG in a new folder, the 3D view without calling any service, a measurement from a plan that is undone and a script that stops at the first error.",
+        code: { file: "Form1.cpp", text: pbSheets },
       },
     ],
   },

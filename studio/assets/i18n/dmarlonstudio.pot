@@ -5348,6 +5348,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "DIBUJADO CON"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Datos de\n"
 "la obra"
@@ -5601,6 +5606,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "ESCALA"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Edición"
 msgstr ""
 
@@ -5807,6 +5817,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Elija o marque una línea."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija polilíneas cerradas y escriba PEND y la pendiente en grados (por ejemplo PEND 30): son tejados a cuatro aguas; PEND 0 lo quita."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6266,6 +6281,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "FECHA"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "FF"
 msgstr ""
 
@@ -6528,6 +6548,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Guardar libro"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Guardar los planos como láminas PDF"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6918,6 +6943,15 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"La app se ejecuta desde:\n"
+"{0}\n"
+"\n"
+"Clic para copiar la ruta."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "La base de precios, al lado: abra una base en la pestaña Base de precios"
 msgstr ""
 
@@ -6975,6 +7009,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "La obra no tiene partidas que programar."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La obra no tiene planos"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7172,6 +7211,18 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Luz"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "LÁMINA"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Láminas\n"
+"PDF"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7387,6 +7438,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Metros"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Modelo"
 msgstr ""
 
@@ -7455,6 +7511,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "N"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "NOTA"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -8999,6 +9060,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ruta de la app copiada al portapapeles"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "SPI (PLAZO)"
 msgstr ""
 
@@ -9287,6 +9353,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Tejados con la pendiente nueva: {0}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Texto"
 msgstr ""
 
@@ -9425,6 +9496,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Título de la presentación"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "UNIDADES"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -9927,6 +10003,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "planos"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "presupuesto-las-acacias.pdf"
 msgstr ""
 
@@ -10133,6 +10214,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "{0} h de mano de obra · {1} h de equipos"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} láminas en {1}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

@@ -15,6 +15,41 @@ import json, os, shutil, sys, zipfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 HERE = os.path.dirname(os.path.abspath(__file__))
 
+GENERIC = {
+    "es": """{name}
+
+Obra de ejemplo de BIM30 (Presupuestos de obra, hecha con DMarlon Studio).
+{about}
+
+{b30}  la obra entera: ábrala con BIM30 (planos, presupuesto, programación)
+{d1}/   {plans_text}
+02-render/   la vista 3D del modelo
+{d3}/   el presupuesto en PDF, Word, Excel, BC3 y PowerPoint, y el análisis de precios
+{d4}/   la programación en Excel y en XML
+{d5}/   {docs_text}
+api/   el guion que construye toda la obra con la API de la app
+
+Toda la obra se ha hecho con la API de la app (REST en http://127.0.0.1:7130/api/v1),
+la misma que puede usar cualquier IA: api/{script} escribe las llamadas.
+""",
+    "en": """{name}
+
+BIM30 sample project (Construction Budgets, made with DMarlon Studio).
+{about}
+
+{b30}  the whole project: open it in BIM30 (plans, budget, schedule)
+{d1}/   {plans_text}
+02-render/   the 3D model view
+{d3}/   the budget as PDF, Word, Excel, BC3 and PowerPoint, and the price analysis
+{d4}/   the schedule as Excel and XML
+{d5}/   {docs_text}
+api/   the script that builds the whole project with the app's API
+
+The whole project was made with the app's API (REST at http://127.0.0.1:7130/api/v1),
+the same one any AI can use: api/{script} writes the calls.
+""",
+}
+
 README = {
     "es": """{name}
 
@@ -83,9 +118,14 @@ def publish(src, lang, slug):
     zname = f"{slug}-{lang}.zip"
     with zipfile.ZipFile(os.path.join(out, zname), "w", zipfile.ZIP_DEFLATED) as z:
         for f in files: z.write(os.path.join(out, f["path"]), os.path.join(top, f["path"]))
-        z.write(os.path.join(HERE, "casa_mediterranea.py"), os.path.join(top, "api", "casa_mediterranea.py"))
-        z.writestr(os.path.join(top, "LEEME.txt" if lang == "es" else "README.txt"),
-                   README[lang].format(name=meta["name"], b30=b30, d1=d["planos"], d3=d["pres"], d4=d["prog"], d5=d["docs"]))
+        script = meta.get("script", "casa_mediterranea.py")
+        z.write(os.path.join(HERE, script), os.path.join(top, "api", script))
+        if "about" in meta:
+            readme = GENERIC[lang].format(name=meta["name"], about=meta["about"], b30=b30, d1=d["planos"], d3=d["pres"], d4=d["prog"], d5=d["docs"],
+                                          plans_text=meta["plans_text"], docs_text=meta["docs_text"], script=script)
+        else:
+            readme = README[lang].format(name=meta["name"], b30=b30, d1=d["planos"], d3=d["pres"], d4=d["prog"], d5=d["docs"])
+        z.writestr(os.path.join(top, "LEEME.txt" if lang == "es" else "README.txt"), readme)
     zsize = os.path.getsize(os.path.join(out, zname))
 
     # el presupuesto enlazado con el CAD: las partidas medidas en los planos, con su lámina resaltada
@@ -121,7 +161,9 @@ def publish(src, lang, slug):
         "dirs": d,
         "plans": [{"name": n, "png": f"{d['planos']}/png/{i + 1:02d}.png"} for i, n in enumerate(meta["plans"][:10])],
         "view3d": next(f["path"] for f in files if f["path"].startswith(d["render"] + "/")),
-        "rooms": meta["rooms"],
+        "rooms": meta.get("rooms"),
+        "areas": meta.get("areas"),
+        "analysis": meta.get("analysis"),
         "built": meta["built"],
         "budget": {"currency": prj["currency"], "cost": tree["amount"], "sale": prj["sale"],
                    "items": prj["items"], "resources": prj["resources"],

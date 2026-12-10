@@ -93,7 +93,7 @@ struct CadEnt {
   double wt = 0;                   // muro: su espesor
   std::vector<CadOpening> ops;     // muro: sus puertas y ventanas
   std::string mat;                 // el material (brick, block, concrete…; vacío: el color de su capa)
-  double pitch = 0;                // tejado: la pendiente en grados; una polilínea cerrada con pendiente es un tejado a cuatro aguas
+  double pitch = 0;                // tejado: la pendiente en grados; una polilínea cerrada con pendiente es un tejado a cuatro aguas (negativa: a dos aguas)
 };
 struct CadLayer {
   std::string name;
@@ -216,7 +216,8 @@ inline const std::vector<CadMatDef>& cad_mats() {
       {"concrete", 0xBDBAB2, 0x8E8B84, 600, 1200, false}, {"stone", 0xB9A98E, 0x6F6553, 260, 420, true},
       {"tile", 0xE8E2D6, 0x9C958A, 300, 300, false},   {"wood", 0xB07A45, 0x6B4423, 140, 1800, true},
       {"grass", 0x6FA34A, 0x4E7F31, 60, 60, false},    {"glass", 0x9FD3F0, 0xFFFFFF, 0, 0, false},
-      {"plaster", 0xEFEBE3, 0xD9D3C7, 0, 0, false},    {"roof", 0x8E4B3A, 0x5E2E22, 330, 220, true}};
+      {"plaster", 0xEFEBE3, 0xD9D3C7, 0, 0, false},    {"roof", 0x8E4B3A, 0x5E2E22, 330, 220, true},
+      {"metal", 0xC4CAD1, 0x8F969F, 1000, 12000, false}};   // panel sándwich o chapa: bandas de 1 m
   return m;
 }
 inline int cad_mat_index(const std::string& k) {
@@ -984,9 +985,11 @@ inline std::vector<std::pair<V3, V3>> cad_mat_lines(int mk, const std::vector<V3
 // Un tejado a cuatro aguas sobre el polígono [p] (antihorario), en la cota [z], con la pendiente [deg]:
 // en un rectángulo, dos faldones de trapecio y dos de triángulo con la cumbrera a lo largo del lado largo;
 // en otro polígono, una pirámide hacia su centro.
+// deg < 0: a dos aguas (en un rectángulo, la cumbrera de punta a punta del lado largo y dos piñones)
 inline std::vector<std::vector<V3>> hip_roof(const std::vector<CPt>& p, double z, double deg) {
   std::vector<std::vector<V3>> out;
-  double tg = std::tan(std::max(0.0, std::min(75.0, deg)) * CAD_PI / 180);
+  bool gable = deg < 0;
+  double tg = std::tan(std::max(0.0, std::min(75.0, std::fabs(deg))) * CAD_PI / 180);
   if (p.size() < 3 || tg <= 0) return out;
   bool rect = p.size() == 4;
   for (size_t i = 0; rect && i < 4; i++) {
@@ -997,7 +1000,7 @@ inline std::vector<std::vector<V3>> hip_roof(const std::vector<CPt>& p, double z
   if (rect) {
     size_t s0 = cdist(p[0], p[1]) >= cdist(p[1], p[2]) ? 0 : 1;   // el lado largo, de q0 a q1
     CPt q0 = p[s0], q1 = p[(s0 + 1) % 4], q2 = p[(s0 + 2) % 4], q3 = p[(s0 + 3) % 4];
-    double L = cdist(q0, q1), W = cdist(q1, q2), h = (L - W) / 2;
+    double L = cdist(q0, q1), W = cdist(q1, q2), h = gable ? L / 2 : (L - W) / 2;
     CPt c = {(q0.x + q2.x) / 2, (q0.y + q2.y) / 2}, u = {(q1.x - q0.x) / L, (q1.y - q0.y) / L};
     double zt = z + W / 2 * tg;
     V3 r1 = {c.x - u.x * h, c.y - u.y * h, zt}, r2 = {c.x + u.x * h, c.y + u.y * h, zt};
@@ -1063,7 +1066,7 @@ inline Scene3 cad_scene(const CadPlan& pl, double cut = 0) {
       std::vector<V3> t, b;
       for (auto& q : p) t.push_back(v3(q, z1));
       for (size_t i = p.size(); i-- > 0;) b.push_back(v3(p[i], z0));
-      std::vector<std::vector<V3>> roof = x.pitch > 0 && z1 >= top - 1e-9 ? hip_roof(p, top, x.pitch) : std::vector<std::vector<V3>>{};
+      std::vector<std::vector<V3>> roof = x.pitch != 0 && z1 >= top - 1e-9 ? hip_roof(p, top, x.pitch) : std::vector<std::vector<V3>>{};
       if (cut > 0 && !roof.empty() && cut < top + 1e-9) roof.clear();
       if (roof.empty()) face(t, {0, 0, 1}, false, true, z1 < top - 1e-9 ? MAT_CUT : MAT_OBJ);
       for (auto& q : roof) {   // los faldones, hacia fuera y hacia arriba
@@ -1120,7 +1123,7 @@ inline double cad_measure(const CadPlan& pl, const std::vector<int>& ids, int ki
     double holes = x->type == CE_WALL ? wall_holes(*x) : 0;
     switch (kind) {
       case CQ_LEN: q += cad_len(*x) * u; break;
-      case CQ_AREA: q += cad_area(*x) * u * u / (x->pitch > 0 && x->closed ? std::cos(x->pitch * CAD_PI / 180) : 1.0); break;   // un tejado, en verdadera magnitud
+      case CQ_AREA: q += cad_area(*x) * u * u / (x->pitch != 0 && x->closed ? std::cos(x->pitch * CAD_PI / 180) : 1.0); break;   // un tejado, en verdadera magnitud
       case CQ_SIDE: q += (cad_len(*x) * std::fabs(x->height) - holes) * u * u; break;
       default: q += (cad_area(*x) * std::fabs(x->height) - holes * x->wt) * u * u * u; break;
     }
@@ -1244,7 +1247,7 @@ inline bool cad_from_text(const std::string& s, CadPlan& pl) {
       }
       x.wt = d(16);
       if (f.size() > 18) x.mat = cad_unesc(f[18]);
-      if (f.size() > 19) x.pitch = std::max(0.0, std::min(75.0, d(19)));
+      if (f.size() > 19) x.pitch = std::max(-75.0, std::min(75.0, d(19)));
       if (f.size() > 17)
         for (auto& op : split(f[17], ' ')) {
           auto v = split(op, ',');
@@ -1961,7 +1964,7 @@ inline bool cad_from_json(const Json& j, CadPlan& pl, CadEnt& x, bool radians) {
   x.elev = jd(j, "z", "elev", 0);
   x.mat = js(j, "mt", "material");
   if (cad_mat_index(x.mat) < 0) x.mat.clear();
-  x.pitch = std::max(0.0, std::min(75.0, jd(j, "pt", "pitch", 0)));
+  x.pitch = std::max(-75.0, std::min(75.0, jd(j, "pt", "pitch", 0)));
   double k = radians ? 180 / CAD_PI : 1;
   x.a0 = norm_deg(jd(j, "a0", nullptr, 0) * k);
   x.a1 = norm_deg(jd(j, "a1", nullptr, 0) * k);
@@ -2181,7 +2184,7 @@ inline int cad_json_apply(CadPlan& pl, const std::string& text, std::set<int>& s
         if (x->type == CE_WALL && jnum(op["th"], v) && v > 0) x->wt = v;
         if (jnum(op["z"], v)) x->elev = v;
         if (op["mt"].t == Json::STR) x->mat = cad_mat_index(op["mt"].s) >= 0 ? op["mt"].s : "";
-        if (jnum(op["pt"], v)) x->pitch = std::max(0.0, std::min(75.0, v));
+        if (jnum(op["pt"], v)) x->pitch = std::max(-75.0, std::min(75.0, v));
         changes++;
       }
     }
@@ -2305,7 +2308,7 @@ ENTITY = {"t":"line"|"pline"|"wall"|"circle"|"arc"|"text"|"point"|"dim", "p":[[x
   "a0"/"a1":arc start and end angles in degrees, counterclockwise, "x":"text", "h":text height, "rot":text angle,
   "hz":height of the 3D extrusion (walls), "z":base elevation,
   "mt":material for the 3D view and the render: "brick"|"block"|"concrete"|"stone"|"tile"|"wood"|"grass"|"glass"|"plaster"|"roof",
-  "pt":roof pitch in degrees: a closed polyline with "pt" is a hipped roof in 3D (on its "z"+"hz"; a rectangle gets a ridge along its long side)}
+  "pt":roof pitch in degrees: a closed polyline with "pt" is a hipped roof in 3D (on its "z"+"hz"; a rectangle gets a ridge along its long side); a negative "pt" makes a gable roof (two slopes, ridge along the long side, gable ends)}
 A line needs 2 points; a dim needs 3 (start, end and a point on the dimension line); a circle or an arc, its center and "r".
 A wall: {"t":"wall","p":[axis points],"cl":true if it closes,"hz":height,"xd":{"th":thickness,"ops":[OPENING, ...]}}
 OPENING = {"k":"door"|"window","op":"simple"|"double"|"sliding"|"garage" (doors) or "single"|"double"|"sliding"|"fixed"|"tilt"
@@ -2367,13 +2370,14 @@ inline std::string cad_render_prompt(const CadPlan& pl, const CadRenderOpts& o) 
   static const std::map<std::string, std::string> mat_en = {{"brick", "red clay brick"}, {"block", "grey concrete block"}, {"concrete", "exposed concrete"},
                                                             {"stone", "natural stone"}, {"tile", "ceramic tile"}, {"wood", "warm timber"},
                                                             {"grass", "lawn"}, {"glass", "glass"}, {"plaster", "white rendered plaster"},
-                                                            {"roof", "terracotta roof tiles"}};
+                                                            {"roof", "terracotta roof tiles"}, {"metal", "light grey steel sandwich panels"}};
   std::set<std::string> mats;
   std::vector<std::string> named;
   double roofs = 0;
+  bool gables = false;
   for (auto& x : pl.e) {
     if (!pl.shown(x) || x.mat.empty()) continue;
-    if (x.pitch > 0) roofs = std::max(roofs, x.pitch);
+    if (x.pitch != 0) { roofs = std::max(roofs, std::fabs(x.pitch)); gables = gables || x.pitch < 0; }
     auto it = mat_en.find(x.mat);
     std::string m = it != mat_en.end() ? it->second : x.mat;
     mats.insert(m);
@@ -2399,7 +2403,10 @@ inline std::string cad_render_prompt(const CadPlan& pl, const CadRenderOpts& o) 
     for (size_t i = 0; i < named.size(); i++) p += (i ? "; " : "") + named[i];
     p += ".";
   }
-  if (roofs > 0)
+  if (roofs > 0 && gables)
+    p += " The roofs are gabled (two sloping sides and vertical gable ends) with a pitch of about " + std::to_string((int)std::lround(roofs)) +
+         " degrees: keep the same ridge and gable ends as in the input.";
+  else if (roofs > 0)
     p += " The roofs are hipped (four sloping sides) with a pitch of about " + std::to_string((int)std::lround(roofs)) +
          " degrees and overhanging eaves: keep every roof hipped, with the same ridges and hips as in the input.";
   p += " Glass in windows and doors must look like real glazing with reflections; frames thin and dark. Doors are wooden. Lighting: " + light + ".";
@@ -3299,7 +3306,7 @@ public:
     if (u == "PEND" || u == "PITCH" || u.rfind("PEND ", 0) == 0 || u.rfind("PITCH ", 0) == 0) {   // PEND 30: un tejado a cuatro aguas; PEND 0 lo quita
       std::string w = trim(u.substr(u.find(' ') == std::string::npos ? u.size() : u.find(' ') + 1));
       double v = 0;
-      if (w.empty() || !user_num(w, v) || v < 0 || v > 75) { say(tx::CAD_M_PITCH_ASK); return true; }
+      if (w.empty() || !user_num(w, v) || v < -75 || v > 75) { say(tx::CAD_M_PITCH_ASK); return true; }
       if (sel.empty()) { say(tx::CAD_M_NOSEL); return true; }
       say(fmt(tx::CAD_M_PITCH, {std::to_string(set_pitch(v))}));
       return true;

@@ -5946,7 +5946,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Elija polilíneas cerradas y escriba PEND y la pendiente en grados (por ejemplo PEND 30): son tejados a cuatro aguas; PEND 0 lo quita."
+msgid "Elija polilíneas cerradas y escriba PEND y la pendiente en grados (por ejemplo PEND 30): son tejados a cuatro aguas; con la pendiente en negativo (PEND -10), a dos aguas; PEND 0 lo quita."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7255,7 +7255,7 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Ladrillo|Bloque de hormigón|Hormigón|Piedra|Baldosa|Madera|Césped|Vidrio|Enlucido|Teja"
+msgid "Ladrillo|Bloque de hormigón|Hormigón|Piedra|Baldosa|Madera|Césped|Vidrio|Enlucido|Teja|Panel metálico"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

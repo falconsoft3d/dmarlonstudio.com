@@ -527,11 +527,11 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "Each object can carry a **material**: brick, concrete block, concrete, stone, tile, wood, grass, glass, plaster or roof tile. Select the objects and press **Material** (or type `MAT brick`; `MAT -` removes it). The 3D view shows them with their colour and joints (brick courses, block units, wood boards), and the panel on the right shows the material of the selection. It is saved with the project, can be undone and goes into the JSON (`\"mt\": \"brick\"`).",
+              text: "Each object can carry a **material**: brick, concrete block, concrete, stone, tile, wood, grass, glass, plaster, roof tile or **metal panel** (sandwich panel or sheeting, in 1 m bands). Select the objects and press **Material** (or type `MAT brick`; `MAT -` removes it). The 3D view shows them with their colour and joints (brick courses, block units, wood boards), and the panel on the right shows the material of the selection. It is saved with the project, can be undone and goes into the JSON (`\"mt\": \"brick\"`).",
             },
             {
               type: "p",
-              text: "A **roof** is drawn in plan as a closed polyline (the outline of the eaves) with its **pitch**: select it and type `PITCH 25` (degrees; `PITCH 0` removes it). In the 3D view it rises as a **hipped roof**: on a rectangle, two roof planes and two hips with the ridge along the long side; on another shape, a pyramid. With the **tile** material, the courses run parallel to the eaves. Its area is measured in **true magnitude** (the plan area divided by the cosine of the pitch), and the AI render knows they are pitched roofs. In the JSON it is `\"pt\": 25`.",
+              text: "A **roof** is drawn in plan as a closed polyline (the outline of the eaves) with its **pitch**: select it and type `PITCH 25` (degrees; `PITCH 0` removes it). In the 3D view it rises as a **hipped roof**: on a rectangle, two roof planes and two hips with the ridge along the long side; on another shape, a pyramid. With a negative pitch (`PITCH -6`, `\"pt\": -6`) it is a **gable roof**: the ridge runs the full length of the long side and the ends are vertical gables, as on a shed. With the **tile** material, the courses run parallel to the eaves. Its area is measured in **true magnitude** (the plan area divided by the cosine of the pitch), and the AI render knows they are pitched roofs. In the JSON it is `\"pt\": 25`.",
             },
             {
               type: "img",

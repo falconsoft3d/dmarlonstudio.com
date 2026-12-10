@@ -527,11 +527,11 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "Cada objeto puede llevar un **material**: ladrillo, bloque de hormigón, hormigón, piedra, baldosa, madera, césped, vidrio, enlucido o teja. Elija los objetos y pulse **Material** (o escriba `MAT ladrillo`; `MAT -` lo quita). En la vista 3D se ven con su color y sus juntas (las hiladas del ladrillo, las piezas del bloque, las tablas de la madera), y a la derecha sale el material de lo elegido. Se guarda con la obra, se deshace y va en el JSON (`\"mt\": \"brick\"`).",
+              text: "Cada objeto puede llevar un **material**: ladrillo, bloque de hormigón, hormigón, piedra, baldosa, madera, césped, vidrio, enlucido, teja o **panel metálico** (panel sándwich o chapa, en bandas de 1 m). Elija los objetos y pulse **Material** (o escriba `MAT ladrillo`; `MAT -` lo quita). En la vista 3D se ven con su color y sus juntas (las hiladas del ladrillo, las piezas del bloque, las tablas de la madera), y a la derecha sale el material de lo elegido. Se guarda con la obra, se deshace y va en el JSON (`\"mt\": \"brick\"`).",
             },
             {
               type: "p",
-              text: "Un **tejado** se dibuja en planta como una polilínea cerrada (el contorno del alero) con su **pendiente**: elíjala y escriba `PEND 25` (grados; `PEND 0` la quita). En la vista 3D se levanta a **cuatro aguas**: en un rectángulo, dos faldones y dos limas con la cumbrera a lo largo del lado largo; en otra forma, una pirámide. Con el material **teja**, las hiladas van paralelas al alero. Al medir su superficie se cuenta en **verdadera magnitud** (la planta entre el coseno de la pendiente), y el render con IA sabe que son tejados inclinados. En el JSON es `\"pt\": 25`.",
+              text: "Un **tejado** se dibuja en planta como una polilínea cerrada (el contorno del alero) con su **pendiente**: elíjala y escriba `PEND 25` (grados; `PEND 0` la quita). En la vista 3D se levanta a **cuatro aguas**: en un rectángulo, dos faldones y dos limas con la cumbrera a lo largo del lado largo; en otra forma, una pirámide. Con la pendiente en negativo (`PEND -6`, `\"pt\": -6`) es **a dos aguas**: la cumbrera va de punta a punta del lado largo y los extremos quedan como piñones verticales, como en una nave. Con el material **teja**, las hiladas van paralelas al alero. Al medir su superficie se cuenta en **verdadera magnitud** (la planta entre el coseno de la pendiente), y el render con IA sabe que son tejados inclinados. En el JSON es `\"pt\": 25`.",
             },
             {
               type: "img",

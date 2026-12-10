@@ -35180,6 +35180,19 @@ public:
           chk(on && cadv->pl->find(pid)->pitch == 0, "plano: PEND 30 hace un tejado y PEND 0 lo quita");
           cadv->command("PEND");
           chk(message.find("PEND") != std::string::npos || message.find("PITCH") != std::string::npos, "plano: PEND sin pendiente explica cómo");
+          {   // a dos aguas (pendiente negativa): la cumbrera de punta a punta del lado largo y dos piñones verticales
+            auto gr = pb::hip_roof({{0, 0}, {36, 0}, {36, 20}, {0, 20}}, 8, -std::atan(0.1) * 180 / pb::CAD_PI);
+            bool ok = gr.size() == 4 && gr[0].size() == 4 && gr[2].size() == 3;
+            if (ok) {
+              double zr = gr[0][2].z, span = std::fabs(gr[0][2].x - gr[0][3].x);
+              ok = std::abs(zr - 9) < 1e-9 && std::abs(span - 36) < 1e-9 && std::abs(gr[0][2].y - 10) < 1e-9 && std::abs(gr[2][2].x - 36) < 1e-9;
+            }
+            cadv->command("PEND -10");
+            bool neg = std::abs(cadv->pl->find(pid)->pitch + 10) < 1e-9;
+            cadv->command("PEND 0");
+            chk(ok && neg && pb::cad_mat_index("metal") >= 0 && (int)pb::split(tx::CAD_MAT_NAMES, '|').size() == (int)pb::cad_mats().size(),
+                "plano: tejado a dos aguas (PEND -10) y el panel metálico");
+          }
           cadv->sel = keep;
         }
       }

@@ -6042,8 +6042,8 @@ msgstr "Choose or tick a line."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Elija polilíneas cerradas y escriba PEND y la pendiente en grados (por ejemplo PEND 30): son tejados a cuatro aguas; PEND 0 lo quita."
-msgstr "Pick closed polylines and type PITCH and the pitch in degrees (for example PITCH 30): they become hipped roofs; PITCH 0 removes it."
+msgid "Elija polilíneas cerradas y escriba PEND y la pendiente en grados (por ejemplo PEND 30): son tejados a cuatro aguas; con la pendiente en negativo (PEND -10), a dos aguas; PEND 0 lo quita."
+msgstr "Pick closed polylines and type PITCH and the pitch in degrees (for example PITCH 30): they become hipped roofs; with a negative pitch (PITCH -10), gable roofs; PITCH 0 removes it."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7423,8 +7423,8 @@ msgstr "Side to offset to:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Ladrillo|Bloque de hormigón|Hormigón|Piedra|Baldosa|Madera|Césped|Vidrio|Enlucido|Teja"
-msgstr "Brick|Concrete block|Concrete|Stone|Tile|Wood|Grass|Glass|Plaster|Roof tile"
+msgid "Ladrillo|Bloque de hormigón|Hormigón|Piedra|Baldosa|Madera|Césped|Vidrio|Enlucido|Teja|Panel metálico"
+msgstr "Brick|Concrete block|Concrete|Stone|Tile|Wood|Grass|Glass|Plaster|Roof tile|Metal panel"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

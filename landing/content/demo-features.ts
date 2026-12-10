@@ -103,6 +103,55 @@ const es: Record<string, DemoFeature[]> = {
       ],
       manual: "El manual en PDF lo cuenta paso a paso en su capítulo «El plano (CAD)», con todas las órdenes, las unidades de medición y el formato JSON.",
     },
+    {
+      id: "pdb",
+      tag: "Base de precios",
+      title: "Una base de conceptos de la que se copia al presupuesto",
+      intro:
+        "La pestaña Base de precios abre aparte una obra .b30, un BC3 o un Excel para usarlo como base de conceptos. Se busca por código o descripción, cada partida enseña su ficha con el precio por unidad, la mano de obra y lo que rinde en una jornada, y con un clic pasa al presupuesto con todo su descompuesto.",
+      flowTitle: "De la base al presupuesto, en tres pasos",
+      flow: [
+        "Abra una base: una obra guardada, un BC3 de un banco de precios, la obra abierta o la base del ejemplo.",
+        "Busque y elija la partida: la ficha enseña su precio, su mano de obra en horas por unidad y su descompuesto por grupos.",
+        "Pulse «Copiar al presupuesto» (o haga doble clic): entra en el capítulo que se ve, con sus recursos, y se deshace como todo lo demás.",
+      ],
+      items: [
+        {
+          title: "La ficha de cada partida",
+          text: "Dónde está, el código, la descripción y el precio por unidad; debajo, la mano de obra por unidad, el oficio principal con lo que hace en una jornada de 8 horas y el descompuesto por grupos (mano de obra, equipo, materiales, otros) con sus subtotales y el coste directo.",
+          points: [
+            "Mano de obra: la suma de las horas por unidad",
+            "Rendimiento por jornada: 8 horas ÷ horas por unidad",
+            "El mismo descompuesto que tendrá en el presupuesto",
+          ],
+          image: "pdb",
+          alt: "La ficha de la partida 02.001 Zapata de hormigón armado en la base del ejemplo",
+        },
+        {
+          title: "Varias bases, un buscador",
+          text: "Cada base es una rama del árbol y se vuelve a abrir sola la próxima vez. El buscador filtra por código o descripción en todas a la vez y deja los capítulos que llevan a lo encontrado; un capítulo enseña sus partidas con la cantidad, el precio y el importe.",
+          points: [
+            "Obras .b30, BC3 y Excel, o una copia de la obra abierta",
+            "Arrastre un archivo al árbol para abrirlo como base",
+            "Doble clic en una línea del capítulo para verla",
+          ],
+          image: "pdb-chapter",
+          alt: "El capítulo de cimentación filtrado con el buscador",
+        },
+        {
+          title: "Copiar sin repetir",
+          text: "Un capítulo o una partida van al capítulo que se ve, con una unidad y sin las mediciones de la otra obra; un recurso, a la partida elegida con su rendimiento. Los recursos que ya están con el mismo precio se usan; si cambian, lo copiado entra con otro código para no tocar lo que ya había.",
+          points: [
+            "Sin presupuesto abierto, copiar crea uno nuevo",
+            "La barra de estado dice adónde se copia y cuántos conceptos entraron",
+            "Deshacer quita la copia",
+          ],
+          image: "pdb-copied",
+          alt: "El presupuesto con la zapata copiada y sus seis recursos",
+        },
+      ],
+      manual: "El manual en PDF lo explica en su capítulo «La base de precios», con un ejemplo paso a paso.",
+    },
   ],
 };
 
@@ -190,6 +239,55 @@ const en: Record<string, DemoFeature[]> = {
         },
       ],
       manual: "The PDF manual covers it step by step in its chapter “The plan (CAD)”, with every command, the measuring units and the JSON format.",
+    },
+    {
+      id: "pdb",
+      tag: "Price database",
+      title: "A concept database you copy from into the budget",
+      intro:
+        "The Price database tab opens a .b30 project, a BC3 file or an Excel workbook on its own to use it as a concept database. You search by code or description, each item shows its card with the unit price, the labor and what it yields in a day, and one click brings it into the budget with its whole breakdown.",
+      flowTitle: "From the database to the budget, in three steps",
+      flow: [
+        "Open a database: a saved project, a BC3 file from a price bank, the open project or the sample database.",
+        "Search and pick the item: the card shows its price, its labor in hours per unit and its breakdown by group.",
+        "Click “Copy to budget” (or double-click): it goes into the chapter shown, with its resources, and undoes like everything else.",
+      ],
+      items: [
+        {
+          title: "Each item's card",
+          text: "Where it is, the code, the description and the unit price; below, the labor per unit, the main trade with what it does in an 8-hour day, and the breakdown by group (labor, equipment, materials, others) with subtotals and the direct cost.",
+          points: [
+            "Labor: the sum of the hours per unit",
+            "Output per day: 8 hours ÷ hours per unit",
+            "The same breakdown it will have in the budget",
+          ],
+          image: "pdb",
+          alt: "The card of item 02.001 reinforced concrete footing in the sample database",
+        },
+        {
+          title: "Several databases, one search box",
+          text: "Each database is a branch of the tree and opens again by itself next time. The search box filters by code or description in all of them at once and keeps the chapters that lead to what it found; a chapter shows its items with quantity, price and amount.",
+          points: [
+            ".b30 projects, BC3 and Excel, or a copy of the open project",
+            "Drag a file onto the tree to open it as a database",
+            "Double-click a chapter line to see it",
+          ],
+          image: "pdb-chapter",
+          alt: "The foundations chapter filtered with the search box",
+        },
+        {
+          title: "Copying without duplicates",
+          text: "A chapter or an item goes into the chapter shown, with one unit and without the other project's measurements; a resource goes into the picked item with its yield. Resources already there with the same price are reused; if they differ, the copy comes in under another code so nothing you had changes.",
+          points: [
+            "With no budget open, copying creates a new one",
+            "The status bar says where it copies and how many concepts came in",
+            "Undo removes the copy",
+          ],
+          image: "pdb-copied",
+          alt: "The budget with the copied footing and its six resources",
+        },
+      ],
+      manual: "The PDF manual explains it in its chapter “The price database”, with a step-by-step example.",
     },
   ],
 };

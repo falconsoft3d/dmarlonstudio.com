@@ -3,6 +3,12 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.188 — 2026-12-10
+
+- **Presupuestos de obra (C++)**: nueva pestaña **Base de precios**. Abre aparte una obra (`.b30`), un **BC3** o un Excel como **base de conceptos** (también la obra abierta o la base del ejemplo; varias a la vez, que se vuelven a abrir solas), con un árbol de capítulos y partidas y un buscador por código o descripción. Cada partida enseña su **ficha**: dónde está, código, naturaleza, descripción, **precio por unidad**, la **mano de obra** en horas por unidad, lo que rinde el oficio principal en una **jornada** de 8 horas y el **descompuesto por grupos** (mano de obra, equipo, materiales, otros) con subtotales y coste directo. **Copiar al presupuesto** (o un doble clic) lleva un capítulo o una partida, con todo su descompuesto, al capítulo que se ve, y un recurso a la partida elegida; los recursos que ya están iguales se usan, y se deshace. Funciona sin ninguna obra abierta: al copiar se crea una.
+- La ventana de **Servidores MCP** ya no tapa la lista con su explicación; en una ventana estrecha, las pestañas de la cinta se juntan para caber.
+- Su manual en PDF trae el capítulo «La base de precios», con un ejemplo paso a paso.
+
 ## 1.0.187 — 2026-12-10
 
 - **Presupuestos de obra (C++)**: el **asistente IA trabaja con cualquier servicio**, no solo con Claude. En **Clave API** se elige el servicio (Anthropic, OpenAI, Google Gemini, OpenRouter, DeepSeek, Mistral, Groq, Ollama o LM Studio en el propio equipo, u otro compatible con OpenAI con su URL), su clave (en el Llavero, una por servicio) y el modelo, de la lista que da el propio servicio. Todos contestan en directo y usan las herramientas de los servidores MCP: con Claude, los de internet los conecta Anthropic; con los demás, la app los llama por HTTP y devuelve el resultado. Los de este equipo (Ollama, LM Studio) no piden clave y la obra no sale del equipo. Los mensajes de error dicen qué servicio falló.

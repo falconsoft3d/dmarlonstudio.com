@@ -2415,6 +2415,20 @@ for (auto& tc : d["tool_calls"].a) {
 // …y el resultado de cada herramienta MCP vuelve como un mensaje «tool»:
 out += ",{\"role\":\"tool\",\"tool_call_id\":" + pb::jstr(c.id) + ",\"content\":" + pb::jstr(pb::mcp_result_text(content)) + "}";`;
 
+const pbPriceDb = String.raw`// Copiar de la base de precios: el concepto elegido (con todo lo que cuelga de él)
+// va al capítulo que se ve, o a la partida elegida si es un recurso. «paste» usa los
+// códigos que ya están iguales y pone otro código a los que cambian.
+pb::Clip clip = pb::copy(d->b, parent, {pdb_idx});
+if (!res) {   // la cantidad de la otra obra no vale aquí: una unidad, sin sus mediciones
+  for (auto& t : clip.top) t.qty = 1;
+  clip.m.erase("\\" + code);
+}
+size_t had = B().c.size();
+before();
+int n = pb::paste(B(), clip, to, -1, err);
+if (!n) { D().undo.pop_back(); fail(err); return false; }
+after(pb::fmt(tx::PDB_MSG_COPIED, {pb::Budget::bare(code), tc->name, std::to_string(B().c.size() - had)}));`;
+
 const pbRender = String.raw`// El render con IA en otro hilo: la vista 3D a PNG, la petición con curl (Gemini u OpenAI)
 // y, si el modelo ya no existe en la cuenta, el siguiente; la foto vuelve con Fl::awake.
 std::thread([o, key, png, shot, prompt, models, dir, stamp, seq] {
@@ -3934,6 +3948,11 @@ const es: Record<string, DemoMade> = {
         text: "El chat empezó con la API de Anthropic; para usar cualquier IA se añadió un segundo camino con el formato de OpenAI (chat/completions con streaming y funciones), que hablan OpenAI, Gemini, OpenRouter, DeepSeek, Mistral, Groq, Ollama y LM Studio. El lector de eventos junta el texto y las llamadas a funciones que llegan a trozos; las herramientas de los servidores MCP se ofrecen como funciones y su resultado vuelve como mensaje «tool». Con Claude los servidores de internet los conecta Anthropic; con los demás, la app los llama por HTTP. Cada servicio guarda su clave en el Llavero, su URL y su modelo, y la lista de modelos se pide al propio servicio. Importar de Claude lee también los servidores de Claude Code. Las pruebas, sin red, mandan respuestas inventadas de OpenAI y de Gemini: el texto a trozos, una función en dos vueltas, una clave mala, sin cuota y una respuesta cortada.",
         code: { file: "Form1.cpp", text: pbAnyAi },
       },
+      {
+        title: "31. La base de precios",
+        text: "La base de precios abre obras o BC3 en un Budget aparte, sin pestaña de documento, y los guarda en la configuración para volver a abrirlos. La pestaña funciona con o sin obra: la disposición la elige la pestaña de la cinta antes que la pantalla de inicio. La ficha es un widget propio que pinta el precio, la etiqueta y las cajas de la mano de obra (horas por unidad y lo que rinde una jornada de 8 horas); el descompuesto usa la misma tabla que el presupuesto, por grupos. Copiar reutiliza el copiar y pegar entre presupuestos. Las pruebas abren la base del ejemplo, buscan, comprueban la ficha y el descompuesto, copian sin obra abierta, un recurso a una partida y un capítulo entero, deshacen y leen las bases de la configuración.",
+        code: { file: "Form1.cpp", text: pbPriceDb },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -5340,6 +5359,11 @@ const en: Record<string, DemoMade> = {
         title: "30. AI with any service",
         text: "The chat started with the Anthropic API; to use any AI a second path was added with the OpenAI format (chat/completions with streaming and functions), spoken by OpenAI, Gemini, OpenRouter, DeepSeek, Mistral, Groq, Ollama and LM Studio. The event reader joins the text and the function calls that arrive in pieces; MCP server tools are offered as functions and their result goes back as a «tool» message. With Claude, internet servers are connected by Anthropic; with the others, the app calls them over HTTP. Each service keeps its key in the keychain, its URL and its model, and the list of models is asked from the service itself. Import from Claude also reads Claude Code's servers. The tests, with no network, send made-up OpenAI and Gemini answers: text in pieces, a function in two rounds, a bad key, no quota and a cut answer.",
         code: { file: "Form1.cpp", text: pbAnyAi },
+      },
+      {
+        title: "31. The price database",
+        text: "The price database opens projects or BC3 files into a separate Budget, with no document tab, and keeps them in the settings to open them again. The tab works with or without a project: the layout follows the ribbon tab before the start screen. The card is its own widget that paints the price, the tag and the labor boxes (hours per unit and the output of an 8-hour day); the breakdown uses the same table as the budget, by group. Copying reuses copy and paste between budgets. The tests open the sample database, search, check the card and the breakdown, copy with no project open, a resource into an item and a whole chapter, undo and read the databases from the settings.",
+        code: { file: "Form1.cpp", text: pbPriceDb },
       },
     ],
   },

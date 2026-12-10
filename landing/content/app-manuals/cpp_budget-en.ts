@@ -10,7 +10,7 @@ export const budgetEn: Manual = {
   ui: {
     title: "Construction Budgets",
     subtitle:
-      "Full manual: budget, measurements, the plan (CAD) with walls, doors and windows, resources, construction scheduling, tracking, certification, AI assistant, documents (Excel, images and PDF) and license, with BC3, BIM30 Excel, Template 2000 and the .b30 file",
+      "Full manual: budget, measurements, the plan (CAD) with walls, doors and windows, resources, price database, construction scheduling, tracking, certification, AI assistant, documents (Excel, images and PDF) and license, with BC3, BIM30 Excel, Template 2000 and the .b30 file",
     intro:
       "How to use the construction budget app made with DMarlon Studio in C++: every ribbon tab, every panel and every file format, with examples on the sample project.",
     contents: "Contents",
@@ -664,6 +664,113 @@ export const budgetEn: Manual = {
             {
               type: "p",
               text: "**Project data** (in **View** or in **View › Project data…**) keeps the name, owner, currency, **default margin**, **indirect costs**, **overheads**, **industrial profit** and **VAT**. The **Apply this margin to every item** box removes the items' own margins. This is also where you pick the **Calculation type** (Standard or APU) and the AIU percentages (see the APU chapter).",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ price database
+    {
+      slug: "price-database",
+      title: "The price database",
+      summary: "Open a project or a BC3 file as a concept database, see each item's card with its labor and breakdown, and copy chapters, items and resources into the budget.",
+      sections: [
+        {
+          id: "pdb-what",
+          title: "What it is",
+          blocks: [
+            {
+              type: "p",
+              text: "The **Price database** tab opens a project (`.b30`), a **BC3** file or an Excel workbook on its own, to use it as a **concept database**: it is not opened as a budget, you browse it and copy from it. Its chapters, its items (with their whole breakdown) and its resources go into the open budget with one click. It also works with no budget open: copying creates a new one.",
+            },
+            {
+              type: "img",
+              src: shot("pdb"),
+              alt: "The Price database tab with an item picked",
+              caption: "The sample database: on the left the tree with its search box; on the right the item card (code, unit price, labor and output per day) and its breakdown by group.",
+            },
+            {
+              type: "note",
+              text: "It is not the same as the **price bank** (previous chapter): the bank lists the resources of the project you have open; the price database brings concepts from other files.",
+            },
+          ],
+        },
+        {
+          id: "pdb-open",
+          title: "Opening a database",
+          blocks: [
+            {
+              type: "table",
+              head: ["Button", "What it does"],
+              rows: [
+                ["**Open database**", "Pick a `.b30` project, a BC3 file or an Excel workbook and open it as a database. You can also drag the file onto the tree on the left."],
+                ["**Open project**", "Uses a copy of the project you are editing as a database (for example, to reuse its items in another budget)."],
+                ["**Sample database**", "Opens the Las Acacias building to try it out: 12 items and 27 resources."],
+                ["**Copy to budget**", "Copies what is picked in the tree (so do the blue button on the card and a double click on the item)."],
+                ["**Close database**", "Removes the picked database from the list."],
+              ],
+            },
+            {
+              type: "p",
+              text: "You can have several databases open at once: each one is a branch of the tree, with how many items it has. Those that come from a file open again by themselves the next time you go to the tab. The search box filters by code or description in every database at once and keeps the chapters that lead to what it found.",
+            },
+          ],
+        },
+        {
+          id: "pdb-card",
+          title: "An item's card",
+          blocks: [
+            {
+              type: "p",
+              text: "When you pick an item, the card shows where it is (the database and its chapters), the **code**, its kind, the description, the long text if it has one and the **unit price**. Below it, a few boxes with figures worked out from the breakdown:",
+            },
+            {
+              type: "table",
+              head: ["Box", "How it is worked out"],
+              rows: [
+                ["**Labor**", "The labor hours per unit of the item (the sum of its labor resources measured in hours). In the sample, 0.800 h/m3."],
+                ["**The main trade**", "The labor line with the most hours and what it does in an 8-hour day: 8 ÷ hours per unit. With 0.400 h/m3, 20.00 m3/day."],
+                ["**Resources**", "How many lines the breakdown has."],
+              ],
+            },
+            {
+              type: "p",
+              text: "The table below is the **breakdown by group** (labor, equipment and tools, materials, subcontracts, others), each line with its code, unit, description, yield, price and amount, each group's subtotal and the **direct cost**. If you pick a chapter, the card says how many chapters, items and resources it has and the table lists its lines with quantity, price and amount: double-click a line to open it.",
+            },
+          ],
+        },
+        {
+          id: "pdb-copy",
+          title: "Copying into the budget",
+          blocks: [
+            {
+              type: "table",
+              head: ["What you copy", "Where it goes"],
+              rows: [
+                ["A **chapter**", "Into the chapter shown in the budget, with everything inside (its items with their measurements and breakdown)."],
+                ["An **item**", "Into the chapter shown, with its breakdown and text, with **quantity 1** and without the other project's measurements: then type your own."],
+                ["A **resource**", "Into the item picked in the budget, with its yield. If no item is picked, the app says so."],
+              ],
+            },
+            {
+              type: "p",
+              text: "Resources already in the budget with the same code and price are reused, not repeated; if the code exists with different content, the copy comes in under another code (for example `MO001_2`) so nothing you had changes. The status bar says which project you are copying into and, after copying, how many new concepts came in. **Undo** (⌘Z / Ctrl+Z) removes the copy.",
+            },
+          ],
+        },
+        {
+          id: "pdb-example",
+          title: "Example: a footing from the sample database",
+          blocks: [
+            {
+              type: "ol",
+              items: [
+                "Create a **new budget** (or open none: one is created when you copy).",
+                "On the **Price database** tab, click **Sample database**.",
+                "Type **zapata** in the search box (the sample's concepts are written in Spanish) and pick **02.001 Zapata de hormigón armado HA-25**, a reinforced concrete footing: 168.46 €/m3, 0.800 h/m3 of labor and 20.00 m3 per day for the skilled worker (*Oficial 1ª*).",
+                "Click **Copy to budget**: the item comes in with its six resources (two labor lines, the concrete pump truck, the concrete, the steel and the ancillary costs).",
+                "Go back to the **Budget** tab and type its measurement: the amount is its price times the quantity.",
+              ],
             },
           ],
         },

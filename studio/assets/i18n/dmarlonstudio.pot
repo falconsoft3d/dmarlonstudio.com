@@ -4051,6 +4051,13 @@ msgstr ""
 msgctxt "obra"
 msgid ""
 "Abrir\n"
+"base"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Abrir\n"
 "plano"
 msgstr ""
 
@@ -4114,6 +4121,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Abrir una carpeta"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Abrir una obra o un BC3 como base de precios"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4431,6 +4443,48 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Base"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Base de precios"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Base de precios {0} cerrada"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Base de precios: ninguna abierta"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Base de precios: {0}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Base del\n"
+"ejemplo"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Base del ejemplo"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Bases de precios"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Beneficio"
 msgstr ""
 
@@ -4494,6 +4548,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Buscar"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Buscar código o descripción…"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4680,6 +4739,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Capítulos"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Capítulos y partidas (código, resumen: cantidad unidad × precio = importe):"
 msgstr ""
 
@@ -4711,6 +4775,13 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Cerrar"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Cerrar\n"
+"base"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4971,6 +5042,18 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Copiar"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Copiar al\n"
+"presupuesto"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Copiar al presupuesto"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5604,6 +5687,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Elija en el árbol de la base el capítulo, la partida o el recurso que quiere copiar."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija en el árbol de la izquierda un capítulo, una partida o un recurso."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Elija en el árbol la partida y en el plano los objetos que la miden."
 msgstr ""
 
@@ -5910,6 +6003,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Este PDF está cifrado: se puede ver pero no guardar notas en él."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Este capítulo está vacío."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6721,6 +6819,13 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "La licencia ha caducado: mientras la renueva, la app sigue en modo educativo y los informes llevan la marca de uso no comercial."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"La obra\n"
+"abierta"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7640,6 +7745,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Obras y bases de precios (BIM30 .b30, BC3 o Excel)|*.b30;*.B30;*.sqlite;*.db;*.bc3;*.BC3;*.xlsx"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Octubre"
 msgstr ""
 
@@ -7788,6 +7898,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Partida nueva"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Partida sin descomponer: se copia con su precio."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -9160,7 +9275,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Un recurso va dentro de una partida: elija primero la partida en el presupuesto y vuelva a copiarlo."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Un recurso: elija una partida del presupuesto y cópielo en ella."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Una app nativa para macOS y Windows, sin cuentas ni nube: la obra va en un archivo .b30 que se comparte como cualquier documento, y se entiende con BC3 (FIEBDC-3), Excel y XML."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Una base de precios es una obra (.b30) o un BC3 que se abre aparte para copiar de ella capítulos, partidas con su descompuesto y recursos al presupuesto. Ábrala con «Abrir base», use la obra abierta o pruebe con la base del ejemplo."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -9588,12 +9718,22 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "se copia en {0}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "sep"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "superficie de los lados"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "ud"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -9718,6 +9858,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0} copiado en «{1}» ({2} conceptos nuevos)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0} en la página {1}. Al guardar se queda en el PDF."
 msgstr ""
 
@@ -9818,6 +9963,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0} {1}/jornada"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0} × {1} px"
 msgstr ""
 
@@ -9834,6 +9984,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "{0} → {1} · {2} días laborables · {3} críticas"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0}: {1} partidas y {2} recursos     ·     bases abiertas: {3}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0}: {1} partidas y {2} recursos en la base de precios"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

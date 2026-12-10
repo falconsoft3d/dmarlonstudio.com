@@ -10,7 +10,7 @@ export const budgetEs: Manual = {
   ui: {
     title: "Presupuestos de obra",
     subtitle:
-      "Manual completo: presupuesto, mediciones, el plano (CAD) con muros, puertas y ventanas, recursos, programación de obra, seguimiento, certificación, asistente IA, documentos (Excel, imágenes y PDF) y licencia, con BC3, Excel BIM30, Plantilla 2000 y el archivo .b30",
+      "Manual completo: presupuesto, mediciones, el plano (CAD) con muros, puertas y ventanas, recursos, base de precios, programación de obra, seguimiento, certificación, asistente IA, documentos (Excel, imágenes y PDF) y licencia, con BC3, Excel BIM30, Plantilla 2000 y el archivo .b30",
     intro:
       "Cómo se usa la app de presupuestos de obra hecha con DMarlon Studio en C++: cada pestaña de la cinta, cada panel y cada formato de archivo, con ejemplos sobre la obra de muestra.",
     contents: "Contenido",
@@ -664,6 +664,113 @@ export const budgetEs: Manual = {
             {
               type: "p",
               text: "**Datos de la obra** (en **Vista** o en **Ver › Datos de la obra…**) guarda el nombre, el propietario, la moneda, el **margen por defecto**, los **costes indirectos**, los **gastos generales**, el **beneficio industrial** y el **IVA**. La casilla **Aplicar este margen a todas las partidas** quita los márgenes propios de cada partida. Aquí también se elige el **Tipo de cálculo** (Estándar o APU) y los porcentajes del AIU (ver el capítulo del APU).",
+            },
+          ],
+        },
+      ],
+    },
+    // ------------------------------------------------------------------ base de precios
+    {
+      slug: "base-de-precios",
+      title: "La base de precios",
+      summary: "Abrir una obra o un BC3 como base de conceptos, ver la ficha de cada partida con su mano de obra y su descompuesto, y copiar capítulos, partidas y recursos al presupuesto.",
+      sections: [
+        {
+          id: "base-que-es",
+          title: "Qué es",
+          blocks: [
+            {
+              type: "p",
+              text: "La pestaña **Base de precios** abre aparte una obra (`.b30`), un **BC3** o un Excel para usarlo como **base de conceptos**: no se abre como presupuesto, se consulta y se copia de ella. Sus capítulos, sus partidas (con todo su descompuesto) y sus recursos pasan al presupuesto abierto con un clic. Funciona también sin ningún presupuesto abierto: al copiar, se crea uno nuevo.",
+            },
+            {
+              type: "img",
+              src: shot("pdb"),
+              alt: "La pestaña Base de precios con una partida elegida",
+              caption: "La base del ejemplo: a la izquierda el árbol con su buscador; a la derecha la ficha de la partida (código, precio por unidad, mano de obra y rendimiento por jornada) y su descompuesto por grupos.",
+            },
+            {
+              type: "note",
+              text: "No es lo mismo que el **banco de precios** (capítulo anterior): el banco lista los recursos de la obra que tiene abierta; la base de precios trae conceptos de otros archivos.",
+            },
+          ],
+        },
+        {
+          id: "base-abrir",
+          title: "Abrir una base",
+          blocks: [
+            {
+              type: "table",
+              head: ["Botón", "Qué hace"],
+              rows: [
+                ["**Abrir base**", "Elige una obra `.b30`, un BC3 o un Excel y lo abre como base. También se puede arrastrar el archivo al árbol de la izquierda."],
+                ["**La obra abierta**", "Usa como base una copia de la obra que está editando (por ejemplo, para repetir partidas en otro presupuesto)."],
+                ["**Base del ejemplo**", "Abre la del Edificio Las Acacias para probar: 12 partidas y 27 recursos."],
+                ["**Copiar al presupuesto**", "Copia lo elegido en el árbol (también el botón azul de la ficha o un doble clic en la partida)."],
+                ["**Cerrar base**", "Quita la base elegida de la lista."],
+              ],
+            },
+            {
+              type: "p",
+              text: "Puede tener varias bases abiertas a la vez: cada una es una rama del árbol, con cuántas partidas tiene. Las que vienen de un archivo se vuelven a abrir solas la próxima vez que entre en la pestaña. El buscador filtra por código o por descripción en todas las bases a la vez y deja los capítulos que llevan a lo encontrado.",
+            },
+          ],
+        },
+        {
+          id: "base-ficha",
+          title: "La ficha de una partida",
+          blocks: [
+            {
+              type: "p",
+              text: "Al elegir una partida, la ficha enseña dónde está (la base y sus capítulos), el **código**, su naturaleza, la descripción, el texto largo si lo tiene y el **precio por unidad**. Debajo van unas cajas con datos que se calculan del descompuesto:",
+            },
+            {
+              type: "table",
+              head: ["Caja", "Cómo se calcula"],
+              rows: [
+                ["**Mano de obra**", "Las horas de mano de obra por unidad de la partida (la suma de sus recursos de mano de obra medidos en horas). En el ejemplo, 0,800 h/m3."],
+                ["**El oficio principal**", "La mano de obra con más horas y lo que hace en una jornada de 8 horas: 8 ÷ horas por unidad. Con 0,400 h/m3, 20,00 m3/jornada."],
+                ["**Recursos**", "Cuántas líneas tiene el descompuesto."],
+              ],
+            },
+            {
+              type: "p",
+              text: "La tabla de abajo es el **descompuesto por grupos** (mano de obra, equipo y herramienta, materiales, subcontratos, otros), cada línea con su código, unidad, descripción, rendimiento, precio e importe, el subtotal de cada grupo y el **coste directo**. Si elige un capítulo, la ficha dice cuántos capítulos, partidas y recursos tiene y la tabla lista sus líneas con su cantidad, precio e importe: un doble clic en una línea la abre.",
+            },
+          ],
+        },
+        {
+          id: "base-copiar",
+          title: "Copiar al presupuesto",
+          blocks: [
+            {
+              type: "table",
+              head: ["Lo que copia", "Adónde va"],
+              rows: [
+                ["Un **capítulo**", "Al capítulo que se ve en el presupuesto, con todo lo de dentro (sus partidas con sus mediciones y su descompuesto)."],
+                ["Una **partida**", "Al capítulo que se ve, con su descompuesto y su texto, con **cantidad 1** y sin las mediciones de la otra obra: luego escriba las suyas."],
+                ["Un **recurso**", "A la partida elegida en el presupuesto, con su rendimiento. Si no hay ninguna partida elegida, la app lo dice."],
+              ],
+            },
+            {
+              type: "p",
+              text: "Los recursos que ya están en el presupuesto con el mismo código y el mismo precio se usan, no se repiten; si el código existe con otro contenido, lo copiado entra con otro código (por ejemplo, `MO001_2`) para no cambiar lo que ya tenía. La barra de estado dice en qué obra se copia y, después de copiar, cuántos conceptos nuevos entraron. **Deshacer** (⌘Z / Ctrl+Z) quita la copia.",
+            },
+          ],
+        },
+        {
+          id: "base-ejemplo",
+          title: "Ejemplo: una zapata desde la base del ejemplo",
+          blocks: [
+            {
+              type: "ol",
+              items: [
+                "Cree un **presupuesto nuevo** (o no abra ninguno: se crea al copiar).",
+                "En la pestaña **Base de precios**, pulse **Base del ejemplo**.",
+                "Escriba **zapata** en el buscador y elija **02.001 Zapata de hormigón armado HA-25**: 168,46 €/m3, 0,800 h/m3 de mano de obra y 20,00 m3 por jornada del oficial de 1ª.",
+                "Pulse **Copiar al presupuesto**: la partida entra con sus seis recursos (dos de mano de obra, el camión bomba, el hormigón, el acero y los medios auxiliares).",
+                "Vuelva a la pestaña **Presupuesto** y escriba su medición: el importe sale de su precio por la cantidad.",
+              ],
             },
           ],
         },

@@ -30093,6 +30093,10 @@ public:
   int run_script(const std::string& file) {
     size(1440, 900);
     start_hidden();   // como las pruebas: la ventana montada, sin enseñarla
+    // en las capturas del guion, la ruta de una app instalada (no la carpeta donde se compiló)
+    pathtag->path = std::string("/Applications/") + tx::APP + ".app/Contents/MacOS/app";
+    pathtag->tip = pb::fmt(tx::ST_PATH_TIP, {pathtag->path});
+    pathtag->tooltip(pathtag->tip.c_str());
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     Fl::lock();
     api_quiet = true;
@@ -30734,7 +30738,7 @@ public:
     std::string s0 = seg.empty() ? "" : seg[0];
     bool get = method == "GET";
     auto bad_method = [&] { return api_fail(out, 405, "method_not_allowed", "That method is not used on this path."); };
-    if (ro && !get) return api_fail(out, 403, "read_only", "This token is read-only.");
+    if (ro && !get && s0 != "screenshot") return api_fail(out, 403, "read_only", "This token is read-only.");   // una captura no cambia la obra
     if (s0.empty()) {
       if (!get) return bad_method();
       out.set("app", jS("BIM30"));
@@ -30745,7 +30749,7 @@ public:
                             "GET /items/{code}", "POST /items", "PATCH /items/{code}", "DELETE /items/{code}?chapter=", "POST /items/{code}/resources",
                             "POST /items/{code}/measurements", "POST /chapters", "GET /resources?kind=&q=", "PATCH /resources/{code}", "GET /plans",
                             "GET /plans/{index}", "POST /plans/{index}/draw", "GET /plans/{index}/structure", "PUT /plans/{index}/structure", "GET /plans/{index}/analyze", "POST /plans/{index}/analyze", "GET /price-databases?q=", "POST /price-databases/copy", "GET /schedule", "PATCH /schedule",
-                            "PATCH /schedule/{code}", "POST /export", "POST /documents", "POST /render", "GET /render", "POST /save", "POST /undo"})
+                            "PATCH /schedule/{code}", "POST /export", "POST /documents", "POST /render", "GET /render", "POST /screenshot", "POST /save", "POST /undo"})
         eps.push(jS(e));
       out.set("endpoints", eps);
       return 200;
@@ -31335,6 +31339,136 @@ public:
       out.set("provider", jS(o.provider));
       return 202;
     }
+    if (s0 == "screenshot") {   // una captura de la ventana, en la vista que se pida (la app se queda en ella)
+      if (method != "POST" || seg.size() != 1) return bad_method();
+      if (!has_doc()) return api_fail(out, 409, "no_project", "There is no project open.");
+      std::string file = in["file"].str(), view = pb::fold(in["view"].str().empty() ? std::string("budget") : in["view"].str());
+      if (file.empty()) file = pb::cad_tmp() + "/bim30-screenshot.png";
+      if (pb::fold(pb::ext_of(file)) != "png") file += ".png";
+      static const std::set<std::string> views = {"budget", "item", "gantt", "resources", "scurve", "summary", "bank", "cert", "ai", "plan", "3d", "structure"};
+      if (!views.count(view)) return api_fail(out, 400, "bad_view", "view is budget, item, gantt, resources, scurve, summary, bank, cert, ai, plan, 3d or structure.");
+      if (cur_book >= 0) leave_to_budget();
+      // la partida pedida: su capítulo, de la raíz a él
+      std::string want = in["item"].str();
+      if (!want.empty()) {
+        std::vector<std::string> path, found;
+        std::string hit;
+        std::function<bool(const std::string&)> walk = [&](const std::string& c) {
+          const pb::Concept* x = B().get(c);
+          if (!x || path.size() > 30) return false;
+          for (auto& k : x->kids) {
+            if (pb::Budget::bare(k.code) == pb::Budget::bare(want)) { found = path; hit = k.code; return true; }
+            if (pb::is_group(B().kind(k.code))) {
+              path.push_back(k.code);
+              if (walk(k.code)) return true;
+              path.pop_back();
+            }
+          }
+          return false;
+        };
+        if (!walk(B().root)) return api_fail(out, 404, "not_found", "No item or chapter with that code.");
+        ribbon->cur = 1;
+        if (mode != M_BUDGET) set_mode(M_BUDGET);
+        go(found, hit);
+      }
+      if (api_has(in, "dark") && in["dark"].b != dark) { dark = in["dark"].b; apply_theme(); }
+      message.clear();
+      if (view == "budget" || view == "item") {
+        ribbon->cur = 1;
+        if (mode != M_BUDGET) set_mode(M_BUDGET);
+        if (api_has(in, "bottom")) bottom_tab = std::max(0, std::min(4, (int)api_num(in["bottom"], 0)));
+        if (api_has(in, "right")) right_tab = std::max(0, std::min(1, (int)api_num(in["right"], 0)));
+        refresh(true);
+        if (view == "item" && D().line >= 0) enter_line(D().line);
+      } else if (view == "gantt" || view == "resources" || view == "scurve") {
+        ribbon->cur = 4;
+        if (mode != M_GANTT) set_mode(M_GANTT);
+        plan_tab = view == "gantt" ? 0 : view == "resources" ? 1 : 2;
+        if (!want.empty())
+          for (size_t r = 0; r < ggrid->data.size(); r++)
+            if (pb::Budget::bare(sch.rows[(size_t)ggrid->data[r].tag].code) == pb::Budget::bare(want)) pick_gantt((int)r);
+        refresh(false);
+      } else if (view == "summary") {
+        ribbon->cur = 5;
+        set_mode(M_SUMMARY);
+      } else if (view == "bank") {
+        ribbon->cur = 3;
+        set_mode(M_BANK);
+      } else if (view == "cert") {
+        ribbon->cur = 6;
+        set_mode(M_CERT);
+      } else if (view == "ai") {
+        ribbon->cur = 7;
+        set_mode(M_AI);
+      } else {   // plan, 3d y structure: el plano pedido, con lo elegido por capa o por nombre BIM
+        // con "item": las líneas de su medición que salen de un plano (y, sin "plan", el primero de ellos)
+        std::vector<const pb::MLine*> ml;
+        if (!want.empty())
+          for (auto& pp : api_parents(api_code(want)))
+            if (const pb::Measure* me = B().measure(pp, api_code(want)))
+              for (auto& l : me->lines)
+                if (!l.cplan.empty()) ml.push_back(&l);
+        int pi = api_has(in, "plan") ? (int)api_num(in["plan"], -1) : -1;
+        if (!api_has(in, "plan") && !ml.empty())
+          for (size_t k = 0; k < B().plans.size(); k++)
+            if (B().plans[k].name == ml[0]->cplan) pi = (int)k;
+        if (api_has(in, "plan") || pi >= 0) {
+          if (pi < 0 || pi >= (int)B().plans.size()) return api_fail(out, 404, "not_found", "No plan with that index.");
+          pick_plan(pi);
+        }
+        if (!cad_plan()) return api_fail(out, 409, "no_plan", "The project has no plan.");
+        ribbon->cur = view == "structure" ? RT_STRUCT : pb::fold(in["tab"].str()) == "architecture" ? RT_ARCH : RT_CAD;
+        open_cad();
+        cadv->pl = cad_plan();
+        cadv->sel.clear();
+        std::string lay_ = in["layer"].str(), bim_ = in["bim"].str();
+        if (!lay_.empty() || !bim_.empty())
+          for (auto& x : cad_plan()->e)
+            if ((!lay_.empty() && x.layer == lay_) || (!bim_.empty() && x.bim == bim_)) cadv->sel.insert(x.id);
+        for (auto* l : ml)
+          if (l->cplan == cad_plan()->name) cadv->sel.insert(l->cids.begin(), l->cids.end());
+        cadv->set_3d(view == "3d");
+        if (view == "3d") {
+          cadv->fit3();
+          if (api_has(in, "yaw")) cadv->yaw3 = api_num(in["yaw"], 0) * pb::CAD_PI / 180;
+          if (api_has(in, "pitch")) cadv->pitch3 = api_num(in["pitch"], 30) * pb::CAD_PI / 180;
+          if (api_has(in, "zoom")) cadv->dist3 /= std::max(0.2, api_num(in["zoom"], 1));
+        } else {
+          cadv->sc = 0;   // todo el plano
+          if (api_has(in, "zoom") && api_num(in["zoom"], 1) > 1) {
+            cadv->fit();
+            cadv->sc *= api_num(in["zoom"], 1);
+            if (api_has(in, "x")) cadv->cx = api_num(in["x"], cadv->cx);
+            if (api_has(in, "y")) cadv->cy = api_num(in["y"], cadv->cy);
+          }
+        }
+        refresh(false);
+        if (view == "structure") {
+          std::string dg = pb::fold(in["diagram"].str());
+          if (!dg.empty()) {
+            act(A_ST_CALC);
+            if (dg == "v") act(A_ST_V);
+            else if (dg == "m") act(A_ST_M);
+            else if (dg == "def" || dg == "deformed") act(A_ST_DEF);
+            else if (dg == "reactions") act(A_ST_REAC);
+            else if (dg != "n") return api_fail(out, 400, "bad_diagram", "diagram is n, v, m, def or reactions.");
+          }
+        }
+        fill_cad_side();
+      }
+      if (!in["message"].str().empty()) message = in["message"].str();
+      status();
+      size_t cut = file.find_last_of("/\\");
+      if (cut != std::string::npos && cut > 0) fl_make_path(file.substr(0, cut).c_str());
+      std::remove(file.c_str());
+      render_to(file);
+      if (!pb::file_exists(file)) return api_fail(out, 500, "write_failed", "The screenshot could not be written.");
+      out.set("file", jS(file));
+      out.set("view", jS(view));
+      out.set("width", jN(w()));
+      out.set("height", jN(h()));
+      return 200;
+    }
     if (s0 == "save") {
       if (method != "POST") return bad_method();
       std::string p = in["path"].str().empty() ? D().path : in["path"].str();
@@ -31617,6 +31751,8 @@ public:
         {"render", "Start a photorealistic AI render of a plan's 3D view (OpenAI or Google Gemini, with the user's key). It takes about a minute: then call get_render.",
          R"J({"type":"object","properties":{"plan":{"type":"integer"},"provider":{"type":"string","enum":["openai","gemini"]},"mood":{"type":"string","enum":["sunny","golden","overcast","night"]},"garden":{"type":"boolean"},"car":{"type":"boolean"},"people":{"type":"boolean"},"extra":{"type":"string","description":"More instructions for the image"},"yaw":{"type":"number","description":"Camera angle around the building, degrees"},"pitch":{"type":"number","description":"Camera height angle, degrees"},"zoom":{"type":"number"}}})J", true},
         {"get_render", "Whether the render is still running, and the image file when it is done.", R"J({"type":"object","properties":{}})J", false},
+        {"screenshot", "See the app: a screenshot of BIM30's window in a view (the budget at an item, inside an item, the Gantt, resources, S-curve, summary, price bank, certification, AI, a plan, its 3D view or its structure diagrams). The app stays in that view.",
+         R"J({"type":"object","properties":{"view":{"type":"string","enum":["budget","item","gantt","resources","scurve","summary","bank","cert","ai","plan","3d","structure"]},"item":{"type":"string","description":"Item or chapter code to select"},"plan":{"type":"integer"},"layer":{"type":"string","description":"Select the plan objects on this layer"},"bim":{"type":"string","description":"Select the plan objects with this BIM name"},"tab":{"type":"string","enum":["plan","architecture"]},"diagram":{"type":"string","enum":["n","v","m","def","reactions"]},"yaw":{"type":"number"},"pitch":{"type":"number"},"zoom":{"type":"number"},"bottom":{"type":"integer","description":"Budget: lower panel tab (0 measurements, 1 breakdown, 2 properties, 3 text, 4 pictures and links)"},"right":{"type":"integer","description":"Budget: right panel tab (0 viewer, 1 costs)"},"dark":{"type":"boolean"},"file":{"type":"string","description":"Where to write the PNG (default a temporary file)"}}})J", false},
         {"save_project", "Save the current project (.b30).", R"J({"type":"object","properties":{"path":{"type":"string","description":"Only for a project never saved"}}})J", true},
         {"undo", "Undo the last change.", R"J({"type":"object","properties":{}})J", true},
     };
@@ -31675,6 +31811,7 @@ public:
     if (n == "measure_from_plan") return api_route("POST", {"items", S("item"), "measurements"}, q, a, ro, out);
     if (n == "render") return api_route("POST", {"render"}, q, a, ro, out);
     if (n == "get_render") return api_route("GET", {"render"}, q, a, ro, out);
+    if (n == "screenshot") return api_route("POST", {"screenshot"}, q, a, false, out);
     if (n == "save_project") return api_route("POST", {"save"}, q, a, ro, out);
     if (n == "undo") return api_route("POST", {"undo"}, q, a, ro, out);
     return api_fail(out, 404, "unknown_tool", "No tool called " + name + ".");
@@ -31729,7 +31866,10 @@ public:
     if (m == "tools/call") {
       pb::Json out;
       int st = api_tool(j["params"]["name"].str(), j["params"]["arguments"], ro, out);
-      return reply(id, "{\"content\":[{\"type\":\"text\",\"text\":" + pb::jstr(pb::json_text(out)) + "}],\"isError\":" + (st >= 400 ? "true" : "false") + "}", false);
+      std::string img, png;   // la captura va también como imagen: la IA ve la app
+      if (st < 400 && j["params"]["name"].str() == "screenshot" && pb::read_file(out["file"].str(), png))
+        img = ",{\"type\":\"image\",\"mimeType\":\"image/png\",\"data\":\"" + pb::b64_enc(png) + "\"}";
+      return reply(id, "{\"content\":[{\"type\":\"text\",\"text\":" + pb::jstr(pb::json_text(out)) + "}" + img + "],\"isError\":" + (st >= 400 ? "true" : "false") + "}", false);
     }
     return reply(id, "{\"code\":-32601,\"message\":" + pb::jstr("Method not found: " + m) + "}", true);
   }
@@ -31791,6 +31931,7 @@ public:
     o += "| POST | /api/v1/items/{code}/measurements | `{\"plan\":0,\"layer\":\"Walls\",\"measure\":\"side\",\"chapter\"}` | Measure on a plan (linked: it updates with the plan) |\n";
     o += "| POST | /api/v1/render | `{\"plan\":0,\"provider\":\"openai\",\"mood\":\"sunny\",\"yaw\":-135,\"pitch\":20}` | AI render of the 3D view (about a minute) |\n";
     o += "| GET | /api/v1/render | | `busy`, and the image `file` when done |\n";
+    o += "| POST | /api/v1/screenshot | `{\"view\":\"plan\",\"plan\":0,\"bim\":\"Motor\",\"file\":\"/tmp/a.png\"}` | A PNG of the app window in a view: budget, item, gantt, resources, scurve, summary, bank, cert, ai, plan, 3d or structure (with `item`, `plan`, `layer`, `bim`, `diagram`, `yaw`, `pitch`, `zoom`, `bottom`, `right`, `dark`); the MCP tool returns the image |\n";
     o += "| POST | /api/v1/save | `{\"path\"}` only if never saved | Save the .b30 |\n";
     o += "| POST | /api/v1/undo | | Undo the last change |\n\n";
     o += "Chapter codes can be sent with or without their trailing `#`. In URLs, encode `#` as `%23`.\n\n";
@@ -36861,6 +37002,30 @@ public:
       chk(!ai["result"]["isError"].b && B().get("02#")->kids.back().code != "02.002", "mcp: añadir una partida");
       auto ro1 = J(mc("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"undo\",\"arguments\":{}}}", tro));
       chk(ro1["result"]["isError"].b, "mcp: solo lectura, error de herramienta");
+      {   // la captura: por REST, a un archivo; por MCP, también como imagen (y vale con solo lectura)
+        std::string sf = tmp + "/capt/a.png", png;
+        auto r1 = call("POST", "/api/v1/screenshot", "{\"view\":\"gantt\",\"item\":\"02.002\",\"file\":" + pb::jstr(sf) + "}");
+        chk(r1.status == 200 && pb::read_file(sf, png) && png.size() > 1000 && png.compare(1, 3, "PNG") == 0 && mode == M_GANTT, "captura: el Gantt, a un PNG");
+        auto r2 = call("POST", "/api/v1/screenshot", "{\"view\":\"item\",\"item\":\"03.01.004\",\"file\":" + pb::jstr(sf) + "}");
+        chk(r2.status == 200 && mode == M_BUDGET && sel_item() == "03.01.004", "captura: dentro de una partida");
+        {
+          std::string ly;
+          for (auto& e : B().plans[0].e)
+            if (!e.layer.empty()) { ly = e.layer; break; }
+          call("POST", "/api/v1/items/02.001/measurements", "{\"plan\":0,\"layer\":" + pb::jstr(ly) + ",\"measure\":\"count\"}");
+          chk(call("POST", "/api/v1/screenshot", "{\"view\":\"plan\",\"item\":\"02.001\",\"file\":" + pb::jstr(sf) + "}").status == 200 && mode == M_CAD && !cadv->sel.empty(),
+              "captura: el plano de una partida, con lo que la mide elegido");
+          call("POST", "/api/v1/undo");
+        }
+        chk(call("POST", "/api/v1/screenshot", "{\"view\":\"nada\"}").status == 400 && call("POST", "/api/v1/screenshot", "{\"item\":\"NOPE\"}").status == 404,
+            "captura: vista o partida que no hay");
+        auto r3 = J(mc("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"screenshot\",\"arguments\":{\"view\":\"summary\",\"file\":" + pb::jstr(sf) + "}}}", tro));
+        chk(!r3["result"]["isError"].b && r3["result"]["content"].a.size() == 2 && r3["result"]["content"].a[1]["type"].str() == "image" &&
+                r3["result"]["content"].a[1]["data"].str().size() > 1000,
+            "captura: por MCP, con la imagen (solo lectura vale)");
+        ribbon->cur = 1;
+        set_mode(M_BUDGET);
+      }
       chk(J(mc("{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"nada\"}"))["error"]["code"].n == -32601 && J(mc("{malo"))["error"]["code"].n == -32700,
           "mcp: método desconocido y JSON malo");
       // El servidor de verdad (un puerto libre) y el puente por stdio.

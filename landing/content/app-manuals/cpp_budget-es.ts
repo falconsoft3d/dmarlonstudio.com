@@ -1656,8 +1656,8 @@ export const budgetEs: Manual = {
               type: "table",
               head: ["Parte", "Qué es"],
               rows: [
-                ["**API REST** (`/api/v1`)", "Rutas en JSON: `GET /project`, `GET /tree`, `GET /items?q=`, `POST /items`, `PATCH /items/{código}`, `POST /items/{código}/resources`, `POST /items/{código}/measurements`, `GET /resources`, `GET /plans`, `POST /plans/{n}/draw`, `PUT /plans/{n}/structure`, `POST /plans/{n}/analyze`, `POST /price-databases/copy`, `GET /schedule`, `PATCH /schedule/{código}`, `POST /export` (también las láminas: `plans-pdf` y `plan-png`), `POST /documents`, `POST /render`, `POST /save`, `POST /undo`… `GET /api/v1` las lista todas."],
-                ["**Servidor MCP** (`/mcp`)", "Las mismas operaciones como 34 herramientas (`draw_plan`, `add_item`, `add_resource`, `update_task`, `create_word_document`…), por HTTP, para Claude Code y otros clientes MCP."],
+                ["**API REST** (`/api/v1`)", "Rutas en JSON: `GET /project`, `GET /tree`, `GET /items?q=`, `POST /items`, `PATCH /items/{código}`, `POST /items/{código}/resources`, `POST /items/{código}/measurements`, `GET /resources`, `GET /plans`, `POST /plans/{n}/draw`, `PUT /plans/{n}/structure`, `POST /plans/{n}/analyze`, `POST /price-databases/copy`, `GET /schedule`, `PATCH /schedule/{código}`, `POST /export` (también las láminas: `plans-pdf` y `plan-png`), `POST /documents`, `POST /render`, `POST /screenshot`, `POST /save`, `POST /undo`… `GET /api/v1` las lista todas."],
+                ["**Servidor MCP** (`/mcp`)", "Las mismas operaciones como 36 herramientas (`draw_plan`, `add_item`, `add_resource`, `update_task`, `create_word_document`…), por HTTP, para Claude Code y otros clientes MCP."],
                 ["**Tokens**", "Cada asistente entra con su token (`b30_` y 40 cifras), con un nombre, una caducidad (30 días, 90 días o nunca) y, si se quiere, **solo lectura**. La app guarda solo su huella (SHA-256): el token se ve una vez, al crearlo, y se copia solo."],
               ],
             },
@@ -1689,6 +1689,7 @@ export const budgetEs: Manual = {
                 "Los tokens se guardan en `api-tokens.json`, en la carpeta de configuración, solo legible por el usuario.",
                 "**Medir desde un plano**: `POST /items/{código}/measurements` con `plan` y `layer` (o `bim` o `ids`) y `measure` (`count`, `length`, `area`, `side`, `volume`, `doors`, `windows`) añade una línea vinculada al plano, como **Vincular a la partida**; con `factor` la multiplica (por ejemplo por la altura).",
                 "**Render**: `POST /render` hace el render con IA de la vista 3D de un plano (con `yaw`, `pitch` y `zoom` para encuadrarla) con la clave del usuario, y `GET /render` dice cuándo acaba. Con `snapshot` y una ruta guarda solo la vista 3D, sin llamar a ningún servicio.",
+                "**Captura**: `POST /screenshot` guarda en un PNG la ventana de la app en la vista que se pida (`budget`, `item`, `gantt`, `resources`, `scurve`, `summary`, `bank`, `cert`, `ai`, `plan`, `3d` o `structure`), con la partida (`item`), el plano (`plan`), lo elegido por capa o nombre BIM, el diagrama del cálculo o la cámara de la vista 3D; con `item` en un plano, elige los objetos que miden la partida. La herramienta MCP `screenshot` devuelve además la imagen: **la IA ve la app**. Vale también con un token de solo lectura.",
               ],
             },
           ],

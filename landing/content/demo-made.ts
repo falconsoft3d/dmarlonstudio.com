@@ -2399,6 +2399,22 @@ class AboutSheet : public Fl_Group {
 // Ayuda → Acerca de
 else if (item == tx::MP_ABOUT) show_about();
 `;
+const pbAnyAi = String.raw`// Los servicios que no son Anthropic hablan el formato de OpenAI: el texto llega en
+// «choices[].delta.content» y las funciones, a trozos, en «delta.tool_calls».
+for (auto& tc : d["tool_calls"].a) {
+  int i = tc["index"].t == Json::NUM ? (int)tc["index"].n : (int)st.calls.size() + pos;
+  Json& k = st.calls[i];
+  if (!tc["id"].str().empty()) k.set("id", Json::text(tc["id"].str()));
+  const Json& f = tc["function"];
+  if (!f["name"].str().empty() && k["name"].str().empty()) {
+    k.set("name", Json::text(f["name"].str()));
+    out.push_back({EV_TOOL, ai_tool_label(lb)});   // «servidor · herramienta», en gris
+  }
+  if (f["arguments"].t == Json::STR) k.set("args", Json::text(k["args"].str() + f["arguments"].s));
+}
+// …y el resultado de cada herramienta MCP vuelve como un mensaje «tool»:
+out += ",{\"role\":\"tool\",\"tool_call_id\":" + pb::jstr(c.id) + ",\"content\":" + pb::jstr(pb::mcp_result_text(content)) + "}";`;
+
 const pbRender = String.raw`// El render con IA en otro hilo: la vista 3D a PNG, la petición con curl (Gemini u OpenAI)
 // y, si el modelo ya no existe en la cuenta, el siguiente; la foto vuelve con Fl::awake.
 std::thread([o, key, png, shot, prompt, models, dir, stamp, seq] {
@@ -3913,6 +3929,11 @@ const es: Record<string, DemoMade> = {
         text: "Los materiales son los del CAD de ERPSqlite, con su color y el tamaño de sus piezas: las juntas se calculan sobre cada cara alineadas con el mundo (para que casen en las esquinas) y, de lejos, las hiladas se juntan de dos en dos para que no salga un borrón. El render saca la vista 3D a 1536 × 1024 sin resaltar nada ni lo enterrado, escribe una descripción en inglés con los materiales de cada elemento y la manda con curl en otro hilo, como el chat de la IA; la clave de cada servicio va al Llavero. Las pruebas no usan la red: comprueban la descripción, el cuerpo y la petición de cada servicio, el base64, el tamaño de la imagen, leen respuestas inventadas (con imagen, con error, sin imagen) y que la foto se guarda, va a las fotos de la partida, se abre y se deshace.",
         code: { file: "Form1.cpp", text: pbRender },
       },
+      {
+        title: "30. La IA con cualquier servicio",
+        text: "El chat empezó con la API de Anthropic; para usar cualquier IA se añadió un segundo camino con el formato de OpenAI (chat/completions con streaming y funciones), que hablan OpenAI, Gemini, OpenRouter, DeepSeek, Mistral, Groq, Ollama y LM Studio. El lector de eventos junta el texto y las llamadas a funciones que llegan a trozos; las herramientas de los servidores MCP se ofrecen como funciones y su resultado vuelve como mensaje «tool». Con Claude los servidores de internet los conecta Anthropic; con los demás, la app los llama por HTTP. Cada servicio guarda su clave en el Llavero, su URL y su modelo, y la lista de modelos se pide al propio servicio. Importar de Claude lee también los servidores de Claude Code. Las pruebas, sin red, mandan respuestas inventadas de OpenAI y de Gemini: el texto a trozos, una función en dos vueltas, una clave mala, sin cuota y una respuesta cortada.",
+        code: { file: "Form1.cpp", text: pbAnyAi },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -5314,6 +5335,11 @@ const en: Record<string, DemoMade> = {
         title: "29. Materials and AI render",
         text: "The materials are those of ERPSqlite's CAD, with their colour and unit size: the joints are computed on each face aligned to the world (so they match at corners) and, from afar, courses are merged two by two so it does not blur. The render takes the 3D view at 1536 × 1024 with nothing highlighted and nothing underground, writes an English description naming each element's material and sends it with curl on another thread, like the AI chat; each service's key goes to the keychain. The tests use no network: they check the description, the body and the request for each service, base64, the image size, read made-up answers (with an image, an error, no image) and that the photo is saved, goes to the item's photos, opens and can be undone.",
         code: { file: "Form1.cpp", text: pbRender },
+      },
+      {
+        title: "30. AI with any service",
+        text: "The chat started with the Anthropic API; to use any AI a second path was added with the OpenAI format (chat/completions with streaming and functions), spoken by OpenAI, Gemini, OpenRouter, DeepSeek, Mistral, Groq, Ollama and LM Studio. The event reader joins the text and the function calls that arrive in pieces; MCP server tools are offered as functions and their result goes back as a «tool» message. With Claude, internet servers are connected by Anthropic; with the others, the app calls them over HTTP. Each service keeps its key in the keychain, its URL and its model, and the list of models is asked from the service itself. Import from Claude also reads Claude Code's servers. The tests, with no network, send made-up OpenAI and Gemini answers: text in pieces, a function in two rounds, a bad key, no quota and a cut answer.",
+        code: { file: "Form1.cpp", text: pbAnyAi },
       },
     ],
   },

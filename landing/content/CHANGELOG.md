@@ -3,6 +3,12 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.187 — 2026-12-10
+
+- **Presupuestos de obra (C++)**: el **asistente IA trabaja con cualquier servicio**, no solo con Claude. En **Clave API** se elige el servicio (Anthropic, OpenAI, Google Gemini, OpenRouter, DeepSeek, Mistral, Groq, Ollama o LM Studio en el propio equipo, u otro compatible con OpenAI con su URL), su clave (en el Llavero, una por servicio) y el modelo, de la lista que da el propio servicio. Todos contestan en directo y usan las herramientas de los servidores MCP: con Claude, los de internet los conecta Anthropic; con los demás, la app los llama por HTTP y devuelve el resultado. Los de este equipo (Ollama, LM Studio) no piden clave y la obra no sale del equipo. Los mensajes de error dicen qué servicio falló.
+- **Importar de Claude** lee también los servidores MCP de **Claude Code** (`~/.claude.json`, también los de cada proyecto, con su token), además de los de Claude Desktop; si no hay ninguno, explica que los conectores de claude.ai no se pueden importar.
+- Su manual en PDF trae la sección «El servicio de IA y la clave» con los servicios, sus claves y sus modelos.
+
 ## 1.0.186 — 2026-12-10
 
 - **Presupuestos de obra (C++)**: **materiales** en el CAD. Cada objeto puede llevar un material (ladrillo, bloque de hormigón, hormigón, piedra, baldosa, madera, césped, vidrio, enlucido o teja) con el botón **Material** o la orden `MAT ladrillo` (`MAT -` lo quita), con deshacer. La vista 3D lo enseña con su color y sus juntas (hiladas, piezas, tablas), que de lejos se juntan para que no salga un borrón, y el panel de la derecha dice el material de lo elegido. Se guarda con la obra y va en el JSON (`"mt"`, también en `set`). En el ejemplo, las fachadas son de ladrillo, los tabiques enlucidos, el núcleo de bloque y la estructura de hormigón.

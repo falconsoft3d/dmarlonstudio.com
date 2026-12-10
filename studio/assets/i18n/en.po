@@ -3948,6 +3948,11 @@ msgstr "(off)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "(en este equipo)"
+msgstr "(on this computer)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ", {0} sin su libro"
 msgstr ", {0} without their workbook"
 
@@ -4387,13 +4392,18 @@ msgstr "AI assistant"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Asistente IA: clave API"
-msgstr "AI assistant: API key"
+msgid "Asistente IA: modelo"
+msgstr "AI assistant: model"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Asistente IA: clave API (ya guardada)"
-msgstr "AI assistant: API key (already saved)"
+msgid "Asistente IA: modelo (el servicio no dio su lista)"
+msgstr "AI assistant: model (the service gave no list)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Asistente IA: servicio y clave"
+msgstr "AI assistant: service and key"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4882,16 +4892,6 @@ msgstr "Claude"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Claude revisa, explica y redacta la obra."
-msgstr "Claude reviews, explains and writes about the project."
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
-msgid "Claude ve los capítulos, las partidas, los precios y el cierre de la obra abierta, y la partida elegida con su descompuesto. Pregunte lo que quiera o empiece por una sugerencia."
-msgstr "Claude sees the chapters, items, prices and closing of the open project, and the selected item with its breakdown. Ask anything or start with a suggestion."
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
 msgid ""
 "Clave\n"
 "API"
@@ -4906,6 +4906,11 @@ msgstr "API key"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Clave API (vacía: la guardada)"
+msgstr "API key (empty: the saved one)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Clave API (ya guardada)"
 msgstr "API key (already saved)"
 
@@ -4913,11 +4918,6 @@ msgstr "API key (already saved)"
 msgctxt "obra"
 msgid "Clave API borrada"
 msgstr "API key deleted"
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
-msgid "Clave API de Anthropic"
-msgstr "Anthropic API key"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5300,8 +5300,8 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Demasiadas peticiones o sin saldo en la cuenta de Anthropic: espere un poco o revise su plan."
-msgstr "Too many requests or no credit left in the Anthropic account: wait a moment or check your plan."
+msgid "Demasiadas peticiones o sin saldo en la cuenta de {0}: espere un poco o revise su plan."
+msgstr "Too many requests or no credit on the {0} account: wait a moment or check your plan."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5630,6 +5630,21 @@ msgstr "The image service returned no image."
 msgctxt "obra"
 msgid "El servicio de imágenes no devolvió ninguna imagen; dijo: {0}"
 msgstr "The image service returned no image; it said: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El servicio de {0} está saturado: pruebe de nuevo en unos segundos."
+msgstr "The {0} service is overloaded: try again in a few seconds."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El servicio no dio su lista de modelos: escriba el modelo a mano."
+msgstr "The service gave no list of models: type the model by hand."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El servidor MCP contestó con un error ({0})."
+msgstr "The MCP server answered with an error ({0})."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6165,11 +6180,6 @@ msgstr "Scale factor or a point:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Falta la clave API de Anthropic: póngala en «Clave API» (pestaña IA)."
-msgstr "The Anthropic API key is missing: enter it in «API key» (AI tab)."
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
 msgid "Falta la clave API de Google Gemini: póngala en «Render con IA» (se consigue en aistudio.google.com)."
 msgstr "The Google Gemini API key is missing: enter it in “AI render” (get one at aistudio.google.com)."
 
@@ -6177,6 +6187,11 @@ msgstr "The Google Gemini API key is missing: enter it in “AI render” (get o
 msgctxt "obra"
 msgid "Falta la clave API de OpenAI: póngala en «Render con IA» (se consigue en platform.openai.com)."
 msgstr "The OpenAI API key is missing: enter it in “AI render” (get one at platform.openai.com)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Falta la clave API de {0}: póngala en «Clave API» (pestaña IA)."
+msgstr "The {0} API key is missing: enter it in “API key” (AI tab)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6616,8 +6631,8 @@ msgstr "SaleAmount"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Importados {0} servidores de Claude Desktop."
-msgstr "Imported {0} servers from Claude Desktop."
+msgid "Importados {0} servidores ({1} encontrados en Claude Desktop y Claude Code)."
+msgstr "Imported {0} servers ({1} found in Claude Desktop and Claude Code)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6644,8 +6659,8 @@ msgstr "Import BC3 or Excel…"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Importar de Claude Desktop"
-msgstr "Import from Claude Desktop"
+msgid "Importar de Claude"
+msgstr "Import from Claude"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6764,13 +6779,8 @@ msgstr "SELECTION"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "La API de Anthropic contestó con un error ({0})."
-msgstr "The Anthropic API answered with an error ({0})."
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
-msgid "La API de Anthropic está saturada: pruebe de nuevo en unos segundos."
-msgstr "The Anthropic API is overloaded: try again in a few seconds."
+msgid "La IA (Claude, GPT, Gemini u otra) revisa, explica y redacta la obra."
+msgstr "The AI (Claude, GPT, Gemini or another) reviews, explains and writes up the project."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6801,6 +6811,11 @@ msgstr ""
 "{2}\n"
 "\n"
 "Do you allow it?"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La IA ve los capítulos, las partidas, los precios y el cierre de la obra abierta, y la partida elegida con su descompuesto. Pregunte lo que quiera o empiece por una sugerencia."
+msgstr "The AI sees the chapters, items, prices and closing of the open project, and the selected item with its breakdown. Ask anything or start with a suggestion."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7042,8 +7057,13 @@ msgstr "The two PINs do not match."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Los servidores MCP dan a la IA herramientas de fuera: su ERP, una base de precios, sus carpetas… Uno en internet (una URL https) lo conecta Anthropic; uno en este equipo es un programa que la app arranca, como en Claude Desktop, y la app pregunta antes de usar cada herramienta."
-msgstr "MCP servers give the AI outside tools: your ERP, a price database, your folders… One on the internet (an https URL) is connected by Anthropic; one on this computer is a program the app starts, as in Claude Desktop, and the app asks before using each tool."
+msgid "Los servidores MCP dan a la IA herramientas de fuera: su ERP, una base de precios, sus carpetas… Uno en internet (una URL https) lo conecta Anthropic si usa Claude, y la app con los demás servicios; uno en este equipo es un programa que la app arranca, como en Claude Desktop, y la app pregunta antes de usar cada herramienta."
+msgstr "MCP servers give the AI outside tools: your ERP, a price database, your folders… One on the internet (an https URL) is connected by Anthropic if you use Claude, and by the app with the other services; one on this computer is a program the app starts, as in Claude Desktop, and the app asks before using each tool."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Los {1} servidores de Claude Desktop y Claude Code ya estaban en la lista."
+msgstr "The {1} servers from Claude Desktop and Claude Code were already in the list."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7361,6 +7381,11 @@ msgstr "Bold"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ni Claude Desktop ni Claude Code tienen servidores MCP en su configuración. Los conectores de claude.ai (Gmail, Calendar…) son de su cuenta de Claude y no se pueden importar: añada el servidor con Añadir… y su URL."
+msgstr "Neither Claude Desktop nor Claude Code has MCP servers in its configuration. claude.ai connectors (Gmail, Calendar…) belong to your Claude account and cannot be imported: add the server with Add… and its URL."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Ningún archivo de la carpeta dice «{0}»."
 msgstr "No file in the folder contains «{0}»."
 
@@ -7446,8 +7471,8 @@ msgstr "curl was not found to talk to the AI."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "No se encontró la configuración de Claude Desktop (claude_desktop_config.json)."
-msgstr "The Claude Desktop configuration (claude_desktop_config.json) was not found."
+msgid "No se encontró la configuración de Claude Desktop (claude_desktop_config.json) ni la de Claude Code (.claude.json)."
+msgstr "Neither the Claude Desktop configuration (claude_desktop_config.json) nor the Claude Code one (.claude.json) was found."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7491,8 +7516,8 @@ msgstr "Could not reach the image service: check the internet connection."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "No se pudo hablar con la API de Anthropic: revise la conexión a internet."
-msgstr "Could not reach the Anthropic API: check the internet connection."
+msgid "No se pudo hablar con {0}: revise la conexión a internet (o que el servidor de este equipo esté abierto)."
+msgstr "Could not reach {0}: check the internet connection (or that the server on this computer is running)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7806,6 +7831,16 @@ msgstr "Other"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Otro (escríbalo abajo)"
+msgstr "Other (type it below)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Otro compatible con OpenAI"
+msgstr "Other OpenAI-compatible"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Otros"
 msgstr "Other"
 
@@ -7895,8 +7930,13 @@ msgstr "Opening a DWG (a closed format) needs a free converter: install ODA File
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Para empezar, ponga su clave API de Anthropic en «Clave API» (pestaña IA)."
-msgstr "To start, enter your Anthropic API key in «API key» (AI tab)."
+msgid "Para empezar, elija el servicio de IA y ponga su clave en «Clave API» (pestaña IA)."
+msgstr "To start, choose the AI service and enter its key in “API key” (AI tab)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Para «Otro compatible con OpenAI» falta la URL (por ejemplo https://mi-servidor/v1)."
+msgstr "“Other OpenAI-compatible” needs a URL (for example https://my-server/v1)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8908,6 +8948,11 @@ msgstr "Service"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Servicio de IA: {0}"
+msgstr "AI service: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Servidores\n"
 "MCP"
@@ -9187,8 +9232,8 @@ msgstr "Licensee"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Todavía no hay servidores: pulse Añadir… o Importar de Claude Desktop."
-msgstr "No servers yet: press Add… or Import from Claude Desktop."
+msgid "Todavía no hay servidores: pulse Añadir… o Importar de Claude (lee Claude Desktop y Claude Code)."
+msgstr "No servers yet: press Add… or Import from Claude (reads Claude Desktop and Claude Code)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9268,6 +9313,11 @@ msgstr "Heading 2"
 msgctxt "obra"
 msgid "Título de la presentación"
 msgstr "Presentation title"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "URL (vacía: la de siempre)"
+msgstr "URL (empty: the usual one)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9627,6 +9677,11 @@ msgstr "sample-acacias.bc3"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "el modelo que tenga abierto"
+msgstr "the model you have loaded"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "el servidor se cerró."
 msgstr "the server closed."
 
@@ -9864,6 +9919,21 @@ msgstr "{0} chapters or items imported from {1}"
 msgctxt "obra"
 msgid "{0} capítulos · {1} partidas · {2} recursos"
 msgstr "{0} chapters · {1} items · {2} resources"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} con el modelo {1}"
+msgstr "{0} with the model {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} contestó con un error ({1})."
+msgstr "{0} answered with an error ({1})."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} contestó: {1}"
+msgstr "{0} answered: {1}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

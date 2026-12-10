@@ -1285,7 +1285,7 @@ export const budgetEs: Manual = {
     {
       slug: "asistente-ia",
       title: "Asistente IA",
-      summary: "Un chat con Claude sobre la obra abierta: resumir, revisar, explicar partidas, ideas de ahorro y redactar la memoria, y servidores MCP con herramientas de fuera.",
+      summary: "Un chat sobre la obra abierta con la IA que elija (Claude, OpenAI, Gemini, OpenRouter, DeepSeek, Mistral, Groq u Ollama y LM Studio en su equipo): resumir, revisar, explicar partidas, ideas de ahorro y redactar la memoria, y servidores MCP con herramientas de fuera.",
       sections: [
         {
           id: "que-hace-ia",
@@ -1293,7 +1293,7 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "La pestaña **IA** de la cinta abre un chat con **Claude**, la IA de Anthropic, que conoce la obra abierta: sus datos, el cierre del presupuesto, los capítulos y partidas con sus cantidades, precios e importes, la partida elegida con su descompuesto y lo certificado. Pregúntele por un precio, pídale que revise el presupuesto, que explique una partida o que redacte un texto para el cliente. La respuesta aparece mientras se escribe.",
+              text: "La pestaña **IA** de la cinta abre un chat con la IA que elija (**Claude**, **GPT**, **Gemini**, un modelo en su propio equipo…) que conoce la obra abierta: sus datos, el cierre del presupuesto, los capítulos y partidas con sus cantidades, precios e importes, la partida elegida con su descompuesto y lo certificado. Pregúntele por un precio, pídale que revise el presupuesto, que explique una partida o que redacte un texto para el cliente. La respuesta aparece mientras se escribe.",
             },
             {
               type: "img",
@@ -1305,18 +1305,35 @@ export const budgetEs: Manual = {
         },
         {
           id: "clave-api",
-          title: "La clave API",
+          title: "El servicio de IA y la clave",
           blocks: [
             {
               type: "p",
-              text: "El asistente usa la API de Anthropic con **su propia clave**: créela en la consola de Anthropic (platform.claude.com) y escríbala en **Clave API** (pestaña IA o menú Ver). El uso se cobra en esa cuenta, según lo que se pregunte.",
+              text: "El asistente trabaja con **el servicio de IA que elija**, con **su propia clave**. Pulse **Clave API** (pestaña IA o menú Ver): primero elija el **servicio**, escriba su clave y, si hace falta, su URL; después la app le pide al servicio su **lista de modelos** para que elija uno (si no la da, se escribe a mano). El uso se cobra en la cuenta de ese servicio, según lo que se pregunte.",
+            },
+            {
+              type: "table",
+              head: ["Servicio", "Clave", "Modelo de siempre"],
+              rows: [
+                ["**Anthropic (Claude)**", "platform.claude.com", "`claude-opus-5-5`, con herramientas MCP de internet conectadas por Anthropic"],
+                ["**OpenAI**", "platform.openai.com", "`gpt-5.5`"],
+                ["**Google Gemini**", "aistudio.google.com", "`gemini-flash-latest`"],
+                ["**OpenRouter**", "openrouter.ai", "`openrouter/auto` (cientos de modelos con una sola clave)"],
+                ["**DeepSeek**, **Mistral**, **Groq**", "La consola de cada uno", "`deepseek-chat`, `mistral-large-latest`, `openai/gpt-oss-120b`"],
+                ["**Ollama**, **LM Studio** (en este equipo)", "Sin clave", "El que tenga abierto; la obra no sale del equipo"],
+                ["**Otro compatible con OpenAI**", "Si la pide", "El que diga su servidor (ponga su URL, por ejemplo `https://mi-servidor/v1`)"],
+              ],
+            },
+            {
+              type: "p",
+              text: "Todos contestan en directo y usan las herramientas de los **servidores MCP**: con Claude, los de internet los conecta Anthropic; con los demás servicios, la app llama a los de internet y a los de este equipo y devuelve el resultado al modelo. Cada servicio guarda su clave, su URL y su modelo: al volver a uno, siguen ahí.",
             },
             {
               type: "ul",
               items: [
                 "En macOS, la clave se guarda en el **Llavero**; en Windows, en un archivo de la carpeta de configuración que solo puede leer el usuario. Nunca va en `presupuestos.cfg` ni en la obra.",
-                "Si no hay clave guardada, la app usa la variable de entorno `ANTHROPIC_API_KEY`, si existe.",
-                "**Modelo**: por defecto `claude-opus-5-5`; se puede poner otro modelo de Claude.",
+                "Si no hay clave guardada, la app usa la variable de entorno del servicio, si existe: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, `MISTRAL_API_KEY` o `GROQ_API_KEY`.",
+                "Una clave por servicio: la de Gemini o la de OpenAI sirven también para el **Render con IA** del plano.",
                 "**Borrar la clave guardada** la quita del Llavero o del archivo.",
               ],
             },
@@ -1393,7 +1410,7 @@ export const budgetEs: Manual = {
                 ["**Añadir…, Editar…**", "El nombre, dónde está (en internet o en este equipo), la URL o el programa con sus argumentos, el token (si lo pide) y las variables de entorno (`CLAVE=valor; OTRA=valor`)."],
                 ["**Activar / desactivar**", "Lo deja en la lista sin usarlo."],
                 ["**Probar**", "Arranca el programa (o llama a la URL) y dice cuántas herramientas tiene, o por qué no funciona."],
-                ["**Importar de Claude Desktop**", "Copia los servidores de `claude_desktop_config.json` (los que ya use en Claude Desktop)."],
+                ["**Importar de Claude**", "Copia los servidores que ya use en **Claude Desktop** (`claude_desktop_config.json`) y en **Claude Code** (`~/.claude.json`, también los de cada proyecto, con su token). Los conectores de claude.ai (Gmail, Calendar…) son de su cuenta de Claude y no se pueden importar."],
               ],
             },
             {
@@ -1401,7 +1418,7 @@ export const budgetEs: Manual = {
               items: [
                 "La lista se guarda en `mcp.json`, en la carpeta de configuración, con el mismo formato que la de Claude Desktop y solo legible por el usuario (puede llevar tokens).",
                 "Los programas se arrancan con el PATH de su terminal (Homebrew, nvm…), la primera vez que pregunte en el chat, y siguen abiertos mientras la app lo esté.",
-                "La respuesta enseña en gris qué herramientas usó («Usó proveedor · buscar_precio»). Lo que devuelven las herramientas va a la API de Anthropic con la conversación: conecte solo servidores de confianza.",
+                "La respuesta enseña en gris qué herramientas usó («Usó proveedor · buscar_precio»). Lo que devuelven las herramientas va al servicio de IA con la conversación: conecte solo servidores de confianza.",
               ],
             },
           ],
@@ -1412,7 +1429,7 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "A la API de Anthropic van sus preguntas, las respuestas anteriores del mismo chat y un resumen de la obra en texto: los datos y el cierre, los capítulos y partidas con cantidades, precios e importes, la partida elegida con su descompuesto y lo certificado. El resumen solo se vuelve a mandar cuando la obra cambia. No se envían archivos, salvo lo que dicen los de una carpeta cuando se pulsa **Preguntar a la IA** en su pestaña; con servidores MCP, también va lo que devuelven sus herramientas.",
+              text: "Al servicio de IA elegido van sus preguntas, las respuestas anteriores del mismo chat y un resumen de la obra en texto: los datos y el cierre, los capítulos y partidas con cantidades, precios e importes, la partida elegida con su descompuesto y lo certificado. El resumen solo se vuelve a mandar cuando la obra cambia. No se envían archivos, salvo lo que dicen los de una carpeta cuando se pulsa **Preguntar a la IA** en su pestaña; con servidores MCP, también va lo que devuelven sus herramientas.",
             },
           ],
         },
@@ -1425,10 +1442,10 @@ export const budgetEs: Manual = {
               head: ["Mensaje", "Qué hacer"],
               rows: [
                 ["Falta la clave API", "Póngala en **Clave API**."],
-                ["La clave API no es válida", "Revísela o cree otra en la consola de Anthropic."],
+                ["La clave API no es válida", "Revísela o cree otra en la consola de ese servicio."],
                 ["Demasiadas peticiones o sin saldo", "Espere un poco o revise el plan de la cuenta."],
                 ["La API está saturada", "Pruebe de nuevo en unos segundos."],
-                ["No se pudo hablar con la API", "Revise la conexión a internet."],
+                ["No se pudo hablar con el servicio", "Revise la conexión a internet; con Ollama o LM Studio, que estén abiertos y con un modelo cargado."],
                 ["La IA no quiso contestar", "Reformule la pregunta."],
                 ["No se pudo usar «servidor»", "En **Servidores MCP**, pulse **Probar**: dice si falta el programa, si no contesta o si el token no vale."],
               ],

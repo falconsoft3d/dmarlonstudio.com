@@ -16850,7 +16850,8 @@ inline std::string ai_system() { return tx::AI_SYSTEM; }
 // [extra]: más campos de la petición (las herramientas y los servidores MCP);
 // [tail]: los mensajes de este turno tras la pregunta (las llamadas a herramientas
 // y sus resultados), que se mandan tal cual.
-inline std::string ai_body(const std::string& model, const std::vector<ChatMsg>& chat, const std::string& extra = "", const std::string& tail = "") {
+// Los turnos que se mandan (pregunta y respuesta), en el formato de mensajes que comparten las APIs.
+inline std::string ai_turns(const std::vector<ChatMsg>& chat) {
   std::string m;
   for (size_t i = 0; i < chat.size(); i++) {
     const ChatMsg& u = chat[i];
@@ -16862,10 +16863,73 @@ inline std::string ai_body(const std::string& model, const std::vector<ChatMsg>&
     m += (m.empty() ? "" : ",") + std::string("{\"role\":\"user\",\"content\":") + jstr(u.api.empty() ? u.text : u.api) + "}";
     if (answered) m += ",{\"role\":\"assistant\",\"content\":" + jstr(chat[i + 1].text) + "}";
   }
+  return m;
+}
+inline std::string ai_body(const std::string& model, const std::vector<ChatMsg>& chat, const std::string& extra = "", const std::string& tail = "") {
+  std::string m = ai_turns(chat);
   return "{\"model\":" + jstr(model.empty() ? AI_MODEL : model) +
          ",\"max_tokens\":64000,\"stream\":true,\"output_config\":{\"effort\":\"medium\"},\"fallbacks\":\"default\","
          "\"cache_control\":{\"type\":\"ephemeral\"},\"system\":" +
          jstr(ai_system()) + extra + ",\"messages\":[" + m + tail + "]}";
+}
+
+// ---- los servicios de IA: Anthropic (su API) y los que hablan el formato de OpenAI
+// (chat/completions con streaming y funciones): OpenAI, Gemini, OpenRouter, DeepSeek,
+// Mistral, Groq, Ollama y LM Studio en este equipo, u otro con su URL.
+struct AiProv {
+  const char* key;
+  const char* name;
+  const char* url;     // la base (…/v1); la de Anthropic, sin /v1
+  const char* model;   // vacío: el primero que diga el servidor
+  bool needs_key;
+  const char* env;     // la variable de entorno con la clave
+};
+inline const std::vector<AiProv>& ai_provs() {
+  static const std::vector<AiProv> v = {
+      {"anthropic", "Anthropic (Claude)", "https://api.anthropic.com", AI_MODEL, true, "ANTHROPIC_API_KEY"},
+      {"openai", "OpenAI", "https://api.openai.com/v1", "gpt-5.5", true, "OPENAI_API_KEY"},
+      {"gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-flash-latest", true, "GEMINI_API_KEY"},
+      {"openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "openrouter/auto", true, "OPENROUTER_API_KEY"},
+      {"deepseek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat", true, "DEEPSEEK_API_KEY"},
+      {"mistral", "Mistral", "https://api.mistral.ai/v1", "mistral-large-latest", true, "MISTRAL_API_KEY"},
+      {"groq", "Groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b", true, "GROQ_API_KEY"},
+      {"ollama", "Ollama", "http://localhost:11434/v1", "", false, ""},
+      {"lmstudio", "LM Studio", "http://localhost:1234/v1", "", false, ""},
+      {"custom", "", "", "", false, ""}};
+  return v;
+}
+inline const AiProv& ai_prov_of(const std::string& k) {
+  for (auto& p : ai_provs())
+    if (k == p.key) return p;
+  return ai_provs()[0];
+}
+// El nombre para verlo («Otro» lleva el suyo, o su URL).
+inline std::string ai_prov_name(const std::string& k) {
+  const AiProv& p = ai_prov_of(k);
+  return k == "custom" ? std::string(tx::AI_PROV_CUSTOM) : std::string(p.name);
+}
+// El cuerpo en el formato de OpenAI: las instrucciones como mensaje «system», los turnos,
+// lo de esta vuelta ([tail]: llamadas a funciones y sus resultados) y las funciones.
+inline std::string oai_body(const std::string& model, const std::vector<ChatMsg>& chat, const std::string& fns = "", const std::string& tail = "") {
+  std::string m = ai_turns(chat);
+  return "{\"model\":" + jstr(model) + ",\"stream\":true,\"messages\":[{\"role\":\"system\",\"content\":" + jstr(ai_system()) + "}" +
+         (m.empty() ? "" : "," + m) + tail + "]" + (fns.empty() ? "" : ",\"tools\":[" + fns + "]") + "}";
+}
+// Los modelos que dice el servidor (GET …/models: {"data":[{"id":…}]}), sin el «models/» de Gemini.
+inline std::vector<std::string> ai_parse_models(const std::string& body) {
+  std::vector<std::string> out;
+  bool ok = false;
+  Json j = parse_json(body, &ok);
+  if (!ok) return out;
+  const Json& arr = j["data"].t == Json::ARR ? j["data"] : j["models"];
+  for (auto& x : arr.a) {
+    std::string id = x["id"].str();
+    if (id.empty()) id = x["name"].str();
+    if (starts_with(id, "models/")) id = id.substr(7);
+    if (!id.empty() && std::find(out.begin(), out.end(), id) == out.end()) out.push_back(id);
+  }
+  std::sort(out.begin(), out.end());
+  return out;
 }
 
 // ---- lo que la IA ve de la obra: datos, cierre, capítulos y partidas, la
@@ -16950,6 +17014,10 @@ struct SseState {
   std::vector<Json> blocks;
   std::map<int, size_t> at;            // índice del evento → bloque
   std::map<int, std::string> partial;  // el JSON de la entrada de una herramienta, a trozos
+  // el formato de OpenAI: el texto y las llamadas a funciones (índice → id, nombre, argumentos)
+  bool oai = false, done = false;
+  std::string prov = "Anthropic", text;
+  std::map<int, Json> calls;
 };
 // El nombre de una herramienta para verlo: «servidor · herramienta».
 inline std::string ai_tool_label(const Json& b) {
@@ -16958,10 +17026,61 @@ inline std::string ai_tool_label(const Json& b) {
   if (srv.empty() && p != std::string::npos) { srv = n.substr(0, p); n = n.substr(p + 2); }
   return srv.empty() ? n : srv + " \xC2\xB7 " + n;
 }
+inline void oai_line(SseState& st, const std::string& line, std::vector<std::pair<int, std::string>>& out) {
+  std::string payload;
+  if (starts_with(line, "data:")) payload = trim(line.substr(5));
+  else if (line[0] == '{' || line[0] == '[') payload = line;   // un error: el cuerpo entero
+  else return;
+  if (payload == "[DONE]") { st.done = true; return; }
+  bool ok = false;
+  Json j = parse_json(payload, &ok);
+  if (!ok) return;
+  if (j.t == Json::ARR && !j.a.empty()) j = j.a[0];   // Gemini manda los errores en una lista
+  if (j["error"].t == Json::OBJ || j["error"].t == Json::STR) {
+    const Json& e = j["error"];
+    st.err = e.t == Json::OBJ ? e["message"].str() : e.str();
+    st.err_type = e.t == Json::OBJ ? (e["type"].t == Json::STR ? e["type"].str() : e["status"].str()) : "";
+    if (e.t == Json::OBJ && e["code"].t == Json::NUM) st.err_type += "#" + std::to_string((int)e["code"].n);
+    if (st.err.empty()) st.err = tx::ERR_AI_ANSWER;
+    return;
+  }
+  for (auto& c : j["choices"].a) {
+    const Json& d = c["delta"].t == Json::OBJ ? c["delta"] : c["message"];
+    if (d["content"].t == Json::STR && !d["content"].s.empty()) {
+      out.push_back({EV_TEXT, d["content"].s});
+      st.text += d["content"].s;
+      st.deltas++;
+    }
+    int pos = 0;
+    for (auto& tc : d["tool_calls"].a) {
+      int i = tc["index"].t == Json::NUM ? (int)tc["index"].n : (int)st.calls.size() + pos;
+      pos++;
+      Json& k = st.calls[i];
+      if (k.t != Json::OBJ) {
+        k = Json::object();
+        k.set("id", Json::text(""));
+        k.set("name", Json::text(""));
+        k.set("args", Json::text(""));
+      }
+      if (!tc["id"].str().empty()) k.set("id", Json::text(tc["id"].str()));
+      const Json& f = tc["function"];
+      if (!f["name"].str().empty() && k["name"].str().empty()) {
+        k.set("name", Json::text(f["name"].str()));
+        Json lb = Json::object();
+        lb.set("name", Json::text(f["name"].str()));
+        out.push_back({EV_TOOL, ai_tool_label(lb)});
+      }
+      if (f["arguments"].t == Json::STR) k.set("args", Json::text(k["args"].str() + f["arguments"].s));
+      else if (f["arguments"].t == Json::OBJ) k.set("args", Json::text(json_text(f["arguments"])));
+    }
+    if (c["finish_reason"].t == Json::STR) st.stop = c["finish_reason"].s;
+  }
+}
 inline void sse_line(SseState& st, const std::string& line0, std::vector<std::pair<int, std::string>>& out) {
   std::string line = trim(line0);
   if (line.empty()) return;
   st.last = line;
+  if (st.oai) { oai_line(st, line, out); return; }
   std::string payload;
   if (starts_with(line, "data:")) payload = trim(line.substr(5));
   else if (line[0] == '{') payload = line;   // un error HTTP: el cuerpo es un JSON sin «data:»
@@ -17036,13 +17155,45 @@ inline std::pair<int, std::string> sse_finish(SseState& st, int exit_code) {
   if (!st.last.empty() && st.last.size() <= 3 && std::all_of(st.last.begin(), st.last.end(), [](char c) { return c >= '0' && c <= '9'; }))
     http = std::atoi(st.last.c_str());
   if (exit_code < 0) return {EV_ERROR, tx::ERR_NO_CURL_AI};
+  if (st.oai) {
+    std::string et = st.err_type;
+    if (http == 401 || http == 403 || et.find("auth") != std::string::npos || et.find("PERMISSION_DENIED") != std::string::npos || et.find("#401") != std::string::npos)
+      return {EV_ERROR, tx::ERR_AI_KEY};
+    if (http == 429 || et.find("rate") != std::string::npos || et.find("quota") != std::string::npos || et.find("RESOURCE_EXHAUSTED") != std::string::npos)
+      return {EV_ERROR, fmt(tx::ERR_AI_LIMIT, {st.prov})};
+    if (http == 503 || http == 529 || et.find("UNAVAILABLE") != std::string::npos || et.find("overloaded") != std::string::npos) return {EV_ERROR, fmt(tx::ERR_AI_BUSY, {st.prov})};
+    if (!st.err.empty()) return {EV_ERROR, fmt(tx::ERR_AI_SAID, {st.prov, st.err})};
+    if (exit_code != 0 && st.deltas == 0 && st.calls.empty()) return {EV_ERROR, fmt(tx::ERR_AI_NETWORK, {st.prov})};
+    if (http >= 400) return {EV_ERROR, fmt(tx::ERR_AI_HTTP, {st.prov, std::to_string(http)})};
+    if (!st.calls.empty() && exit_code == 0) {   // pide funciones: el mensaje entero, para seguir
+      Json tcs = Json::array();
+      for (auto& [i, k] : st.calls) {
+        Json f = Json::object();
+        f.set("name", Json::text(k["name"].str()));
+        f.set("arguments", Json::text(k["args"].str().empty() ? "{}" : k["args"].str()));
+        Json t = Json::object();
+        t.set("id", Json::text(k["id"].str().empty() ? "call_" + std::to_string(i) : k["id"].str()));
+        t.set("type", Json::text("function"));
+        t.set("function", f);
+        tcs.a.push_back(t);
+      }
+      Json m = Json::object();
+      m.set("role", Json::text("assistant"));
+      m.set("content", st.text.empty() ? Json() : Json::text(st.text));
+      m.set("tool_calls", tcs);
+      return {EV_TOOLS, json_text(m)};
+    }
+    if (st.deltas == 0) return {EV_ERROR, tx::ERR_AI_ANSWER};
+    if (st.stop == "length") return {EV_CUT, ""};
+    return {EV_DONE, ""};
+  }
   if (http == 401 || st.err_type == "authentication_error") return {EV_ERROR, tx::ERR_AI_KEY};
-  if (http == 429 || st.err_type == "rate_limit_error") return {EV_ERROR, tx::ERR_AI_LIMIT};
-  if (http == 529 || st.err_type == "overloaded_error") return {EV_ERROR, tx::ERR_AI_BUSY};
+  if (http == 429 || st.err_type == "rate_limit_error") return {EV_ERROR, fmt(tx::ERR_AI_LIMIT, {st.prov})};
+  if (http == 529 || st.err_type == "overloaded_error") return {EV_ERROR, fmt(tx::ERR_AI_BUSY, {st.prov})};
   if (!st.err.empty()) return {EV_ERROR, st.err};
   if (st.stop == "refusal") return {EV_ERROR, tx::ERR_AI_REFUSAL};
-  if (exit_code != 0 && st.deltas == 0 && st.blocks.empty()) return {EV_ERROR, tx::ERR_AI_NETWORK};
-  if (http >= 400) return {EV_ERROR, fmt(tx::ERR_AI_HTTP, {std::to_string(http)})};
+  if (exit_code != 0 && st.deltas == 0 && st.blocks.empty()) return {EV_ERROR, fmt(tx::ERR_AI_NETWORK, {st.prov})};
+  if (http >= 400) return {EV_ERROR, fmt(tx::ERR_AI_HTTP, {st.prov, std::to_string(http)})};
   if (exit_code == 0 && (st.stop == "tool_use" || st.stop == "pause_turn")) {
     // el contenido tal cual llegó (sin la marca interna), para mandarlo de vuelta
     Json arr = Json::array();
@@ -17237,28 +17388,48 @@ inline int curl_stream(const std::string& cfg, const std::function<void(const st
 #endif
 }
 // Lanza la petición en otro hilo; devuelve el trabajo (para detenerlo).
-inline std::shared_ptr<AiJob> ai_start(const std::string& dir, const std::string& key, const std::string& body, bool mcp_beta = false) {
+// La URL de un servicio con el formato de OpenAI: la elegida o la de siempre, sin «/» al final.
+inline std::string oai_base(const std::string& prov, const std::string& url) {
+  std::string u = trim(url.empty() ? std::string(ai_prov_of(prov).url) : url);
+  while (!u.empty() && u.back() == '/') u.pop_back();
+  return u;
+}
+// [prov]: el servicio («anthropic» o uno con el formato de OpenAI, en [url]).
+inline std::shared_ptr<AiJob> ai_start(const std::string& dir, const std::string& key, const std::string& body, bool mcp_beta = false,
+                                       const std::string& prov = "anthropic", const std::string& url = "") {
   auto job = std::make_shared<AiJob>();
   job->id = ++ai_counter();
   fl_make_path(dir.c_str());
   std::string stamp = std::to_string((long long)std::time(nullptr)) + "-" + std::to_string(job->id);
   job->cfg = dir + "/ai-" + stamp + ".cfg";
   job->data = dir + "/ai-" + stamp + ".json";
-  std::string c = "url = " + curl_q(ai_url()) + "\n";
-  for (const std::string& h : {std::string("Content-Type: application/json"), "x-api-key: " + key, std::string("anthropic-version: 2026-10-21"),
-                               std::string("anthropic-beta: server-side-fallback-2026-07-01") + (mcp_beta ? ",mcp-client-2025-11-20" : "")})
-    c += "header = " + curl_q(h) + "\n";
+  bool oai = prov != "anthropic";
+  std::string c;
+  if (!oai) {
+    c = "url = " + curl_q(ai_url()) + "\n";
+    for (const std::string& h : {std::string("Content-Type: application/json"), "x-api-key: " + key, std::string("anthropic-version: 2026-10-21"),
+                                 std::string("anthropic-beta: server-side-fallback-2026-07-01") + (mcp_beta ? ",mcp-client-2025-11-20" : "")})
+      c += "header = " + curl_q(h) + "\n";
+  } else {
+    c = "url = " + curl_q(oai_base(prov, url) + "/chat/completions") + "\n";
+    c += "header = " + curl_q("Content-Type: application/json") + "\n";
+    if (!key.empty()) c += "header = " + curl_q("Authorization: Bearer " + key) + "\n";
+    if (prov == "openrouter") c += "header = " + curl_q("X-Title: BIM30") + "\n";
+  }
   c += "silent\nno-buffer\nmax-time = 900\nconnect-timeout = 20\nrequest = \"POST\"\n";
   c += "data-binary = " + curl_q("@" + job->data) + "\n";
   c += "write-out = \"\\n%{http_code}\\n\"\n";
   if (!write_private(job->data, body) || !write_private(job->cfg, c)) {
     std::remove(job->cfg.c_str());
     std::remove(job->data.c_str());
-    Fl::awake(ai_deliver, new AiEvent{job->id, EV_ERROR, tx::ERR_AI_NETWORK});
+    Fl::awake(ai_deliver, new AiEvent{job->id, EV_ERROR, fmt(tx::ERR_AI_NETWORK, {ai_prov_name(prov)})});
     return job;
   }
-  std::thread([job] {
+  std::string pname = ai_prov_name(prov);
+  std::thread([job, oai, pname] {
     SseState st;
+    st.oai = oai;
+    st.prov = pname;
     int code = curl_stream(
         job->cfg,
         [&](const std::string& part) {
@@ -17702,10 +17873,13 @@ inline McpServer mcp_from_json(const std::string& name, const Json& v) {
   s.url = v["url"].str();
   s.token = v["token"].str();
   if (s.token.empty()) s.token = v["authorization_token"].str();
-  if (s.token.empty()) {   // Claude Desktop: "headers": {"Authorization": "Bearer …"}
-    std::string a = v["headers"]["Authorization"].str();
-    if (starts_with(a, "Bearer ")) s.token = trim(a.substr(7));
-  }
+  if (s.token.empty())   // Claude Desktop y Claude Code: "headers": {"Authorization": "Bearer …"}
+    for (auto& h : v["headers"].o) {
+      std::string k = h.first;
+      for (auto& ch : k) ch = (char)std::tolower((unsigned char)ch);
+      std::string a = trim(h.second.str());
+      if (k == "authorization" && (starts_with(a, "Bearer ") || starts_with(a, "bearer "))) s.token = trim(a.substr(7));
+    }
   s.command = v["command"].str();
   for (auto& a : v["args"].a) s.args.push_back(a.t == Json::STR ? a.s : json_text(a));
   for (auto& e : v["env"].o) s.env.push_back({e.first, e.second.t == Json::STR ? e.second.s : json_text(e.second)});
@@ -17723,6 +17897,34 @@ inline std::vector<McpServer> mcp_parse(const std::string& text, bool* ok_out = 
     if (!s.url.empty() || !s.command.empty()) out.push_back(s);
   }
   return out;
+}
+// Los de Claude Code (~/.claude.json): los generales y los de cada proyecto, sin repetir nombre.
+inline std::vector<McpServer> mcp_parse_claude_code(const std::string& text, bool* ok_out = nullptr) {
+  std::vector<McpServer> out;
+  bool ok = false;
+  Json j = parse_json(text, &ok);
+  if (ok_out) *ok_out = ok;
+  if (!ok) return out;
+  auto take = [&](const Json& m) {
+    for (auto& kv : m.o) {
+      McpServer s = mcp_from_json(kv.first, kv.second);
+      bool dup = false;
+      for (auto& x : out) dup = dup || x.name == s.name;
+      if (!dup && (!s.url.empty() || !s.command.empty())) out.push_back(s);
+    }
+  };
+  take(j["mcpServers"]);
+  for (auto& pr : j["projects"].o) take(pr.second["mcpServers"]);
+  return out;
+}
+inline std::string mcp_claude_code_path() {
+#ifdef _WIN32
+  const char* h = fl_getenv("USERPROFILE");
+  return h ? std::string(h) + "\\.claude.json" : "";
+#else
+  const char* h = fl_getenv("HOME");
+  return h ? std::string(h) + "/.claude.json" : "";
+#endif
 }
 inline std::string mcp_write(const std::vector<McpServer>& list) {
   std::string o = "{\n  \"mcpServers\": {";
@@ -18081,9 +18283,18 @@ class McpProc {
 };
 
 // ---- los servidores arrancados (por nombre), con sus herramientas
+// La carpeta de los archivos de paso de curl (la de la configuración; la pone la ventana).
+inline std::string& mcp_dir() {
+  static std::string d = ".";
+  return d;
+}
+inline bool mcp_http_post(const std::string& dir, const McpServer& s, const std::string& session, const std::string& body, std::string& out_headers, Json& out,
+                          std::string& err, int max_time = 25);
 struct McpConn {
   McpServer cfg;
   std::string cfg_key;
+  bool http = false;          // uno de internet llamado desde la app (con los servicios que no son Anthropic)
+  std::string session;
   std::unique_ptr<McpProc> proc;
   std::vector<Json> tools;   // name, description, inputSchema
   std::string server_name;
@@ -18101,11 +18312,40 @@ inline std::shared_ptr<McpConn> mcp_connect(const McpServer& s, std::string& err
   {
     std::lock_guard<std::mutex> lk(mcp_mu());
     auto it = mcp_conns().find(s.name);
-    if (it != mcp_conns().end() && it->second->cfg_key == s.key() && it->second->proc && it->second->proc->alive()) return it->second;
+    if (it != mcp_conns().end() && it->second->cfg_key == s.key() && (it->second->http || (it->second->proc && it->second->proc->alive()))) return it->second;
   }
   auto c = std::make_shared<McpConn>();
   c->cfg = s;
   c->cfg_key = s.key();
+  if (s.remote()) {   // por HTTP: initialize, la sesión y sus herramientas
+    c->http = true;
+    std::string h;
+    Json r;
+    if (!mcp_http_post(mcp_dir(), s, "", "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"bim30-presupuestos\",\"version\":" + jstr(tx::APP_VERSION) + "}}}", h, r, err))
+      return nullptr;
+    c->server_name = r["result"]["serverInfo"]["name"].str();
+    for (auto& l : split(h, '\n')) {
+      std::string t = trim(l), lt = t;
+      for (auto& ch : lt) ch = (char)std::tolower((unsigned char)ch);
+      if (starts_with(lt, "mcp-session-id:")) c->session = trim(t.substr(15));
+    }
+    Json dummy;
+    std::string h2, e2;
+    mcp_http_post(mcp_dir(), s, c->session, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", h2, dummy, e2);
+    std::string cursor;
+    for (int page = 0; page < 20; page++) {
+      Json t;
+      std::string q = "{\"jsonrpc\":\"2.0\",\"id\":" + std::to_string(page + 2) + ",\"method\":\"tools/list\",\"params\":" + (cursor.empty() ? std::string("{}") : "{\"cursor\":" + jstr(cursor) + "}") + "}";
+      if (!mcp_http_post(mcp_dir(), s, c->session, q, h2, t, err)) return nullptr;
+      for (auto& x : t["result"]["tools"].a)
+        if (!x["name"].str().empty()) c->tools.push_back(x);
+      cursor = t["result"]["nextCursor"].str();
+      if (cursor.empty()) break;
+    }
+    std::lock_guard<std::mutex> lk(mcp_mu());
+    mcp_conns()[s.name] = c;
+    return c;
+  }
   c->proc.reset(new McpProc());
   if (!c->proc->start(s, err)) return nullptr;
   Json r;
@@ -18136,15 +18376,17 @@ inline void mcp_stop_all() {
 // equipo y los servidores de internet (con el conector MCP)
 struct McpPlan {
   std::string extra;    // ,"tools":[…],"mcp_servers":[…]
+  std::string fns;      // las mismas herramientas como funciones (formato de OpenAI)
   bool beta = false;    // hay servidores de internet
   int servers = 0, tools = 0;
   std::map<std::string, std::pair<std::shared_ptr<McpConn>, std::string>> local;   // nombre en la API → (servidor, herramienta)
 };
-inline McpPlan mcp_plan(const std::vector<McpServer>& list, const std::vector<std::shared_ptr<McpConn>>& conns) {
+// [oai]: un servicio con el formato de OpenAI (los de internet van entre las conexiones, por HTTP).
+inline McpPlan mcp_plan(const std::vector<McpServer>& list, const std::vector<std::shared_ptr<McpConn>>& conns, bool oai = false) {
   McpPlan p;
   std::string tools, servers;
   for (auto& c : conns) {
-    if (!c) continue;
+    if (!c || (c->http && !oai)) continue;
     p.servers++;
     for (auto& t : c->tools) {
       std::string api = mcp_api_name(c->cfg.name, t["name"].str());
@@ -18158,12 +18400,17 @@ inline McpPlan mcp_plan(const std::vector<McpServer>& list, const std::vector<st
       if (desc.size() > 4000) desc = desc.substr(0, 4000);
       tools += (tools.empty() ? "" : ",") + std::string("{\"name\":") + jstr(api) + ",\"description\":" + jstr("[" + c->cfg.name + "] " + desc) +
                ",\"input_schema\":" + json_text(schema) + ",\"eager_input_streaming\":true}";
+      Json fs = Json::object();   // sin «$schema» (hay servicios que no lo admiten)
+      for (auto& kv : schema.o)
+        if (kv.first != "$schema") fs.o.push_back(kv);
+      p.fns += (p.fns.empty() ? "" : ",") + std::string("{\"type\":\"function\",\"function\":{\"name\":") + jstr(api) + ",\"description\":" +
+               jstr("[" + c->cfg.name + "] " + desc) + ",\"parameters\":" + json_text(fs) + "}}";
       p.tools++;
     }
   }
   std::set<std::string> used;
   for (auto& s : list) {
-    if (!s.enabled || !s.remote() || !starts_with(s.url, "https://")) continue;
+    if (oai || !s.enabled || !s.remote() || !starts_with(s.url, "https://")) continue;
     std::string n = mcp_clean(s.name);
     while (used.count(n)) n += "_";
     used.insert(n);
@@ -18193,11 +18440,20 @@ inline std::string mcp_call(McpConn& c, const std::string& tool, const Json& inp
   Json r;
   std::string err;
   is_error = false;
-  if (!c.proc || !c.proc->alive()) {
+  if (c.http) {
+    std::string h;
+    Json out;
+    std::string q = "{\"jsonrpc\":\"2.0\",\"id\":" + std::to_string(100 + ++ai_counter()) + ",\"method\":\"tools/call\",\"params\":{\"name\":" + jstr(tool) +
+                    ",\"arguments\":" + json_text(input) + "}}";
+    if (!mcp_http_post(mcp_dir(), c.cfg, c.session, q, h, out, err, 180)) {
+      is_error = true;
+      return "[{\"type\":\"text\",\"text\":" + jstr(err) + "}]";
+    }
+    r = out["result"];
+  } else if (!c.proc || !c.proc->alive()) {
     is_error = true;
     return "[{\"type\":\"text\",\"text\":" + jstr(fmt(tx::ERR_MCP_CLOSED_N, {c.cfg.name})) + "}]";
-  }
-  if (!c.proc->request("tools/call", "{\"name\":" + jstr(tool) + ",\"arguments\":" + json_text(input) + "}", r, err, 180, cancel)) {
+  } else if (!c.proc->request("tools/call", "{\"name\":" + jstr(tool) + ",\"arguments\":" + json_text(input) + "}", r, err, 180, cancel)) {
     is_error = true;
     return "[{\"type\":\"text\",\"text\":" + jstr(err) + "}]";
   }
@@ -18219,10 +18475,22 @@ inline std::string mcp_call(McpConn& c, const std::string& tool, const Json& inp
   if (o.empty()) o = "{\"type\":\"text\",\"text\":\"(ok)\"}";
   return "[" + o + "]";
 }
+// Un resultado (los bloques de mcp_call) como texto, para los servicios con el formato de OpenAI.
+inline std::string mcp_result_text(const std::string& blocks) {
+  bool ok = false;
+  Json j = parse_json(blocks, &ok);
+  if (!ok) return blocks;
+  std::string o;
+  for (auto& b : j.a) {
+    std::string t = b["type"].str() == "text" ? b["text"].str() : b["type"].str() == "image" ? std::string("[image]") : json_text(b);
+    o += (o.empty() ? "" : "\n") + t;
+  }
+  return o.empty() ? std::string("(ok)") : o;
+}
 
 // ---- un servidor de internet: comprobar que contesta (initialize y tools/list por HTTP)
 inline bool mcp_http_post(const std::string& dir, const McpServer& s, const std::string& session, const std::string& body, std::string& out_headers, Json& out,
-                          std::string& err) {
+                          std::string& err, int max_time) {
   std::string stamp = std::to_string((long long)std::time(nullptr)) + "-" + std::to_string(++ai_counter());
   std::string cfg = dir + "/mcp-" + stamp + ".cfg", data = dir + "/mcp-" + stamp + ".json";
   std::string c = "url = " + curl_q(s.url) + "\n";
@@ -18230,7 +18498,7 @@ inline bool mcp_http_post(const std::string& dir, const McpServer& s, const std:
   if (!s.token.empty()) hs.push_back("Authorization: Bearer " + s.token);
   if (!session.empty()) hs.push_back("Mcp-Session-Id: " + session);
   for (auto& h : hs) c += "header = " + curl_q(h) + "\n";
-  c += "silent\ninclude\nmax-time = 25\nconnect-timeout = 15\nrequest = \"POST\"\n";
+  c += "silent\ninclude\nmax-time = " + std::to_string(max_time) + "\nconnect-timeout = 15\nrequest = \"POST\"\n";
   c += "data-binary = " + curl_q("@" + data) + "\n";
   fl_make_path(dir.c_str());
   if (!write_private(data, body) || !write_private(cfg, c)) { err = tx::ERR_MCP_NET; return false; }
@@ -18253,7 +18521,7 @@ inline bool mcp_http_post(const std::string& dir, const McpServer& s, const std:
     if (status != 100) break;
   }
   if (status == 401 || status == 403) { err = tx::ERR_MCP_AUTH; return false; }
-  if (status >= 400) { err = fmt(tx::ERR_AI_HTTP, {std::to_string(status)}); return false; }
+  if (status >= 400) { err = fmt(tx::ERR_MCP_HTTP, {std::to_string(status)}); return false; }
   if (body.find("\"id\"") == std::string::npos) return true;   // una notificación
   // JSON o SSE («data: {…}»)
   bool ok = false;
@@ -22349,7 +22617,9 @@ public:
   // La programación.
   pb::Panel *pGantt = nullptr, *pPlan = nullptr, *pCert = nullptr, *pAi = nullptr;
   pb::ChatView* chatv = nullptr;
-  std::string ai_model = pb::AI_MODEL;   // el modelo de Claude (presupuestos.cfg: ai_model=)
+  std::string ai_model = pb::AI_MODEL;   // el modelo del servicio elegido (presupuestos.cfg: ai_model=)
+  std::string ai_prov = "anthropic";     // el servicio de IA (ai_prov=)
+  std::map<std::string, std::string> ai_urls, ai_models;   // la URL y el modelo de cada servicio (ai_url.x=, ai_model.x=)
   std::string ai_mock;                   // pruebas y capturas: la respuesta, sin red
   std::deque<std::string> ai_mock_sse;   // pruebas: las respuestas (SSE) de cada vuelta, sin red
   std::vector<pb::McpServer> mcp_list;   // los servidores MCP (mcp.json)
@@ -22463,7 +22733,15 @@ public:
   std::string config_text() const {
     return std::string("lang=") + lang_pref + "\ncalc=" + (default_calc == 1 ? "apu" : "standard") + "\ndark=" + (dark ? "1" : "0") +
            "\npanel=" + (show_panel ? "1" : "0") + "\ntree=" + (tree_folded ? "0" : "1") + "\n" + (pin_hash.empty() ? "" : "pin=" + pin_hash + "\n") +
-           (ai_model == pb::AI_MODEL ? "" : "ai_model=" + ai_model + "\n") + (license_key.empty() ? "" : "license=" + license_key + "\n");
+           (ai_model == pb::AI_MODEL ? "" : "ai_model=" + ai_model + "\n") + (license_key.empty() ? "" : "license=" + license_key + "\n") + ai_config_text();
+  }
+  std::string ai_config_text() const {
+    std::string o = ai_prov == "anthropic" ? "" : "ai_prov=" + ai_prov + "\n";
+    for (auto& [k, v] : ai_urls)
+      if (!v.empty()) o += "ai_url." + k + "=" + v + "\n";
+    for (auto& [k, v] : ai_models)
+      if (!v.empty() && k != ai_prov) o += "ai_model." + k + "=" + v + "\n";
+    return o;
   }
   void parse_config(const std::string& s) {
     std::map<std::string, std::string> kv;
@@ -22477,6 +22755,12 @@ public:
     default_calc = kv["calc"] == "apu" ? 1 : 0;
     pin_hash = kv["pin"];
     if (!kv["ai_model"].empty()) ai_model = kv["ai_model"];
+    if (!kv["ai_prov"].empty()) ai_prov = pb::ai_prov_of(kv["ai_prov"]).key;
+    if (ai_prov != "anthropic" && kv["ai_model"].empty()) ai_model = pb::ai_prov_of(ai_prov).model;
+    for (auto& [k, v] : kv) {
+      if (pb::starts_with(k, "ai_url.")) ai_urls[k.substr(7)] = v;
+      if (pb::starts_with(k, "ai_model.")) ai_models[k.substr(9)] = v;
+    }
     license_key = kv["license"];
     // El idioma lo decide al abrir el menú Idioma / Language (el archivo «lang» de las demos):
     // aquí queda el de la app abierta.
@@ -22827,7 +23111,8 @@ public:
     chatv->stopped = tx::AI_STOPPED;
     chatv->cut = tx::AI_CUT;
     chatv->you = tx::AI_YOU;
-    chatv->ai = tx::AI_NAME;
+    chatv->ai = ai_who();
+    pb::mcp_dir() = config_dir();
     chatv->input->hint = tx::AI_HINT;
     chatv->chips = {{tx::CHIP_SUMMARY, A_AI_SUMMARY}, {tx::CHIP_REVIEW, A_AI_REVIEW}, {tx::CHIP_SAVE, A_AI_SAVE}, {tx::CHIP_MEMO, A_AI_MEMO}};
     chatv->on_send = [](const std::string& q) { if (self()) self()->ai_ask(q); };
@@ -27302,13 +27587,22 @@ public:
   bool ai_keychain() const { return live && !fl_getenv("DMS_BUDGET_CONFIG"); }
   std::string ai_key() {
     if (!ai_key_read) {
-      ai_key_cache = pb::ai_key_get(config_dir(), ai_keychain());
+      ai_key_cache = pb::ai_key_get(config_dir(), ai_keychain(), ai_prov);
       ai_key_read = true;
     }
     if (!ai_key_cache.empty()) return ai_key_cache;
-    const char* env = fl_getenv("ANTHROPIC_API_KEY");
+    const char* env = *pb::ai_prov_of(ai_prov).env ? fl_getenv(pb::ai_prov_of(ai_prov).env) : nullptr;
     return env && live ? pb::trim(env) : "";
   }
+  bool ai_oai() const { return ai_prov != "anthropic"; }
+  // Si el servicio pide clave (los de este equipo y «otro» pueden ir sin ella).
+  bool ai_needs_key() const { return pb::ai_prov_of(ai_prov).needs_key; }
+  std::string ai_url() const {
+    auto it = ai_urls.find(ai_prov);
+    return it == ai_urls.end() ? "" : it->second;
+  }
+  // Cómo se llama quien contesta: Claude, o el servicio.
+  std::string ai_who() const { return ai_oai() ? pb::ai_prov_name(ai_prov) : std::string(tx::AI_NAME); }
   const pb::ChatMsg* ai_last() {
     if (!has_doc() || D().ai_job) return nullptr;
     for (auto it = D().chat.rbegin(); it != D().chat.rend(); ++it)
@@ -27317,12 +27611,13 @@ public:
   }
   void fill_ai() {
     chatv->msgs = &D().chat;
-    chatv->has_key = !ai_mock.empty() || !ai_key().empty();
+    chatv->has_key = !ai_mock.empty() || !ai_mock_sse.empty() || !ai_needs_key() || !ai_key().empty();
     chatv->model = ai_model;
+    chatv->ai = ai_who();
     chatv->set_busy((bool)D().ai_job);
     mcp_load();
     int on = mcp_enabled();
-    pAi->right = std::string(tx::AI_NAME) + "  ·  " + ai_model + (on ? pb::fmt(tx::AI_MCP_HEAD, {std::to_string(on)}) : "");
+    pAi->right = ai_who() + "  ·  " + (ai_model.empty() ? std::string(tx::AI_MODEL_AUTO) : ai_model) + (on ? pb::fmt(tx::AI_MCP_HEAD, {std::to_string(on)}) : "");
     chatv->used = tx::AI_TOOL_USED;
     pAi->redraw();
   }
@@ -27346,9 +27641,14 @@ public:
     ribbon->cur = 7;
     mode = M_AI;
     std::string key = ai_mock.empty() && ai_mock_sse.empty() ? ai_key() : "mock";
-    if (key.empty()) {
+    if (ai_oai() && ai_model.empty() && live && ai_mock.empty() && ai_mock_sse.empty()) {   // sin modelo: el primero del servidor
+      std::string err;
+      auto ms = ai_list_models(err);
+      if (!ms.empty()) { ai_model = ms[0]; ai_models[ai_prov] = ai_model; save_config(); }
+    }
+    if (key.empty() && ai_needs_key()) {
       d.chat.back().state = pb::AI_ERROR;
-      d.chat.back().text = tx::ERR_AI_NO_KEY;
+      d.chat.back().text = pb::fmt(tx::ERR_AI_NO_KEY, {pb::ai_prov_name(ai_prov)});
       refresh(false);
       return;
     }
@@ -27359,9 +27659,10 @@ public:
     d.ai_plan = pb::McpPlan();
     mcp_load();
     // los servidores MCP de este equipo se arrancan antes (en otro hilo: npx puede tardar)
+    // (con los servicios que no son Anthropic, también los de internet: la app los llama por HTTP)
     std::vector<pb::McpServer> locals;
     for (auto& x : mcp_list)
-      if (x.enabled && !x.remote()) locals.push_back(x);
+      if (x.enabled && (!x.remote() || ai_oai())) locals.push_back(x);
     if (ai_mock.empty() && (!locals.empty() || mcp_enabled())) {
       if (!ai_mock_sse.empty()) {   // las pruebas: sin hilos
         std::vector<std::shared_ptr<pb::McpConn>> conns;
@@ -27371,7 +27672,7 @@ public:
           if (c) conns.push_back(c);
           else d.chat.back().tools.push_back(pb::fmt(tx::ERR_MCP_START, {x.name, err}));
         }
-        d.ai_plan = pb::mcp_plan(mcp_list, conns);
+        d.ai_plan = pb::mcp_plan(mcp_list, conns, ai_oai());
         ai_round(d);
         return;
       }
@@ -27392,7 +27693,7 @@ public:
         }).detach();
         return;
       }
-      d.ai_plan = pb::mcp_plan(mcp_list, {});
+      d.ai_plan = pb::mcp_plan(mcp_list, {}, ai_oai());
     }
     if (!ai_mock_sse.empty()) { ai_round(d); return; }
     if (!ai_mock.empty()) {
@@ -27413,7 +27714,7 @@ public:
   // Una vuelta: la pregunta (y lo que va de este turno) a la API.
   void ai_round(Doc& d) {
     std::vector<pb::ChatMsg> sent(d.chat.begin(), d.chat.end() - 1);
-    std::string body = pb::ai_body(ai_model, sent, d.ai_plan.extra, d.ai_tail);
+    std::string body = ai_oai() ? pb::oai_body(ai_model, sent, d.ai_plan.fns, d.ai_tail) : pb::ai_body(ai_model, sent, d.ai_plan.extra, d.ai_tail);
     pb::ChatMsg& m = d.chat.back();
     if (!m.text.empty() && m.text.back() != '\n') m.text += "\n\n";
     d.ai_round_text = m.text.size();
@@ -27425,6 +27726,8 @@ public:
       std::string sse = ai_mock_sse.front();
       ai_mock_sse.pop_front();
       pb::SseState st;
+      st.oai = ai_oai();
+      st.prov = pb::ai_prov_name(ai_prov);
       std::vector<std::pair<int, std::string>> evs;
       pb::sse_feed(st, sse, evs);
       for (auto& [k, t] : evs) ai_event({job->id, k, t});
@@ -27432,7 +27735,7 @@ public:
       ai_event({job->id, fin.first, fin.second});
       return;
     }
-    d.ai_job = pb::ai_start(config_dir(), ai_key(), body, d.ai_plan.beta);
+    d.ai_job = pb::ai_start(config_dir(), ai_key(), body, d.ai_plan.beta, ai_prov, ai_url());
     message = tx::MSG_AI_ASKING;
     refresh(false);
   }
@@ -27458,6 +27761,20 @@ public:
     };
     std::vector<Call> calls;
     pb::Json clean = pb::Json::array();
+    bool oai = ai_oai();
+    if (oai) {   // el formato de OpenAI: el mensaje con sus tool_calls (los argumentos, en un texto JSON)
+      for (auto& t : blocks["tool_calls"].a) {
+        Call c;
+        c.id = t["id"].str();
+        c.api = t["function"]["name"].str();
+        bool aok = false;
+        c.input = pb::parse_json(t["function"]["arguments"].str(), &aok);
+        c.bad = !aok || c.input.t != pb::Json::OBJ;
+        calls.push_back(c);
+      }
+      d.ai_tail += "," + content;
+      blocks = pb::Json::array();
+    }
     for (auto b : blocks.a) {
       Call c;
       c.bad = b["_bad_input"].b;
@@ -27473,7 +27790,7 @@ public:
       }
       clean.a.push_back(b);
     }
-    d.ai_tail += ",{\"role\":\"assistant\",\"content\":" + pb::json_text(clean) + "}";
+    if (!oai) d.ai_tail += ",{\"role\":\"assistant\",\"content\":" + pb::json_text(clean) + "}";
     if (calls.empty()) { ai_round(d); return; }   // una pausa: seguir
     // permiso para cada herramienta de este equipo (una vez, o siempre en esta sesión)
     for (auto& c : calls) {
@@ -27490,7 +27807,7 @@ public:
     }
     // llamarlas (en otro hilo: pueden tardar) y devolver los resultados
     auto plan = d.ai_plan;
-    auto run = [plan, calls](const std::atomic<bool>* cancel) {
+    auto run = [plan, calls, oai](const std::atomic<bool>* cancel) {
       std::string out;
       for (auto& c : calls) {
         bool err = true;
@@ -27506,10 +27823,14 @@ public:
           if (!bad.empty()) content = "[{\"type\":\"text\",\"text\":" + pb::jstr(bad) + "}]";
           else content = pb::mcp_call(*it->second.first, it->second.second, c.input, err, cancel);
         }
+        if (oai) {   // un mensaje «tool» por llamada, con el resultado en texto
+          out += ",{\"role\":\"tool\",\"tool_call_id\":" + pb::jstr(c.id) + ",\"content\":" + pb::jstr((err ? "ERROR: " : "") + pb::mcp_result_text(content)) + "}";
+          continue;
+        }
         out += (out.empty() ? "" : ",") + std::string("{\"type\":\"tool_result\",\"tool_use_id\":") + pb::jstr(c.id) + ",\"content\":" + content +
                (err ? ",\"is_error\":true" : "") + "}";
       }
-      return "[" + out + "]";
+      return oai ? out : "[" + out + "]";
     };
     if (!ai_mock_sse.empty() || !live) {   // las pruebas: sin hilos
       std::atomic<bool> no{false};
@@ -27525,7 +27846,8 @@ public:
     }).detach();
   }
   void ai_tool_results(Doc& d, const std::string& results) {
-    d.ai_tail += ",{\"role\":\"user\",\"content\":" + results + "}";
+    if (ai_oai()) d.ai_tail += results;   // ya son mensajes «tool»
+    else d.ai_tail += ",{\"role\":\"user\",\"content\":" + results + "}";
     ai_round(d);
   }
   void ai_event(const pb::AiEvent& e) {
@@ -27543,7 +27865,7 @@ public:
       case pb::EV_READY: {
         std::vector<std::shared_ptr<pb::McpConn>> conns;
         for (auto& x : mcp_list) {
-          if (!x.enabled || x.remote()) continue;
+          if (!x.enabled || (x.remote() && !ai_oai())) continue;
           std::lock_guard<std::mutex> lk(pb::mcp_mu());
           auto it = pb::mcp_conns().find(x.name);
           if (it != pb::mcp_conns().end() && it->second->cfg_key == x.key()) conns.push_back(it->second);
@@ -27552,7 +27874,7 @@ public:
           size_t k = l.find('\x01');
           if (k != std::string::npos) m.tools.push_back(pb::fmt(tx::ERR_MCP_START, {l.substr(0, k), l.substr(k + 1)}));
         }
-        d->ai_plan = pb::mcp_plan(mcp_list, conns);
+        d->ai_plan = pb::mcp_plan(mcp_list, conns, ai_oai());
         ai_round(*d);
         break;
       }
@@ -27597,24 +27919,61 @@ public:
     message = tx::MSG_AI_COPIED;
     status();
   }
-  // La clave API y el modelo.
-  bool set_ai(const std::string& key, const std::string& model, bool forget) {
+  // El servicio, su clave, su URL y su modelo (vacío: el de siempre del servicio).
+  bool set_ai(const std::string& key, const std::string& model, bool forget) { return set_ai_prov(ai_prov, key, model, ai_url(), forget); }
+  bool set_ai_prov(const std::string& prov0, const std::string& key, const std::string& model, const std::string& url, bool forget) {
+    std::string prov = pb::ai_prov_of(prov0).key;
+    if (prov != ai_prov) {   // el modelo del servicio que se deja se recuerda
+      ai_models[ai_prov] = ai_model;
+      ai_prov = prov;
+    }
+    ai_urls[prov] = pb::trim(url);
     bool ok = true;
     if (forget) {
-      ok = pb::ai_key_set(config_dir(), ai_keychain(), "");
+      ok = pb::ai_key_set(config_dir(), ai_keychain(), "", prov);
       message = tx::MSG_AI_KEY_DELETED;
     } else if (!pb::trim(key).empty()) {
-      ok = pb::ai_key_set(config_dir(), ai_keychain(), pb::trim(key));
+      ok = pb::ai_key_set(config_dir(), ai_keychain(), pb::trim(key), prov);
       message = ok ? tx::MSG_AI_KEY_SAVED : tx::ERR_AI_KEY_SAVE;
-    }
+    } else
+      message = pb::fmt(tx::MSG_AI_PROV, {pb::ai_prov_name(prov)});
     ai_key_cache.clear();
     ai_key_read = false;
     std::string m = pb::trim(model);
-    ai_model = m.empty() ? pb::AI_MODEL : m;
+    ai_model = m.empty() ? std::string(pb::ai_prov_of(prov).model) : m;
+    ai_models[prov] = ai_model;
     save_config();
     if (mode == M_AI) fill_ai();
     status();
     return ok;
+  }
+  // Los modelos que tiene el servicio (con su clave); vacío si no contesta.
+  std::vector<std::string> ai_list_models(std::string& err) {
+    std::string dir = config_dir();
+    fl_make_path(dir.c_str());
+    std::string cfg = dir + "/models-" + std::to_string(++pb::ai_counter()) + ".cfg", key = ai_key(), c;
+    if (ai_oai()) {
+      c = "url = " + pb::curl_q(pb::oai_base(ai_prov, ai_url()) + "/models") + "\n";
+      if (!key.empty()) c += "header = " + pb::curl_q("Authorization: Bearer " + key) + "\n";
+    } else {
+      c = "url = " + pb::curl_q("https://api.anthropic.com/v1/models?limit=100") + "\n";
+      c += "header = " + pb::curl_q("x-api-key: " + key) + "\nheader = \"anthropic-version: 2026-10-21\"\n";
+    }
+    c += "silent\nmax-time = 15\nconnect-timeout = 8\n";
+    if (!pb::write_private(cfg, c)) return {};
+    std::string body;
+    std::atomic<bool> no{false};
+    int rc = pb::curl_stream(cfg, [&](const std::string& part) { body += part; }, no);
+    std::remove(cfg.c_str());
+    if (rc != 0) err = pb::fmt(tx::ERR_AI_NETWORK, {pb::ai_prov_name(ai_prov)});
+    auto v = pb::ai_parse_models(body);
+    if (v.empty() && err.empty()) {
+      bool ok = false;
+      pb::Json j = pb::parse_json(body, &ok);
+      err = j["error"]["message"].str();
+      if (err.empty()) err = tx::ERR_AI_MODELS;
+    }
+    return v;
   }
   // ---- la licencia: educativa sin clave; profesional con una clave firmada
   // El nombre de la app con su versión entre paréntesis: «Presupuestos de obra (1.0.166)».
@@ -27781,12 +28140,27 @@ public:
     if (c->tools.size() > 6) names += "…";
     return pb::fmt(tx::MSG_MCP_OK, {x.name, std::to_string(c->tools.size()), names.empty() ? "—" : names});
   }
-  int mcp_import(const std::string& path, std::string& msg) {
-    std::string t;
-    if (path.empty() || !pb::read_file(path, t)) { msg = tx::ERR_MCP_NOCLAUDE; return -1; }
-    bool ok = false;
-    auto got = pb::mcp_parse(t, &ok);
-    if (!ok) { msg = tx::ERR_MCP_NOCLAUDE; return -1; }
+  // De Claude Desktop y de Claude Code; [found]: cuántos tenían (también los que ya estaban).
+  int mcp_import_claude(const std::string& desktop, const std::string& code, std::string& msg) {
+    int found = 0, n = 0;
+    bool any = false;
+    for (int k = 0; k < 2; k++) {
+      std::string t;
+      const std::string& path = k == 0 ? desktop : code;
+      if (path.empty() || !pb::read_file(path, t)) continue;
+      bool ok = false;
+      auto got = k == 0 ? pb::mcp_parse(t, &ok) : pb::mcp_parse_claude_code(t, &ok);
+      if (!ok) continue;
+      any = true;
+      found += (int)got.size();
+      n += mcp_add_new(got);
+    }
+    if (!any) { msg = tx::ERR_MCP_NOCLAUDE; return -1; }
+    if (found == 0) { msg = tx::ERR_MCP_NONE_FOUND; return 0; }
+    msg = pb::fmt(n == 0 ? tx::MSG_MCP_IMPORTED_NONE : tx::MSG_MCP_IMPORTED, {std::to_string(n), std::to_string(found)});
+    return n;
+  }
+  int mcp_add_new(const std::vector<pb::McpServer>& got) {
     int n = 0;
     for (auto& g : got) {
       bool have = false;
@@ -27795,7 +28169,6 @@ public:
       mcp_list.push_back(g);
       n++;
     }
-    msg = pb::fmt(tx::MSG_MCP_IMPORTED, {std::to_string(n)});
     return n;
   }
   void mcp_window() {
@@ -27879,7 +28252,7 @@ public:
         msg = mcp_test(mcp_list[(size_t)sel], ok);
         fl_cursor(FL_CURSOR_DEFAULT);
       } else if (a == 6) {
-        if (mcp_import(pb::mcp_claude_desktop_path(), msg) > 0) mcp_save();
+        if (mcp_import_claude(pb::mcp_claude_desktop_path(), pb::mcp_claude_code_path(), msg) > 0) mcp_save();
       } else if (a == 7) win.hide();
       fill(sel);
       if (!msg.empty()) st.copy_label(msg.c_str());
@@ -27887,9 +28260,59 @@ public:
     }
     if (has_doc() && mode == M_AI) fill_ai();
   }
+  // Dos pasos: el servicio, su clave y su URL; después el modelo, de la lista que da el servicio.
   void ai_settings() {
-    std::vector<Field> f = {{tx::AI_F_KEY, "", 3}, {tx::AI_F_MODEL, ai_model}, {tx::AI_F_FORGET, "0", 1}};
-    if (form(ai_key().empty() ? tx::AI_F_TITLE : tx::AI_F_TITLE_SET, f)) set_ai(f[0].value, f[1].value, f[2].value == "1");
+    std::string names;
+    int cur = 0;
+    for (size_t i = 0; i < pb::ai_provs().size(); i++) {
+      const pb::AiProv& p = pb::ai_provs()[i];
+      std::string n = pb::ai_prov_name(p.key);
+      if (!p.needs_key && std::string(p.key) != "custom") n += " " + std::string(tx::AI_PROV_LOCAL);
+      for (auto& ch : n)
+        if (ch == '|' || ch == '/') ch = ' ';   // Fl_Choice: «/» abre un submenú
+      names += (i ? "|" : "") + n;
+      if (ai_prov == p.key) cur = (int)i;
+    }
+    std::vector<Field> f = {{tx::AI_F_PROV, names, 2, cur}, {ai_key().empty() ? tx::AI_F_KEY : tx::AI_F_KEY_SET, "", 3}, {tx::AI_F_URL, ai_url()},
+                            {tx::AI_F_FORGET, "0", 1}};
+    if (!form(tx::AI_F_TITLE, f)) return;
+    std::string prov = pb::ai_provs()[(size_t)std::max(0, std::min((int)pb::ai_provs().size() - 1, f[0].sel))].key;
+    if (prov == "custom" && pb::trim(f[2].value).empty()) { fail(tx::ERR_AI_URL); return; }
+    std::string keep = prov == ai_prov ? ai_model : ai_models[prov];
+    set_ai_prov(prov, f[1].value, keep, prov == ai_prov || prov == "custom" ? f[2].value : ai_urls[prov], f[3].value == "1");
+    if (pb::trim(f[2].value) != ai_url() && prov != "custom") { ai_urls[prov] = pb::trim(f[2].value); save_config(); }
+    if (!live || (ai_needs_key() && ai_key().empty())) return;
+    // el modelo: de su lista (o escrito a mano si el servicio no la da)
+    fl_cursor(FL_CURSOR_WAIT);
+    Fl::check();
+    std::string err;
+    auto models = ai_list_models(err);
+    fl_cursor(FL_CURSOR_DEFAULT);
+    std::vector<Field> g;
+    int pick = 0;
+    if (!models.empty()) {
+      std::string list = tx::AI_MODEL_OTHER;
+      for (size_t i = 0; i < models.size() && i < 300; i++) {
+        std::string m = models[i];
+        for (auto& ch : m)
+          if (ch == '|') ch = ' ';
+        list += "|" + m;
+        if (models[i] == ai_model) pick = (int)i + 1;
+      }
+      g.push_back({tx::AI_F_MODEL_LIST, list, 2, pick});
+    } else
+      message = err;
+    g.push_back({tx::AI_F_MODEL, pick ? std::string() : ai_model});
+    if (!form(models.empty() ? tx::AI_F_TITLE_MODEL_NOLIST : tx::AI_F_TITLE_MODEL, g)) return;
+    std::string model = models.empty() || g[0].sel <= 0 ? pb::trim(g.back().value) : models[(size_t)g[0].sel - 1];
+    if (!model.empty()) {
+      ai_model = model;
+      ai_models[ai_prov] = model;
+      save_config();
+      message = pb::fmt(tx::MSG_AI_MODEL, {ai_who(), model});
+      if (mode == M_AI) fill_ai();
+      status();
+    }
   }
   // Las capturas: una respuesta hecha con los números de la obra (sin red).
   std::string ai_shot_answer() {
@@ -30464,10 +30887,10 @@ public:
       pb::sse_feed(s4, "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}\n401\n", ev);
       chk(pb::sse_finish(s4, 0).second == std::string(tx::ERR_AI_KEY), "IA: clave mala");
       pb::SseState s5;
-      chk(pb::sse_finish(s5, 6).second == std::string(tx::ERR_AI_NETWORK) && pb::sse_finish(s5, -1).second == std::string(tx::ERR_NO_CURL_AI), "IA: sin red ni curl");
+      chk(pb::sse_finish(s5, 6).second == pb::fmt(tx::ERR_AI_NETWORK, {"Anthropic"}) && pb::sse_finish(s5, -1).second == std::string(tx::ERR_NO_CURL_AI), "IA: sin red ni curl");
       pb::SseState s6;
       pb::sse_feed(s6, "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n200\n", ev);
-      chk(pb::sse_finish(s6, 0).second == std::string(tx::ERR_AI_BUSY), "IA: saturada");
+      chk(pb::sse_finish(s6, 0).second == pb::fmt(tx::ERR_AI_BUSY, {"Anthropic"}), "IA: saturada");
       pb::SseState s7;
       pb::sse_feed(s7, "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"A\"}}\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}\n200", ev);
       chk(pb::sse_finish(s7, 0).first == pb::EV_CUT, "IA: respuesta cortada");
@@ -30528,7 +30951,7 @@ public:
         chk(set_ai("", "", true) && ai_key().empty(), "IA: borrar la clave");
         ai_mock.clear();
         ai_ask("Hola");
-        chk(D().chat.size() == 2 && D().chat[1].state == pb::AI_ERROR && D().chat[1].text == tx::ERR_AI_NO_KEY && !D().ai_job, "IA: sin clave");
+        chk(D().chat.size() == 2 && D().chat[1].state == pb::AI_ERROR && D().chat[1].text == pb::fmt(tx::ERR_AI_NO_KEY, {"Anthropic (Claude)"}) && !D().ai_job, "IA: sin clave");
         act(A_AI_NEW);
       }
       // MCP: la lista (como la de Claude Desktop), un servidor de este equipo (la propia app,
@@ -30628,6 +31051,72 @@ public:
                 lb["messages"][nm - 1]["content"][(size_t)0]["content"][(size_t)0]["text"].str().compare(0, 12, "INVALID_JSON") == 0 &&
                 lb["messages"][nm - 2]["content"][(size_t)0]["_bad_input"].t == pb::Json::NUL,
             "mcp: una entrada que no se puede leer");
+        // Otro servicio (el formato de OpenAI): el texto a trozos y una función en dos vueltas
+        {
+          std::vector<pb::McpServer> keep = mcp_list;
+          mcp_list = {fake};
+          std::string old_model = ai_model;
+          set_ai_prov("openai", "", "", "", false);
+          chk(ai_prov == "openai" && ai_model == pb::ai_prov_of("openai").model && ai_oai() && ai_who() == "OpenAI" && ai_needs_key(), "IA: otro servicio");
+          auto od = [](const std::string& j) { return "data: " + j + "\n\n"; };
+          std::string o1 = od(R"({"choices":[{"index":0,"delta":{"role":"assistant","content":"Lo "}}]})") + od(R"({"choices":[{"index":0,"delta":{"content":"calculo."}}]})") +
+                           od(R"({"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_9","type":"function","function":{"name":"prueba__sumar","arguments":"{\"a\": 2"}}]}}]})") +
+                           od(R"({"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":", \"b\": 3}"}}]}}]})") +
+                           od(R"({"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]})") + "data: [DONE]\n\n200\n";
+          std::string o2 = od(R"({"choices":[{"index":0,"delta":{"content":"Son 5."}}]})") + od(R"({"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]})") +
+                           "data: [DONE]\n\n200\n";
+          ai_mock.clear();
+          ai_mock_sse = {o1, o2};
+          ai_ask("Suma");
+          const pb::ChatMsg& om = D().chat.back();
+          chk(om.state == pb::AI_OK && om.text == "Lo calculo.\n\nSon 5." && om.tools.size() == 1 && om.tools[0] == "prueba \xC2\xB7 sumar" && !D().ai_job,
+              "IA: OpenAI con una función de un servidor MCP");
+          pb::Json ob = pb::parse_json(ai_last_body, &ok);
+          size_t on = ob["messages"].a.size();
+          chk(ok && on >= 4 && ob["model"].str() == ai_model && ob["messages"][(size_t)0]["role"].str() == "system" &&
+                  ob["tools"][(size_t)0]["function"]["name"].str() == "prueba__sumar" && ob["messages"][on - 2]["tool_calls"][(size_t)0]["id"].str() == "call_9" &&
+                  ob["messages"][on - 1]["role"].str() == "tool" && ob["messages"][on - 1]["tool_call_id"].str() == "call_9" &&
+                  ob["messages"][on - 1]["content"].str().compare(0, 1, "5") == 0 && ob["fallbacks"].t == pb::Json::NUL,
+              "IA: la petición y el resultado en el formato de OpenAI");
+          ai_mock_sse = {"{\"error\":{\"message\":\"Incorrect API key provided\",\"type\":\"invalid_request_error\",\"code\":\"invalid_api_key\"}}\n401\n"};
+          ai_ask("Hola");
+          chk(D().chat.back().state == pb::AI_ERROR && D().chat.back().text == tx::ERR_AI_KEY, "IA: OpenAI con una clave mala");
+          set_ai_prov("gemini", "", "", "", false);
+          chk(ai_model == "gemini-flash-latest", "IA: Gemini, con su modelo");
+          ai_mock_sse = {"[{\"error\":{\"code\":429,\"message\":\"Quota exceeded\",\"status\":\"RESOURCE_EXHAUSTED\"}}]\n429\n"};
+          ai_ask("Hola");
+          chk(D().chat.back().text == pb::fmt(tx::ERR_AI_LIMIT, {"Google Gemini"}), "IA: Gemini sin cuota");
+          ai_mock_sse = {od(R"({"choices":[{"index":0,"delta":{"content":"Hola."},"finish_reason":"length"}]})") + "200\n"};
+          ai_ask("Hola");
+          chk(D().chat.back().state == pb::AI_CUT, "IA: una respuesta cortada");
+          set_ai_prov("ollama", "", "", "http://127.0.0.1:11434/v1/", false);
+          chk(!ai_needs_key() && pb::oai_base("ollama", ai_url()) == "http://127.0.0.1:11434/v1" && ai_model.empty(), "IA: Ollama, sin clave y con su URL");
+          std::string ct = config_text();
+          ai_prov = "anthropic";
+          ai_urls.clear();
+          ai_models.clear();
+          parse_config(ct);
+          chk(ai_prov == "ollama" && ai_url() == "http://127.0.0.1:11434/v1/" && ai_models["gemini"] == "gemini-flash-latest", "IA: el servicio y su URL se guardan");
+          auto ms = pb::ai_parse_models(R"({"object":"list","data":[{"id":"models/gemini-flash-latest"},{"id":"gpt-x"},{"id":"gpt-x"}]})");
+          chk(ms.size() == 2 && ms[0] == "gemini-flash-latest" && ms[1] == "gpt-x", "IA: la lista de modelos del servicio");
+          set_ai_prov("anthropic", "", old_model, "", false);
+          ai_urls.clear();
+          ai_models.clear();
+          chk(!ai_oai() && ai_model == old_model, "IA: vuelta a Claude");
+          act(A_AI_NEW);
+          // Importar de Claude Code (~/.claude.json: los servidores de cada proyecto)
+          std::string cc = tmp + "/claude-code.json", im;
+          pb::write_file(cc, R"({"mcpServers":{},"projects":{"/a":{"mcpServers":{"community-sh":{"type":"http","url":"https://c.xyz/mcp/","headers":{"authorization":"Bearer t9"}}}},"/b":{"mcpServers":{"community-sh":{"type":"http","url":"https://otro/mcp"}}}}})");
+          mcp_list.clear();
+          chk(mcp_import_claude("/no/existe.json", cc, im) == 1 && mcp_list.size() == 1 && mcp_list[0].token == "t9" && mcp_list[0].url == "https://c.xyz/mcp/",
+              "mcp: importar de Claude Code");
+          chk(mcp_import_claude("", cc, im) == 0 && im == pb::fmt(tx::MSG_MCP_IMPORTED_NONE, {"0", "1"}), "mcp: los de Claude ya estaban");
+          pb::write_file(cc, R"({"projects":{"/a":{}}})");
+          chk(mcp_import_claude("", cc, im) == 0 && im == tx::ERR_MCP_NONE_FOUND, "mcp: sin servidores en Claude, lo explica");
+          chk(mcp_import_claude("", tmp + "/no-existe.json", im) == -1 && im == tx::ERR_MCP_NOCLAUDE, "mcp: sin la configuración de Claude");
+          std::remove(cc.c_str());
+          mcp_list = keep;
+        }
         fill_ai();
         chk(pAi->right.find("MCP: 2") != std::string::npos, "mcp: cuántos servidores, en la cabecera");
         render_to("");

@@ -1285,7 +1285,7 @@ export const budgetEn: Manual = {
     {
       slug: "ai-assistant",
       title: "AI assistant",
-      summary: "A chat with Claude about the open project: summarize, review, explain items, ways to save and write the report. And MCP servers with outside tools.",
+      summary: "A chat about the open project with the AI you choose (Claude, OpenAI, Gemini, OpenRouter, DeepSeek, Mistral, Groq or Ollama and LM Studio on your computer): summarize, review, explain items, ways to save and write the report. And MCP servers with outside tools.",
       sections: [
         {
           id: "what-ai-does",
@@ -1293,7 +1293,7 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "The **AI** tab of the ribbon opens a chat with **Claude**, Anthropic's AI, which knows the open project: its data, the budget closing, the chapters and items with their quantities, prices and amounts, the selected item with its breakdown and what has been certified. Ask it about a price, ask it to review the budget, explain an item or write a text for the client. The answer appears as it is written.",
+              text: "The **AI** tab of the ribbon opens a chat with the AI you choose (**Claude**, **GPT**, **Gemini**, a model on your own computer…) which knows the open project: its data, the budget closing, the chapters and items with their quantities, prices and amounts, the selected item with its breakdown and what has been certified. Ask it about a price, ask it to review the budget, explain an item or write a text for the client. The answer appears as it is written.",
             },
             {
               type: "img",
@@ -1305,18 +1305,35 @@ export const budgetEn: Manual = {
         },
         {
           id: "api-key",
-          title: "The API key",
+          title: "The AI service and the key",
           blocks: [
             {
               type: "p",
-              text: "The assistant uses the Anthropic API with **your own key**: create it in the Anthropic console (platform.claude.com) and enter it in **API key** (AI tab or View menu). Usage is billed to that account, according to what you ask.",
+              text: "The assistant works with **the AI service you choose**, with **your own key**. Press **API key** (AI tab or View menu): first choose the **service**, enter its key and, if needed, its URL; then the app asks the service for its **list of models** so you can pick one (if it gives none, type it by hand). Usage is billed to that service's account, according to what you ask.",
+            },
+            {
+              type: "table",
+              head: ["Service", "Key", "Usual model"],
+              rows: [
+                ["**Anthropic (Claude)**", "platform.claude.com", "`claude-opus-5-5`, with internet MCP tools connected by Anthropic"],
+                ["**OpenAI**", "platform.openai.com", "`gpt-5.5`"],
+                ["**Google Gemini**", "aistudio.google.com", "`gemini-flash-latest`"],
+                ["**OpenRouter**", "openrouter.ai", "`openrouter/auto` (hundreds of models with a single key)"],
+                ["**DeepSeek**, **Mistral**, **Groq**", "Each one's console", "`deepseek-chat`, `mistral-large-latest`, `openai/gpt-oss-120b`"],
+                ["**Ollama**, **LM Studio** (on this computer)", "No key", "The one you have loaded; the project never leaves the computer"],
+                ["**Other OpenAI-compatible**", "If it asks for one", "The one its server reports (enter its URL, for example `https://my-server/v1`)"],
+              ],
+            },
+            {
+              type: "p",
+              text: "All of them answer live and use the tools of the **MCP servers**: with Claude, the internet ones are connected by Anthropic; with the other services, the app calls the internet ones and the ones on this computer and returns the result to the model. Each service keeps its key, URL and model: when you go back to one, they are still there.",
             },
             {
               type: "ul",
               items: [
                 "On macOS the key is saved in the **Keychain**; on Windows, in a file in the settings folder that only the user can read. It never goes in `presupuestos.cfg` or in the project.",
-                "If no key is saved, the app uses the `ANTHROPIC_API_KEY` environment variable, if it exists.",
-                "**Model**: `claude-opus-5-5` by default; you can enter another Claude model.",
+                "If no key is saved, the app uses the service's environment variable, if it exists: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, `MISTRAL_API_KEY` or `GROQ_API_KEY`.",
+                "One key per service: the Gemini or OpenAI one also works for the plan's **AI render**.",
                 "**Delete the saved key** removes it from the Keychain or the file.",
               ],
             },
@@ -1393,7 +1410,7 @@ export const budgetEn: Manual = {
                 ["**Add…, Edit…**", "The name, where it is (on the internet or on this computer), the URL or the program with its arguments, the token (if required) and the environment variables (`KEY=value; OTHER=value`)."],
                 ["**Turn on / off**", "Keeps it in the list without using it."],
                 ["**Test**", "Starts the program (or calls the URL) and tells how many tools it has, or why it does not work."],
-                ["**Import from Claude Desktop**", "Copies the servers from `claude_desktop_config.json` (the ones you already use in Claude Desktop)."],
+                ["**Import from Claude**", "Copies the servers you already use in **Claude Desktop** (`claude_desktop_config.json`) and in **Claude Code** (`~/.claude.json`, also each project's, with their token). claude.ai connectors (Gmail, Calendar…) belong to your Claude account and cannot be imported."],
               ],
             },
             {
@@ -1401,7 +1418,7 @@ export const budgetEn: Manual = {
               items: [
                 "The list is saved in `mcp.json`, in the configuration folder, in the same format as Claude Desktop's and readable only by the user (it may hold tokens).",
                 "Programs start with your terminal's PATH (Homebrew, nvm…), the first time you ask in the chat, and stay open while the app is.",
-                "The answer shows in grey which tools it used («Used supplier · buscar_precio»). What the tools return goes to the Anthropic API with the conversation: connect only servers you trust.",
+                "The answer shows in grey which tools it used («Used supplier · buscar_precio»). What the tools return goes to the AI service with the conversation: connect only servers you trust.",
               ],
             },
           ],
@@ -1412,7 +1429,7 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "The Anthropic API receives your questions, the earlier answers of the same chat and a text summary of the project: the data and closing, the chapters and items with quantities, prices and amounts, the selected item with its breakdown and what has been certified. The summary is only sent again when the project changes. No files are sent, except what the files of a folder say when you press **Ask the AI** in its tab; with MCP servers, what their tools return is sent too.",
+              text: "The chosen AI service receives your questions, the earlier answers of the same chat and a text summary of the project: the data and closing, the chapters and items with quantities, prices and amounts, the selected item with its breakdown and what has been certified. The summary is only sent again when the project changes. No files are sent, except what the files of a folder say when you press **Ask the AI** in its tab; with MCP servers, what their tools return is sent too.",
             },
           ],
         },
@@ -1425,10 +1442,10 @@ export const budgetEn: Manual = {
               head: ["Message", "What to do"],
               rows: [
                 ["The API key is missing", "Enter it in **API key**."],
-                ["The API key is not valid", "Check it or create another one in the Anthropic console."],
+                ["The API key is not valid", "Check it or create another one in that service's console."],
                 ["Too many requests or no credit", "Wait a moment or check the account's plan."],
                 ["The API is overloaded", "Try again in a few seconds."],
-                ["Could not reach the API", "Check the internet connection."],
+                ["Could not reach the service", "Check the internet connection; with Ollama or LM Studio, that they are running with a model loaded."],
                 ["The AI declined to answer", "Rephrase the question."],
                 ["«server» could not be used", "In **MCP servers**, press **Test**: it tells whether the program is missing, does not answer or the token is wrong."],
               ],

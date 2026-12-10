@@ -100,6 +100,20 @@ struct CadLayer {
   int color = 7;
   bool on = true, locked = false;
 };
+// ---- el cálculo de estructuras del plano (como el de ERPSqlite): las barras son las líneas y
+// polilíneas de las capas «EST <sección>»; aquí, los apoyos, las rótulas y las cargas (en unidades
+// del plano; kN, kN/m y kN·m). Pórtico plano: X horizontal, Y vertical.
+struct StSupport { CPt p; std::string t = "pin"; };            // fixed, pin, rollx (impide Y), rolly (impide X)
+struct StPoint { CPt p; double v = 0; std::string d = "down"; };   // down, up, left, right; ccw y cw: momento
+struct StLine { CPt a, b; double q1 = 0, q2 = 0; std::string d = "down"; };
+struct CadStruct {
+  double e = 21;   // el módulo elástico de las secciones b×h (GPa); los perfiles de acero llevan el suyo (210)
+  std::vector<StSupport> sup;
+  std::vector<CPt> hin;
+  std::vector<StPoint> pl;
+  std::vector<StLine> dl;
+  bool empty() const { return sup.empty() && hin.empty() && pl.empty() && dl.empty(); }
+};
 struct CadPlan {
   std::string name;
   int units = 0;   // 0 metros, 1 centímetros, 2 milímetros
@@ -107,6 +121,7 @@ struct CadPlan {
   std::vector<CadEnt> e;
   std::string cur = "0";   // la capa en la que se dibuja
   int next = 1;
+  CadStruct st;            // apoyos, rótulas y cargas del cálculo de estructuras
   double unit_m() const { return units == 2 ? 0.001 : units == 1 ? 0.01 : 1; }
   CadEnt* find(int id) {
     for (auto& x : e)
@@ -1168,6 +1183,14 @@ inline std::string cad_to_text(const CadPlan& pl) {
     if (x.pitch != 0) o += "\t" + plain(x.pitch, 6);                   // la pendiente del tejado
     o += "\n";
   }
+  // el cálculo de estructuras (las versiones de antes se saltan estas líneas)
+  auto P = [](CPt q) { return plain(q.x, 9) + "," + plain(q.y, 9); };
+  const CadStruct& st = pl.st;
+  if (!st.empty() || st.e != 21) o += "SE\t" + plain(st.e, 9) + "\n";
+  for (auto& q : st.sup) o += "SS\t" + P(q.p) + "\t" + cad_esc(q.t) + "\n";
+  for (auto& q : st.hin) o += "SH\t" + P(q) + "\n";
+  for (auto& q : st.pl) o += "SP\t" + P(q.p) + "\t" + plain(q.v, 9) + "\t" + cad_esc(q.d) + "\n";
+  for (auto& q : st.dl) o += "SL\t" + P(q.a) + "\t" + P(q.b) + "\t" + plain(q.q1, 9) + "\t" + plain(q.q2, 9) + "\t" + cad_esc(q.d) + "\n";
   return o;
 }
 inline bool cad_from_text(const std::string& s, CadPlan& pl) {
@@ -1186,6 +1209,21 @@ inline bool cad_from_text(const std::string& s, CadPlan& pl) {
       pl.next = std::max(1, (int)d(5));
     } else if (f[0] == "L" && f.size() >= 5) {
       pl.layers.push_back({cad_unesc(f[1]), (int)d(2), f[3] == "1", f[4] == "1"});
+    } else if (f[0].size() == 2 && f[0][0] == 'S') {   // el cálculo de estructuras
+      auto P = [&](size_t i) {
+        CPt q;
+        if (i < f.size()) {
+          size_t c = f[i].find(',');
+          if (c != std::string::npos) { num(f[i].substr(0, c), q.x); num(f[i].substr(c + 1), q.y); }
+        }
+        return q;
+      };
+      auto S = [&](size_t i) { return i < f.size() ? cad_unesc(f[i]) : std::string(); };
+      if (f[0] == "SE") pl.st.e = d(1) > 0 ? d(1) : 21;
+      else if (f[0] == "SS") pl.st.sup.push_back({P(1), S(2)});
+      else if (f[0] == "SH") pl.st.hin.push_back(P(1));
+      else if (f[0] == "SP") pl.st.pl.push_back({P(1), d(2), S(3)});
+      else if (f[0] == "SL") pl.st.dl.push_back({P(1), P(2), d(3), d(4), S(5)});
     } else if (f[0] == "E" && f.size() >= 16) {
       CadEnt x;
       x.id = (int)d(1);
@@ -2434,7 +2472,8 @@ inline bool cad_render_parse(const std::string& provider, const std::string& bod
 
 // ---- el plano en pantalla: ver, dibujar y editar (o solo ver, en el panel BIM)
 enum CadTool { CT_SELECT, CT_LINE, CT_PLINE, CT_RECT, CT_CIRCLE, CT_ARC, CT_TEXT, CT_DIM, CT_POINT, CT_MOVE, CT_COPY, CT_ROTATE,
-               CT_SCALE, CT_MIRROR, CT_OFFSET, CT_DIST, CT_AREA, CT_WALL, CT_DOOR, CT_WINDOW, CT_ROOM, CT_COUNT };
+               CT_SCALE, CT_MIRROR, CT_OFFSET, CT_DIST, CT_AREA, CT_WALL, CT_DOOR, CT_WINDOW, CT_ROOM,
+               CT_SUPPORT, CT_HINGE, CT_PLOAD, CT_DLOAD, CT_STDEL, CT_COUNT };   // el cálculo de estructuras
 inline bool cad_needs_sel(int t) { return t == CT_MOVE || t == CT_COPY || t == CT_ROTATE || t == CT_SCALE || t == CT_MIRROR; }
 class CadView : public Fl_Widget {
 public:
@@ -2513,12 +2552,16 @@ public:
     static const char* const first[CT_COUNT] = {tx::CAD_P_SELECT, tx::CAD_P_LINE1, tx::CAD_P_PLINE1, tx::CAD_P_RECT1, tx::CAD_P_CIRC1, tx::CAD_P_ARC1,
                                                 tx::CAD_P_TEXT1, tx::CAD_P_DIM1, tx::CAD_P_POINT, tx::CAD_P_BASE, tx::CAD_P_BASE, tx::CAD_P_BASE,
                                                 tx::CAD_P_BASE, tx::CAD_P_MIR1, tx::CAD_P_OFF1, tx::CAD_P_DIST1, tx::CAD_P_AREA,
-                                                tx::CAD_P_WALL1, tx::CAD_P_DOOR, tx::CAD_P_WINDOW, tx::CAD_P_ROOM1};
+                                                tx::CAD_P_WALL1, tx::CAD_P_DOOR, tx::CAD_P_WINDOW, tx::CAD_P_ROOM1,
+                                                tx::CAD_P_SUPPORT, tx::CAD_P_HINGE, tx::CAD_P_PLOAD, tx::CAD_P_DLOAD1, tx::CAD_P_STDEL};
     if (step < 0) prompt = tx::CAD_P_PICK;
     else if (step == 0 && tool == CT_OFFSET) prompt = fmt(tx::CAD_P_OFF1, {plain(off_dist, 4)});
     else if (step == 0 && (tool == CT_WALL || tool == CT_ROOM)) prompt = fmt(first[tool], {plain(wall_th, 3), plain(wall_hz, 3)});
     else if (step == 0 && tool == CT_DOOR) prompt = fmt(tx::CAD_P_DOOR, {plain(door_w, 3)});
     else if (step == 0 && tool == CT_WINDOW) prompt = fmt(tx::CAD_P_WINDOW, {plain(win_w, 3)});
+    else if (step == 0 && tool == CT_SUPPORT) prompt = fmt(tx::CAD_P_SUPPORT, {st_sup_name(st_sup)});
+    else if (step == 0 && tool == CT_PLOAD) prompt = fmt(tx::CAD_P_PLOAD, {st_load_text(st_v, st_v, st_dir, false)});
+    else if (step == 0 && tool == CT_DLOAD) prompt = fmt(tx::CAD_P_DLOAD1, {st_load_text(st_q1, st_q2, st_dir, true)});
     else if (step == 0) prompt = first[tool];
     else switch (tool) {
       case CT_LINE: prompt = tx::CAD_P_LINE2; break;
@@ -2538,6 +2581,7 @@ public:
       case CT_AREA: prompt = tx::CAD_P_AREA; break;
       case CT_WALL: prompt = tx::CAD_P_WALL2; break;
       case CT_ROOM: prompt = tx::CAD_P_ROOM2; break;
+      case CT_DLOAD: prompt = tx::CAD_P_DLOAD2; break;
       default: prompt = first[tool];
     }
     if (on_prompt) on_prompt();
@@ -2780,6 +2824,135 @@ public:
     selected();
   }
 
+  // ---- el cálculo de estructuras (como el de ERPSqlite): los apoyos, las rótulas y las cargas se
+  // ponen con un clic en los nudos; Calcular enseña el diagrama elegido y se pone al día al cambiar el plano
+  std::string st_sup = "pin", st_dir = "down";
+  double st_v = 10, st_q1 = 5, st_q2 = 5;
+  bool st_on = false;                     // calculado: los resultados se ven
+  int st_show = SD_N;
+  std::shared_ptr<StResult> st_res;
+  std::string st_sig;                     // el plano del último cálculo (para rehacerlo solo si cambia)
+  static std::string st_sup_name(const std::string& t) {
+    auto n = split(tx::ST_SUP_NAMES, '|');   // empotramiento|articulado|deslizante horizontal|deslizante vertical
+    int i = t == "fixed" ? 0 : t == "rollx" ? 2 : t == "rolly" ? 3 : 1;
+    return i < (int)n.size() ? n[i] : t;
+  }
+  static std::string st_dir_name(const std::string& d) {
+    auto n = split(tx::ST_DIR_NAMES, '|');   // abajo|arriba|izquierda|derecha|antihorario|horario
+    static const char* k[] = {"down", "up", "left", "right", "ccw", "cw"};
+    for (int i = 0; i < 6; i++)
+      if (d == k[i] && i < (int)n.size()) return n[i];
+    return d;
+  }
+  static std::string st_load_text(double a, double b, const std::string& d, bool line) {
+    bool mom = d == "ccw" || d == "cw";
+    std::string v = line && a != b ? st_num(a) + "–" + st_num(b) : st_num(a);
+    return v + (line ? " kN/m" : mom ? " kN·m" : " kN") + " " + st_dir_name(d);
+  }
+  // «abajo», «down», «cw»… → la clave; vacío si no es un sentido
+  static std::string st_dir_key(const std::string& w) {
+    std::string u = upper(fold(w));
+    if (u == "ABAJO" || u == "DOWN" || u == "AB") return "down";
+    if (u == "ARRIBA" || u == "UP" || u == "AR") return "up";
+    if (u == "IZQUIERDA" || u == "IZQ" || u == "LEFT") return "left";
+    if (u == "DERECHA" || u == "DER" || u == "RIGHT") return "right";
+    if (u == "ANTIHORARIO" || u == "CCW") return "ccw";
+    if (u == "HORARIO" || u == "CW") return "cw";
+    return "";
+  }
+  void st_click(CPt p) {
+    if (!pl) return;
+    double tol = 8 / sc;
+    edit();
+    auto& st = pl->st;
+    if (tool == CT_SUPPORT) {   // un apoyo por nudo: el nuevo cambia el que hubiera
+      st.sup.erase(std::remove_if(st.sup.begin(), st.sup.end(), [&](const StSupport& q) { return cdist(q.p, p) < tol; }), st.sup.end());
+      st.sup.push_back({p, st_sup});
+    } else if (tool == CT_HINGE) {
+      st.hin.erase(std::remove_if(st.hin.begin(), st.hin.end(), [&](CPt q) { return cdist(q, p) < tol; }), st.hin.end());
+      st.hin.push_back(p);
+    } else if (tool == CT_PLOAD) {
+      st.pl.push_back({p, st_v, st_dir});
+    } else if (tool == CT_STDEL) {   // lo más cerca: un apoyo, una rótula, una carga puntual o una repartida
+      double best = tol;
+      int kind = -1;
+      size_t at = 0;
+      for (size_t i = 0; i < st.sup.size(); i++) if (cdist(st.sup[i].p, p) < best) { best = cdist(st.sup[i].p, p); kind = 0; at = i; }
+      for (size_t i = 0; i < st.hin.size(); i++) if (cdist(st.hin[i], p) < best) { best = cdist(st.hin[i], p); kind = 1; at = i; }
+      for (size_t i = 0; i < st.pl.size(); i++) if (cdist(st.pl[i].p, p) < best) { best = cdist(st.pl[i].p, p); kind = 2; at = i; }
+      for (size_t i = 0; i < st.dl.size(); i++) {
+        CPt a = st.dl[i].a, b = st.dl[i].b, d = b - a;
+        double l2 = cdot(d, d), t = l2 > 0 ? std::max(0.0, std::min(1.0, cdot(p - a, d) / l2)) : 0;
+        double dd = cdist(a + d * t, p);
+        if (dd < best) { best = dd; kind = 3; at = i; }
+      }
+      if (kind == 0) st.sup.erase(st.sup.begin() + at);
+      else if (kind == 1) st.hin.erase(st.hin.begin() + at);
+      else if (kind == 2) st.pl.erase(st.pl.begin() + at);
+      else if (kind == 3) st.dl.erase(st.dl.begin() + at);
+      else { say(tx::ST_M_NOTHING); return; }
+    }
+    changed();
+  }
+  // Calcula (si el plano cambió) y deja el resultado en st_res.
+  void st_recalc(bool force = false) {
+    if (!pl) return;
+    std::string sig = cad_to_text(*pl);
+    if (!force && st_res && sig == st_sig) return;
+    st_sig = sig;
+    st_res = cad_struct_run(*pl);
+  }
+  // El resumen del cálculo, para la barra de estado.
+  std::string st_summary() {
+    st_recalc();
+    const StResult& r = *st_res;
+    if (!r.ok()) return r.f.error;
+    double n = 0, v = 0, m = 0, ratio = 0;
+    for (size_t k = 0; k < r.f.members.size(); k++) {
+      const FrMember& b = r.f.members[k];
+      if (std::fabs(b.maxof(0)) > std::fabs(n)) n = b.maxof(0);
+      v = std::max(v, std::fabs(b.maxof(1)));
+      m = std::max(m, std::fabs(b.maxof(2)));
+      ratio = std::max(ratio, r.ratio(k));
+    }
+    std::string o = fmt(tx::ST_M_CALC, {r.classification(), std::to_string(r.f.members.size()), std::to_string(r.f.nodes.size()), st_num(n), st_num(v), st_num(m)});
+    if (ratio > 0) o += " " + fmt(tx::ST_M_STEEL, {number(ratio * 100, 0, false)});
+    if (!r.warnings.empty()) o += " " + r.warnings[0];
+    return o;
+  }
+  void st_calc() {
+    st_on = true;
+    if (st_show == SD_NONE) st_show = SD_N;
+    st_recalc(true);
+    say(st_summary());
+    redraw();
+  }
+  void st_diagram(int what) {
+    st_show = what;
+    if (!st_on) st_calc();
+    redraw();
+  }
+  void draw_prims(const std::vector<StPrim>& v) {
+    for (auto& q : v) {
+      fl_color(ent_color(q.color));
+      if (!q.text.empty()) {
+        fl_font(FL_HELVETICA, std::max(9, std::min(14, (int)std::lround(q.th * sc))));
+        fl_draw(q.text.c_str(), SX(q.p[0].x), SY(q.p[0].y));
+        continue;
+      }
+      fl_line_style(FL_SOLID, 1);
+      draw_poly(q.p, q.closed);
+    }
+    fl_line_style(0);
+  }
+  void draw_struct() {
+    if (!pl || ro) return;
+    if (!pl->st.empty()) draw_prims(st_model_prims(*pl));
+    if (!st_on || st_show == SD_NONE) return;
+    st_recalc();
+    if (st_res && st_res->ok()) draw_prims(st_result_prims(*pl, *st_res, st_show));
+  }
+
   // ---- un punto de la orden en curso (con un clic o escrito)
   void point(CPt p) {
     if (!pl) return;
@@ -2929,6 +3102,18 @@ public:
       case CT_DOOR: case CT_WINDOW:
         place_opening(p, tool == CT_DOOR);
         break;
+      case CT_SUPPORT: case CT_HINGE: case CT_PLOAD: case CT_STDEL:
+        st_click(p);
+        break;
+      case CT_DLOAD:
+        if (pts.empty()) { pts = {p}; step = 1; }
+        else {
+          CPt a = pts[0];
+          pts.clear();
+          step = 0;
+          if (cdist(a, p) > 1e-12) { edit(); pl->st.dl.push_back({a, p, st_q1, st_q2, st_dir}); changed(); }
+        }
+        break;
       default: break;
     }
     set_prompt();
@@ -3010,6 +3195,63 @@ public:
     return true;
   }
   // Una orden escrita: un nombre (con sus alias en español e inglés), un punto o un número.
+  // Las órdenes del cálculo de estructuras: BARRA IPE200, EMP, ART, DESX, DESY, ROTULA, CARGA 10 abajo,
+  // CREP 5 8 abajo, EBORRAR, CALC, DIAG N|V|M|D|R|0 y EMOD 30 (GPa). Devuelve si era una de ellas.
+  bool st_command(const std::string& u) {
+    auto words = split(u, ' ');
+    words.erase(std::remove(words.begin(), words.end(), std::string()), words.end());
+    if (words.empty()) return false;
+    const std::string& c = words[0];
+    auto rest = [&]() { std::string r; for (size_t i = 1; i < words.size(); i++) r += (i > 1 ? " " : "") + words[i]; return r; };
+    if (c == "BARRA" || c == "BAR") {   // dibujar barras en la capa de su sección
+      std::string sec = trim(rest());
+      if (sec.empty()) { say(tx::ST_M_BAR_ASK); return true; }
+      StSection sx = st_section("EST " + sec, pl ? pl->st.e : 21);
+      if (!sx.ok) { say(fmt(tx::ST_M_BAR_BAD, {sec})); return true; }
+      if (pl) { edit(); pl->ensure("EST " + sec, sx.steel ? 5 : 4); pl->cur = "EST " + sec; changed(); }
+      start(CT_LINE);
+      say(fmt(tx::ST_M_BAR, {sec}));
+      return true;
+    }
+    static const std::map<std::string, std::string> sups = {{"EMP", "fixed"}, {"EMPOTRAMIENTO", "fixed"}, {"FIXED", "fixed"}, {"ART", "pin"}, {"ARTICULADO", "pin"},
+                                                            {"PIN", "pin"}, {"DESX", "rollx"}, {"ROLLX", "rollx"}, {"DESY", "rolly"}, {"ROLLY", "rolly"}};
+    if (auto it = sups.find(c); it != sups.end()) { st_sup = it->second; start(CT_SUPPORT); return true; }
+    if (c == "ROTULA" || c == "HINGE") { start(CT_HINGE); return true; }
+    if (c == "EBORRAR" || c == "STDEL") { start(CT_STDEL); return true; }
+    if (c == "CARGA" || c == "LOAD" || c == "CREP" || c == "DLOAD") {   // CARGA 10 [abajo]; CREP 5 [8] [abajo]
+      bool line = c == "CREP" || c == "DLOAD";
+      std::vector<double> v;
+      std::string dir;
+      for (size_t i = 1; i < words.size(); i++) {
+        double x = 0;
+        if (user_num(words[i], x)) v.push_back(x);
+        else if (!st_dir_key(words[i]).empty()) dir = st_dir_key(words[i]);
+        else { say(line ? tx::ST_M_DLOAD_ASK : tx::ST_M_LOAD_ASK); return true; }
+      }
+      if (v.empty() || (line && (dir == "ccw" || dir == "cw"))) { say(line ? tx::ST_M_DLOAD_ASK : tx::ST_M_LOAD_ASK); return true; }
+      if (!dir.empty()) st_dir = dir;
+      else if (line && (st_dir == "ccw" || st_dir == "cw")) st_dir = "down";
+      if (line) { st_q1 = v[0]; st_q2 = v.size() > 1 ? v[1] : v[0]; start(CT_DLOAD); }
+      else { st_v = v[0]; start(CT_PLOAD); }
+      return true;
+    }
+    if (c == "CALC" || c == "CALCULAR" || c == "CALCULATE") { st_calc(); return true; }
+    if (c == "DIAG" || c == "DIAGRAMA" || c == "DIAGRAM") {
+      std::string w = rest();
+      int what = w == "N" ? SD_N : w == "V" ? SD_V : w == "M" ? SD_M : w == "D" ? SD_DEF : w == "R" ? SD_REAC : w == "0" ? SD_NONE : -1;
+      if (what < 0) { say(tx::ST_M_DIAG_ASK); return true; }
+      st_diagram(what);
+      return true;
+    }
+    if (c == "EMOD") {
+      double v = 0;
+      if (words.size() < 2 || !user_num(words[1], v) || v <= 0) { say(tx::ST_M_E_ASK); return true; }
+      if (pl) { edit(); pl->st.e = v; changed(); }
+      say(fmt(tx::ST_M_E, {st_num(v)}));
+      return true;
+    }
+    return false;
+  }
   bool command(const std::string& s0) {
     std::string s = trim(s0);
     if (tool == CT_TEXT && step == 1) {
@@ -3062,6 +3304,7 @@ public:
       say(fmt(tx::CAD_M_PITCH, {std::to_string(set_pitch(v))}));
       return true;
     }
+    if (st_command(u)) return true;
     if (u == "F" || u == "FLIP" || u == "VOLTEAR") { if (!flip_opening()) say(tx::CAD_M_NOOPEN); return true; }
     if ((u == "H" || u == "ALTURA" || u == "HEIGHT") && (tool == CT_WALL || tool == CT_ROOM)) { height_next = true; say(tx::CAD_M_ASK_H); return true; }
     if (u == "E" || u == "B" || u == "ERASE" || u == "BORRA" || u == "BORRAR" || u == "SUPR") { erase_sel(); return true; }
@@ -3394,6 +3637,7 @@ public:
         draw_ent(x);
       }
       fl_line_style(0);
+      draw_struct();   // los apoyos, las cargas y los diagramas del cálculo de estructuras
       // el hueco elegido: un recuadro sobre el muro
       if (!ro && op_idx >= 0 && sel.count(op_wall))
         if (const CadEnt* x = pl->find(op_wall); x && op_idx < (int)x->ops.size()) {

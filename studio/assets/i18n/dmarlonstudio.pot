@@ -4172,6 +4172,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Acero: aprovechamiento máx. {0} %."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Activado"
 msgstr ""
 
@@ -4220,6 +4225,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Administración ({0} %)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ahí no hay ningún apoyo, rótula ni carga."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4306,6 +4316,21 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Apoyo ({0}): elija el nudo:"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Apoyo fuera de las barras en ({0}) m."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Apoyos y cargas"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Archivo"
 msgstr ""
 
@@ -4381,6 +4406,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Articulado"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Ascensor y escalera"
 msgstr ""
 
@@ -4432,6 +4462,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Avisa sin mover: holgura negativa si no llega"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Axiles"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4491,6 +4526,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Banco de precios"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Barra"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Barras de {0}: dibuje las líneas (capa «EST {0}»)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -4701,6 +4746,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Calcular"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Calendario"
 msgstr ""
 
@@ -4819,6 +4869,51 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Capítulos, partidas y recursos, márgenes y APU."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Carga puntual"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Carga puntual ({0}): elija el nudo:"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Carga puntual fuera de las barras en ({0}) m."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Carga puntual: el valor en kN (o kN·m) y el sentido (abajo, arriba, izquierda, derecha, horario o antihorario):"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Carga repartida"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Carga repartida ({0}): primer punto sobre la barra:"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Carga repartida que no está sobre ninguna barra en ({0}) m."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Carga repartida: el valor en kN/m (dos para una carga triangular) y el sentido (abajo, arriba, izquierda o derecha):"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Carga repartida: último punto:"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5174,6 +5269,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cortantes"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Cortar"
 msgstr ""
 
@@ -5390,6 +5490,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Deformada"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Deformada ×{0} · máx. {1} mm"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Deje que un asistente de IA (Claude, ChatGPT u otro) lea y cambie el presupuesto abierto: la app sirve una API REST y un servidor MCP solo en este equipo (127.0.0.1). Cada asistente entra con su token; usted ve cada cambio y lo puede deshacer."
 msgstr ""
 
@@ -5467,6 +5577,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Deslizante"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Destino de la copia (Esc termina):"
 msgstr ""
 
@@ -5485,6 +5600,11 @@ msgctxt "obra"
 msgid ""
 "Diagrama\n"
 "de Gantt"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Diagrama {0}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5791,6 +5911,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Elija el apoyo, la rótula o la carga que quiere borrar:"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Elija el objeto a desfasar:"
 msgstr ""
 
@@ -5896,6 +6021,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Eliminar hoja"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Empotrado"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6036,6 +6166,31 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Escriba BARRA y la sección: un perfil (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8) o b × h en cm (30x50)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba CARGA, el valor en kN (o kN·m) y el sentido: abajo, arriba, izquierda, derecha, horario o antihorario (por ejemplo CARGA 10 abajo)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba CREP, el valor en kN/m (dos para una carga triangular) y el sentido (por ejemplo CREP 5 abajo o CREP 0 8 abajo)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba DIAG y N (axiles), V (cortantes), M (flectores), D (deformada), R (reacciones) o 0 (ninguno)."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba EMOD y el módulo elástico en GPa de las secciones b × h (por ejemplo EMOD 30); los perfiles de acero llevan 210."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Escriba MAT y el material (por ejemplo MAT ladrillo); MAT - lo quita."
 msgstr ""
 
@@ -6111,6 +6266,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Esquema"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Esquina opuesta (o @ancho,alto):"
 msgstr ""
 
@@ -6147,6 +6307,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Estructura"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Estructura del plano «{0}»: apoyos y cargas cambiados"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6385,6 +6550,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Flectores"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Formatos abiertos"
 msgstr ""
 
@@ -6582,6 +6752,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Hay una barra de longitud cero."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Hay vínculos en ciclo: revise las predecesoras"
 msgstr ""
 
@@ -6600,6 +6775,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Herramienta menor (% de la mano de obra)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Hiperestática de grado {0}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6843,6 +7023,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Inestable (mecanismo)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Informe guardado: {0}"
 msgstr ""
 
@@ -6869,6 +7054,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Intro o doble clic: cambiar el texto · F5: presentar"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Isostática"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6987,6 +7177,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "La diapositiva {0} no tiene texto."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "La estructura es inestable: le faltan apoyos o es un mecanismo."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7510,6 +7705,21 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Módulo E"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Módulo elástico de las secciones b × h, en GPa (el acero de los perfiles lleva 210):"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Módulo elástico: {0} GPa."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "N"
 msgstr ""
 
@@ -7596,6 +7806,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "No guardar"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No hay barras: dibuje líneas en una capa de estructura («EST IPE200» o «EST 30x30»)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -8252,6 +8467,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Plano «{0}»: diagramas del cálculo dibujados"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Plano «{0}»: {1} objetos ({2})"
 msgstr ""
 
@@ -8788,6 +9008,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Reacciones"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Recalculado: {0}"
 msgstr ""
 
@@ -9065,6 +9290,21 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Rótula"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Rótula fuera de las barras en ({0}) m."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Rótula: elija el nudo:"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "SPI (PLAZO)"
 msgstr ""
 
@@ -9081,6 +9321,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Salón"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sección de las barras: un perfil (IPE200, HEB160, UPN120, SHS100x5, RHS120x80x5, CHS114x5, L60x6, 2L80x8) o b × h en cm (30x50):"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -9828,6 +10073,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "abajo|arriba|izquierda|derecha|antihorario|horario"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "abr"
 msgstr ""
 
@@ -9894,6 +10144,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "el servidor se cerró."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "empotramiento|articulado|deslizante horizontal|deslizante vertical"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -10328,6 +10583,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0}: {1} barras y {2} nudos. Axil máx. {3} kN, cortante máx. {4} kN, flector máx. {5} kN·m."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0}: {1} partidas y {2} recursos     ·     bases abiertas: {3}"
 msgstr ""
 
@@ -10364,6 +10624,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "«{0}» funciona: {1} herramientas ({2})."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "«{0}» no es una sección: escriba un perfil (IPE200, SHS100x5, 2L80x8…) o b × h en cm (30x50)."
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

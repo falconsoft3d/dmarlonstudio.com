@@ -2415,6 +2415,31 @@ for (auto& tc : d["tool_calls"].a) {
 // …y el resultado de cada herramienta MCP vuelve como un mensaje «tool»:
 out += ",{\"role\":\"tool\",\"tool_call_id\":" + pb::jstr(c.id) + ",\"content\":" + pb::jstr(pb::mcp_result_text(content)) + "}";`;
 
+const pbStruct = String.raw`// Cada barra: su rigidez y sus cargas locales, con las rótulas condensadas, sumadas en la matriz global
+for (auto& m : members) {
+  M6 k = k_local(m);
+  V6 f = f_local(m);   // las repartidas, integradas con Gauss
+  condense(k, f, released(m));
+  int idx[6] = {3 * m.i, 3 * m.i + 1, 3 * m.i + 2, 3 * m.j, 3 * m.j + 1, 3 * m.j + 2};
+  ...
+  for (int p = 0; p < 6; p++) {
+    fg[idx[p]] += fgl[p];
+    for (int q = 0; q < 6; q++) kg[idx[p]][idx[q]] += kt[p][q];
+  }
+}
+// El grado de hiperestatismo y, con los apoyos quitados, el sistema: sin pivote es un mecanismo
+degree = 3 * (int)members.size() - releases + restraints - (3 * used - trivial);
+if (!gauss(a, rhs, x)) { error = tx::ST_E_UNSTABLE; return false; }
+
+// El acero (S275, γM = 1,05): tracción o pandeo (curva b) más flexión
+double lam = m.length / s.i / (CAD_PI * std::sqrt(s.E / s.fy));
+double phi = 0.5 * (1 + 0.34 * (lam - 0.2) + lam * lam);
+chi = std::min(1.0, 1 / (phi + std::sqrt(std::max(0.0, phi * phi - lam * lam))));
+for (auto& q : m.samples) {
+  double rn = q.n >= 0 ? q.n / npl : -q.n / (chi * npl);
+  r = std::max(r, rn + (mpl > 0 ? std::fabs(q.m) / mpl : 0));
+}`;
+
 const pbSheets = String.raw`// Láminas: el plano a la mayor escala normal que cabe en el A3 con aire alrededor…
 inline int sheet_scale_for(double wm, double hm, double aw, double ah) {
   static const int sc[] = {20, 25, 50, 75, 100, 125, 150, 200, 250, 500, 1000, 2000, 5000};
@@ -4008,6 +4033,11 @@ const es: Record<string, DemoMade> = {
         text: "Las láminas no usan librerías: cada plano se pasa a una lista de trazos, rellenos y textos en puntos (el muro relleno de gris con sus caras, las cotas, los textos y el cajetín), y esa lista se escribe como PDF vectorial con Helvetica o se pinta con Fl_Image_Surface para el PNG. La escala es la mayor de las normales con la que el plano cabe con aire alrededor. La obra de ejemplo de la web se construye entera con la API: un guion en Python escribe unas 290 llamadas (dibujar los once planos, crear capítulos, partidas y recursos, medir desde los planos con su vínculo, programar con duraciones y esperas de fraguado, exportar) y la app las hace una tras otra sin ventana con DMS_BUDGET_SCRIPT. Una segunda pasada lee la programación y el presupuesto que salieron y escribe la memoria en Word y los cuadros en Excel. Las pruebas hacen las láminas del ejemplo, un PDF de dos páginas, un PNG en una carpeta nueva, la vista 3D sin llamar a ningún servicio, una medición desde un plano que se deshace y un guion que para en el primer error.",
         code: { file: "Form1.cpp", text: pbSheets },
       },
+      {
+        title: "34. El cálculo de estructuras",
+        text: "El cálculo es el de ERPSqlite (lib/cad/frame2d.dart) pasado a C++: un pórtico plano con tres grados de libertad por nudo, la rigidez de cada barra con sus rótulas condensadas, las cargas repartidas integradas con Gauss y un sistema resuelto con pivote, que avisa si la estructura es un mecanismo. El modelo sale del plano: las líneas de las capas EST se parten donde se tocan o se cruzan, y los apoyos, las rótulas y las cargas se guardan en el propio plano. Lo que se dibuja (símbolos, diagramas, deformada, reacciones) es una lista de trazos que pinta la vista y que la API escribe en capas para las láminas. Las pruebas comparan con resultados de libro: qL²/8 en una viga biapoyada, PL³/3EI en una ménsula y ±7,07 kN en una cercha.",
+        code: { file: "Form1.cpp", text: pbStruct },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -5429,6 +5459,11 @@ const en: Record<string, DemoMade> = {
         title: "33. PDF sheets and a sample project built through the API",
         text: "The sheets use no libraries: each plan becomes a list of strokes, fills and texts in points (the wall filled in grey with its faces, the dimensions, the texts and the title block), and that list is written as a vector PDF with Helvetica or painted with Fl_Image_Surface for the PNG. The scale is the largest standard one at which the plan fits with room around it. The website's sample project is built entirely through the API: a Python script writes about 290 calls (draw the eleven plans, create chapters, items and resources, measure from the plans with their links, schedule with durations and curing waits, export) and the app makes them one after another with no window, through DMS_BUDGET_SCRIPT. A second pass reads the resulting schedule and budget and writes the project description in Word and the tables in Excel. The tests make the sample's sheets, a two-page PDF, a PNG in a new folder, the 3D view without calling any service, a measurement from a plan that is undone and a script that stops at the first error.",
         code: { file: "Form1.cpp", text: pbSheets },
+      },
+      {
+        title: "34. Structural analysis",
+        text: "The analysis is ERPSqlite's (lib/cad/frame2d.dart) ported to C++: a plane frame with three degrees of freedom per node, each bar's stiffness with its hinges condensed, line loads integrated with Gauss and a system solved with pivoting, which warns when the structure is a mechanism. The model comes from the plan: lines on EST layers are split where they meet or cross, and supports, hinges and loads are stored in the plan itself. What is drawn (symbols, diagrams, deflected shape, reactions) is a list of strokes that the view paints and the API writes as layers for the sheets. The tests compare against textbook results: qL²/8 for a simply supported beam, PL³/3EI for a cantilever and ±7.07 kN in a truss.",
+        code: { file: "Form1.cpp", text: pbStruct },
       },
     ],
   },

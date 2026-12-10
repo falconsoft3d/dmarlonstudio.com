@@ -437,6 +437,56 @@ export const budgetEs: Manual = {
           ],
         },
         {
+          id: "plano-estructura",
+          title: "Cálculo de estructuras: cargas, axiles, cortantes y flectores",
+          blocks: [
+            {
+              type: "p",
+              text: "La pestaña **Estructura** calcula pórticos y cerchas planas por el método de la rigidez, como el módulo de estructuras de ERPSqlite: se dibujan las **barras** en el plano, se ponen los **apoyos**, las **rótulas** y las **cargas**, y **Calcular** da los **axiles** (N), los **cortantes** (V), los **flectores** (M), la **deformada** y las **reacciones**, con la comprobación de las barras de acero.",
+            },
+            {
+              type: "img",
+              src: shot("cad-struct"),
+              alt: "El pórtico tipo de una nave con su cercha Pratt calculado: diagonales a tracción en rojo, montantes y cordón superior a compresión en azul",
+              caption: "El pórtico de una nave con cercha Pratt: 6 kN/m en la cubierta y 2 kN/m de viento en el pilar. Axiles: en rojo lo traccionado (las diagonales y el cordón inferior), en azul lo comprimido (montantes, cordón superior y pilares).",
+            },
+            {
+              type: "table",
+              head: ["Botón (orden)", "Qué hace"],
+              rows: [
+                ["**Barra** (`BARRA IPE200`)", "Pide la **sección** y deja dibujando líneas en su capa, `EST IPE200`. Toda línea o polilínea en una capa `EST …` es una barra: perfiles de acero (`IPE`, `HEB`, `UPN`, `SHS100x5`, `RHS120x80x5`, `CHS114x5`, `L60x6`, `2L80x8`) o secciones b × h en cm (`EST 30x50`). Las barras se parten solas donde se tocan o se cruzan."],
+                ["**Módulo E** (`EMOD 30`)", "El módulo elástico, en GPa, de las secciones b × h (hormigón o madera); los perfiles llevan el del acero, 210 GPa."],
+                ["**Empotrado**, **Articulado**, **Deslizante** (`EMP`, `ART`, `DESX`, `DESY`)", "Un apoyo en el nudo que se pulse: impide los dos movimientos y el giro, los dos movimientos, o solo el vertical (`DESY`, solo el horizontal)."],
+                ["**Rótula** (`ROTULA`)", "Libera el giro de todas las barras en ese nudo: en una cercha se pone en todos sus nudos."],
+                ["**Carga puntual** (`CARGA 10 abajo`)", "kN en un nudo o sobre una barra, hacia abajo, arriba, izquierda o derecha; con `horario` o `antihorario`, un momento en kN·m."],
+                ["**Carga repartida** (`CREP 5 abajo`, `CREP 0 8 abajo`)", "kN/m entre dos puntos de una barra (o de varias en línea): uniforme o, con dos valores, triangular o trapecial."],
+                ["**Quitar** (`EBORRAR`)", "Quita el apoyo, la rótula o la carga más cercana al clic."],
+                ["**Calcular** (`CALC`)", "Resuelve la estructura y dice en la barra de estado si es **isostática**, **hiperestática** (y de qué grado) o **inestable**, con el axil, el cortante y el flector máximos y el aprovechamiento del acero."],
+                ["**Axiles**, **Cortantes**, **Flectores**, **Deformada**, **Reacciones** (`DIAG N`, `V`, `M`, `D`, `R`)", "El diagrama que se ve sobre el plano; otra vez el mismo botón lo quita (`DIAG 0`). Se rehace solo al cambiar una barra, un apoyo o una carga."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("cad-struct-m"),
+              alt: "Los flectores del mismo pórtico: parábolas en el cordón superior entre nudos y el momento de los pilares por el viento",
+              caption: "Los flectores, dibujados del lado de la fibra traccionada: el cordón superior trabaja entre nudos por la carga repartida, y los pilares, por el viento.",
+            },
+            {
+              type: "ul",
+              items: [
+                "Los axiles constantes (las barras de una cercha) se ven como una banda del color de la barra con su valor; los que cambian, los cortantes y los flectores, como un diagrama rayado con su máximo.",
+                "**La comprobación del acero** (S275, γM = 1,05) suma la tracción o el pandeo (curva b, con la longitud de la barra entre nudos) y la flexión: por encima de 100 % la barra no vale. Las secciones b × h se calculan, pero no se comprueban.",
+                "Los apoyos, las rótulas y las cargas se guardan con el plano y se deshacen como el dibujo. Si algo queda fuera de las barras, el cálculo lo avisa.",
+                "Por la **API**, `PUT /plans/{n}/structure` pone los apoyos y las cargas, `GET /plans/{n}/analyze` da el resultado barra a barra y `POST /plans/{n}/analyze` con `draw` escribe los diagramas en capas (o en un plano nuevo) para sacarlos en **Láminas PDF**.",
+              ],
+            },
+            {
+              type: "note",
+              text: "Es un cálculo elástico de primer orden en el plano, pensado para predimensionar y para la memoria; un proyecto de estructura lo firma un técnico con su propio cálculo y las combinaciones de la norma.",
+            },
+          ],
+        },
+        {
           id: "plano-3d",
           title: "La vista 3D",
           blocks: [
@@ -1606,8 +1656,8 @@ export const budgetEs: Manual = {
               type: "table",
               head: ["Parte", "Qué es"],
               rows: [
-                ["**API REST** (`/api/v1`)", "Rutas en JSON: `GET /project`, `GET /tree`, `GET /items?q=`, `POST /items`, `PATCH /items/{código}`, `POST /items/{código}/resources`, `POST /items/{código}/measurements`, `GET /resources`, `GET /plans`, `POST /plans/{n}/draw`, `POST /price-databases/copy`, `GET /schedule`, `PATCH /schedule/{código}`, `POST /export` (también las láminas: `plans-pdf` y `plan-png`), `POST /documents`, `POST /render`, `POST /save`, `POST /undo`… `GET /api/v1` las lista todas."],
-                ["**Servidor MCP** (`/mcp`)", "Las mismas operaciones como 31 herramientas (`draw_plan`, `add_item`, `add_resource`, `update_task`, `create_word_document`…), por HTTP, para Claude Code y otros clientes MCP."],
+                ["**API REST** (`/api/v1`)", "Rutas en JSON: `GET /project`, `GET /tree`, `GET /items?q=`, `POST /items`, `PATCH /items/{código}`, `POST /items/{código}/resources`, `POST /items/{código}/measurements`, `GET /resources`, `GET /plans`, `POST /plans/{n}/draw`, `PUT /plans/{n}/structure`, `POST /plans/{n}/analyze`, `POST /price-databases/copy`, `GET /schedule`, `PATCH /schedule/{código}`, `POST /export` (también las láminas: `plans-pdf` y `plan-png`), `POST /documents`, `POST /render`, `POST /save`, `POST /undo`… `GET /api/v1` las lista todas."],
+                ["**Servidor MCP** (`/mcp`)", "Las mismas operaciones como 34 herramientas (`draw_plan`, `add_item`, `add_resource`, `update_task`, `create_word_document`…), por HTTP, para Claude Code y otros clientes MCP."],
                 ["**Tokens**", "Cada asistente entra con su token (`b30_` y 40 cifras), con un nombre, una caducidad (30 días, 90 días o nunca) y, si se quiere, **solo lectura**. La app guarda solo su huella (SHA-256): el token se ve una vez, al crearlo, y se copia solo."],
               ],
             },

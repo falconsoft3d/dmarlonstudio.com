@@ -14073,7 +14073,8 @@ enum Icon {
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
   I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE,
   I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_PPT, I_PRESENT, I_FOLDER, I_FILE, I_MARKER, I_STICKY, I_FRAME, I_COLORS,
-  I_CAD, I_LINE, I_PLINE, I_RECT, I_CIRCLE, I_ARC, I_TEXT, I_DIM, I_MOVE, I_ROTATE, I_MIRROR, I_OFFSET, I_DIST, I_AREA, I_JSON, I_WALL, I_DOOR, I_WINDOW, I_ROOM, I_FLIP, I_VIEW3D, I_SECTION, I_BRICKS, I_RENDER, I_COUNT
+  I_CAD, I_LINE, I_PLINE, I_RECT, I_CIRCLE, I_ARC, I_TEXT, I_DIM, I_MOVE, I_ROTATE, I_MIRROR, I_OFFSET, I_DIST, I_AREA, I_JSON, I_WALL, I_DOOR, I_WINDOW, I_ROOM, I_FLIP, I_VIEW3D, I_SECTION, I_BRICKS, I_RENDER,
+  I_ST_BAR, I_ST_FIXED, I_ST_PIN, I_ST_ROLL, I_ST_HINGE, I_ST_LOAD, I_ST_DLOAD, I_ST_CALC, I_ST_N, I_ST_V, I_ST_M, I_ST_DEF, I_ST_REAC, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -14450,6 +14451,69 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       fl_begin_loop(); fl_vertex(X(5), Y(11)); fl_vertex(X(19), Y(11)); fl_vertex(X(19), Y(20)); fl_vertex(X(5), Y(20)); fl_end_loop();
       L(9, 11, 9, 15); L(15, 11, 15, 15);
       pen(c2, 1.6); L(2, 8, 22, 8); L(2, 8, 5, 5.5); L(22, 8, 19, 5.5);
+      break;
+    // ---- el cálculo de estructuras
+    case I_ST_BAR:   // una barra entre dos nudos
+      pen(c, 2.4); L(4, 18, 20, 6);
+      fl_color(c2); fl_pie(X(2), Y(16), S(4.5), S(4.5), 0, 360); fl_pie(X(18), Y(4), S(4.5), S(4.5), 0, 360);
+      break;
+    case I_ST_FIXED:   // un pilar empotrado en el suelo rayado
+      pen(c, 2.4); L(12, 3, 12, 15);
+      pen(c2, 1.8); L(4, 15, 20, 15);
+      pen(c2, 1.2); L(6, 15, 3.5, 20); L(10, 15, 7.5, 20); L(14, 15, 11.5, 20); L(18, 15, 15.5, 20);
+      break;
+    case I_ST_PIN:   // un triángulo bajo el nudo
+      pen(c, 1.7); fl_begin_loop(); fl_vertex(X(12), Y(6)); fl_vertex(X(5), Y(16)); fl_vertex(X(19), Y(16)); fl_end_loop();
+      pen(c2, 1.2); L(4, 16, 20, 16); L(7, 16, 5, 20); L(12, 16, 10, 20); L(17, 16, 15, 20);
+      fl_color(c); fl_pie(X(10), Y(4), S(4), S(4), 0, 360);
+      break;
+    case I_ST_ROLL:   // el triángulo sobre una línea suelta
+      pen(c, 1.7); fl_begin_loop(); fl_vertex(X(12), Y(5)); fl_vertex(X(5.5), Y(14)); fl_vertex(X(18.5), Y(14)); fl_end_loop();
+      pen(c2, 1.8); L(4, 18, 20, 18);
+      fl_color(c2); fl_pie(X(7), Y(14.5), S(3), S(3), 0, 360); fl_pie(X(14), Y(14.5), S(3), S(3), 0, 360);
+      break;
+    case I_ST_HINGE:   // dos barras unidas por un círculo
+      pen(c, 2.2); L(3, 19, 10, 12.5); L(14, 12.5, 21, 19);
+      pen(c2, 1.7); fl_arc(X(9), Y(9), S(6), S(6), 0, 360);
+      break;
+    case I_ST_LOAD:   // una flecha hacia abajo sobre una barra
+      pen(c2, 2); L(3, 20, 21, 20);
+      pen(c, 2); L(12, 3, 12, 16); L(12, 16, 8, 12); L(12, 16, 16, 12);
+      break;
+    case I_ST_DLOAD:   // varias flechas
+      pen(c2, 2); L(3, 20, 21, 20);
+      pen(c, 1.5); L(3, 5, 21, 5);
+      for (double xx : {5.0, 12.0, 19.0}) { L(xx, 5, xx, 16); L(xx, 16, xx - 2.5, 13); L(xx, 16, xx + 2.5, 13); }
+      break;
+    case I_ST_CALC:   // una cercha
+      pen(c, 1.7);
+      fl_begin_loop(); fl_vertex(X(2), Y(18)); fl_vertex(X(22), Y(18)); fl_vertex(X(12), Y(6)); fl_end_loop();
+      pen(c2, 1.4); L(7, 18, 7, 12); L(12, 18, 12, 6); L(17, 18, 17, 12); L(7, 12, 12, 18); L(17, 12, 12, 18);
+      break;
+    case I_ST_N:   // el axil: un rectángulo sobre la barra
+      pen(c2, 1.6); L(3, 16, 21, 16);
+      fl_color(mix(c, FL_WHITE, 0.55f)); fl_rectf(X(3), Y(8), X(21) - X(3), Y(16) - Y(8));
+      pen(c, 1.6); fl_rect(X(3), Y(8), X(21) - X(3), Y(16) - Y(8));
+      break;
+    case I_ST_V:   // el cortante: un escalón
+      pen(c2, 1.6); L(3, 12, 21, 12);
+      pen(c, 1.7); fl_begin_line(); fl_vertex(X(3), Y(12)); fl_vertex(X(3), Y(6)); fl_vertex(X(12), Y(6)); fl_vertex(X(12), Y(18)); fl_vertex(X(21), Y(18)); fl_vertex(X(21), Y(12)); fl_end_line();
+      break;
+    case I_ST_M:   // el flector: una parábola
+      pen(c2, 1.6); L(3, 7, 21, 7);
+      pen(c, 1.8); fl_begin_line();
+      for (int k = 0; k <= 12; k++) { double t = k / 12.0; fl_vertex(X(3 + 18 * t), Y(7 + 13 * 4 * t * (1 - t))); }
+      fl_end_line();
+      break;
+    case I_ST_DEF:   // la deformada: la barra recta y curvada
+      pen(c2, 1.3); L(3, 8, 21, 8);
+      pen(c, 2); fl_begin_line();
+      for (int k = 0; k <= 12; k++) { double t = k / 12.0; fl_vertex(X(3 + 18 * t), Y(8 + 9 * std::sin(t * 3.14159))); }
+      fl_end_line();
+      break;
+    case I_ST_REAC:   // las reacciones: flechas hacia arriba bajo los apoyos
+      pen(c2, 2); L(3, 6, 21, 6);
+      pen(c, 1.8); L(5, 20, 5, 9); L(5, 9, 2.5, 12); L(5, 9, 7.5, 12); L(19, 20, 19, 9); L(19, 9, 16.5, 12); L(19, 9, 21.5, 12);
       break;
     // El material: un trozo de muro de ladrillo.
     case I_BRICKS:
@@ -23387,11 +23451,12 @@ enum Action {
   A_CAD, A_CAD_NEW, A_CAD_OPEN, A_CAD_SAVE, A_CAD_LINE, A_CAD_PLINE, A_CAD_RECT, A_CAD_CIRCLE, A_CAD_ARC, A_CAD_TEXT, A_CAD_DIM,
   A_CAD_MOVE, A_CAD_COPY, A_CAD_ROTATE, A_CAD_MIRROR, A_CAD_OFFSET, A_CAD_ERASE, A_CAD_DIST, A_CAD_AREA, A_CAD_LINK, A_CAD_JSON, A_CAD_FIT,
   A_CAD_WALL, A_CAD_DOOR, A_CAD_WINDOW, A_CAD_ROOM, A_CAD_FLIP, A_CAD_3D, A_CAD_CUT, A_CAD_MAT, A_CAD_RENDER,
+  A_ST_BAR, A_ST_FIXED, A_ST_PIN, A_ST_ROLL, A_ST_HINGE, A_ST_LOAD, A_ST_DLOAD, A_ST_DEL, A_ST_E, A_ST_CALC, A_ST_N, A_ST_V, A_ST_M, A_ST_DEF, A_ST_REAC,
   A_PDB_OPEN, A_PDB_SAMPLE, A_PDB_DOC, A_PDB_CLOSE, A_PDB_COPY, A_PDB_SIDE, A_API, A_CAD_SHEETS
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI, M_CAD };
 // Las pestañas de la cinta del plano (CAD), de la base de precios, de los documentos y de Vista.
-const int RT_CAD = 8, RT_ARCH = 9, RT_PDB = 10, RT_DOCS = 11, RT_VIEW = 12;
+const int RT_CAD = 8, RT_ARCH = 9, RT_STRUCT = 10, RT_PDB = 11, RT_DOCS = 12, RT_VIEW = 13;
 
 class Form1 : public FormDesign {
 public:
@@ -23841,7 +23906,7 @@ public:
         if (t == 0 || t == RT_VIEW) return;
         self()->leave_to_budget();
       }
-      if (t == RT_CAD || t == RT_ARCH) {   // Plano y Arquitectura
+      if (t == RT_CAD || t == RT_ARCH || t == RT_STRUCT) {   // Plano, Arquitectura y Estructura
         if (self()->mode != M_CAD) self()->set_mode(M_CAD);
         return;
       }
@@ -24344,6 +24409,14 @@ public:
           {{pb::I_VIEW3D, A_CAD_3D, tx::B_CAD_3D, blue}, {pb::I_SECTION, A_CAD_CUT, tx::B_CAD_CUT, orange}, {pb::I_BRICKS, A_CAD_MAT, tx::B_CAD_MAT, red},
            {pb::I_RENDER, A_CAD_RENDER, tx::B_CAD_RENDER, violet}},
           {{pb::I_JSON, A_CAD_JSON, tx::B_CAD_JSON, gold}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
+        {tx::R_STRUCT,
+         {{{pb::I_ST_BAR, A_ST_BAR, tx::B_ST_BAR, blue}, {pb::I_SETTINGS, A_ST_E, tx::B_ST_E, gray}},
+          {{pb::I_ST_FIXED, A_ST_FIXED, tx::B_ST_FIXED, gray}, {pb::I_ST_PIN, A_ST_PIN, tx::B_ST_PIN, gray}, {pb::I_ST_ROLL, A_ST_ROLL, tx::B_ST_ROLL, gray},
+           {pb::I_ST_HINGE, A_ST_HINGE, tx::B_ST_HINGE, violet}},
+          {{pb::I_ST_LOAD, A_ST_LOAD, tx::B_ST_LOAD, orange}, {pb::I_ST_DLOAD, A_ST_DLOAD, tx::B_ST_DLOAD, orange}, {pb::I_DELETE, A_ST_DEL, tx::B_ST_DEL, red}},
+          {{pb::I_ST_CALC, A_ST_CALC, tx::B_ST_CALC, green}, {pb::I_ST_N, A_ST_N, tx::B_ST_N, red}, {pb::I_ST_V, A_ST_V, tx::B_ST_V, green},
+           {pb::I_ST_M, A_ST_M, tx::B_ST_M, violet}, {pb::I_ST_DEF, A_ST_DEF, tx::B_ST_DEF, gold}, {pb::I_ST_REAC, A_ST_REAC, tx::B_ST_REAC, teal}},
+          {{pb::I_VIEW3D, A_CAD_3D, tx::B_CAD_3D, blue}, {pb::I_PDF, A_CAD_SHEETS, tx::B_CAD_SHEETS, red}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
         {tx::R_PDB,
          {{{pb::I_OPEN, A_PDB_OPEN, tx::B_PDB_OPEN, gold}, {pb::I_BUDGET, A_PDB_DOC, tx::B_PDB_DOC, blue}, {pb::I_SAMPLE, A_PDB_SAMPLE, tx::B_PDB_SAMPLE, orange}},
           {{pb::I_COPY, A_PDB_COPY, tx::B_PDB_COPY, green}, {pb::I_PANEL, A_PDB_SIDE, tx::B_PDB_SIDE, teal}},
@@ -26387,7 +26460,7 @@ public:
   void open_cad() {
     if (!has_doc()) return;
     if (cur_book >= 0) leave_to_budget();
-    if (ribbon->cur != RT_ARCH) ribbon->cur = RT_CAD;
+    if (ribbon->cur != RT_ARCH && ribbon->cur != RT_STRUCT) ribbon->cur = RT_CAD;
     if (mode != M_CAD) set_mode(M_CAD);
     ribbon->redraw();
     if (live) cadv->take_focus();
@@ -26620,6 +26693,15 @@ public:
     after(pb::fmt(tx::MSG_CAD_LINKED, {std::to_string(ids.size()), pb::Budget::bare(it), pb::qty(v), unit}));
     return true;
   }
+  // El cálculo de estructuras desde la cinta: lo último escrito en cada pregunta, y la orden en el plano.
+  std::string st_bar_sec = "IPE200", st_load, st_dload, st_e;   // las cargas, con «abajo» en el idioma de la app
+  void st_cmd(const std::string& v) {
+    if (!has_doc()) return;
+    ribbon->cur = RT_STRUCT;
+    open_cad();
+    cad_command(v);
+    if (live) cadv->take_focus();
+  }
   void cad_command(const std::string& v) {
     if (!has_doc()) return;
     if (!cad_plan()) new_plan();
@@ -26732,7 +26814,7 @@ public:
     cadv->sel = sel;
     sync_cad_lines();
     mode = M_CAD;
-    if (ribbon->cur != RT_ARCH) ribbon->cur = RT_CAD;
+    if (ribbon->cur != RT_ARCH && ribbon->cur != RT_STRUCT) ribbon->cur = RT_CAD;
     if (was_empty) cadv->sc = 0;
     std::string m = pb::fmt(tx::MSG_CAD_JSON, {std::to_string(n)});
     after(msg.empty() ? m : msg + "  \xc2\xb7  " + m);
@@ -29118,7 +29200,7 @@ public:
     if (on && !pdb_loaded) pdb_load_saved();
     pdb_side = on;
     if (on) {
-      if (ribbon->cur == RT_PDB || ribbon->cur == RT_CAD || ribbon->cur == RT_ARCH || ribbon->cur == RT_DOCS) ribbon->cur = 1;
+      if (ribbon->cur == RT_PDB || ribbon->cur == RT_CAD || ribbon->cur == RT_ARCH || ribbon->cur == RT_STRUCT || ribbon->cur == RT_DOCS) ribbon->cur = 1;
       if (cur_book >= 0) leave_to_budget();
       mode = M_BUDGET;
       pdb_fill();
@@ -30394,6 +30476,255 @@ public:
     return o;
   }
   // Todas las rutas de /api/v1. Devuelve el código HTTP; «out», el JSON.
+  // ---- el cálculo de estructuras por la API: GET/PUT /plans/{n}/structure y GET/POST /plans/{n}/analyze
+  static pb::Json api_pt(pb::CPt p) {
+    pb::Json a = pb::Json::array();
+    a.push(jN(std::round(p.x * 1e6) / 1e6));
+    a.push(jN(std::round(p.y * 1e6) / 1e6));
+    return a;
+  }
+  static std::string api_lower(std::string v) {
+    for (auto& c : v) c = (char)std::tolower((unsigned char)c);
+    return v;
+  }
+  static bool api_read_pt(const pb::Json& j, pb::CPt& p) {   // [x, y] o {"x": …, "y": …}
+    if (j.t == pb::Json::ARR && j.a.size() >= 2 && j.a[0].t == pb::Json::NUM && j.a[1].t == pb::Json::NUM) { p = {j.a[0].n, j.a[1].n}; return true; }
+    if (j.t == pb::Json::OBJ && j["x"].t == pb::Json::NUM && j["y"].t == pb::Json::NUM) { p = {j["x"].n, j["y"].n}; return true; }
+    return false;
+  }
+  static pb::Json api_structure(const pb::CadPlan& pl) {
+    pb::Json o = pb::Json::object();
+    o.set("units", jS(pl.unit_m() == 1 ? "m" : pl.unit_m() == 0.01 ? "cm" : "mm"));
+    o.set("e_gpa", jN(pl.st.e));
+    pb::Json bars = pb::Json::array();
+    for (auto& x : pl.e) {
+      if ((x.type != pb::CE_LINE && x.type != pb::CE_PLINE) || x.p.size() < 2) continue;
+      pb::StSection sec = pb::st_section(x.layer, pl.st.e);
+      if (!sec.ok) continue;
+      pb::Json b = pb::Json::object();
+      b.set("id", jN(x.id));
+      b.set("layer", jS(x.layer));
+      b.set("section", jS(sec.name));
+      b.set("steel", pb::Json::boolean(sec.steel));
+      pb::Json pts = pb::Json::array();
+      for (auto& p : x.p) pts.push(api_pt(p));
+      b.set("points", pts);
+      bars.push(b);
+    }
+    o.set("bars", bars);
+    pb::Json a = pb::Json::array();
+    for (auto& q : pl.st.sup) { pb::Json j = pb::Json::object(); j.set("at", api_pt(q.p)); j.set("type", jS(q.t)); a.push(j); }
+    o.set("supports", a);
+    a = pb::Json::array();
+    for (auto& q : pl.st.hin) a.push(api_pt(q));
+    o.set("hinges", a);
+    a = pb::Json::array();
+    for (auto& q : pl.st.pl) { pb::Json j = pb::Json::object(); j.set("at", api_pt(q.p)); j.set("value", jN(q.v)); j.set("dir", jS(q.d)); a.push(j); }
+    o.set("point_loads", a);
+    a = pb::Json::array();
+    for (auto& q : pl.st.dl) {
+      pb::Json j = pb::Json::object();
+      j.set("from", api_pt(q.a));
+      j.set("to", api_pt(q.b));
+      j.set("q1", jN(q.q1));
+      j.set("q2", jN(q.q2));
+      j.set("dir", jS(q.d));
+      a.push(j);
+    }
+    o.set("line_loads", a);
+    return o;
+  }
+  // El resultado: la clasificación, las reacciones, los esfuerzos máximos de cada barra y la comprobación del acero.
+  static pb::Json api_analysis(const pb::CadPlan& pl, const pb::StResult& r) {
+    pb::Json o = pb::Json::object();
+    o.set("ok", pb::Json::boolean(r.ok()));
+    if (!r.ok()) { o.set("error", jS(r.f.error)); return o; }
+    double u = r.u;
+    o.set("classification", jS(r.classification()));
+    o.set("degree", jN(r.f.degree));
+    o.set("units", jS("coordinates in plan units; lengths m; forces kN; moments kN·m; displacements mm; positive N is tension"));
+    auto rd = [](double v, int k) { double f = std::pow(10.0, k); double x = std::round(v * f) / f; return jN(x == 0 ? 0 : x); };
+    pb::Json nodes = pb::Json::array();
+    double dmax = 0;
+    for (auto& n : r.f.nodes) {
+      dmax = std::max(dmax, std::hypot(n.ux, n.uy) * 1000);
+      if (!n.supported()) continue;
+      pb::Json j = pb::Json::object();
+      j.set("at", api_pt({n.x / u, n.y / u}));
+      j.set("rx", rd(n.rx, 3));
+      j.set("ry", rd(n.ry, 3));
+      if (n.fixR) j.set("rm", rd(n.rm, 3));
+      nodes.push(j);
+    }
+    o.set("reactions", nodes);
+    pb::Json ms = pb::Json::array();
+    double nmax = 0, nmin = 0, vmax = 0, mmax = 0, rmax = 0;
+    for (size_t k = 0; k < r.f.members.size(); k++) {
+      const pb::FrMember& m = r.f.members[k];
+      const pb::FrNode &a = r.f.nodes[(size_t)m.i], &b = r.f.nodes[(size_t)m.j];
+      pb::Json j = pb::Json::object();
+      j.set("index", jN((double)k));
+      j.set("id", jN(r.bars[(size_t)m.tag].id));
+      j.set("section", jS(r.bars[(size_t)m.tag].sec.name));
+      j.set("from", api_pt({a.x / u, a.y / u}));
+      j.set("to", api_pt({b.x / u, b.y / u}));
+      j.set("length", rd(m.length, 3));
+      j.set("n_max", rd(m.maxN(), 3));
+      j.set("n_min", rd(m.minN(), 3));
+      j.set("v_max", rd(std::fabs(m.maxof(1)), 3));
+      j.set("m_max", rd(std::fabs(m.maxof(2)), 3));
+      double chi = 1, ratio = r.ratio(k, &chi);
+      if (ratio > 0) { j.set("steel_ratio", rd(ratio, 3)); j.set("chi", rd(chi, 3)); }
+      ms.push(j);
+      nmax = std::max(nmax, m.maxN());
+      nmin = std::min(nmin, m.minN());
+      vmax = std::max(vmax, std::fabs(m.maxof(1)));
+      mmax = std::max(mmax, std::fabs(m.maxof(2)));
+      rmax = std::max(rmax, ratio);
+    }
+    o.set("members", ms);
+    pb::Json sm = pb::Json::object();
+    sm.set("bars", jN((double)r.f.members.size()));
+    sm.set("nodes", jN((double)r.f.nodes.size()));
+    sm.set("n_max", rd(nmax, 3));
+    sm.set("n_min", rd(nmin, 3));
+    sm.set("v_max", rd(vmax, 3));
+    sm.set("m_max", rd(mmax, 3));
+    sm.set("deflection_max_mm", rd(dmax, 2));
+    if (rmax > 0) sm.set("steel_ratio_max", rd(rmax, 3));
+    o.set("summary", sm);
+    pb::Json w = pb::Json::array();
+    for (auto& x : r.warnings) w.push(jS(x));
+    o.set("warnings", w);
+    (void)pl;
+    return o;
+  }
+  int api_structure_route(const std::string& method, const std::string& what, int i, const pb::Json& in, pb::Json& out) {
+    if (i >= (int)B().plans.size()) return api_fail(out, 404, "not_found", "No plan with that index.");
+    bool get = method == "GET";
+    if (what == "structure" && get) { out = api_structure(B().plans[(size_t)i]); return 200; }
+    if (what == "structure" && (method == "PUT" || method == "PATCH")) {   // cambia solo las claves que lleva
+      pb::CadStruct st = B().plans[(size_t)i].st;
+      auto list = [&](const char* k) { return in[k].t == pb::Json::ARR; };
+      if (api_has(in, "e_gpa")) {
+        double e = api_num(in["e_gpa"], 0);
+        if (e <= 0) return api_fail(out, 400, "bad_e", "\"e_gpa\" is the elastic modulus in GPa of b x h sections (steel profiles use 210).");
+        st.e = e;
+      }
+      static const std::map<std::string, std::string> sup_ty = {{"fixed", "fixed"}, {"pin", "pin"}, {"pinned", "pin"}, {"rollx", "rollx"}, {"roller", "rollx"}, {"rolly", "rolly"}};
+      static const std::set<std::string> dirs = {"down", "up", "left", "right", "ccw", "cw"};
+      if (list("supports")) {
+        st.sup.clear();
+        for (auto& x : in["supports"].a) {
+          pb::StSupport q;
+          auto it = sup_ty.find(api_lower(x["type"].str().empty() ? std::string("pin") : x["type"].str()));
+          if (!api_read_pt(x["at"].t != pb::Json::NUL ? x["at"] : x, q.p) || it == sup_ty.end())
+            return api_fail(out, 400, "bad_support", "Each support is {\"at\": [x, y], \"type\": \"fixed\" | \"pin\" | \"rollx\" | \"rolly\"}.");
+          q.t = it->second;
+          st.sup.push_back(q);
+        }
+      }
+      if (list("hinges")) {
+        st.hin.clear();
+        for (auto& x : in["hinges"].a) {
+          pb::CPt p;
+          if (!api_read_pt(x.t == pb::Json::OBJ && x["at"].t != pb::Json::NUL ? x["at"] : x, p)) return api_fail(out, 400, "bad_hinge", "Each hinge is [x, y].");
+          st.hin.push_back(p);
+        }
+      }
+      if (list("point_loads")) {
+        st.pl.clear();
+        for (auto& x : in["point_loads"].a) {
+          pb::StPoint q;
+          q.d = x["dir"].str().empty() ? "down" : api_lower(x["dir"].str());
+          q.v = api_num(x["value"], 0);
+          if (!api_read_pt(x["at"].t != pb::Json::NUL ? x["at"] : x, q.p) || !dirs.count(q.d) || x["value"].t == pb::Json::NUL)
+            return api_fail(out, 400, "bad_load", "Each point load is {\"at\": [x, y], \"value\": kN (kN·m for ccw/cw), \"dir\": \"down\" | \"up\" | \"left\" | \"right\" | \"ccw\" | \"cw\"}.");
+          st.pl.push_back(q);
+        }
+      }
+      if (list("line_loads")) {
+        st.dl.clear();
+        for (auto& x : in["line_loads"].a) {
+          pb::StLine q;
+          q.d = x["dir"].str().empty() ? "down" : api_lower(x["dir"].str());
+          q.q1 = api_num(x["q1"], api_num(x["q"], 0));
+          q.q2 = api_num(x["q2"], q.q1);
+          bool has_q = x["q"].t != pb::Json::NUL || x["q1"].t != pb::Json::NUL;
+          if (!api_read_pt(x["from"], q.a) || !api_read_pt(x["to"], q.b) || !has_q || q.d == "ccw" || q.d == "cw" || !dirs.count(q.d))
+            return api_fail(out, 400, "bad_load", "Each line load is {\"from\": [x, y], \"to\": [x, y], \"q\": kN/m (or \"q1\" and \"q2\"), \"dir\": \"down\" | \"up\" | \"left\" | \"right\"}.");
+          st.dl.push_back(q);
+        }
+      }
+      D().cplan = i;
+      before();
+      B().plans[(size_t)i].st = st;
+      cadv->st_res.reset();
+      after(pb::fmt(tx::API_MSG_STRUCT, {B().plans[(size_t)i].name}));
+      out = api_structure(B().plans[(size_t)i]);
+      return 200;
+    }
+    if (what != "analyze" || (!get && method != "POST")) return api_fail(out, 405, "method_not_allowed", "That method is not used on this path.");
+    auto res = pb::cad_struct_run(B().plans[(size_t)i]);
+    out = api_analysis(B().plans[(size_t)i], *res);
+    if (get || !res->ok()) return 200;
+    // "draw": lo que se escribe en capas (para las láminas): model, N, V, M, D (deformada) y R (reacciones)
+    std::vector<std::string> draw;
+    if (in["draw"].t == pb::Json::STR) draw.push_back(in["draw"].s);
+    for (auto& x : in["draw"].a) draw.push_back(x.str());
+    if (draw.empty()) return 200;
+    int into = in["into"].t == pb::Json::NUM ? (int)in["into"].n : in["into"].str() == "new" ? -1 : i;
+    if (into >= (int)B().plans.size() || into < -1) return api_fail(out, 404, "not_found", "\"into\" is a plan index or \"new\".");
+    pb::CadPlan src = B().plans[(size_t)i];
+    std::vector<std::pair<std::string, int>> wanted;
+    for (auto& w0 : draw) {
+      std::string w = pb::upper(w0);
+      int k = w == "N" ? pb::SD_N : w == "V" ? pb::SD_V : w == "M" ? pb::SD_M : w == "D" ? pb::SD_DEF : w == "R" ? pb::SD_REAC : w == "MODEL" ? 0 : -1;
+      if (k < 0) return api_fail(out, 400, "bad_draw", "\"draw\" lists model, N, V, M, D (deflected shape) and R (reactions).");
+      wanted.push_back({w, k});
+    }
+    double scale = api_num(in["scale"], 0);
+    if (into == -1) {
+      new_plan();
+      into = D().cplan;
+      pb::CadPlan& t = B().plans[(size_t)into];
+      t.units = src.units;
+      if (!pb::trim(in["name"].str()).empty()) t.name = pb::trim(in["name"].str());
+      t.ensure(tx::ST_L_FRAME, 7);
+      for (auto& x : src.e)   // el esquema: las barras, sin su capa de sección (no se calcula otra vez)
+        if ((x.type == pb::CE_LINE || x.type == pb::CE_PLINE) && pb::st_section(x.layer, src.st.e).ok) {
+          pb::CadEnt c = x;
+          c.layer = tx::ST_L_FRAME;
+          c.color = 256;
+          c.id = t.next++;
+          t.e.push_back(c);
+        }
+      bool model = false;
+      for (auto& w : wanted) model = model || w.second == 0;
+      if (!model) wanted.insert(wanted.begin(), {"MODEL", 0});
+    } else {
+      D().cplan = into;
+      before();
+    }
+    pb::CadPlan& t = B().plans[(size_t)into];
+    pb::Json layers = pb::Json::array();
+    for (auto& w : wanted) {
+      std::string layer = w.second == 0 ? std::string(tx::ST_L_MODEL) : pb::fmt(tx::ST_L_DIAG, {w.first});
+      int color = w.second == 0 ? 8 : w.second == pb::SD_N ? 1 : w.second == pb::SD_V ? 3 : w.second == pb::SD_M ? 6 : w.second == pb::SD_DEF ? 30 : 4;
+      auto prims = w.second == 0 ? pb::st_model_prims(src) : pb::st_result_prims(src, *res, w.second, scale);
+      int n = pb::st_prims_to_layer(t, prims, layer, color);
+      pb::Json j = pb::Json::object();
+      j.set("layer", jS(layer));
+      j.set("objects", jN(n));
+      layers.push(j);
+    }
+    sync_cad_lines();
+    cadv->st_res.reset();
+    after(pb::fmt(tx::API_MSG_STRUCT_DRAW, {t.name}));
+    out.set("drawn_into", jN(into));
+    out.set("layers", layers);
+    return 200;
+  }
   int api_route(const std::string& method, const std::vector<std::string>& seg, std::map<std::string, std::string> q, const pb::Json& in, bool ro,
                 pb::Json& out) {
     out = pb::Json::object();
@@ -30410,7 +30741,7 @@ public:
       for (const char* e : {"GET /projects", "POST /projects", "POST /projects/{id}/select", "GET /project", "GET /tree?depth=3", "GET /items?q=&limit=50",
                             "GET /items/{code}", "POST /items", "PATCH /items/{code}", "DELETE /items/{code}?chapter=", "POST /items/{code}/resources",
                             "POST /items/{code}/measurements", "POST /chapters", "GET /resources?kind=&q=", "PATCH /resources/{code}", "GET /plans",
-                            "GET /plans/{index}", "POST /plans/{index}/draw", "GET /price-databases?q=", "POST /price-databases/copy", "GET /schedule", "PATCH /schedule",
+                            "GET /plans/{index}", "POST /plans/{index}/draw", "GET /plans/{index}/structure", "PUT /plans/{index}/structure", "GET /plans/{index}/analyze", "POST /plans/{index}/analyze", "GET /price-databases?q=", "POST /price-databases/copy", "GET /schedule", "PATCH /schedule",
                             "PATCH /schedule/{code}", "POST /export", "POST /documents", "POST /render", "GET /render", "POST /save", "POST /undo"})
         eps.push(jS(e));
       out.set("endpoints", eps);
@@ -30788,6 +31119,7 @@ public:
         out = pb::parse_json(pb::cad_to_json(B().plans[(size_t)i]), &ok);
         return 200;
       }
+      if (seg.size() == 3 && (seg[2] == "structure" || seg[2] == "analyze")) return api_structure_route(method, seg[2], i, in, out);
       if (draw) {
         std::string js = in["json"].t == pb::Json::STR ? in["json"].s : in["json"].t != pb::Json::NUL ? pb::json_text(in["json"]) : pb::json_text(in);
         if (i == (int)B().plans.size()) new_plan();
@@ -31255,6 +31587,12 @@ public:
         {"get_plan", "A CAD plan as JSON (layers and objects).", R"J({"type":"object","properties":{"index":{"type":"integer"}},"required":["index"]})J", false},
         {"draw_plan", "Draw on a CAD plan with BIM30's CAD JSON (lines, polylines, walls with thickness and height, doors, windows, rooms, text...). Use index = number of plans to start a new plan.",
          R"J({"type":"object","properties":{"index":{"type":"integer"},"name":{"type":"string","description":"The plan's name (the sheet title)"},"json":{"type":"object","description":"{\"ops\":[{\"op\":\"layer\",\"name\":\"Walls\",\"color\":8},{\"op\":\"current_layer\",\"name\":\"Walls\"},{\"op\":\"add\",\"entities\":[{\"t\":\"wall\",\"p\":[[0,0],[6,0],[6,4],[0,4]],\"cl\":true,\"hz\":2.7,\"xd\":{\"th\":0.2,\"ops\":[{\"k\":\"door\",\"at\":1,\"w\":0.825,\"h\":2.03},{\"k\":\"window\",\"at\":15,\"w\":1.2,\"h\":1.2,\"sill\":0.9}]}},{\"t\":\"text\",\"p\":[[0.4,4.5]],\"x\":\"Room\",\"h\":0.3}]}]} (metres; t: line, polyline, wall, circle, arc, rect, text, dim...)"}},"required":["index","json"]})J", true},
+        {"get_structure", "The structural model of a CAD plan: bars (lines on layers named \"EST <section>\", e.g. \"EST IPE200\", \"EST SHS100x5\", \"EST 2L60x6\" or \"EST 30x50\" in cm), supports, hinges and loads.",
+         R"J({"type":"object","properties":{"index":{"type":"integer"}},"required":["index"]})J", false},
+        {"set_structure", "Set the supports, hinges and loads of a CAD plan's structure (plan units; each key given replaces that list). Draw the bars first with draw_plan on \"EST <section>\" layers.",
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"e_gpa":{"type":"number","description":"Elastic modulus of b x h sections in GPa (steel profiles use 210)"},"supports":{"type":"array","items":{"type":"object","properties":{"at":{"type":"array","items":{"type":"number"}},"type":{"type":"string","enum":["fixed","pin","rollx","rolly"]}}}},"hinges":{"type":"array","items":{"type":"array","items":{"type":"number"}}},"point_loads":{"type":"array","items":{"type":"object","properties":{"at":{"type":"array","items":{"type":"number"}},"value":{"type":"number","description":"kN (kN·m for ccw/cw)"},"dir":{"type":"string","enum":["down","up","left","right","ccw","cw"]}}}},"line_loads":{"type":"array","items":{"type":"object","properties":{"from":{"type":"array","items":{"type":"number"}},"to":{"type":"array","items":{"type":"number"}},"q":{"type":"number","description":"kN/m (or q1 and q2 for a trapezoidal load)"},"q1":{"type":"number"},"q2":{"type":"number"},"dir":{"type":"string","enum":["down","up","left","right"]}}}}},"required":["index"]})J", true},
+        {"analyze_structure", "Analyse a CAD plan's 2D frame or truss (stiffness method): classification, reactions, axial (N, + tension), shear (V) and bending (M) maxima per bar, deflection and the steel check. With draw, writes the diagrams as layers for the sheets.",
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"draw":{"type":"array","items":{"type":"string","enum":["model","N","V","M","D","R"]},"description":"Layers to write: model (supports and loads), N, V, M, D (deflected shape), R (reactions)"},"into":{"description":"A plan index or \"new\" (a new plan with the frame and the diagrams); default the same plan"},"name":{"type":"string","description":"Name of the new plan"},"scale":{"type":"number","description":"Plan units per kN (or kN·m); default fits the drawing"}},"required":["index"]})J", true},
         {"search_price_databases", "Search the open price databases (BC3 or projects) by code or description.",
          R"J({"type":"object","properties":{"q":{"type":"string"},"limit":{"type":"integer"}},"required":["q"]})J", false},
         {"copy_from_price_database", "Copy an item (with its breakdown), chapter or resource from a price database into the current project.",
@@ -31312,6 +31650,9 @@ public:
     if (n == "list_plans") return api_route("GET", {"plans"}, q, a, ro, out);
     if (n == "get_plan") return api_route("GET", {"plans", S("index")}, q, a, ro, out);
     if (n == "draw_plan") return api_route("POST", {"plans", S("index"), "draw"}, q, a, ro, out);
+    if (n == "get_structure") return api_route("GET", {"plans", S("index"), "structure"}, q, a, ro, out);
+    if (n == "set_structure") return api_route("PUT", {"plans", S("index"), "structure"}, q, a, ro, out);
+    if (n == "analyze_structure") return api_route(a["draw"].t == pb::Json::NUL ? "GET" : "POST", {"plans", S("index"), "analyze"}, q, a, ro, out);
     if (n == "search_price_databases") return api_route("GET", {"price-databases"}, q, a, ro, out);
     if (n == "copy_from_price_database") return api_route("POST", {"price-databases", "copy"}, q, a, ro, out);
     if (n == "get_schedule") return api_route("GET", {"schedule"}, q, a, ro, out);
@@ -31403,7 +31744,7 @@ public:
     o += "## How to work (for the AI)\n\n";
     o += "Call the endpoints below with HTTP (curl, fetch or your HTTP tool), or connect the MCP server and use its tools. A typical job, in order:\n\n";
     o += "1. `GET /api/v1` to check the connection, then open or create a project: `POST /api/v1/projects` with `{\"new\":\"House 120 m2\"}`, `{\"path\":\"/full/path.b30\"}` or `{\"sample\":true}`.\n";
-    o += "2. **Plans**: draw each floor with `POST /api/v1/plans/{index}/draw` (use index = number of plans for a new one). Walls carry their thickness, height, doors and windows.\n";
+    o += "2. **Plans**: draw each floor with `POST /api/v1/plans/{index}/draw` (use index = number of plans for a new one). Walls carry their thickness, height, doors and windows. For a structure, draw its bars on `EST <section>` layers, set supports and loads with `PUT /plans/{index}/structure` and analyse it with `POST /plans/{index}/analyze` (the N, V and M diagrams can be drawn as plans for the sheets).\n";
     o += "3. **Budget**: chapters (`POST /chapters`), items (`POST /items`), their breakdown (`POST /items/{code}/resources`: labor, materials, equipment) and measurements (`POST /items/{code}/measurements`). Search the open price databases first (`GET /price-databases?q=`) and copy what fits (`POST /price-databases/copy`).\n";
     o += "4. **Schedule**: set the start date (`PATCH /schedule`), link the items (`PATCH /schedule/{code}` with predecessors) and fix durations; durations default to the labor yield. Read the result with `GET /schedule`.\n";
     o += "5. **Documents**: write the project report in Word (`POST /documents` with `format: docx` and Markdown), tables in Excel (`format: xlsx`), print the plans as A3 sheets with a title block (`POST /export` with `plans-pdf`, or `plan-png` for one) and export the budget (`pdf`, `xlsx`, `bc3`, `docx`, `pptx`, `schedule-xml`, `dxf`). An AI render of the 3D model: `POST /render`, then `GET /render`.\n";
@@ -31433,6 +31774,10 @@ public:
     o += "| GET | /api/v1/plans | | CAD plans |\n";
     o += "| GET | /api/v1/plans/{index} | | A plan as CAD JSON |\n";
     o += "| POST | /api/v1/plans/{index}/draw | `{\"name\":\"Ground floor\",\"json\":{...}}` | Draw with CAD JSON (index = count: new plan) |\n";
+    o += "| GET | /api/v1/plans/{index}/structure | | The structure: bars on `EST <section>` layers, supports, hinges, loads |\n";
+    o += "| PUT | /api/v1/plans/{index}/structure | `{\"supports\":[{\"at\":[0,0],\"type\":\"pin\"}],\"hinges\":[[0,0]],\"point_loads\":[{\"at\":[3,4],\"value\":10,\"dir\":\"down\"}],\"line_loads\":[{\"from\":[0,4],\"to\":[6,4],\"q\":5,\"dir\":\"down\"}],\"e_gpa\":30}` | Supports (fixed, pin, rollx, rolly), hinges and loads; each list given replaces that one |\n";
+    o += "| GET | /api/v1/plans/{index}/analyze | | Analyse the 2D frame: reactions, N/V/M maxima per bar, deflection, steel check |\n";
+    o += "| POST | /api/v1/plans/{index}/analyze | `{\"draw\":[\"model\",\"N\",\"M\"],\"into\":\"new\",\"name\":\"Axial forces\"}` | The same, and the diagrams written as layers (model, N, V, M, D, R) for the sheets |\n";
     o += "| GET | /api/v1/price-databases | `?q=footing` | Open price databases and matches |\n";
     o += "| POST | /api/v1/price-databases/copy | `{\"db\":0,\"code\":\"02.001\",\"to\":\"03\"}` | Copy into the project |\n";
     o += "| GET | /api/v1/schedule | | Gantt: start, finish, durations, links, critical path |\n";
@@ -31446,6 +31791,11 @@ public:
     o += "| POST | /api/v1/save | `{\"path\"}` only if never saved | Save the .b30 |\n";
     o += "| POST | /api/v1/undo | | Undo the last change |\n\n";
     o += "Chapter codes can be sent with or without their trailing `#`. In URLs, encode `#` as `%23`.\n\n";
+    o += "## Structures (set_structure, analyze_structure)\n\nBars are lines or polylines on layers named `EST <section>`: steel profiles (`EST IPE200`, `EST HEB160`, `EST UPN120`, `EST SHS100x5`, "
+         "`EST RHS120x80x5`, `EST CHS114x5`, `EST L60x6`, `EST 2L80x8`) or b x h in cm (`EST 30x50`). Bars are split where they meet or cross; "
+         "a hinge releases the moment of every bar at that node (put hinges at every node of a truss). Supports, hinges and loads use plan coordinates; "
+         "loads in kN, kN/m or kN·m. The result: positive N is tension; the steel check is S275 with buckling curve b. "
+         "`draw` writes the diagrams as layers, into the same plan or a new one (`\"into\":\"new\"`) to print as sheets.\n\n";
     o += "## CAD JSON (draw_plan)\n\nCoordinates in metres. A plan is changed with a list of operations; `wall` takes its thickness (`th`), height (`hz`) and "
          "openings (`ops`: doors and windows at a distance `at` along the wall). Example:\n\n```json\n" + cad_json_template() + "\n```\n\n";
     o += "## Errors\n\nErrors come as `{\"error\":{\"code\":\"...\",\"message\":\"...\"}}` with HTTP 400 (bad input), 401 (token), 403 (read-only token), "
@@ -32062,6 +32412,7 @@ public:
       case A_CAD_SAVE: case A_CAD_FIT: case A_CAD_3D: case A_CAD_CUT: case A_CAD_SHEETS: return cad_plan() != nullptr;
       case A_CAD_MAT: return cad_plan() != nullptr && mode == M_CAD && !cadv->sel.empty();
       case A_CAD_RENDER: return cad_plan() != nullptr && !rnd_busy;
+      case A_ST_CALC: case A_ST_N: case A_ST_V: case A_ST_M: case A_ST_DEF: case A_ST_REAC: return cad_plan() != nullptr;
       case A_CAD_ERASE: return mode == M_CAD && !cadv->sel.empty();
       case A_CAD_FLIP: return mode == M_CAD && cadv->op_idx >= 0 && cadv->sel.count(cadv->op_wall) > 0;
       case A_CAD_LINK: return mode == M_CAD && cad_plan() && !cadv->sel.empty() && !sel_item().empty();
@@ -32095,6 +32446,15 @@ public:
       case A_CAD: return mode == M_CAD;
       case A_CAD_3D: return mode == M_CAD && cadv->v3d;
       case A_CAD_CUT: return mode == M_CAD && cadv->v3d && cadv->cut3d;
+      case A_ST_FIXED: case A_ST_PIN: case A_ST_ROLL:
+        return mode == M_CAD && cadv->tool == pb::CT_SUPPORT && cadv->st_sup == (a == A_ST_FIXED ? "fixed" : a == A_ST_PIN ? "pin" : "rollx");
+      case A_ST_HINGE: return mode == M_CAD && cadv->tool == pb::CT_HINGE;
+      case A_ST_LOAD: return mode == M_CAD && cadv->tool == pb::CT_PLOAD;
+      case A_ST_DLOAD: return mode == M_CAD && cadv->tool == pb::CT_DLOAD;
+      case A_ST_DEL: return mode == M_CAD && cadv->tool == pb::CT_STDEL;
+      case A_ST_N: case A_ST_V: case A_ST_M: case A_ST_DEF: case A_ST_REAC:
+        return mode == M_CAD && cadv->st_on &&
+               cadv->st_show == (a == A_ST_N ? pb::SD_N : a == A_ST_V ? pb::SD_V : a == A_ST_M ? pb::SD_M : a == A_ST_DEF ? pb::SD_DEF : pb::SD_REAC);
       case A_CAD_LINE: case A_CAD_PLINE: case A_CAD_RECT: case A_CAD_CIRCLE: case A_CAD_ARC: case A_CAD_TEXT: case A_CAD_DIM: case A_CAD_MOVE:
       case A_CAD_COPY: case A_CAD_ROTATE: case A_CAD_MIRROR: case A_CAD_OFFSET: case A_CAD_DIST: case A_CAD_AREA:
       case A_CAD_WALL: case A_CAD_DOOR: case A_CAD_WINDOW: case A_CAD_ROOM:
@@ -32196,6 +32556,32 @@ public:
       case A_CAD_MAT: cad_material_menu(); break;
       case A_CAD_RENDER: cad_render_dialog(); break;
       case A_CAD_FIT: cadv->fit(); break;
+      case A_ST_BAR: case A_ST_LOAD: case A_ST_DLOAD: case A_ST_E: {   // piden un valor: la sección, la carga o el módulo
+        std::string down = pb::split(tx::ST_DIR_NAMES, '|')[0];
+        std::string v = a == A_ST_BAR ? st_bar_sec : a == A_ST_LOAD ? (st_load.empty() ? "10 " + down : st_load)
+                      : a == A_ST_DLOAD ? (st_dload.empty() ? "5 " + down : st_dload) : pb::number(cad_plan() ? cad_plan()->st.e : 21, 0, false);
+        if (live) {
+          dms_center_ask();
+          const char* r = fl_input("%s", v.c_str(), a == A_ST_BAR ? tx::ST_ASK_BAR : a == A_ST_LOAD ? tx::ST_ASK_LOAD : a == A_ST_DLOAD ? tx::ST_ASK_DLOAD : tx::ST_ASK_E);
+          if (!r || !*r) break;
+          v = r;
+        }
+        (a == A_ST_BAR ? st_bar_sec : a == A_ST_LOAD ? st_load : a == A_ST_DLOAD ? st_dload : st_e) = v;
+        st_cmd(std::string(a == A_ST_BAR ? "BARRA " : a == A_ST_LOAD ? "CARGA " : a == A_ST_DLOAD ? "CREP " : "EMOD ") + v);
+        break;
+      }
+      case A_ST_FIXED: st_cmd("EMP"); break;
+      case A_ST_PIN: st_cmd("ART"); break;
+      case A_ST_ROLL: st_cmd("DESX"); break;
+      case A_ST_HINGE: st_cmd("ROTULA"); break;
+      case A_ST_DEL: st_cmd("EBORRAR"); break;
+      case A_ST_CALC: st_cmd("CALC"); break;
+      case A_ST_N: case A_ST_V: case A_ST_M: case A_ST_DEF: case A_ST_REAC: {   // el mismo otra vez lo quita
+        int w = a == A_ST_N ? pb::SD_N : a == A_ST_V ? pb::SD_V : a == A_ST_M ? pb::SD_M : a == A_ST_DEF ? pb::SD_DEF : pb::SD_REAC;
+        bool on = cadv->st_on && cadv->st_show == w;
+        st_cmd(on ? "DIAG 0" : std::string("DIAG ") + (a == A_ST_N ? "N" : a == A_ST_V ? "V" : a == A_ST_M ? "M" : a == A_ST_DEF ? "D" : "R"));
+        break;
+      }
       case A_CAD_3D: case A_CAD_CUT: {   // la vista 3D (o vuelta a la planta) y el corte a 1,5 m
         if (!cad_plan()) break;
         bool was = mode == M_CAD && cadv->v3d;
@@ -33486,6 +33872,49 @@ public:
       render_to(dir + "/cad-json.png");
       act(A_UNDO);
       act(A_UNDO);
+      // Estructura: el pórtico tipo de una nave con su cercha Pratt, calculado (axiles y flectores)
+      {
+        std::string js = "{\"ops\":[";
+        auto layer = [&](const std::string& n, int c) { js += "{\"op\":\"layer\",\"name\":\"" + n + "\",\"color\":" + std::to_string(c) + "},{\"op\":\"current_layer\",\"name\":\"" + n + "\"},"; };
+        auto line = [&](double x1, double y1, double x2, double y2) {
+          js += "{\"op\":\"add\",\"entities\":[{\"t\":\"line\",\"p\":[[" + pb::plain(x1, 3) + "," + pb::plain(y1, 3) + "],[" + pb::plain(x2, 3) + "," + pb::plain(y2, 3) + "]]}]},";
+        };
+        layer("EST HEB200", 4);
+        line(0, 0, 0, 8);
+        line(24, 0, 24, 8);
+        layer("EST 2L80x8", 5);
+        line(0, 6, 24, 6);
+        line(0, 8, 24, 8);
+        layer("EST L60x6", 5);
+        for (int k = 1; k < 6; k++) line(4 * k, 6, 4 * k, 8);
+        for (int k = 0; k < 3; k++) line(4 * k, 8, 4 * k + 4, 6);
+        for (int k = 3; k < 6; k++) line(4 * k, 6, 4 * k + 4, 8);
+        js.back() = ']';
+        js += "}";
+        new_plan();
+        cad_plan()->name = tx::R_STRUCT;
+        apply_cad_json(js);
+        pb::CadPlan& sp = *cad_plan();
+        sp.st.sup = {{{0, 0}, "fixed"}, {{24, 0}, "fixed"}};
+        for (int k = 1; k < 6; k++) { sp.st.hin.push_back({4.0 * k, 6}); sp.st.hin.push_back({4.0 * k, 8}); }
+        sp.st.dl = {{{0, 8}, {24, 8}, 6, 6, "down"}, {{0, 0}, {0, 8}, 2, 2, "right"}};
+        ribbon->cur = RT_STRUCT;
+        cadv->sel.clear();
+        cadv->sc = 0;
+        act(A_ST_CALC);
+        fill_cad_side();
+        status();
+        render_to(dir + "/cad-struct.png");
+        act(A_ST_M);
+        status();
+        render_to(dir + "/cad-struct-m.png");
+        cadv->st_on = false;
+        cadv->st_show = pb::SD_N;
+        cadv->st_res.reset();
+        act(A_UNDO);
+        act(A_UNDO);
+        ribbon->cur = RT_CAD;
+      }
       ribbon->cur = 1;
       set_mode(M_BUDGET);
       right_tab = 0;
@@ -34750,7 +35179,7 @@ public:
           cadv->command("PEND 0");
           chk(on && cadv->pl->find(pid)->pitch == 0, "plano: PEND 30 hace un tejado y PEND 0 lo quita");
           cadv->command("PEND");
-          chk(message.find("PEND") != std::string::npos, "plano: PEND sin pendiente explica cómo");
+          chk(message.find("PEND") != std::string::npos || message.find("PITCH") != std::string::npos, "plano: PEND sin pendiente explica cómo");
           cadv->sel = keep;
         }
       }
@@ -34966,6 +35395,108 @@ public:
           rn = pb::cad_json_apply(rp, R"({"ops":[{"op":"set","sel":{"ids":[2]},"pt":25}]})", rjs, rjm);
           chk(rn >= 0 && std::abs(rp.e[1].pitch - 25) < 1e-9 && pb::cad_render_prompt(rp, pb::CadRenderOpts{}).find("hipped") != std::string::npos,
               "tejado: set con pt y el render lo pide a cuatro aguas");
+        }
+        {   // el cálculo de estructuras (como el de ERPSqlite): resultados de libro
+          auto bar = [](pb::CadPlan& p, const std::string& layer, pb::CPt a, pb::CPt b) {
+            pb::CadEnt x;
+            x.type = pb::CE_LINE;
+            x.layer = layer;
+            x.p = {a, b};
+            x.id = p.next++;
+            p.e.push_back(x);
+          };
+          pb::CadPlan bp;   // viga biapoyada de 6 m con 10 kN/m: M = qL²/8 = 45, reacciones 30 y 30
+          bar(bp, "EST 30x50", {0, 0}, {6, 0});
+          bp.st.sup = {{{0, 0}, "pin"}, {{6, 0}, "rollx"}};
+          bp.st.dl = {{{0, 0}, {6, 0}, 10, 10, "down"}};
+          auto r1 = pb::cad_struct_run(bp);
+          double mmax = r1->ok() ? std::fabs(r1->f.members[0].maxof(2)) : 0;
+          chk(r1->ok() && std::abs(mmax - 45) < 0.05 && std::abs(r1->f.nodes[0].ry - 30) < 1e-6 && r1->f.degree == 0 && r1->classification() == tx::ST_ISO,
+              "estructura: viga biapoyada, qL²/8 y las reacciones");
+          pb::CadPlan cp;   // ménsula de 3 m con 10 kN en la punta: empotramiento con 10 kN y 30 kN·m
+          bar(cp, "EST IPE200", {0, 0}, {3, 0});
+          cp.st.sup = {{{0, 0}, "fixed"}};
+          cp.st.pl = {{{3, 0}, 10, "down"}};
+          auto r2 = pb::cad_struct_run(cp);
+          double tip = 10 * 27 / (3 * 210e6 * 1943e-8);   // PL³/3EI
+          chk(r2->ok() && std::abs(r2->f.nodes[0].ry - 10) < 1e-6 && std::abs(std::fabs(r2->f.nodes[0].rm) - 30) < 1e-6 && std::abs(std::fabs(r2->f.nodes[1].uy) - tip) < 1e-6 &&
+                  r2->ratio(0) > 0,
+              "estructura: ménsula, el empotramiento, la flecha PL³/3EI y la comprobación del acero");
+          pb::CadPlan tp;   // una cercha triangular con 10 kN arriba: diagonales a −7,07 kN y tirante a +5 kN
+          bar(tp, "EST 2L60x6", {0, 0}, {2, 2});
+          bar(tp, "EST 2L60x6", {2, 2}, {4, 0});
+          bar(tp, "EST L50x5", {0, 0}, {4, 0});
+          tp.st.sup = {{{0, 0}, "pin"}, {{4, 0}, "rollx"}};
+          tp.st.hin = {{0, 0}, {2, 2}, {4, 0}};
+          tp.st.pl = {{{2, 2}, 10, "down"}};
+          auto r3 = pb::cad_struct_run(tp);
+          bool truss = r3->ok() && r3->f.members.size() == 3;
+          if (truss)
+            for (auto& m : r3->f.members) {
+              double n = m.samples[m.samples.size() / 2].n;
+              bool chord = std::abs(m.s) < 1e-9;
+              if (chord ? std::abs(n - 5) > 1e-6 : std::abs(n + 5 * std::sqrt(2.0)) > 1e-6) truss = false;
+              if (std::fabs(m.maxof(2)) > 1e-6) truss = false;   // sin flectores en una cercha
+            }
+          chk(truss, "estructura: cercha, compresión en las diagonales y tracción en el tirante");
+          auto prims = pb::st_result_prims(tp, *r3, pb::SD_N);
+          int red = 0, blue = 0;
+          for (auto& q : prims) { if (q.color == 1 && q.text.empty()) red++; if (q.color == 5 && q.text.empty()) blue++; }
+          chk(red > 0 && blue > 0 && !pb::st_model_prims(tp).empty() && !pb::st_result_prims(tp, *r3, pb::SD_REAC).empty(),
+              "estructura: axiles de tracción en rojo y de compresión en azul, con los apoyos, las cargas y las reacciones");
+          pb::CadPlan up;   // un solo apoyo articulado: es un mecanismo
+          bar(up, "EST 30x30", {0, 0}, {4, 0});
+          up.st.sup = {{{0, 0}, "pin"}};
+          up.st.pl = {{{4, 0}, 5, "down"}};
+          auto r4 = pb::cad_struct_run(up);
+          chk(!r4->ok() && r4->f.error == tx::ST_E_UNSTABLE && pb::cad_struct_run(pb::CadPlan())->f.error == tx::ST_E_NOBARS, "estructura: inestable o sin barras, lo dice");
+          auto ipe = pb::st_section("EST IPE200", 21), shs = pb::st_section("EST SHS100x5", 21), c30 = pb::st_section("EST 30x50", 25),
+               bad = pb::st_section("ESTRUCTURA", 21), l2 = pb::st_section("EST 2L80x8", 21);
+          chk(ipe.ok && ipe.steel && std::abs(ipe.A - 28.5e-4) < 1e-9 && shs.ok && std::abs(shs.A - 19e-4) < 1e-9 && c30.ok && !c30.steel &&
+                  std::abs(c30.I - 0.3 * 0.125 / 12) < 1e-12 && std::abs(c30.E - 25e6) < 1e-3 && !bad.ok && l2.ok && std::abs(l2.A - 2 * 12.16e-4) < 1e-6 &&
+                  ipe.name == "IPE200",
+              "estructura: las secciones (perfiles de acero y b × h)");
+          tp.st.dl = {{{0, 0}, {4, 0}, 1, 2, "down"}};
+          tp.st.e = 30;
+          pb::CadPlan tt;
+          chk(pb::cad_from_text(pb::cad_to_text(tp), tt) && tt.st.sup.size() == 2 && tt.st.sup[1].t == "rollx" && tt.st.hin.size() == 3 && tt.st.pl.size() == 1 &&
+                  tt.st.dl.size() == 1 && std::abs(tt.st.dl[0].q2 - 2) < 1e-9 && std::abs(tt.st.e - 30) < 1e-9,
+              "estructura: los apoyos, las rótulas y las cargas se guardan con el plano");
+        }
+        {   // la pestaña Estructura: una viga biapoyada dibujada desde la cinta, calculada y deshecha
+          size_t u0 = D().undo.size();
+          double um = cad_plan()->unit_m();
+          long L = std::lround(6 / um), X = std::lround(1000 / um);
+          auto pt = [&](long x) { return std::to_string(x) + "," + std::to_string(X); };
+          act(A_ST_BAR);
+          chk(ribbon->cur == RT_STRUCT && mode == M_CAD && cadv->tool == pb::CT_LINE && cad_plan()->cur == "EST IPE200", "estructura: Barra pide la sección y dibuja en su capa");
+          cad_command(pt(X));
+          cad_command(pt(X + L));
+          cadv->cancel();
+          act(A_ST_PIN);
+          chk(checked(A_ST_PIN) && !checked(A_ST_FIXED), "estructura: Articulado se marca");
+          cad_command(pt(X));
+          act(A_ST_ROLL);
+          cad_command(pt(X + L));
+          act(A_ST_DLOAD);
+          chk(checked(A_ST_DLOAD), "estructura: Carga repartida se marca");
+          cad_command(pt(X));
+          cad_command(pt(X + L));
+          cadv->cancel();
+          act(A_ST_CALC);
+          auto& rr = cadv->st_res;
+          double mm = rr && rr->ok() && !rr->f.members.empty() ? std::fabs(rr->f.members[0].maxof(2)) : 0;
+          chk(cad_plan()->st.sup.size() == 2 && cad_plan()->st.dl.size() == 1 && std::abs(mm - 22.5) < 0.05 && checked(A_ST_N) && message.find(pb::st_num(22.5)) != std::string::npos,
+              "estructura: Calcular da qL²/8 y enseña los axiles");
+          act(A_ST_M);
+          chk(checked(A_ST_M) && !checked(A_ST_N), "estructura: Flectores cambia el diagrama");
+          act(A_ST_M);
+          chk(!checked(A_ST_M) && cadv->st_show == pb::SD_NONE, "estructura: otra vez lo quita");
+          while (D().undo.size() > u0) undo(false);
+          chk(cad_plan()->st.empty() && !cad_plan()->layer("EST IPE200"), "estructura: todo se deshace");
+          cadv->st_on = false;
+          cadv->st_res.reset();
+          ribbon->cur = RT_CAD;
         }
         for (auto& x : cad_plan()->e)
           if (x.mat == "brick" && x.type == pb::CE_WALL) { fid = x.id; break; }
@@ -36066,6 +36597,36 @@ public:
       auto dr = call("POST", "/api/v1/plans/" + std::to_string(np) + "/draw", "{\"json\":{\"ops\":[{\"op\":\"add\",\"entities\":[{\"t\":\"wall\",\"p\":[[0,0],[5,0]],\"hz\":2.7,\"xd\":{\"th\":0.2}}]}]}}");
       chk(dr.status == 200 && B().plans.size() == np + 1 && !B().plans.back().e.empty(), "api: dibujar un plano nuevo con JSON");
       chk(call("GET", "/api/v1/plans/" + std::to_string(np)).status == 200 && call("GET", "/api/v1/plans/99").status == 404, "api: leer un plano");
+      {   // el cálculo de estructuras: una cercha triangular dibujada, sus apoyos y cargas, calculada y dibujada en un plano nuevo
+        std::string ip = std::to_string(np + 1), base = "/api/v1/plans/" + ip;
+        auto dt = call("POST", base + "/draw", "{\"name\":\"Cercha\",\"json\":{\"ops\":[{\"op\":\"layer\",\"name\":\"EST 2L60x6\",\"color\":5},"
+                       "{\"op\":\"current_layer\",\"name\":\"EST 2L60x6\"},{\"op\":\"add\",\"entities\":[{\"t\":\"line\",\"p\":[[0,0],[2,2]]},"
+                       "{\"t\":\"line\",\"p\":[[2,2],[4,0]]},{\"t\":\"line\",\"p\":[[0,0],[4,0]]}]}]}}");
+        auto ps = call("PUT", base + "/structure", "{\"supports\":[{\"at\":[0,0],\"type\":\"pin\"},{\"at\":[4,0],\"type\":\"rollx\"}],\"hinges\":[[0,0],[2,2],[4,0]],"
+                       "\"point_loads\":[{\"at\":[2,2],\"value\":10,\"dir\":\"down\"}]}");
+        auto psj = J(ps);
+        chk(dt.status == 200 && ps.status == 200 && psj["bars"].a.size() == 3 && psj["supports"].a.size() == 2 && psj["hinges"].a.size() == 3 &&
+                psj["bars"].a[0]["section"].str() == "2L60x6" && B().plans[np + 1].st.pl.size() == 1,
+            "api: la estructura de un plano (barras, apoyos, rótulas y cargas)");
+        chk(call("PUT", base + "/structure", "{\"supports\":[{\"at\":[0,0],\"type\":\"clavo\"}]}").status == 400 &&
+                call("PUT", base + "/structure", "{\"line_loads\":[{\"from\":[0,0],\"to\":[4,0],\"q\":5,\"dir\":\"cw\"}]}").status == 400 &&
+                call("PUT", base + "/structure", "{}", tro).status == 403 && B().plans[np + 1].st.sup.size() == 2,
+            "api: un apoyo o una carga malos, 400; solo lectura, 403");
+        auto an = J(call("GET", base + "/analyze", "", tro));
+        chk(an["ok"].b && std::abs(an["summary"]["n_min"].n + 7.071) < 0.001 && std::abs(an["summary"]["n_max"].n - 5) < 0.001 && an["reactions"].a.size() == 2 &&
+                std::abs(an["reactions"].a[0]["ry"].n - 5) < 0.001 && an["members"].a[0]["steel_ratio"].n > 0 && std::abs(an["summary"]["m_max"].n) < 0.001,
+            "api: calcular: axiles de la cercha, reacciones y comprobación del acero");
+        size_t np2 = B().plans.size();
+        auto dg = call("POST", base + "/analyze", "{\"draw\":[\"N\",\"R\"],\"into\":\"new\",\"name\":\"Axiles\"}");
+        auto dgj = J(dg);
+        const pb::CadPlan& nd = B().plans.back();
+        chk(dg.status == 200 && B().plans.size() == np2 + 1 && nd.name == "Axiles" && nd.layer(tx::ST_L_FRAME) && nd.layer(tx::ST_L_MODEL) &&
+                nd.layer(pb::fmt(tx::ST_L_DIAG, {"N"})) && dgj["layers"].a.size() == 3 && (int)dgj["drawn_into"].n == (int)np2 &&
+                !pb::cad_struct_run(nd)->ok(),
+            "api: los diagramas, dibujados en un plano nuevo (que no se calcula otra vez)");
+        chk(call("POST", base + "/analyze", "{\"draw\":[\"Q\"]}").status == 400 && J(call("GET", "/api/v1/plans/" + std::to_string(np) + "/analyze"))["ok"].b == false,
+            "api: un diagrama que no hay, 400; un plano sin barras lo dice");
+      }
       if (cur_book >= 0) leave_to_budget();
       if (cur != sample_doc) switch_doc(sample_doc);
       ribbon->cur = 1;

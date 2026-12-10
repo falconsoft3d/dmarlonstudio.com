@@ -437,6 +437,56 @@ export const budgetEn: Manual = {
           ],
         },
         {
+          id: "plano-estructura",
+          title: "Structural analysis: loads, axial, shear and bending",
+          blocks: [
+            {
+              type: "p",
+              text: "The **Structure** tab analyses plane frames and trusses with the stiffness method, like ERPSqlite's structures module: draw the **bars** on the plan, add **supports**, **hinges** and **loads**, and **Analyse** gives the **axial forces** (N), **shear** (V), **bending moments** (M), the **deflected shape** and the **reactions**, with a check of the steel bars.",
+            },
+            {
+              type: "img",
+              src: shot("cad-struct"),
+              alt: "The typical frame of a shed with a Pratt truss, analysed: diagonals in tension in red, verticals and top chord in compression in blue",
+              caption: "A shed frame with a Pratt truss: 6 kN/m on the roof and 2 kN/m of wind on the column. Axial forces: tension in red (the diagonals and the bottom chord), compression in blue (verticals, top chord and columns).",
+            },
+            {
+              type: "table",
+              head: ["Button (command)", "What it does"],
+              rows: [
+                ["**Bar** (`BAR IPE200`)", "Asks for the **section** and starts drawing lines on its layer, `EST IPE200`. Any line or polyline on an `EST …` layer is a bar: steel profiles (`IPE`, `HEB`, `UPN`, `SHS100x5`, `RHS120x80x5`, `CHS114x5`, `L60x6`, `2L80x8`) or b × h sections in cm (`EST 30x50`). Bars are split where they meet or cross."],
+                ["**Modulus E** (`EMOD 30`)", "The elastic modulus, in GPa, of the b × h sections (concrete or timber); profiles use steel's, 210 GPa."],
+                ["**Fixed**, **Pinned**, **Roller** (`FIXED`, `PIN`, `ROLLX`, `ROLLY`)", "A support at the node you click: it stops both movements and the rotation, both movements, or only the vertical one (`ROLLY`, only the horizontal one)."],
+                ["**Hinge** (`HINGE`)", "Releases the rotation of every bar at that node: in a truss, put one at every node."],
+                ["**Point load** (`LOAD 10 down`)", "kN at a node or on a bar, down, up, left or right; with `cw` or `ccw`, a moment in kN·m."],
+                ["**Line load** (`DLOAD 5 down`, `DLOAD 0 8 down`)", "kN/m between two points of a bar (or of several in line): uniform or, with two values, triangular or trapezoidal."],
+                ["**Delete** (`STDEL`)", "Removes the support, hinge or load nearest to the click."],
+                ["**Analyse** (`CALC`)", "Solves the structure and says in the status bar whether it is **statically determinate**, **indeterminate** (and its degree) or **unstable**, with the maximum axial force, shear and moment and the steel utilisation."],
+                ["**Axial**, **Shear**, **Bending**, **Deflection**, **Reactions** (`DIAG N`, `V`, `M`, `D`, `R`)", "The diagram shown on the plan; the same button again hides it (`DIAG 0`). It is redone by itself when a bar, support or load changes."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("cad-struct-m"),
+              alt: "The bending moments of the same frame: parabolas in the top chord between nodes and the moment of the columns from the wind",
+              caption: "Bending moments, drawn on the tension side: the top chord bends between nodes under the line load, and the columns under the wind.",
+            },
+            {
+              type: "ul",
+              items: [
+                "Constant axial forces (the bars of a truss) show as a band of the bar's colour with its value; varying ones, shear and bending as a hatched diagram with its maximum.",
+                "**The steel check** (S275, γM = 1.05) adds tension or buckling (curve b, with the bar's length between nodes) and bending: above 100 % the bar fails. b × h sections are analysed but not checked.",
+                "Supports, hinges and loads are saved with the plan and undone like the drawing. If something lies off the bars, the analysis warns.",
+                "Through the **API**, `PUT /plans/{n}/structure` sets the supports and loads, `GET /plans/{n}/analyze` returns the result bar by bar and `POST /plans/{n}/analyze` with `draw` writes the diagrams as layers (or into a new plan) to print them with **PDF sheets**.",
+              ],
+            },
+            {
+              type: "note",
+              text: "It is a first-order elastic analysis in the plane, meant for preliminary sizing and for the report; a structural design is signed by an engineer with their own analysis and the code's load combinations.",
+            },
+          ],
+        },
+        {
           id: "plan-3d",
           title: "The 3D view",
           blocks: [
@@ -1606,8 +1656,8 @@ export const budgetEn: Manual = {
               type: "table",
               head: ["Part", "What it is"],
               rows: [
-                ["**REST API** (`/api/v1`)", "JSON routes: `GET /project`, `GET /tree`, `GET /items?q=`, `POST /items`, `PATCH /items/{code}`, `POST /items/{code}/resources`, `POST /items/{code}/measurements`, `GET /resources`, `GET /plans`, `POST /plans/{n}/draw`, `POST /price-databases/copy`, `GET /schedule`, `PATCH /schedule/{code}`, `POST /export` (also the sheets: `plans-pdf` and `plan-png`), `POST /documents`, `POST /render`, `POST /save`, `POST /undo`… `GET /api/v1` lists them all."],
-                ["**MCP server** (`/mcp`)", "The same operations as 31 tools (`draw_plan`, `add_item`, `add_resource`, `update_task`, `create_word_document`…), over HTTP, for Claude Code and other MCP clients."],
+                ["**REST API** (`/api/v1`)", "JSON routes: `GET /project`, `GET /tree`, `GET /items?q=`, `POST /items`, `PATCH /items/{code}`, `POST /items/{code}/resources`, `POST /items/{code}/measurements`, `GET /resources`, `GET /plans`, `POST /plans/{n}/draw`, `PUT /plans/{n}/structure`, `POST /plans/{n}/analyze`, `POST /price-databases/copy`, `GET /schedule`, `PATCH /schedule/{code}`, `POST /export` (also the sheets: `plans-pdf` and `plan-png`), `POST /documents`, `POST /render`, `POST /save`, `POST /undo`… `GET /api/v1` lists them all."],
+                ["**MCP server** (`/mcp`)", "The same operations as 34 tools (`draw_plan`, `add_item`, `add_resource`, `update_task`, `create_word_document`…), over HTTP, for Claude Code and other MCP clients."],
                 ["**Tokens**", "Each assistant gets in with its own token (`b30_` and 40 digits), with a name, an expiry (30 days, 90 days or never) and, if you want, **read-only**. The app keeps only its fingerprint (SHA-256): the token is shown once, when it is created, and copied for you."],
               ],
             },

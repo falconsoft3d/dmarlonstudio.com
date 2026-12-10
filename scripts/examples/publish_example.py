@@ -7,6 +7,8 @@ Copia a landing/public/ejemplos/<slug>/<idioma>/ las carpetas 01…05, la obra .
 todo (y el guion que la construye), y escribe landing/content/examples/<slug>.json con lo que
 enseña la página: los planos, el presupuesto por capítulos, la programación y los archivos.
 Los JSON de la construcción (con las rutas del equipo donde se hizo) no se publican.
+Si está bim30.com al lado (o en BIM30_DIR), copia lo mismo allí: lib/examples/<slug>.json y
+public/ejemplos/<slug>/ (cada ejemplo se añade además a EXAMPLES en lib/example-data.ts).
 """
 import json, os, shutil, sys, zipfile
 
@@ -140,3 +142,12 @@ if __name__ == "__main__":
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     json.dump(data, open(dst, "w"), ensure_ascii=False, indent=1)
     print("ok", dst)
+    # y en bim30.com, donde está la página entera de cada ejemplo (lib/examples/ y public/ejemplos/)
+    bim30 = os.environ.get("BIM30_DIR", os.path.expanduser("~/Documents/Projects/bim30.com"))
+    if os.path.isdir(bim30):
+        os.makedirs(os.path.join(bim30, "lib", "examples"), exist_ok=True)
+        shutil.copy(dst, os.path.join(bim30, "lib", "examples", f"{slug}.json"))
+        pub = os.path.join(bim30, "public", "ejemplos", slug)
+        shutil.rmtree(pub, ignore_errors=True)
+        shutil.copytree(os.path.join(ROOT, "landing", "public", "ejemplos", slug), pub)
+        print("ok", pub)

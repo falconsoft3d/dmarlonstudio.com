@@ -80,6 +80,18 @@ const es: Record<string, DemoFeature[]> = {
           alt: "Una fachada de ladrillo elegida en la vista 3D, con su material a la derecha",
         },
         {
+          title: "Cálculo de estructuras",
+          text: "La pestaña Estructura calcula pórticos y cerchas planas por el método de la rigidez (el módulo de ERPSqlite): barras en capas con su sección (EST IPE200, EST 2L80x8, EST 30x50), apoyos empotrados, articulados o deslizantes, rótulas y cargas puntuales o repartidas. Calcular da los axiles, cortantes y flectores, la deformada y las reacciones, y comprueba el acero.",
+          points: [
+            "Tracción en rojo y compresión en azul; flectores del lado traccionado",
+            "Isostática, hiperestática (con su grado) o inestable, en la barra de estado",
+            "Perfiles IPE, HEB, UPN, SHS, RHS, CHS, L y 2L, o b × h en cm",
+            "Por la API: apoyos y cargas, el resultado barra a barra y los diagramas como planos para las láminas",
+          ],
+          image: "cad-struct",
+          alt: "El pórtico de una nave con cercha Pratt calculado: axiles en rojo y azul",
+        },
+        {
           title: "La medición sale del plano",
           text: "Lo que mide un objeto depende de la unidad de la partida: metros de longitud, metros cuadrados de área (o de una cara de muro, sin sus puertas y ventanas), metros cúbicos de volumen (también sin los huecos) o unidades. Una partida de puertas o de ventanas cuenta los huecos de los muros elegidos.",
           points: [
@@ -193,7 +205,7 @@ const es: Record<string, DemoFeature[]> = {
           title: "Lo que hace la IA se ve y se deshace",
           text: "Cada llamada se nota en la app al momento: la partida nueva sale en el árbol y en la tabla, y la barra de estado dice qué ruta se usó y qué cambió. Todo pasa por el mismo deshacer que lo que hace usted.",
           points: [
-            "API REST en /api/v1 y servidor MCP en /mcp, con 31 herramientas",
+            "API REST en /api/v1 y servidor MCP en /mcp, con 34 herramientas",
             "Planos, presupuesto, programación, documentos en Word y Excel y exportar",
             "Tokens con nombre, caducidad y solo lectura; se guarda solo su huella",
           ],
@@ -266,6 +278,18 @@ const en: Record<string, DemoFeature[]> = {
           ],
           image: "cad-mat",
           alt: "A brick facade selected in the 3D view, with its material on the right",
+        },
+        {
+          title: "Structural analysis",
+          text: "The Structure tab analyses plane frames and trusses with the stiffness method (ERPSqlite's module): bars on layers named after their section (EST IPE200, EST 2L80x8, EST 30x50), fixed, pinned or roller supports, hinges and point or line loads. Analyse gives the axial forces, shear and bending moments, the deflected shape and the reactions, and checks the steel.",
+          points: [
+            "Tension in red and compression in blue; moments on the tension side",
+            "Statically determinate, indeterminate (with its degree) or unstable, in the status bar",
+            "IPE, HEB, UPN, SHS, RHS, CHS, L and 2L profiles, or b × h in cm",
+            "Through the API: supports and loads, the result bar by bar and the diagrams as plans for the sheets",
+          ],
+          image: "cad-struct",
+          alt: "A shed frame with a Pratt truss, analysed: axial forces in red and blue",
         },
         {
           title: "The measurement comes from the plan",
@@ -381,7 +405,7 @@ const en: Record<string, DemoFeature[]> = {
           title: "What the AI does is visible and undoable",
           text: "Each call shows in the app at once: the new item appears in the tree and the table, and the status bar says which route was used and what changed. Everything goes through the same undo as your own work.",
           points: [
-            "REST API at /api/v1 and MCP server at /mcp, with 31 tools",
+            "REST API at /api/v1 and MCP server at /mcp, with 34 tools",
             "Plans, budget, schedule, Word and Excel documents and export",
             "Tokens with a name, an expiry and read-only; only their fingerprint is kept",
           ],

@@ -304,7 +304,7 @@ export const budgetEn: Manual = {
     {
       slug: "plan",
       title: "The plan (CAD)",
-      summary: "A CAD inside the project: what it is for, 2D drawing and editing, walls, doors and windows, the 3D view, layers, DXF, DWG and JSON, and objects that measure the items, with a step-by-step example.",
+      summary: "A CAD inside the project: what it is for, 2D drawing and editing, walls, doors and windows, the 3D view, materials and AI render, layers, DXF, DWG and JSON, and objects that measure the items, with a step-by-step example.",
       sections: [
         {
           id: "plan-what",
@@ -359,6 +359,7 @@ export const budgetEn: Manual = {
                 ["**Link to the item**", "The selection measures the item picked in the tree (see below)."],
                 ["**Draw with JSON**", "Paste a JSON drawing, the same format an AI writes."],
                 ["**3D view** and **Cut at 1.5 m**", "The plan in 3D, whole or cut to see inside (see “The 3D view”)."],
+                ["**Material** and **AI render**", "The material of the selection and a photorealistic image of the 3D view (see “Materials and AI render”)."],
                 ["**Zoom extents**", "See the whole plan."],
               ],
             },
@@ -385,6 +386,7 @@ export const budgetEn: Manual = {
                 ["`C`", "In a line or polyline, closes the outline."],
                 ["`Z`, `U`, `ALL`", "Zoom extents, undo and select all."],
                 ["`3D`, `2D`, `CUT`", "The 3D view, back to the plan and cut at 1.5 m."],
+                ["`MAT brick`, `MAT -`", "Set or remove the material of the selection."],
               ],
             },
             {
@@ -440,7 +442,7 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "**3D view** (on the **Plan** and **Architecture** tabs, or the `3D` command) shows the plan in three dimensions: **walls** with their height and openings (reveals, lintels and sills), **doors** with their leaf, **windows** with their glass, and the other objects with a height (slabs, footings, excavations) at their **elevation**, in their layer's colour. What has no height stays as lines on the floor.",
+              text: "**3D view** (on the **Plan** and **Architecture** tabs, or the `3D` command) shows the plan in three dimensions: **walls** with their height and openings (reveals, lintels and sills), **doors** with their leaf, **windows** with their glass, and the other objects with a height (slabs, footings, excavations) at their **elevation**, in their layer's colour or their **material**. What has no height stays as lines on the floor.",
             },
             {
               type: "img",
@@ -466,6 +468,56 @@ export const budgetEn: Manual = {
             {
               type: "note",
               text: "The 3D view comes from the same plan: change a wall, a door or a layer in plan and it changes in 3D. To draw, go back to the plan with `2D`, with **3D view** again or with any drawing command.",
+            },
+          ],
+        },
+        {
+          id: "plan-render",
+          title: "Materials and AI render",
+          blocks: [
+            {
+              type: "p",
+              text: "Each object can carry a **material**: brick, concrete block, concrete, stone, tile, wood, grass, glass, plaster or roof tile. Select the objects and press **Material** (or type `MAT brick`; `MAT -` removes it). The 3D view shows them with their colour and joints (brick courses, block units, wood boards), and the panel on the right shows the material of the selection. It is saved with the project, can be undone and goes into the JSON (`\"mt\": \"brick\"`).",
+            },
+            {
+              type: "img",
+              src: shot("cad-mat"),
+              alt: "A brick facade selected in the 3D view, with its material on the right",
+              caption: "The sample's facades in brick; the partitions in plaster; the core in block and the structure in concrete.",
+            },
+            {
+              type: "p",
+              text: "**AI render** turns the 3D view into a **photorealistic image** of the building, with **Google Gemini** or **OpenAI**. Set the view as you want the photo (orbit, zoom), press the button and choose:",
+            },
+            {
+              type: "table",
+              head: ["Field", "What it is"],
+              rows: [
+                ["**Service**", "Google Gemini (model `gemini-2.5-flash-image`) or OpenAI (`gpt-image-2`; if your account lacks it, the earlier ones are tried)."],
+                ["**API key**", "That service's key (aistudio.google.com or platform.openai.com). It is stored in the system keychain, one per service; leave it empty if already saved."],
+                ["**Model**", "Empty: the usual one. Type another if your account has a newer one."],
+                ["**Light**", "Sunny day, sunset, overcast or night with the lights on."],
+                ["**Garden**, **car**, **people**", "What is added around."],
+                ["**Anything else**", "A free instruction (for example “with a small pool”)."],
+              ],
+            },
+            {
+              type: "p",
+              text: "The app sends the 3D view at 1536 × 1024 pixels, with nothing highlighted and without what is underground (excavations and footings), together with a description that asks for **the same geometry, the same openings and the same framing** and names each element's material. It takes between half a minute and two minutes; you can keep working meanwhile.",
+            },
+            {
+              type: "img",
+              src: shot("cad-render-view"),
+              alt: "The 3D view image sent to the render service",
+              caption: "What is sent: the building with its materials and windows, against the sky. The service returns it as a photo.",
+            },
+            {
+              type: "p",
+              text: "The photo is saved **next to the project** (`<project> - render 1.png`, `render 2`…), added to the **selected item's photos** (or the project's, if none is selected) and opened in its tab, where it can be cropped, annotated or exported. Undo removes it from the photos.",
+            },
+            {
+              type: "note",
+              text: "The render is made by the chosen service with your key: each image is charged to your account with that service. The 3D view and its description only leave the computer when you press **AI render**.",
             },
           ],
         },
@@ -545,7 +597,7 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "**Draw with JSON** opens an editor with a sample. The JSON has a message and a list of **operations** run in order: `layer` (create a layer), `current_layer`, `add` (draw objects), `move`, `copy`, `rotate`, `scale`, `mirror`, `set` (change layer, color, BIM element, text or height) and `delete`. Sizes are in metres and angles in degrees.",
+              text: "**Draw with JSON** opens an editor with a sample. The JSON has a message and a list of **operations** run in order: `layer` (create a layer), `current_layer`, `add` (draw objects), `move`, `copy`, `rotate`, `scale`, `mirror`, `set` (change layer, color, BIM element, text, height or material) and `delete`. Sizes are in metres and angles in degrees.",
             },
             {
               type: "code",

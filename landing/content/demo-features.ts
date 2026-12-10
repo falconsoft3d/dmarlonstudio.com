@@ -68,6 +68,17 @@ const es: Record<string, DemoFeature[]> = {
           alt: "La planta tipo del ejemplo en 3D: las fachadas con las ventanas de sus cuatro plantas",
         },
         {
+          title: "Materiales y render con IA",
+          text: "Cada objeto lleva su material (ladrillo, bloque, hormigón, piedra, madera, vidrio, teja…) y la vista 3D lo enseña con sus juntas. Render con IA manda esa vista a Google Gemini o a OpenAI, con la clave de cada uno, y devuelve una foto realista del edificio con la misma geometría y los mismos huecos, con la luz, el jardín, el coche o las personas que se pidan.",
+          points: [
+            "La foto se guarda junto a la obra y va a las fotos de la partida",
+            "La descripción nombra el material de cada elemento",
+            "Lo enterrado no sale en la foto; la clave se guarda en el Llavero",
+          ],
+          image: "cad-mat",
+          alt: "Una fachada de ladrillo elegida en la vista 3D, con su material a la derecha",
+        },
+        {
           title: "La medición sale del plano",
           text: "Lo que mide un objeto depende de la unidad de la partida: metros de longitud, metros cuadrados de área (o de una cara de muro, sin sus puertas y ventanas), metros cúbicos de volumen (también sin los huecos) o unidades. Una partida de puertas o de ventanas cuenta los huecos de los muros elegidos.",
           points: [
@@ -143,6 +154,17 @@ const en: Record<string, DemoFeature[]> = {
           ],
           image: "cad-3d",
           alt: "The sample typical floor in 3D: the facades with the windows of their four floors",
+        },
+        {
+          title: "Materials and AI render",
+          text: "Each object carries its material (brick, block, concrete, stone, wood, glass, roof tile…) and the 3D view shows it with its joints. AI render sends that view to Google Gemini or OpenAI, with each one's key, and returns a photorealistic image of the building with the same geometry and the same openings, with the light, garden, car or people you ask for.",
+          points: [
+            "The photo is saved next to the project and goes to the item's photos",
+            "The description names each element's material",
+            "What is underground is left out; the key is kept in the keychain",
+          ],
+          image: "cad-mat",
+          alt: "A brick facade selected in the 3D view, with its material on the right",
         },
         {
           title: "The measurement comes from the plan",

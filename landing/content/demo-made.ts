@@ -2399,6 +2399,25 @@ class AboutSheet : public Fl_Group {
 // Ayuda → Acerca de
 else if (item == tx::MP_ABOUT) show_about();
 `;
+const pbRender = String.raw`// El render con IA en otro hilo: la vista 3D a PNG, la petición con curl (Gemini u OpenAI)
+// y, si el modelo ya no existe en la cuenta, el siguiente; la foto vuelve con Fl::awake.
+std::thread([o, key, png, shot, prompt, models, dir, stamp, seq] {
+  auto* res = new RndResult{seq, "", ""};
+  if (o.provider != "openai") pb::write_private(body_path, pb::cad_render_body(shot, prompt));
+  for (const std::string& m : models) {
+    pb::write_private(cfg, pb::cad_render_curl(o, m, key, png, body_path, prompt, out));
+    std::string code;
+    int rc = pb::curl_stream(cfg, [&](const std::string& part) { code += part; }, no);
+    std::string body;
+    pb::read_file(out, body);
+    if (rc != 0 && body.empty()) { res->err = tx::RND_ERR_NET; break; }
+    bool gone = false;
+    if (pb::cad_render_parse(o.provider, body, res->img, res->err, &gone)) { res->err.clear(); break; }
+    if (!gone) break;   // otro error: se dice; el modelo no existe: se prueba el siguiente
+  }
+  Fl::awake(rnd_deliver, res);
+}).detach();`;
+
 const pb3d = String.raw`// La vista 3D con un z-buffer: cada píxel guarda 1/profundidad y solo se pinta lo que
 // queda delante. Los triángulos se recortan antes por el plano cercano de la cámara.
 auto tri = [&](SP a, SP b, SP c, unsigned col, int owner, bool glass) {
@@ -3889,6 +3908,11 @@ const es: Record<string, DemoMade> = {
         text: "La escena sale del plano, como en la vista 3D de ERPSqlite: cada muro da sus caras cortadas en franjas por los huecos (también los que van uno encima de otro), con mochetas, dintel, alféizar y la hoja o el vidrio; lo demás con altura se extruye a su cota. Pintar las caras de la más lejana a la más cercana fallaba en un edificio (las mochetas se veían a través de la fachada), así que se pinta con un z-buffer al doble de tamaño y se reduce; el mismo búfer dice qué objeto hay en cada píxel para elegir con un clic. Las pruebas cuentan las caras de un muro con su puerta, comprueban que su cara mide lo mismo que la medición sin el hueco, que al cortar no queda nada por encima y que los botones y las órdenes 3D, 2D y CORTE cambian de vista.",
         code: { file: "Form1.cpp", text: pb3d },
       },
+      {
+        title: "29. Materiales y render con IA",
+        text: "Los materiales son los del CAD de ERPSqlite, con su color y el tamaño de sus piezas: las juntas se calculan sobre cada cara alineadas con el mundo (para que casen en las esquinas) y, de lejos, las hiladas se juntan de dos en dos para que no salga un borrón. El render saca la vista 3D a 1536 × 1024 sin resaltar nada ni lo enterrado, escribe una descripción en inglés con los materiales de cada elemento y la manda con curl en otro hilo, como el chat de la IA; la clave de cada servicio va al Llavero. Las pruebas no usan la red: comprueban la descripción, el cuerpo y la petición de cada servicio, el base64, el tamaño de la imagen, leen respuestas inventadas (con imagen, con error, sin imagen) y que la foto se guarda, va a las fotos de la partida, se abre y se deshace.",
+        code: { file: "Form1.cpp", text: pbRender },
+      },
     ],
   },
   cpp_cshbackup: {
@@ -5285,6 +5309,11 @@ const en: Record<string, DemoMade> = {
         title: "28. The 3D view",
         text: "The scene comes from the plan, as in ERPSqlite's 3D view: each wall gives its faces cut into strips by the openings (also stacked ones), with reveals, lintel, sill and the leaf or the glass; everything else with a height is extruded at its elevation. Painting the faces from the farthest to the nearest failed on a building (the reveals showed through the facade), so it is painted with a z-buffer at double size and scaled down; the same buffer tells which object is on each pixel to select with a click. The tests count the faces of a wall with its door, check that its face measures the same as the measurement without the opening, that nothing is left above the cut and that the buttons and the 3D, 2D and CUT commands switch views.",
         code: { file: "Form1.cpp", text: pb3d },
+      },
+      {
+        title: "29. Materials and AI render",
+        text: "The materials are those of ERPSqlite's CAD, with their colour and unit size: the joints are computed on each face aligned to the world (so they match at corners) and, from afar, courses are merged two by two so it does not blur. The render takes the 3D view at 1536 × 1024 with nothing highlighted and nothing underground, writes an English description naming each element's material and sends it with curl on another thread, like the AI chat; each service's key goes to the keychain. The tests use no network: they check the description, the body and the request for each service, base64, the image size, read made-up answers (with an image, an error, no image) and that the photo is saved, goes to the item's photos, opens and can be undone.",
+        code: { file: "Form1.cpp", text: pbRender },
       },
     ],
   },

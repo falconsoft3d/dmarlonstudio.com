@@ -4262,6 +4262,11 @@ msgstr "Zoom out"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Algo más (opcional)"
+msgstr "Anything else (optional)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Alto (Z)"
 msgstr "Height (Z)"
 
@@ -4896,6 +4901,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Clave API"
+msgstr "API key"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Clave API (ya guardada)"
+msgstr "API key (already saved)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Clave API borrada"
 msgstr "API key deleted"
 
@@ -5468,6 +5483,11 @@ msgstr "Duration (working days)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Día soleado|Atardecer|Nublado|Noche con luces encendidas"
+msgstr "Sunny day|Sunset|Overcast|Night with the lights on"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Días"
 msgstr "Days"
 
@@ -5595,6 +5615,21 @@ msgstr "The opening does not fit there: the wall segment is shorter or it overla
 msgctxt "obra"
 msgid "El presupuesto se divide en los capítulos siguientes, con su importe de ejecución material y su peso en el total."
 msgstr "The budget is divided into the following chapters, with their material execution amount and their share of the total."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El servicio de imágenes contestó: {0}"
+msgstr "The image service answered: {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El servicio de imágenes no devolvió ninguna imagen."
+msgstr "The image service returned no image."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "El servicio de imágenes no devolvió ninguna imagen; dijo: {0}"
+msgstr "The image service returned no image; it said: {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5870,6 +5905,11 @@ msgstr "It is an Excel 95 or older .xls: open it in Excel and save it as .xlsx."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Escriba MAT y el material (por ejemplo MAT ladrillo); MAT - lo quita."
+msgstr "Type MAT and the material (for example MAT brick); MAT - removes it."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Escriba el ancho en píxeles (por ejemplo 1200) o un porcentaje (50%)."
 msgstr "Type the width in pixels (for example 1200) or a percentage (50%)."
 
@@ -6127,6 +6167,16 @@ msgstr "Scale factor or a point:"
 msgctxt "obra"
 msgid "Falta la clave API de Anthropic: póngala en «Clave API» (pestaña IA)."
 msgstr "The Anthropic API key is missing: enter it in «API key» (AI tab)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Falta la clave API de Google Gemini: póngala en «Render con IA» (se consigue en aistudio.google.com)."
+msgstr "The Google Gemini API key is missing: enter it in “AI render” (get one at aistudio.google.com)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Falta la clave API de OpenAI: póngala en «Render con IA» (se consigue en platform.openai.com)."
+msgstr "The OpenAI API key is missing: enter it in “AI render” (get one at platform.openai.com)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6689,6 +6739,11 @@ msgstr "Left"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Jardín y árboles alrededor"
+msgstr "Garden and trees around"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Justificar"
 msgstr "Justify"
 
@@ -6837,6 +6892,11 @@ msgstr "The AI's answer was empty or could not be read."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "La respuesta del servicio de imágenes no se entendió."
+msgstr "The image service's answer could not be understood."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "La respuesta se cortó por larga"
 msgstr "The answer was cut off for length"
 
@@ -6844,6 +6904,11 @@ msgstr "The answer was cut off for length"
 msgctxt "obra"
 msgid "Lado hacia el que desfasar:"
 msgstr "Side to offset to:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ladrillo|Bloque de hormigón|Hormigón|Piedra|Baldosa|Madera|Césped|Vidrio|Enlucido|Teja"
+msgstr "Brick|Concrete block|Concrete|Stone|Tile|Wood|Grass|Glass|Plaster|Roof tile"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6987,6 +7052,11 @@ msgstr "Monday to Friday|Monday to Saturday|Every day"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Luz"
+msgstr "Light"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Línea"
 msgstr "Line"
 
@@ -7108,6 +7178,11 @@ msgstr "Material"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Material de lo elegido"
+msgstr "Material of the selection"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Material nuevo"
 msgstr "New material"
 
@@ -7194,6 +7269,11 @@ msgstr "Would measure"
 msgctxt "obra"
 msgid "Modelo"
 msgstr "Model"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Modelo (vacío: el de siempre)"
+msgstr "Model (empty: the usual one)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7351,6 +7431,11 @@ msgstr "There are no resources of this kind."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No hay un material «{0}». Pruebe: ladrillo, bloque, hormigón, piedra, baldosa, madera, césped, vidrio, enlucido o teja (MAT - lo quita)."
+msgstr "There is no material “{0}”. Try: brick, block, concrete, stone, tile, wood, grass, glass, plaster or roof (MAT - removes it)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No se encontró SQLite en este equipo."
 msgstr "SQLite was not found on this computer."
 
@@ -7401,6 +7486,11 @@ msgstr "The API key could not be saved"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No se pudo hablar con el servicio de imágenes: revise la conexión a internet."
+msgstr "Could not reach the image service: check the internet connection."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No se pudo hablar con la API de Anthropic: revise la conexión a internet."
 msgstr "Could not reach the Anthropic API: check the internet connection."
 
@@ -7448,6 +7538,11 @@ msgstr "Could not read the Word 97-2003 document (.doc)."
 msgctxt "obra"
 msgid "No se pudo leer la imagen (PNG, JPEG, BMP o GIF)."
 msgstr "Could not read the image (PNG, JPEG, BMP or GIF)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se pudo sacar la imagen de la vista 3D."
+msgstr "Could not take the image of the 3D view."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7663,6 +7758,11 @@ msgstr "Object"
 msgctxt "obra"
 msgid "Objetos"
 msgstr "Objects"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Objetos con el material nuevo: {0}."
+msgstr "Objects with the new material: {0}."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7882,6 +7982,11 @@ msgstr "Always allow"
 msgctxt "obra"
 msgid "Personas o equipos a la vez. 0: la de la obra ({0})"
 msgstr "People or machines at once. 0: the project's ({0})"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Personas paseando"
+msgstr "People walking"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8563,6 +8668,25 @@ msgstr "Yield {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Render\n"
+"con IA"
+msgstr ""
+"AI\n"
+"render"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Render con IA"
+msgstr "AI render"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Render guardado como {0}, en las fotos de la partida y abierto en su pestaña."
+msgstr "Render saved as {0}, added to the item's photos and opened in its tab."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Rendimiento"
 msgstr "Yield"
 
@@ -8779,6 +8903,11 @@ msgstr "Selection: {0} × {1} at ({2}, {3})"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Servicio"
+msgstr "Service"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Servidores\n"
 "MCP"
@@ -8860,6 +8989,11 @@ msgstr "No baseline"
 msgctxt "obra"
 msgid "Sin líneas de medición: la cantidad se escribe en la tabla de arriba. Pulse «Añadir línea» (pestaña Mediciones) para medirla."
 msgstr "No measurement lines: the quantity is typed in the table above. Press “Add line” (Measurements tab) to measure it."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sin material"
+msgstr "No material"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9159,6 +9293,11 @@ msgstr "A PowerPoint 97-2003 file cannot be changed: save it as .pptx from Power
 msgctxt "obra"
 msgid "Un capítulo no puede ir dentro de una partida."
 msgstr "A chapter cannot go inside an item."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Un coche aparcado"
+msgstr "A parked car"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9703,6 +9842,11 @@ msgstr "{0} - [Word: {1}]"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0} - render {1}"
+msgstr "{0} - render {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0} actividades leídas de {1}"
 msgstr "{0} activities read from {1}"
 
@@ -9735,6 +9879,11 @@ msgstr "{0} on page {1}{2}. Enter changes the comment; Delete removes it."
 msgctxt "obra"
 msgid "{0} está a salvo. Escriba su PIN para seguir."
 msgstr "{0} is safe. Type your PIN to continue."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} está haciendo el render de la vista 3D: tarda entre medio minuto y dos minutos…"
+msgstr "{0} is rendering the 3D view: it takes between half a minute and two minutes…"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

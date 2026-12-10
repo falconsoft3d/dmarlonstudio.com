@@ -92,6 +92,7 @@ struct CadEnt {
   std::string bim;                 // el identificador del elemento (IFC) o su nombre
   double wt = 0;                   // muro: su espesor
   std::vector<CadOpening> ops;     // muro: sus puertas y ventanas
+  std::string mat;                 // el material (brick, block, concrete…; vacío: el color de su capa)
 };
 struct CadLayer {
   std::string name;
@@ -184,6 +185,28 @@ inline unsigned aci_rgb(int i) {
   }
   auto ch = [&](double q) { return (unsigned)std::max(0.0, std::min(255.0, std::round((q + m) * 255))); };
   return ch(r) << 16 | ch(g) << 8 | ch(b);
+}
+
+// ---- los materiales (los del CAD de ERPSqlite): su color, el de las juntas y el tamaño de las piezas
+struct CadMatDef {
+  const char* key;
+  unsigned rgb, joint;
+  double row_mm, piece_mm;   // alto de la hilada y largo de la pieza (0: sin juntas)
+  bool stagger;
+};
+inline const std::vector<CadMatDef>& cad_mats() {
+  static const std::vector<CadMatDef> m = {
+      {"brick", 0xB5573A, 0xE8DCCB, 75, 250, true},    {"block", 0xA7A7A2, 0x6E6E69, 200, 400, true},
+      {"concrete", 0xBDBAB2, 0x8E8B84, 600, 1200, false}, {"stone", 0xB9A98E, 0x6F6553, 260, 420, true},
+      {"tile", 0xE8E2D6, 0x9C958A, 300, 300, false},   {"wood", 0xB07A45, 0x6B4423, 140, 1800, true},
+      {"grass", 0x6FA34A, 0x4E7F31, 60, 60, false},    {"glass", 0x9FD3F0, 0xFFFFFF, 0, 0, false},
+      {"plaster", 0xEFEBE3, 0xD9D3C7, 0, 0, false},    {"roof", 0x8E4B3A, 0x5E2E22, 330, 220, true}};
+  return m;
+}
+inline int cad_mat_index(const std::string& k) {
+  for (size_t i = 0; i < cad_mats().size(); i++)
+    if (k == cad_mats()[i].key) return (int)i;
+  return -1;
 }
 
 // ---- arquitectura: muros con espesor y altura, con sus puertas y ventanas (como en el CAD
@@ -711,6 +734,7 @@ struct Face3 {
   bool soft = false;   // de un círculo o un arco (solo se marcan sus aristas de arriba y abajo)
   bool cap = false;    // tapa horizontal (puede ser cóncava)
   unsigned edges = ~0u;   // el bit i: la arista i (de p[i] a p[i+1]) se marca
+  int mk = -1;            // el material (en cad_mats), si lo tiene
 };
 struct Line3 {
   V3 a, b;
@@ -745,6 +769,7 @@ inline void wall_faces3(const CadEnt& x, double cut, Scene3& s) {
   double z1 = cut > 0 ? std::min(top, cut) : top;
   if (z1 <= z0 + 1e-9) return;
   int top_mat = z1 < top - 1e-9 ? MAT_CUT : MAT_WALL;
+  int mk = cad_mat_index(x.mat);
   double h = x.wt / 2;
   auto L = wall_face(x, segs, 1), R = wall_face(x, segs, -1);
   auto by = wall_open_by_seg(x, segs);
@@ -756,6 +781,7 @@ inline void wall_faces3(const CadEnt& x, double cut, Scene3& s) {
     f.mat = mat;
     f.two = two;
     f.edges = edges;
+    if (mat == MAT_WALL) f.mk = mk;
     s.add(std::move(f));
   };
   auto clampz = [&](double z) { return std::max(z0, std::min(z1, z)); };
@@ -855,6 +881,56 @@ inline std::vector<int> cad_triangulate(const std::vector<V3>& p) {
   for (size_t i = 1; i + 1 < idx.size(); i++) out.insert(out.end(), {idx[0], idx[i], idx[i + 1]});
   return out;
 }
+// Las juntas o vetas de un material sobre una cara (como en ERPSqlite): piezas alineadas con el
+// mundo para que casen entre caras; [unit_m], metros por unidad del plano.
+inline double cad_rand(double a, double b) {
+  double x = std::sin(a * 12.9898 + b * 78.233) * 43758.5453;
+  return x - std::floor(x);
+}
+// [min_row]: el alto mínimo de la hilada (en unidades del plano), para que de lejos no sea un borrón.
+inline std::vector<std::pair<V3, V3>> cad_mat_lines(int mk, const std::vector<V3>& pts, V3 normal, double unit_m, double min_row = 0) {
+  std::vector<std::pair<V3, V3>> out;
+  if (mk < 0 || pts.size() < 3) return out;
+  const CadMatDef& m = cad_mats()[(size_t)mk];
+  if (m.row_mm <= 0) return out;
+  V3 n = vunit(normal);
+  bool vertical = std::fabs(n.z) < 0.9;
+  V3 u = vertical ? vunit(vcross({0, 0, 1}, n)) : V3{1, 0, 0};
+  V3 v = vertical ? vunit(vcross(n, u)) : V3{0, 1, 0};
+  double d = vdot(pts[0], n), s0 = 1e300, s1 = -1e300, t0 = 1e300, t1 = -1e300;
+  for (auto& p : pts) {
+    s0 = std::min(s0, vdot(p, u)); s1 = std::max(s1, vdot(p, u));
+    t0 = std::min(t0, vdot(p, v)); t1 = std::max(t1, vdot(p, v));
+  }
+  auto at = [&](double a, double b) { return u * a + v * b + n * d; };
+  double mm = 0.001 / unit_m, rowH = m.row_mm * mm, pieceL = m.piece_mm * mm;
+  while (rowH < min_row || (t1 - t0) / rowH * std::max(1.0, (s1 - s0) / pieceL) > 3000) { rowH *= 2; pieceL *= 2; }   // sin miles de líneas
+  std::string key = m.key;
+  if (key == "grass") {   // briznas cortas repartidas (pseudoaleatorias pero fijas)
+    for (double t = std::floor(t0 / rowH) * rowH; t < t1; t += rowH)
+      for (double a = std::floor(s0 / pieceL) * pieceL; a < s1; a += pieceL) {
+        double ss = a + cad_rand(a, t) * pieceL, tt = t + cad_rand(t, a) * rowH;
+        out.push_back({at(ss, tt), at(ss + pieceL * 0.2, tt + rowH * 0.5)});
+      }
+    return out;
+  }
+  bool grid_only = key == "tile" || key == "concrete";
+  long row = (long)std::floor(t0 / rowH);
+  for (double t = row * rowH; t < t1; t += rowH, row++) {
+    if (t > t0 + 1e-9) out.push_back({at(s0, t), at(s1, t)});
+    if (grid_only) continue;
+    double shift = m.stagger && (row & 1) ? pieceL / 2 : 0;
+    for (double a = std::floor(s0 / pieceL) * pieceL + shift; a < s1; a += pieceL) {
+      double ss = key == "stone" ? a + (cad_rand(a, t) - 0.5) * pieceL * 0.5 : a;
+      if (ss <= s0 || ss >= s1) continue;
+      out.push_back({at(ss, std::max(t, t0)), at(ss, std::min(t + rowH, t1))});
+    }
+  }
+  if (grid_only)
+    for (double a = std::floor(s0 / pieceL) * pieceL; a < s1; a += pieceL)
+      if (a > s0 + 1e-9) out.push_back({at(a, t0), at(a, t1)});
+  return out;
+}
 // La escena de un plano: lo que se ve (capas encendidas), hasta la altura [cut] si se corta.
 // Lo que no tiene altura queda como líneas en su cota.
 inline Scene3 cad_scene(const CadPlan& pl, double cut = 0) {
@@ -885,6 +961,7 @@ inline Scene3 cad_scene(const CadPlan& pl, double cut = 0) {
       f.cap = cap;
       f.mat = mat;
       if (f.soft) f.edges = 1u | 4u;
+      if (mat == MAT_OBJ) f.mk = cad_mat_index(x.mat);
       s.add(std::move(f));
     };
     if (loop) {
@@ -1000,7 +1077,7 @@ inline std::string cad_to_text(const CadPlan& pl) {
     for (double v : {x.r, x.a0, x.a1, x.th, x.rot, x.height, x.elev}) o += "\t" + plain(v, 9);
     o += "\t" + cad_esc(x.text) + "\t" + cad_esc(x.bim) + "\t";
     for (size_t i = 0; i < x.p.size(); i++) o += (i ? " " : "") + plain(x.p[i].x, 9) + "," + plain(x.p[i].y, 9);
-    if (x.type == CE_WALL) {   // el espesor y los huecos (tipo, forma, sitio, ancho, alto, antepecho, bisagra y lado)
+    if (x.type == CE_WALL || !x.mat.empty()) {   // el espesor y los huecos (tipo, forma, sitio, ancho, alto, antepecho, bisagra y lado)
       o += "\t" + plain(x.wt, 9) + "\t";
       for (size_t i = 0; i < x.ops.size(); i++) {
         const CadOpening& h = x.ops[i];
@@ -1008,6 +1085,7 @@ inline std::string cad_to_text(const CadPlan& pl) {
              plain(h.sill, 9) + "," + (h.hinge_end ? "e" : "s") + "," + std::to_string(h.side);
       }
     }
+    if (!x.mat.empty()) o += "\t" + cad_esc(x.mat);   // el material
     o += "\n";
   }
   return o;
@@ -1047,6 +1125,7 @@ inline bool cad_from_text(const std::string& s, CadPlan& pl) {
         x.p.push_back(q);
       }
       x.wt = d(16);
+      if (f.size() > 18) x.mat = cad_unesc(f[18]);
       if (f.size() > 17)
         for (auto& op : split(f[17], ' ')) {
           auto v = split(op, ',');
@@ -1682,6 +1761,14 @@ inline CadPlan cad_sample() {
   pl.add(d);
   d.p = {{26, 0}, {26, 20}, {28.4, 0}};
   pl.add(d);
+  // Los materiales (para la vista 3D y el render): fachadas de ladrillo, núcleo de bloque,
+  // tabiques enlucidos y la estructura y las zapatas de hormigón
+  for (auto& x : pl.e) {
+    if (x.layer == tx::CAD_L_FACADE) x.mat = "brick";
+    else if (x.type == CE_WALL && x.closed) x.mat = "block";
+    else if (x.type == CE_WALL) x.mat = "plaster";
+    else if (x.layer == tx::CAD_L_STRUCT || x.bim == "IFC_10110" || x.bim == "IFC_10111") x.mat = "concrete";
+  }
   pl.cur = tx::CAD_L_WALLS;
   return pl;
 }
@@ -1753,6 +1840,8 @@ inline bool cad_from_json(const Json& j, CadPlan& pl, CadEnt& x, bool radians) {
   x.closed = j["cl"].t == Json::BOOL ? j["cl"].b : j["closed"].b;
   x.height = jd(j, "hz", "height3d", 0);
   x.elev = jd(j, "z", "elev", 0);
+  x.mat = js(j, "mt", "material");
+  if (cad_mat_index(x.mat) < 0) x.mat.clear();
   double k = radians ? 180 / CAD_PI : 1;
   x.a0 = norm_deg(jd(j, "a0", nullptr, 0) * k);
   x.a1 = norm_deg(jd(j, "a1", nullptr, 0) * k);
@@ -1806,6 +1895,7 @@ inline Json cad_to_json_ent(const CadEnt& x) {
   if (x.type == CE_DIM && !x.text.empty()) o.set("x", Json::text(x.text));
   if (x.height != 0) o.set("hz", n(x.height));
   if (x.elev != 0) o.set("z", n(x.elev));
+  if (!x.mat.empty()) o.set("mt", Json::text(x.mat));
   if (x.type == CE_WALL) {
     Json xd = Json::object(), ops = Json::array();
     xd.set("th", n(x.wt));
@@ -1969,6 +2059,7 @@ inline int cad_json_apply(CadPlan& pl, const std::string& text, std::set<int>& s
         if (jnum(op["hz"], v)) x->height = v;
         if (x->type == CE_WALL && jnum(op["th"], v) && v > 0) x->wt = v;
         if (jnum(op["z"], v)) x->elev = v;
+        if (op["mt"].t == Json::STR) x->mat = cad_mat_index(op["mt"].s) >= 0 ? op["mt"].s : "";
         changes++;
       }
     }
@@ -2084,13 +2175,14 @@ Operations, run in order:
 - {"op":"rotate","sel":SEL,"base":[0,0],"angle":90}
 - {"op":"scale","sel":SEL,"base":[0,0],"factor":2}
 - {"op":"mirror","sel":SEL,"p1":[0,0],"p2":[0,10],"keep":true}
-- {"op":"set","sel":SEL,"layer":"Doors","color":1,"tag":"IFC_10601","text":"...","hz":2.7,"z":0}
+- {"op":"set","sel":SEL,"layer":"Doors","color":1,"tag":"IFC_10601","text":"...","hz":2.7,"z":0,"mt":"brick"}
 
 SEL = {"ids":[3,4]} or {"tags":["IFC_10601"]} or {"layer":"Walls"} or {"selected":true}
 ENTITY = {"t":"line"|"pline"|"wall"|"circle"|"arc"|"text"|"point"|"dim", "p":[[x,y], ...], "l":"layer", "c":color,
   "g":"tag (the BIM id or the element name)", "cl":true (a closed polyline), "r":radius,
   "a0"/"a1":arc start and end angles in degrees, counterclockwise, "x":"text", "h":text height, "rot":text angle,
-  "hz":height of the 3D extrusion (walls), "z":base elevation}
+  "hz":height of the 3D extrusion (walls), "z":base elevation,
+  "mt":material for the 3D view and the render: "brick"|"block"|"concrete"|"stone"|"tile"|"wood"|"grass"|"glass"|"plaster"|"roof"}
 A line needs 2 points; a dim needs 3 (start, end and a point on the dimension line); a circle or an arc, its center and "r".
 A wall: {"t":"wall","p":[axis points],"cl":true if it closes,"hz":height,"xd":{"th":thickness,"ops":[OPENING, ...]}}
 OPENING = {"k":"door"|"window","op":"simple"|"double"|"sliding"|"garage" (doors) or "single"|"double"|"sliding"|"fixed"|"tilt"
@@ -2101,6 +2193,154 @@ Typical sizes: interior door 0.825 x 2.03, entrance door 0.925 x 2.10, window 1.
 Units are metres; X points right and Y up. Lines and closed polylines with "hz" also work as walls: the budget measures
 length, area (closed shapes), the area of one side (length by height, without the openings of a wall), volume, and counts
 the doors and windows of the walls.)SPEC";
+
+// ---- el render con IA (como el del CAD de ERPSqlite): la imagen de la vista 3D y una descripción
+// hecha con los materiales del plano van a un modelo de imagen (Gemini u OpenAI), que devuelve la
+// foto con la misma geometría y el mismo encuadre
+inline std::string b64_enc(const std::string& in) {
+  static const char* A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string o;
+  o.reserve((in.size() + 2) / 3 * 4);
+  size_t i = 0;
+  for (; i + 2 < in.size(); i += 3) {
+    unsigned v = (unsigned char)in[i] << 16 | (unsigned char)in[i + 1] << 8 | (unsigned char)in[i + 2];
+    o += A[v >> 18 & 63]; o += A[v >> 12 & 63]; o += A[v >> 6 & 63]; o += A[v & 63];
+  }
+  if (i + 1 == in.size()) {
+    unsigned v = (unsigned char)in[i] << 16;
+    o += A[v >> 18 & 63]; o += A[v >> 12 & 63]; o += "==";
+  } else if (i + 2 == in.size()) {
+    unsigned v = (unsigned char)in[i] << 16 | (unsigned char)in[i + 1] << 8;
+    o += A[v >> 18 & 63]; o += A[v >> 12 & 63]; o += A[v >> 6 & 63]; o += '=';
+  }
+  return o;
+}
+inline bool b64_dec(const std::string& in, std::string& out) {
+  out.clear();
+  int val = 0, bits = 0;
+  for (char ch : in) {
+    int v;
+    if (ch >= 'A' && ch <= 'Z') v = ch - 'A';
+    else if (ch >= 'a' && ch <= 'z') v = ch - 'a' + 26;
+    else if (ch >= '0' && ch <= '9') v = ch - '0' + 52;
+    else if (ch == '+' || ch == '-') v = 62;
+    else if (ch == '/' || ch == '_') v = 63;
+    else if (ch == '=') break;
+    else if (ch == '\n' || ch == '\r' || ch == ' ') continue;
+    else return false;
+    val = (val << 6) | v;
+    bits += 6;
+    if (bits >= 8) { bits -= 8; out += (char)((val >> bits) & 0xff); }
+  }
+  return !out.empty();
+}
+struct CadRenderOpts {
+  std::string provider = "gemini", model, mood = "sunny", extra;
+  bool garden = true, car = false, people = false;
+};
+inline const char* cad_render_default_model(const std::string& provider) { return provider == "openai" ? "gpt-image-2" : "gemini-2.5-flash-image"; }
+// La descripción para el modelo de imagen (en inglés: los modelos la siguen mejor).
+inline std::string cad_render_prompt(const CadPlan& pl, const CadRenderOpts& o) {
+  static const std::map<std::string, std::string> mat_en = {{"brick", "red clay brick"}, {"block", "grey concrete block"}, {"concrete", "exposed concrete"},
+                                                            {"stone", "natural stone"}, {"tile", "ceramic tile"}, {"wood", "warm timber"},
+                                                            {"grass", "lawn"}, {"glass", "glass"}, {"plaster", "white rendered plaster"},
+                                                            {"roof", "terracotta roof tiles"}};
+  std::set<std::string> mats;
+  std::vector<std::string> named;
+  for (auto& x : pl.e) {
+    if (!pl.shown(x) || x.mat.empty()) continue;
+    auto it = mat_en.find(x.mat);
+    std::string m = it != mat_en.end() ? it->second : x.mat;
+    mats.insert(m);
+    std::string who = !x.bim.empty() ? x.bim : x.layer;
+    std::string n = who + " -> " + m;
+    if (named.size() < 16 && std::find(named.begin(), named.end(), n) == named.end()) named.push_back(n);
+  }
+  std::string light = o.mood == "golden" ? "warm golden-hour sunset light, long soft shadows"
+                      : o.mood == "overcast" ? "soft overcast daylight, diffuse shadows"
+                      : o.mood == "night" ? "dusk / night scene, warm interior lights glowing through the windows, exterior lighting"
+                                          : "bright sunny day, clear blue sky with a few clouds, crisp shadows";
+  std::string p = "Transform this 3D CAD massing view into a photorealistic architectural render. "
+                  "Keep EXACTLY the same building geometry, volumes, proportions, number and position of doors and windows, and the same camera angle and framing. "
+                  "Do not add or remove floors, openings or volumes. Colors in the input are material placeholders: translate them into realistic materials.";
+  if (!mats.empty()) {
+    p += " Materials used in the model: ";
+    size_t i = 0;
+    for (auto& m : mats) p += (i++ ? ", " : "") + m;
+    p += ".";
+  }
+  if (!named.empty()) {
+    p += " Named elements (name -> material): ";
+    for (size_t i = 0; i < named.size(); i++) p += (i ? "; " : "") + named[i];
+    p += ".";
+  }
+  p += " Glass in windows and doors must look like real glazing with reflections; frames thin and dark. Doors are wooden. Lighting: " + light + ".";
+  p += o.garden ? " Surroundings: well-kept lawn, low shrubs and ornamental grasses, a few trees, a paved path, neighbouring buildings softly blurred in the background."
+                : " Surroundings: simple neutral ground, no extra landscaping.";
+  if (o.car) p += " Add a modern dark car parked nearby.";
+  if (o.people) p += " Add one or two people walking, at natural scale.";
+  if (!trim(o.extra).empty()) p += " " + trim(o.extra);
+  p += " High-end architectural visualization, natural colors, sharp details, no text, no watermark.";
+  return p;
+}
+// El cuerpo (Gemini, JSON) o el formulario (OpenAI) y el archivo de órdenes de curl: la respuesta
+// va a [out] y curl escribe el código HTTP.
+inline std::string cad_render_body(const std::string& png, const std::string& prompt) {
+  return "{\"contents\":[{\"parts\":[{\"text\":" + jstr(prompt) + "},{\"inline_data\":{\"mime_type\":\"image/png\",\"data\":\"" + b64_enc(png) +
+         "\"}}]}],\"generationConfig\":{\"responseModalities\":[\"IMAGE\",\"TEXT\"]}}";
+}
+inline std::string cad_render_curl(const CadRenderOpts& o, const std::string& model, const std::string& key, const std::string& png_path,
+                                   const std::string& body_path, const std::string& prompt, const std::string& out) {
+  std::string c;
+  if (o.provider == "openai") {
+    c += "url = " + curl_q("https://api.openai.com/v1/images/edits") + "\n";
+    c += "header = " + curl_q("Authorization: Bearer " + key) + "\n";
+    c += "form-string = " + curl_q("model=" + model) + "\n";
+    c += "form-string = " + curl_q("prompt=" + prompt) + "\n";
+    c += "form-string = " + curl_q("size=1536x1024") + "\n";
+    c += "form-string = " + curl_q("quality=high") + "\n";
+    c += "form = " + curl_q("image=@" + png_path + ";type=image/png") + "\n";
+  } else {
+    c += "url = " + curl_q("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent") + "\n";
+    c += "header = " + curl_q("Content-Type: application/json") + "\n";
+    c += "header = " + curl_q("x-goog-api-key: " + key) + "\n";
+    c += "data-binary = " + curl_q("@" + body_path) + "\n";
+  }
+  c += "silent\nmax-time = 300\nconnect-timeout = 20\n";
+  c += "output = " + curl_q(out) + "\n";
+  c += "write-out = \"%{http_code}\"\n";
+  return c;
+}
+// La imagen de la respuesta (PNG o JPEG), o el error en palabras; [model_gone]: el modelo ya no
+// existe o no hay acceso (se prueba otro).
+inline bool cad_render_parse(const std::string& provider, const std::string& body, std::string& img, std::string& err, bool* model_gone = nullptr) {
+  img.clear();
+  err.clear();
+  if (model_gone) *model_gone = false;
+  bool ok = false;
+  Json j = parse_json(body, &ok);
+  if (!ok) { err = tx::RND_ERR_BAD; return false; }
+  if (j["error"].t == Json::OBJ || j["error"].t == Json::STR) {
+    const Json& e = j["error"];
+    std::string m = e.t == Json::OBJ ? e["message"].str() : e.str();
+    if (model_gone && e.t == Json::OBJ && e["param"].str() == "model") *model_gone = true;
+    err = fmt(tx::RND_ERR_SAID, {m.empty() ? std::string("?") : m});
+    return false;
+  }
+  std::string text;
+  if (provider == "openai") {
+    if (j["data"].t == Json::ARR && !j["data"].a.empty() && b64_dec(j["data"].a[0]["b64_json"].str(), img)) return true;
+  } else {
+    for (auto& c : j["candidates"].a)
+      for (auto& part : c["content"]["parts"].a) {
+        const Json& d = part["inlineData"].t == Json::OBJ ? part["inlineData"] : part["inline_data"];
+        if (d.t == Json::OBJ && b64_dec(d["data"].str(), img)) return true;
+        if (part["text"].t == Json::STR) text += (text.empty() ? "" : " ") + part["text"].str();
+      }
+  }
+  err = text.empty() ? std::string(tx::RND_ERR_NOIMG) : fmt(tx::RND_ERR_NOIMG_T, {text});
+  return false;
+}
 
 // ---- el plano en pantalla: ver, dibujar y editar (o solo ver, en el panel BIM)
 enum CadTool { CT_SELECT, CT_LINE, CT_PLINE, CT_RECT, CT_CIRCLE, CT_ARC, CT_TEXT, CT_DIM, CT_POINT, CT_MOVE, CT_COPY, CT_ROTATE,
@@ -2131,6 +2371,7 @@ public:
   bool height_next = false;               // «H»: el número que sigue es la altura de los muros
   bool v3d = false, cut3d = false;        // la vista 3D y el corte (a cut_h metros)
   double cut_h = 1.5;
+  bool plain3d = false;                   // sin resaltar lo elegido ni la rejilla (la imagen para el render)
   std::string prompt, pending_text;
   // El panel BIM: el título de la partida y sus identificadores (abajo, en una tarjeta).
   std::string card_title;
@@ -2346,6 +2587,19 @@ public:
     changed();
     selected();
     say(fmt(door ? tx::CAD_M_DOOR : tx::CAD_M_WINDOW, {cad_size(o.w * u), cad_size(o.h * u)}));
+  }
+  // El material de lo elegido (vacío: sin material); devuelve cuántos objetos cambian.
+  int set_mat(const std::string& key) {
+    if (!pl || (!key.empty() && cad_mat_index(key) < 0)) return 0;
+    std::vector<CadEnt*> xs;
+    for (int id : sel)
+      if (CadEnt* x = pl->find(id))
+        if (pl->editable(*x) && x->mat != key) xs.push_back(x);
+    if (xs.empty()) return 0;
+    edit();
+    for (CadEnt* x : xs) x->mat = key;
+    changed();
+    return (int)xs.size();
   }
   // Quita el hueco elegido (true si había uno).
   bool erase_opening() {
@@ -2683,6 +2937,20 @@ public:
     if (u == "3D" || u == "VISTA3D" || u == "ORBITA" || u == "3DORBIT") { set_3d(true); return true; }
     if (u == "2D" || u == "PLANTA" || u == "PLAN") { set_3d(false); return true; }
     if (u == "CORTE" || u == "CUT" || u == "SECCION" || u == "SECTION") { set_cut(!cut3d); return true; }
+    if (u.rfind("MAT ", 0) == 0 || u == "MAT" || u == "MATERIAL" || u.rfind("MATERIAL ", 0) == 0) {   // MAT ladrillo / MAT brick / MAT -
+      std::string w = trim(u.substr(u.find(' ') == std::string::npos ? u.size() : u.find(' ') + 1));
+      if (sel.empty()) { say(tx::CAD_M_NOSEL); return true; }
+      std::string key;
+      if (w != "-" && !w.empty()) {
+        auto names = split(tx::CAD_MAT_NAMES, '|');
+        for (size_t i = 0; i < cad_mats().size(); i++)
+          if (w == upper(cad_mats()[i].key) || (i < names.size() && w == upper(fold(names[i])))) key = cad_mats()[i].key;
+        if (key.empty()) { say(fmt(tx::CAD_M_MAT_BAD, {w})); return true; }
+      } else if (w.empty()) { say(tx::CAD_M_MAT_ASK); return true; }
+      int n = set_mat(key);
+      say(fmt(tx::CAD_M_MAT, {std::to_string(n)}));
+      return true;
+    }
     if (u == "F" || u == "FLIP" || u == "VOLTEAR") { if (!flip_opening()) say(tx::CAD_M_NOOPEN); return true; }
     if ((u == "H" || u == "ALTURA" || u == "HEIGHT") && (tool == CT_WALL || tool == CT_ROOM)) { height_next = true; say(tx::CAD_M_ASK_H); return true; }
     if (u == "E" || u == "B" || u == "ERASE" || u == "BORRA" || u == "BORRAR" || u == "SUPR") { erase_sel(); return true; }
@@ -3164,10 +3432,13 @@ public:
     auto ch = [&](int s) { return (unsigned)std::lround(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k) << s; };
     return ch(16) | ch(8) | ch(0);
   }
-  void draw3d() {
+  // La imagen 3D de Wv × Hv píxeles (RGB) con la cámara de la vista; [ss] muestras por lado y
+  // [fine]: con las juntas de los materiales. [ids]: el objeto de cada píxel.
+  void raster3d(int Wv, int Hv, int ss, bool fine, std::vector<unsigned char>& out, std::vector<int>* ids) {
     const Theme& t = T();
-    bool fast = drag3 && moved3;
-    int ss = fast ? 1 : 2, W = w() * ss, H = h() * ss;
+    int W = Wv * ss, H = Hv * ss;
+    out.assign((size_t)std::max(0, Wv) * std::max(0, Hv) * 3, 255);
+    if (ids) ids->assign((size_t)std::max(0, Wv) * std::max(0, Hv), 0);
     if (W <= 0 || H <= 0) return;
     unsigned sky0 = t.dark ? 0x1d2430u : 0xe6eef8u, sky1 = t.dark ? 0x12161cu : 0xfcfdfeu;
     std::vector<unsigned> px((size_t)W * H);
@@ -3185,7 +3456,7 @@ public:
       s = cad_scene(*pl, cut3d ? cut_z() : 0);
       e = eye3();
       axes3(f, r, u);
-      fo = focal3() * ss;
+      fo = Hv / 2.0 / std::tan(fov3 / 2) * ss;
       nearz = std::max(1e-4, dist3 * 0.002);
     }
     auto cam = [&](V3 p) { V3 v = p - e; return V3{vdot(v, r), vdot(v, u), vdot(v, f)}; };
@@ -3223,7 +3494,8 @@ public:
       for (size_t i = 1; i + 1 < cc.size(); i++) tri(a, proj(cc[i]), proj(cc[i + 1]), col, owner, glass);
     };
     // una línea en 3D: con [depth], solo lo que no tapa nada (con un poco de margen); [thick] al doble
-    auto line = [&](V3 a0, V3 b0, unsigned col, bool depth) {
+    auto line = [&](V3 a0, V3 b0, unsigned col, bool depth, int thick = 0) {
+      if (thick <= 0) thick = ss;
       V3 a = cam(a0), b = cam(b0);
       if (a.z < nearz && b.z < nearz) return;
       if (a.z < nearz) a = a + (b - a) * ((nearz - a.z) / (b.z - a.z));
@@ -3235,8 +3507,8 @@ public:
         double k = (double)i / n;
         double X = p.x + (q.x - p.x) * k, Y = p.y + (q.y - p.y) * k;
         float iz = (float)(p.iz + (q.iz - p.iz) * k);
-        for (int dy = 0; dy < ss; dy++)
-          for (int dx = 0; dx < ss; dx++) {
+        for (int dy = 0; dy < thick; dy++)
+          for (int dx = 0; dx < thick; dx++) {
             int xi = (int)X + dx, yi = (int)Y + dy;
             if (xi < 0 || yi < 0 || xi >= W || yi >= H) continue;
             size_t m = (size_t)yi * W + xi;
@@ -3246,13 +3518,14 @@ public:
       }
     };
     const unsigned glow = 0x06b6d4, acc = (unsigned)(t.accent >> 8);
-    auto tint = [&](unsigned c, int owner) {
-      if (sel.count(owner)) return mix_rgb(c, acc, 0.5);
-      if (hi.count(owner)) return mix_rgb(c, glow, 0.3);
+    auto tint = [&](unsigned c, int owner, bool soft = false) {
+      if (plain3d) return c;
+      if (sel.count(owner)) return mix_rgb(c, acc, soft ? 0.35 : 0.5);
+      if (hi.count(owner)) return mix_rgb(c, glow, soft ? 0.22 : 0.45);
       return c;
     };
     auto rgb_of = [&](Fl_Color c) { return (unsigned)(c >> 8); };
-    if (pl && grid && s.ok()) {   // el suelo: una rejilla en la cota 0 (debajo de todo)
+    if (pl && grid && !plain3d && s.ok()) {   // el suelo: una rejilla en la cota 0 (debajo de todo)
       double span = std::max(s.hi.x - s.lo.x, s.hi.y - s.lo.y), want = span / 16, step_g = 1;
       double p10 = std::pow(10, std::floor(std::log10(std::max(1e-9, want))));
       for (double k : {1.0, 2.0, 5.0, 10.0})
@@ -3266,11 +3539,16 @@ public:
     }
     V3 sun = vunit({std::cos(rad(38)) * std::cos(rad(125)), std::cos(rad(38)) * std::sin(rad(125)), std::sin(rad(38))});
     struct Edge { V3 a, b; unsigned c; };
-    std::vector<Edge> edges;
+    std::vector<Edge> edges, joints;
     for (int pass = 0; pass < 2 && pl; pass++)   // primero lo opaco y después los vidrios
       for (auto& fc : s.f) {
-        bool glass = fc.mat == MAT_GLASS;
+        bool glass = fc.mat == MAT_GLASS || (fc.mk >= 0 && std::string(cad_mats()[(size_t)fc.mk].key) == "glass");
         if (fc.p.size() < 3 || glass != (pass == 1)) continue;
+        if (plain3d) {   // para el render: lo enterrado (excavación, zapatas) no se ve
+          double top = -1e300;
+          for (auto& q : fc.p) top = std::max(top, q.z);
+          if (top <= 1e-6) continue;
+        }
         V3 n = fc.n;
         bool front = vdot(n, e - fc.p[0]) > 0;
         if (!front && !fc.two) continue;   // de espaldas: no se ve
@@ -3285,10 +3563,12 @@ public:
           default: {
             const CadEnt* x0 = pl->find(fc.owner);
             int aci = x0 ? pl->color_of(*x0) : 7;
-            base = aci == 7 ? 0xc4c8ce : mix_rgb(aci_rgb(aci), 0xffffff, 0.62);
+            base = aci == 7 ? 0xb8bcc4 : mix_rgb(aci_rgb(aci), 0xffffff, 0.45);
           }
         }
-        base = tint(base, fc.owner);
+        bool has_mat = fc.mk >= 0 && fc.mat != MAT_CUT;   // con material: se resalta menos, para que se vea
+        if (has_mat) base = cad_mats()[(size_t)fc.mk].rgb;
+        base = tint(base, fc.owner, has_mat);
         double lam = std::max(0.0, vdot(n, sun)), k = 0.62 + 0.38 * lam;
         if (n.z > 0.9) k = std::max(k, 0.93);   // lo de arriba, con luz
         unsigned col = mix_rgb(0, base, k);
@@ -3297,33 +3577,51 @@ public:
           for (size_t i = 0; i + 2 < tr.size(); i += 3) poly({fc.p[(size_t)tr[i]], fc.p[(size_t)tr[i + 1]], fc.p[(size_t)tr[i + 2]]}, col, fc.owner, glass);
         } else poly(fc.p, col, fc.owner, glass);
         unsigned ec = mix_rgb(col, 0, 0.45);
+        if (fine && fc.mk >= 0 && !glass) {   // las juntas del material, finas
+          unsigned jc = mix_rgb(0, tint(cad_mats()[(size_t)fc.mk].joint, fc.owner, true), k);
+          jc = mix_rgb(col, jc, 0.7);
+          V3 mid{0, 0, 0};
+          for (auto& q : fc.p) mid = mid + q;
+          double dz = std::max(nearz, vdot(mid * (1.0 / fc.p.size()) - e, f));
+          for (auto& [a, b] : cad_mat_lines(fc.mk, fc.p, fc.n, pl->unit_m(), 5 * dz / fo)) joints.push_back({a, b, jc});
+        }
         for (size_t i = 0; i < fc.p.size(); i++)
           if (i >= 32 || (fc.edges >> i & 1u)) edges.push_back({fc.p[i], fc.p[(i + 1) % fc.p.size()], ec});
       }
+    for (auto& jn : joints) line(jn.a, jn.b, jn.c, true, 1);
     for (auto& ed : edges) line(ed.a, ed.b, ed.c, true);
     if (pl)
       for (auto& ln : s.l) {   // lo que no tiene altura, en su cota
+        if (plain3d && std::max(ln.a.z, ln.b.z) <= 1e-6) continue;
         const CadEnt* x0 = pl->find(ln.owner);
         line(ln.a, ln.b, tint(rgb_of(x0 ? ent_color(pl->color_of(*x0)) : t.ink), ln.owner), true);
       }
-    // reducir a su tamaño y pintar
-    w3 = w();
-    h3 = h();
-    std::vector<unsigned char> out((size_t)w3 * h3 * 3);
-    ids3.assign((size_t)w3 * h3, 0);
-    for (int y = 0; y < h3; y++)
-      for (int x = 0; x < w3; x++) {
+    // reducir a su tamaño
+    for (int y = 0; y < Hv; y++)
+      for (int x = 0; x < Wv; x++) {
         unsigned R = 0, G = 0, B = 0;
         for (int dy = 0; dy < ss; dy++)
           for (int dx = 0; dx < ss; dx++) {
             unsigned c = px[(size_t)(y * ss + dy) * W + (x * ss + dx)];
             R += c >> 16 & 255; G += c >> 8 & 255; B += c & 255;
           }
-        size_t o = ((size_t)y * w3 + x) * 3;
+        size_t o = ((size_t)y * Wv + x) * 3;
         int n = ss * ss;
         out[o] = (unsigned char)(R / n); out[o + 1] = (unsigned char)(G / n); out[o + 2] = (unsigned char)(B / n);
-        ids3[(size_t)y * w3 + x] = id[(size_t)(y * ss + ss / 2) * W + (x * ss + ss / 2)];
+        if (ids) (*ids)[(size_t)y * Wv + x] = id[(size_t)(y * ss + ss / 2) * W + (x * ss + ss / 2)];
       }
+  }
+  void draw3d() {
+    const Theme& t = T();
+    bool fast = drag3 && moved3;
+    if (pl && (!fitted3 || pl3 != pl)) fit3();
+    V3 f, r, u;
+    axes3(f, r, u);
+    std::vector<unsigned char> out;
+    raster3d(w(), h(), fast ? 1 : 2, !fast, out, &ids3);
+    w3 = w();
+    h3 = h();
+    if (out.empty()) return;
     fl_push_clip(x(), y(), w(), h());
     fl_draw_image(out.data(), x(), y(), w3, h3, 3);
     // la brújula de los ejes, abajo a la izquierda

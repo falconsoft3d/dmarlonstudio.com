@@ -13788,7 +13788,7 @@ enum Icon {
   I_COMPARE, I_COPYTO, I_SEARCH, I_LINK, I_CUBE, I_CLOSE, I_PLUS, I_FILTER, I_FOLD_L, I_FOLD_R, I_BACK, I_LOCK, I_KEY,
   I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE,
   I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_PPT, I_PRESENT, I_FOLDER, I_FILE, I_MARKER, I_STICKY, I_FRAME, I_COLORS,
-  I_CAD, I_LINE, I_PLINE, I_RECT, I_CIRCLE, I_ARC, I_TEXT, I_DIM, I_MOVE, I_ROTATE, I_MIRROR, I_OFFSET, I_DIST, I_AREA, I_JSON, I_WALL, I_DOOR, I_WINDOW, I_ROOM, I_FLIP, I_VIEW3D, I_SECTION, I_COUNT
+  I_CAD, I_LINE, I_PLINE, I_RECT, I_CIRCLE, I_ARC, I_TEXT, I_DIM, I_MOVE, I_ROTATE, I_MIRROR, I_OFFSET, I_DIST, I_AREA, I_JSON, I_WALL, I_DOOR, I_WINDOW, I_ROOM, I_FLIP, I_VIEW3D, I_SECTION, I_BRICKS, I_RENDER, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -14165,6 +14165,22 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       fl_begin_loop(); fl_vertex(X(5), Y(11)); fl_vertex(X(19), Y(11)); fl_vertex(X(19), Y(20)); fl_vertex(X(5), Y(20)); fl_end_loop();
       L(9, 11, 9, 15); L(15, 11, 15, 15);
       pen(c2, 1.6); L(2, 8, 22, 8); L(2, 8, 5, 5.5); L(22, 8, 19, 5.5);
+      break;
+    // El material: un trozo de muro de ladrillo.
+    case I_BRICKS:
+      fl_color(mix(c2, FL_WHITE, 0.55f)); fl_rectf(X(3), Y(5), X(21) - X(3), Y(19) - Y(5));
+      pen(c, 1.5); fl_rect(X(3), Y(5), X(21) - X(3), Y(19) - Y(5));
+      L(3, 9.7, 21, 9.7); L(3, 14.3, 21, 14.3);
+      L(12, 5, 12, 9.7); L(7.5, 9.7, 7.5, 14.3); L(16.5, 9.7, 16.5, 14.3); L(12, 14.3, 12, 19);
+      break;
+    // El render con IA: una foto con una chispa.
+    case I_RENDER:
+      pen(c, 1.6);
+      fl_begin_loop(); fl_vertex(X(2.5), Y(6)); fl_vertex(X(17), Y(6)); fl_vertex(X(17), Y(20)); fl_vertex(X(2.5), Y(20)); fl_end_loop();
+      fl_begin_line(); fl_vertex(X(2.5), Y(18)); fl_vertex(X(7.5), Y(12.5)); fl_vertex(X(11), Y(16)); fl_vertex(X(13), Y(14)); fl_vertex(X(17), Y(18)); fl_end_line();
+      pen(c2, 1.6);
+      fl_begin_loop(); fl_vertex(X(19), Y(1.5)); fl_vertex(X(20.2), Y(4.8)); fl_vertex(X(23.5), Y(6)); fl_vertex(X(20.2), Y(7.2));
+      fl_vertex(X(19), Y(10.5)); fl_vertex(X(17.8), Y(7.2)); fl_vertex(X(14.5), Y(6)); fl_vertex(X(17.8), Y(4.8)); fl_end_loop();
       break;
     // Una habitación: cuatro muros y la puerta.
     case I_ROOM:
@@ -17080,11 +17096,11 @@ inline bool write_private(const std::string& path, const std::string& data) {
   return ok;
 #endif
 }
-inline std::string ai_key_get(const std::string& dir, bool keychain) {
+inline std::string ai_key_get(const std::string& dir, bool keychain, const std::string& account = "anthropic") {
   std::string v;
 #ifdef __APPLE__
   if (keychain) {
-    FILE* p = popen("/usr/bin/security find-generic-password -a anthropic -s dmarlon-presupuestos -w 2>/dev/null", "r");
+    FILE* p = popen(("/usr/bin/security find-generic-password -a " + account + " -s dmarlon-presupuestos -w 2>/dev/null").c_str(), "r");
     if (p) {
       char buf[512];
       size_t n;
@@ -17096,23 +17112,23 @@ inline std::string ai_key_get(const std::string& dir, bool keychain) {
 #else
   (void)keychain;
 #endif
-  read_file(dir + "/anthropic.key", v);
+  read_file(dir + "/" + account + ".key", v);
   return trim(v);
 }
-inline bool ai_key_set(const std::string& dir, bool keychain, const std::string& value) {
+inline bool ai_key_set(const std::string& dir, bool keychain, const std::string& value, const std::string& account = "anthropic") {
   fl_make_path(dir.c_str());
 #ifdef __APPLE__
   if (keychain) {
-    std::string cmd = value.empty() ? std::string("/usr/bin/security delete-generic-password -a anthropic -s dmarlon-presupuestos >/dev/null 2>&1")
-                                    : "/usr/bin/security add-generic-password -U -a anthropic -s dmarlon-presupuestos -w " + sh_quote(value) + " >/dev/null 2>&1";
+    std::string cmd = value.empty() ? "/usr/bin/security delete-generic-password -a " + account + " -s dmarlon-presupuestos >/dev/null 2>&1"
+                                    : "/usr/bin/security add-generic-password -U -a " + account + " -s dmarlon-presupuestos -w " + sh_quote(value) + " >/dev/null 2>&1";
     int r = std::system(cmd.c_str());
     return value.empty() || r == 0;
   }
 #else
   (void)keychain;
 #endif
-  if (value.empty()) { std::remove((dir + "/anthropic.key").c_str()); return true; }
-  return write_private(dir + "/anthropic.key", value);
+  if (value.empty()) { std::remove((dir + "/" + account + ".key").c_str()); return true; }
+  return write_private(dir + "/" + account + ".key", value);
 }
 
 // ---- curl en otro hilo: los trozos llegan a la ventana con Fl::awake
@@ -22186,7 +22202,7 @@ enum Action {
   A_PDF_HL, A_PDF_NOTE, A_PDF_BOX, A_PDF_COLOR, A_PDF_NOTE_DEL, A_PDF_NOTES_COPY,
   A_CAD, A_CAD_NEW, A_CAD_OPEN, A_CAD_SAVE, A_CAD_LINE, A_CAD_PLINE, A_CAD_RECT, A_CAD_CIRCLE, A_CAD_ARC, A_CAD_TEXT, A_CAD_DIM,
   A_CAD_MOVE, A_CAD_COPY, A_CAD_ROTATE, A_CAD_MIRROR, A_CAD_OFFSET, A_CAD_ERASE, A_CAD_DIST, A_CAD_AREA, A_CAD_LINK, A_CAD_JSON, A_CAD_FIT,
-  A_CAD_WALL, A_CAD_DOOR, A_CAD_WINDOW, A_CAD_ROOM, A_CAD_FLIP, A_CAD_3D, A_CAD_CUT
+  A_CAD_WALL, A_CAD_DOOR, A_CAD_WINDOW, A_CAD_ROOM, A_CAD_FLIP, A_CAD_3D, A_CAD_CUT, A_CAD_MAT, A_CAD_RENDER
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI, M_CAD };
 // Las pestañas de la cinta del plano (CAD), de los documentos y de Vista.
@@ -22341,6 +22357,9 @@ public:
   std::set<std::string> mcp_allowed;     // herramientas permitidas siempre (en esta sesión)
   std::string ai_key_cache;
   bool ai_key_read = false;
+  pb::CadRenderOpts rnd;          // el render con IA: el proveedor, el modelo y cómo se quiere
+  bool rnd_busy = false;
+  int rnd_seq = 0;
   pb::Grid* certgrid = nullptr;
   std::vector<pb::CertRow> crows;
   pb::Grid *ggrid = nullptr, *ficha = nullptr, *resgrid = nullptr;
@@ -22354,6 +22373,11 @@ public:
   int plan_tab = 0;
   bool crit_on = true, only_crit = false;
 
+  // Los diálogos propios, centrados sobre la ventana de la app (como los avisos).
+  static void center_on_app(Fl_Window& w) {
+    Fl_Window* m = Fl::modal() ? Fl::modal() : dms_main_window();
+    if (m && m->shown() && m != &w) w.position(m->x() + (m->w() - w.w()) / 2, m->y() + std::max(0, (m->h() - w.h()) / 2));
+  }
   static Form1*& self() {
     static Form1* f = nullptr;
     return f;
@@ -22963,7 +22987,8 @@ public:
           {{pb::I_MOVE, A_CAD_MOVE, tx::B_CAD_MOVE, violet}, {pb::I_COPY, A_CAD_COPY, tx::B_CAD_COPY, violet}, {pb::I_ROTATE, A_CAD_ROTATE, tx::B_CAD_ROTATE, violet},
            {pb::I_MIRROR, A_CAD_MIRROR, tx::B_CAD_MIRROR, violet}, {pb::I_OFFSET, A_CAD_OFFSET, tx::B_CAD_OFFSET, violet}, {pb::I_DELETE, A_CAD_ERASE, tx::B_CAD_ERASE, red}},
           {{pb::I_DIST, A_CAD_DIST, tx::B_CAD_DIST, teal}, {pb::I_AREA, A_CAD_AREA, tx::B_CAD_AREA, teal}, {pb::I_LINK, A_CAD_LINK, tx::B_CAD_LINK, green}},
-          {{pb::I_VIEW3D, A_CAD_3D, tx::B_CAD_3D, blue}, {pb::I_SECTION, A_CAD_CUT, tx::B_CAD_CUT, orange}},
+          {{pb::I_VIEW3D, A_CAD_3D, tx::B_CAD_3D, blue}, {pb::I_SECTION, A_CAD_CUT, tx::B_CAD_CUT, orange}, {pb::I_BRICKS, A_CAD_MAT, tx::B_CAD_MAT, red},
+           {pb::I_RENDER, A_CAD_RENDER, tx::B_CAD_RENDER, violet}},
           {{pb::I_JSON, A_CAD_JSON, tx::B_CAD_JSON, gold}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
         {tx::R_ARCH,
          {{{pb::I_WALL, A_CAD_WALL, tx::B_CAD_WALL, orange}, {pb::I_ROOM, A_CAD_ROOM, tx::B_CAD_ROOM, orange}},
@@ -22971,7 +22996,8 @@ public:
            {pb::I_DELETE, A_CAD_ERASE, tx::B_CAD_ERASE, red}},
           {{pb::I_MOVE, A_CAD_MOVE, tx::B_CAD_MOVE, violet}, {pb::I_COPY, A_CAD_COPY, tx::B_CAD_COPY, violet}, {pb::I_MIRROR, A_CAD_MIRROR, tx::B_CAD_MIRROR, violet}},
           {{pb::I_DIM, A_CAD_DIM, tx::B_CAD_DIM, orange}, {pb::I_AREA, A_CAD_AREA, tx::B_CAD_AREA, teal}, {pb::I_LINK, A_CAD_LINK, tx::B_CAD_LINK, green}},
-          {{pb::I_VIEW3D, A_CAD_3D, tx::B_CAD_3D, blue}, {pb::I_SECTION, A_CAD_CUT, tx::B_CAD_CUT, orange}},
+          {{pb::I_VIEW3D, A_CAD_3D, tx::B_CAD_3D, blue}, {pb::I_SECTION, A_CAD_CUT, tx::B_CAD_CUT, orange}, {pb::I_BRICKS, A_CAD_MAT, tx::B_CAD_MAT, red},
+           {pb::I_RENDER, A_CAD_RENDER, tx::B_CAD_RENDER, violet}},
           {{pb::I_JSON, A_CAD_JSON, tx::B_CAD_JSON, gold}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
         {tx::R_DOCS,
          {{{pb::I_OPEN, A_BOOK_OPEN, tx::B_BOOK_OPEN, gold}, {pb::I_XLSX, A_BOOK_NEW, tx::B_BOOK_NEW, green}, {pb::I_SAVE, A_BOOK_SAVE, tx::B_BOOK_SAVE, blue},
@@ -23760,6 +23786,7 @@ public:
     new_cancel(cancel);
     cancel.callback([](Fl_Widget*, void* w) { ((Fl_Window*)w)->hide(); }, &win);
     win.end();
+    center_on_app(win);
     win.show();
     while (win.shown()) Fl::wait();
     return chosen;
@@ -25252,6 +25279,7 @@ public:
             info.push_back({tx::CAD_K_LAYER, x->layer});
             if (!x->bim.empty()) info.push_back({tx::CAD_K_BIM, x->bim});
             if (x->height != 0) info.push_back({tx::CAD_K_HEIGHT, pb::number(x->height * pl->unit_m(), 2) + " m"});
+            if (!x->mat.empty()) info.push_back({tx::CAD_K_MAT, cad_mat_name(x->mat)});
             if (x->type == pb::CE_WALL) {   // el muro: su espesor, sus huecos y el elegido
               double u = pl->unit_m();
               info.push_back({tx::CAD_K_THICK, pb::number(x->wt * u, 2) + " m"});
@@ -25364,6 +25392,7 @@ public:
         self()->status();
       }
     });
+    center_on_app(win);
     win.show();
     while (win.shown()) Fl::wait();
     char* txt = buf.text();
@@ -25371,6 +25400,164 @@ public:
     std::free(txt);
     ed.buffer(nullptr);
     if (accepted) apply_cad_json(text);
+  }
+  // ---- los materiales (para ver el 3D y para el render con IA)
+  static std::string cad_mat_name(const std::string& key) {
+    int i = pb::cad_mat_index(key);
+    auto names = pb::split(tx::CAD_MAT_NAMES, '|');
+    return i >= 0 && i < (int)names.size() ? names[(size_t)i] : key;
+  }
+  int cad_set_mat(const std::string& key) {
+    int n = cadv->set_mat(key);
+    message = pb::fmt(tx::CAD_M_MAT, {std::to_string(n)});
+    status();
+    return n;
+  }
+  void cad_material_menu() {
+    if (!cad_plan() || cadv->sel.empty()) { fail(tx::CAD_M_NOSEL); return; }
+    if (!live) return;
+    auto names = pb::split(tx::CAD_MAT_NAMES, '|');
+    std::vector<Fl_Menu_Item> m;
+    std::vector<std::string> keep;
+    keep.reserve(names.size() + 1);
+    for (size_t i = 0; i < pb::cad_mats().size() && i < names.size(); i++) keep.push_back(names[i]);
+    keep.push_back(tx::CAD_M_MAT_NONE);
+    for (size_t i = 0; i < keep.size(); i++) m.push_back({keep[i].c_str(), 0, nullptr, (void*)(intptr_t)i, i + 2 == keep.size() ? FL_MENU_DIVIDER : 0, 0, 0, 13, 0});
+    m.push_back({nullptr});
+    const Fl_Menu_Item* r = m.data()->popup(Fl::event_x(), Fl::event_y(), tx::B_CAD_MAT_TITLE, nullptr, nullptr);
+    if (!r) return;
+    size_t k = (size_t)(intptr_t)r->user_data();
+    cad_set_mat(k < pb::cad_mats().size() ? pb::cad_mats()[k].key : "");
+  }
+  // ---- el render con IA: la vista 3D, a una foto (Google Gemini u OpenAI, con la clave de cada uno)
+  std::string rnd_key(const std::string& provider) {
+    std::string k = pb::ai_key_get(config_dir(), ai_keychain(), provider);
+    if (!k.empty()) return k;
+    const char* env = fl_getenv(provider == "openai" ? "OPENAI_API_KEY" : "GEMINI_API_KEY");
+    return env && live ? pb::trim(env) : "";
+  }
+  void cad_render_dialog() {
+    if (!cad_plan() || rnd_busy) return;
+    static const char* provs[] = {"gemini", "openai"};
+    static const char* moods[] = {"sunny", "golden", "overcast", "night"};
+    int pi = rnd.provider == "openai" ? 1 : 0, mi = 0;
+    for (int i = 0; i < 4; i++)
+      if (rnd.mood == moods[i]) mi = i;
+    std::vector<Field> f = {{tx::RND_F_PROVIDER, "Google Gemini|OpenAI", 2, pi},
+                            {rnd_key(rnd.provider).empty() ? tx::RND_F_KEY : tx::RND_F_KEY_SET, "", 3},
+                            {tx::RND_F_MODEL, rnd.model},
+                            {tx::RND_F_MOOD, tx::RND_MOODS, 2, mi},
+                            {tx::RND_F_GARDEN, rnd.garden ? "1" : "0", 1},
+                            {tx::RND_F_CAR, rnd.car ? "1" : "0", 1},
+                            {tx::RND_F_PEOPLE, rnd.people ? "1" : "0", 1},
+                            {tx::RND_F_EXTRA, rnd.extra}};
+    if (!live || !form(tx::RND_TITLE, f)) return;
+    std::string prov = provs[std::max(0, std::min(1, f[0].sel))];
+    std::string model = pb::trim(f[2].value);
+    if (prov != rnd.provider && model == rnd.model) model.clear();   // el modelo del otro proveedor no sirve
+    rnd.provider = prov;
+    rnd.model = model;
+    rnd.mood = moods[std::max(0, std::min(3, f[3].sel))];
+    rnd.garden = f[4].value == "1";
+    rnd.car = f[5].value == "1";
+    rnd.people = f[6].value == "1";
+    rnd.extra = pb::trim(f[7].value);
+    std::string key = pb::trim(f[1].value);
+    if (!key.empty() && !pb::ai_key_set(config_dir(), ai_keychain(), key, prov)) { fail(tx::ERR_AI_KEY_SAVE); return; }
+    if (key.empty()) key = rnd_key(prov);
+    if (key.empty()) { fail(prov == "openai" ? tx::RND_NO_KEY_OPENAI : tx::RND_NO_KEY_GEMINI); return; }
+    cad_render_start(key);
+  }
+  // La foto de partida: la vista 3D tal como se ve (sin resaltar nada), a 1536 × 1024.
+  bool cad_render_snapshot(const std::string& file) {
+    if (!cad_plan()) return false;
+    bool was3d = cadv->v3d;
+    if (!was3d) { open_cad(); cadv->set_3d(true); }
+    cadv->plain3d = true;
+    std::vector<unsigned char> px;
+    cadv->raster3d(1536, 1024, 2, true, px, nullptr);
+    cadv->plain3d = false;
+    cadv->redraw();
+    return !px.empty() && fl_write_png(file.c_str(), px.data(), 1536, 1024, 3) == 0;
+  }
+  struct RndResult {
+    int seq = 0;
+    std::string img, err;
+  };
+  static void rnd_deliver(void* p) {
+    RndResult* r = (RndResult*)p;
+    if (self() && r->seq == self()->rnd_seq) self()->cad_render_done(r->img, r->err);
+    delete r;
+  }
+  void cad_render_start(const std::string& key) {
+    std::string dir = config_dir() + "/render";
+    fl_make_path(dir.c_str());
+    std::string stamp = std::to_string((long long)std::time(nullptr)) + "-" + std::to_string(++rnd_seq);
+    std::string png = dir + "/view-" + stamp + ".png";
+    if (!cad_render_snapshot(png)) { fail(tx::RND_ERR_SNAP); return; }
+    std::string shot;
+    pb::read_file(png, shot);
+    pb::CadRenderOpts o = rnd;
+    std::string prompt = pb::cad_render_prompt(*cad_plan(), o);
+    std::vector<std::string> models;
+    for (const std::string& m : {o.model, std::string(pb::cad_render_default_model(o.provider))})
+      if (!m.empty() && std::find(models.begin(), models.end(), m) == models.end()) models.push_back(m);
+    if (o.provider == "openai")
+      for (const char* m : {"gpt-image-1.5", "gpt-image-1"})
+        if (std::find(models.begin(), models.end(), m) == models.end()) models.push_back(m);
+    rnd_busy = true;
+    message = pb::fmt(tx::RND_WORKING, {o.provider == "openai" ? "OpenAI" : "Google Gemini"});
+    refresh(false);
+    int seq = rnd_seq;
+    std::thread([o, key, png, shot, prompt, models, dir, stamp, seq] {
+      auto* res = new RndResult{seq, "", ""};
+      std::string body_path = dir + "/body-" + stamp + ".json", cfg = dir + "/req-" + stamp + ".cfg", out = dir + "/res-" + stamp + ".json";
+      if (o.provider != "openai") pb::write_private(body_path, pb::cad_render_body(shot, prompt));
+      std::atomic<bool> no{false};
+      for (const std::string& m : models) {
+        if (!pb::write_private(cfg, pb::cad_render_curl(o, m, key, png, body_path, prompt, out))) { res->err = tx::RND_ERR_NET; break; }
+        std::string code;
+        int rc = pb::curl_stream(cfg, [&](const std::string& part) { code += part; }, no);
+        std::string body;
+        pb::read_file(out, body);
+        std::remove(out.c_str());
+        if (rc != 0 && body.empty()) { res->err = rc < 0 ? tx::ERR_NO_CURL_AI : tx::RND_ERR_NET; break; }
+        bool gone = false;
+        if (pb::cad_render_parse(o.provider, body, res->img, res->err, &gone)) { res->err.clear(); break; }
+        if (!gone) break;
+      }
+      std::remove(cfg.c_str());
+      std::remove(body_path.c_str());
+      std::remove(png.c_str());
+      Fl::awake(rnd_deliver, res);
+    }).detach();
+  }
+  // La foto llega: a un archivo junto a la obra, a las fotos de la partida elegida (o de la
+  // obra) y abierta en su pestaña. Devuelve dónde quedó.
+  std::string cad_render_done(const std::string& img, const std::string& err) {
+    rnd_busy = false;
+    if (img.empty()) { fail(err.empty() ? std::string(tx::RND_ERR_NOIMG) : err); refresh(false); return ""; }
+    if (!has_doc()) return "";
+    bool jpg = img.size() > 2 && (unsigned char)img[0] == 0xff && (unsigned char)img[1] == 0xd8;
+    size_t cut = D().path.find_last_of("/\\");
+    std::string dir = D().path.empty() || cut == std::string::npos ? config_dir() + "/render" : D().path.substr(0, cut);
+    fl_make_path(dir.c_str());
+    std::string base = pb::strip_ext(D().name.empty() ? std::string("render") : D().name);
+    std::string path;
+    for (int n = 1; n < 1000; n++) {
+      path = dir + "/" + pb::fmt(tx::RND_FILE, {base, std::to_string(n)}) + (jpg ? ".jpg" : ".png");
+      if (!pb::file_exists(path)) break;
+    }
+    if (!pb::write_file(path, img)) { fail(pb::fmt(tx::ERR_WRITE, {path})); return ""; }
+    std::string it = sel_item();
+    if (it.empty() || !B().get(it)) it = B().root;
+    before();
+    if (pb::Concept* x = B().ptr(it)) x->pics.push_back(path);
+    after(pb::fmt(tx::RND_DONE, {pb::base_name(path)}));
+    open_book(path);
+    message = pb::fmt(tx::RND_DONE, {pb::base_name(path)});
+    status();
+    return path;
   }
 
   // ---- cambios con deshacer
@@ -26869,6 +27056,7 @@ public:
     g.on_activate = [&](int) { ctx.done(); };
     ok.callback([](Fl_Widget*, void* c) { ((Ctx*)c)->done(); }, &ctx);
     cancel.callback([](Fl_Widget*, void* c) { ((Ctx*)c)->w->hide(); }, &ctx);
+    center_on_app(win);
     win.show();
     q.take_focus();
     while (win.shown()) Fl::wait();
@@ -26933,6 +27121,7 @@ public:
     } ctx{&accepted, &win};
     ok.callback([](Fl_Widget*, void* c) { *((Ctx*)c)->a = true; ((Ctx*)c)->w->hide(); }, &ctx);
     cancel.callback([](Fl_Widget*, void* c) { ((Ctx*)c)->w->hide(); }, &ctx);
+    center_on_app(win);
     win.show();
     while (win.shown()) Fl::wait();
     if (!accepted) return false;
@@ -27658,6 +27847,7 @@ public:
       if (keep >= 0 && keep < (int)mcp_list.size()) list.value(keep + 1);
     };
     fill(0);
+    center_on_app(win);
     win.show();
     while (win.shown()) {
       Fl::wait();
@@ -28070,6 +28260,8 @@ public:
       case A_AI_STOP: return (bool)D().ai_job;
       case A_AI_COPY: return ai_last() != nullptr;
       case A_CAD_SAVE: case A_CAD_FIT: case A_CAD_3D: case A_CAD_CUT: return cad_plan() != nullptr;
+      case A_CAD_MAT: return cad_plan() != nullptr && mode == M_CAD && !cadv->sel.empty();
+      case A_CAD_RENDER: return cad_plan() != nullptr && !rnd_busy;
       case A_CAD_ERASE: return mode == M_CAD && !cadv->sel.empty();
       case A_CAD_FLIP: return mode == M_CAD && cadv->op_idx >= 0 && cadv->sel.count(cadv->op_wall) > 0;
       case A_CAD_LINK: return mode == M_CAD && cad_plan() && !cadv->sel.empty() && !sel_item().empty();
@@ -28178,6 +28370,8 @@ public:
       case A_CAD_ERASE: cadv->erase_sel(); break;
       case A_CAD_LINK: cad_link(); break;
       case A_CAD_JSON: cad_json_dialog(); break;
+      case A_CAD_MAT: cad_material_menu(); break;
+      case A_CAD_RENDER: cad_render_dialog(); break;
       case A_CAD_FIT: cadv->fit(); break;
       case A_CAD_3D: case A_CAD_CUT: {   // la vista 3D (o vuelta a la planta) y el corte a 1,5 m
         if (!cad_plan()) break;
@@ -29442,6 +29636,20 @@ public:
       status();
       render_to(dir + "/cad-3d-cut.png");
       cadv->cut3d = false;
+      // los materiales: una fachada de ladrillo elegida, de cerca; y la imagen que se manda al render
+      cadv->fit3();
+      cadv->dist3 *= 0.62;
+      cadv->pitch3 = 0.32;
+      for (auto& x : cad_plan()->e)
+        if (x.mat == "brick" && x.type == pb::CE_WALL) { cadv->sel = {x.id}; break; }
+      fill_cad_side();
+      message = pb::fmt(tx::CAD_M_MAT, {"1"});
+      status();
+      render_to(dir + "/cad-mat.png");
+      cadv->sel.clear();
+      cadv->fit3();
+      cad_render_snapshot(dir + "/cad-render-view.png");
+      message.clear();
       act(A_CAD_3D);
       ribbon->cur = RT_CAD;
       new_plan();
@@ -30679,6 +30887,114 @@ public:
         act(A_CAD_WALL);
         chk(!cadv->v3d && cadv->tool == pb::CT_WALL && cad_plan()->e.size() == n0, "3D: una orden de dibujo vuelve a la planta");
         cadv->cancel();
+      }
+      // los materiales y el render con IA (sin red: la respuesta del servicio, inventada)
+      {
+        pb::CadPlan sp = pb::cad_sample();
+        int bricks = 0, fid = 0;
+        for (auto& x : sp.e) bricks += x.mat == "brick";
+        chk(bricks >= 4, "material: las fachadas del ejemplo, de ladrillo");
+        pb::CadPlan back;
+        bool same = pb::cad_from_text(pb::cad_to_text(sp), back) && back.e.size() == sp.e.size();
+        for (size_t i = 0; same && i < sp.e.size(); i++) same = back.e[i].mat == sp.e[i].mat;
+        chk(same, "material: se guarda con la obra");
+        chk(pb::cad_to_json(sp).find("\"brick\"") != std::string::npos, "material: sale en el JSON (mt)");
+        pb::CadPlan jp;
+        std::set<int> js;
+        std::string jm;
+        int jn = pb::cad_json_apply(jp, R"({"ops":[{"op":"add","entities":[{"t":"wall","p":[[0,0],[3,0]],"hz":2.5,"mt":"stone","xd":{"th":0.3}},
+          {"t":"wall","p":[[0,1],[3,1]],"hz":2.5,"mt":"chocolate"}]}]})", js, jm);
+        chk(jn == 2 && jp.e.size() == 2 && jp.e[0].mat == "stone" && jp.e[1].mat.empty(), "material: el JSON lo pone (y no admite uno que no existe)");
+        jn = pb::cad_json_apply(jp, R"({"ops":[{"op":"set","sel":{"ids":[1,2]},"mt":"wood"}]})", js, jm);
+        chk(jn >= 0 && jp.e[0].mat == "wood" && jp.e[1].mat == "wood", "material: set con mt");
+        for (auto& x : cad_plan()->e)
+          if (x.mat == "brick" && x.type == pb::CE_WALL) { fid = x.id; break; }
+        chk(fid > 0, "material: la planta tipo tiene fachadas de ladrillo");
+        open_cad();
+        cadv->sel = {fid};
+        size_t u0 = D().undo.size();
+        chk(can(A_CAD_MAT) && cad_set_mat("stone") == 1 && cad_plan()->find(fid)->mat == "stone" && D().undo.size() == u0 + 1, "material: Material cambia lo elegido");
+        fill_cad_side();
+        bool row = false;
+        for (auto& kv : cadside->info) row = row || (kv.first == tx::CAD_K_MAT && kv.second == pb::split(tx::CAD_MAT_NAMES, '|')[3]);
+        chk(row, "material: se ve a la derecha, con su nombre");
+        undo(false);
+        chk(cad_plan()->find(fid)->mat == "brick", "material: se deshace");
+        cadv->sel = {fid};
+        cad_command("MAT " + pb::split(tx::CAD_MAT_NAMES, '|')[5]);
+        chk(cad_plan()->find(fid)->mat == "wood", "material: la orden MAT con el nombre");
+        cad_command("MAT -");
+        chk(cad_plan()->find(fid)->mat.empty(), "material: MAT - lo quita");
+        undo(false);
+        undo(false);
+        chk(cad_plan()->find(fid)->mat == "brick", "material: las órdenes se deshacen");
+        cadv->sel.clear();
+        chk(!can(A_CAD_MAT) && can(A_CAD_RENDER), "material: sin nada elegido no hay material; el render, sí");
+        // lo que se manda
+        pb::CadRenderOpts ro;
+        std::string pr = pb::cad_render_prompt(sp, ro);
+        chk(pr.find("red clay brick") != std::string::npos && pr.find("sunny") != std::string::npos && pr.find("EXACTLY") != std::string::npos,
+            "render: la descripción lleva los materiales y la luz");
+        ro.mood = "night";
+        ro.car = true;
+        ro.extra = "a small pool";
+        pr = pb::cad_render_prompt(sp, ro);
+        chk(pr.find("night") != std::string::npos && pr.find("car") != std::string::npos && pr.find("a small pool") != std::string::npos, "render: la noche, el coche y algo más");
+        std::string bin;
+        for (int i = 0; i < 256; i++) bin += (char)i;
+        std::string bin2;
+        chk(pb::b64_dec(pb::b64_enc(bin), bin2) && bin2 == bin, "render: base64 de ida y vuelta");
+        std::string body = pb::cad_render_body("PNG!", "hola");
+        bool bok = false;
+        pb::Json bj = pb::parse_json(body, &bok);
+        chk(bok && bj["contents"].a.size() == 1 && body.find("inline_data") != std::string::npos && body.find(pb::b64_enc("PNG!")) != std::string::npos,
+            "render: el cuerpo para Gemini, con la imagen");
+        ro.provider = "gemini";
+        std::string cfg = pb::cad_render_curl(ro, "gemini-2.5-flash-image", "K1", "/v.png", "/b.json", "p", "/o.json");
+        chk(cfg.find("generativelanguage.googleapis.com") != std::string::npos && cfg.find("x-goog-api-key: K1") != std::string::npos && cfg.find("@/b.json") != std::string::npos,
+            "render: la petición a Gemini");
+        ro.provider = "openai";
+        cfg = pb::cad_render_curl(ro, "gpt-image-2", "K2", "/v.png", "/b.json", "p", "/o.json");
+        chk(cfg.find("/v1/images/edits") != std::string::npos && cfg.find("Bearer K2") != std::string::npos && cfg.find("image=@/v.png") != std::string::npos &&
+                cfg.find("model=gpt-image-2") != std::string::npos,
+            "render: la petición a OpenAI");
+        // la foto de partida
+        std::string snap = tmp + "/render-view.png", png;
+        chk(cad_render_snapshot(snap) && pb::read_file(snap, png) && png.size() > 24 && png.compare(1, 3, "PNG") == 0 && (unsigned char)png[18] == 0x06 &&
+                (unsigned char)png[19] == 0x00 && (unsigned char)png[22] == 0x04 && (unsigned char)png[23] == 0x00 && !cadv->plain3d,
+            "render: la vista 3D a 1536 × 1024");
+        std::remove(snap.c_str());
+        // la respuesta
+        std::string img, err, b64 = pb::b64_enc(png);
+        bool gone = false;
+        chk(pb::cad_render_parse("gemini", "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"},{\"inlineData\":{\"mimeType\":\"image/png\",\"data\":\"" + b64 + "\"}}]}}]}", img, err) &&
+                img == png,
+            "render: la imagen de Gemini");
+        chk(pb::cad_render_parse("openai", "{\"data\":[{\"b64_json\":\"" + b64 + "\"}]}", img, err) && img == png, "render: la imagen de OpenAI");
+        chk(!pb::cad_render_parse("openai", R"({"error":{"message":"no such model","param":"model"}})", img, err, &gone) && gone && err.find("no such model") != std::string::npos,
+            "render: el modelo no existe (se prueba otro)");
+        chk(!pb::cad_render_parse("gemini", R"({"candidates":[{"content":{"parts":[{"text":"no puedo"}]}}]})", img, err) && err.find("no puedo") != std::string::npos,
+            "render: sin imagen, lo que dijo");
+        chk(!pb::cad_render_parse("gemini", "nada", img, err) && err == tx::RND_ERR_BAD, "render: una respuesta que no se entiende");
+        // la foto llega: al disco, a las fotos y a su pestaña
+        std::string target = sel_item().empty() ? B().root : sel_item();
+        size_t np = B().get(target)->pics.size(), nb = books.size();
+        rnd_busy = true;
+        std::string got = cad_render_done(png, "");
+        chk(!got.empty() && pb::file_exists(got) && got.find(" - render ") != std::string::npos && B().get(target)->pics.size() == np + 1 &&
+                B().get(target)->pics.back() == got && books.size() == nb + 1 && is_img() && !rnd_busy,
+            "render: se guarda, va a las fotos y se abre");
+        std::string got2 = cad_render_done(png, "");
+        chk(got2 != got && pb::file_exists(got2), "render: el segundo, con otro nombre");
+        close_book((int)books.size() - 1);
+        close_book((int)books.size() - 1);
+        undo(false);
+        undo(false);
+        chk(B().get(target)->pics.size() == np && books.size() == nb, "render: se deshace");
+        std::remove(got.c_str());
+        std::remove(got2.c_str());
+        chk(cad_render_done("", "boom").empty() && message == "boom", "render: un error se dice");
+        message.clear();
       }
       // el JSON de ejemplo y uno que no vale
       size_t n1 = cad_plan()->e.size();

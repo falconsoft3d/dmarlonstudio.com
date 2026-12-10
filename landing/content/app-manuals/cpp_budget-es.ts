@@ -304,7 +304,7 @@ export const budgetEs: Manual = {
     {
       slug: "plano",
       title: "El plano (CAD)",
-      summary: "Un CAD dentro de la obra: para qué sirve, dibujar y editar en 2D, muros, puertas y ventanas, la vista 3D, capas, DXF, DWG y JSON, y objetos que miden las partidas, con un ejemplo paso a paso.",
+      summary: "Un CAD dentro de la obra: para qué sirve, dibujar y editar en 2D, muros, puertas y ventanas, la vista 3D, materiales y render con IA, capas, DXF, DWG y JSON, y objetos que miden las partidas, con un ejemplo paso a paso.",
       sections: [
         {
           id: "plano-que-es",
@@ -359,6 +359,7 @@ export const budgetEs: Manual = {
                 ["**Vincular a la partida**", "Lo elegido mide la partida del árbol (ver más abajo)."],
                 ["**Dibujar con JSON**", "Pegar un dibujo en JSON, el mismo formato que escribe una IA."],
                 ["**Vista 3D** y **Corte a 1,5 m**", "El plano en 3D, entero o cortado para ver por dentro (ver «La vista 3D»)."],
+                ["**Material** y **Render con IA**", "El material de lo elegido y una foto realista de la vista 3D (ver «Materiales y render con IA»)."],
                 ["**Encajar**", "Ver todo el plano."],
               ],
             },
@@ -385,6 +386,7 @@ export const budgetEs: Manual = {
                 ["`C`", "En una línea o polilínea, cierra el contorno."],
                 ["`Z`, `U`, `TODO`", "Encajar, deshacer y elegir todo."],
                 ["`3D`, `2D`, `CORTE`", "La vista 3D, volver a la planta y cortar a 1,5 m."],
+                ["`MAT ladrillo`, `MAT -`", "Poner o quitar el material de lo elegido."],
               ],
             },
             {
@@ -440,7 +442,7 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "**Vista 3D** (en las pestañas **Plano** y **Arquitectura**, o la orden `3D`) enseña el plano en tres dimensiones: los **muros** con su altura y sus huecos (mochetas, dinteles y alféizares), las **puertas** con su hoja, las **ventanas** con su vidrio, y los demás objetos con altura (forjados, zapatas, vaciados) a su **cota**, con el color de su capa. Lo que no tiene altura queda como líneas en el suelo.",
+              text: "**Vista 3D** (en las pestañas **Plano** y **Arquitectura**, o la orden `3D`) enseña el plano en tres dimensiones: los **muros** con su altura y sus huecos (mochetas, dinteles y alféizares), las **puertas** con su hoja, las **ventanas** con su vidrio, y los demás objetos con altura (forjados, zapatas, vaciados) a su **cota**, con el color de su capa o de su **material**. Lo que no tiene altura queda como líneas en el suelo.",
             },
             {
               type: "img",
@@ -466,6 +468,56 @@ export const budgetEs: Manual = {
             {
               type: "note",
               text: "La vista 3D sale del mismo plano: al cambiar un muro, una puerta o una capa en planta, cambia en 3D. Para dibujar se vuelve a la planta con `2D`, con **Vista 3D** otra vez o con cualquier orden de dibujo.",
+            },
+          ],
+        },
+        {
+          id: "plano-render",
+          title: "Materiales y render con IA",
+          blocks: [
+            {
+              type: "p",
+              text: "Cada objeto puede llevar un **material**: ladrillo, bloque de hormigón, hormigón, piedra, baldosa, madera, césped, vidrio, enlucido o teja. Elija los objetos y pulse **Material** (o escriba `MAT ladrillo`; `MAT -` lo quita). En la vista 3D se ven con su color y sus juntas (las hiladas del ladrillo, las piezas del bloque, las tablas de la madera), y a la derecha sale el material de lo elegido. Se guarda con la obra, se deshace y va en el JSON (`\"mt\": \"brick\"`).",
+            },
+            {
+              type: "img",
+              src: shot("cad-mat"),
+              alt: "Una fachada de ladrillo elegida en la vista 3D, con su material a la derecha",
+              caption: "Las fachadas del ejemplo, de ladrillo; los tabiques, enlucidos; el núcleo, de bloque, y la estructura, de hormigón.",
+            },
+            {
+              type: "p",
+              text: "**Render con IA** convierte la vista 3D en una **foto realista** del edificio, con **Google Gemini** o con **OpenAI**. Ponga la vista como quiera la foto (girar, acercar), pulse el botón y elija:",
+            },
+            {
+              type: "table",
+              head: ["Campo", "Qué es"],
+              rows: [
+                ["**Servicio**", "Google Gemini (modelo `gemini-2.5-flash-image`) u OpenAI (`gpt-image-2`; si su cuenta no lo tiene, prueba los anteriores)."],
+                ["**Clave API**", "La de ese servicio (aistudio.google.com o platform.openai.com). Se guarda en el Llavero del sistema, una por servicio; déjela vacía si ya está guardada."],
+                ["**Modelo**", "Vacío: el de siempre. Escriba otro si su cuenta tiene uno más nuevo."],
+                ["**Luz**", "Día soleado, atardecer, nublado o noche con las luces encendidas."],
+                ["**Jardín**, **coche**, **personas**", "Lo que se añade alrededor."],
+                ["**Algo más**", "Una indicación libre (por ejemplo «con una piscina pequeña»)."],
+              ],
+            },
+            {
+              type: "p",
+              text: "La app manda la vista 3D a 1536 × 1024 píxeles, sin resaltar nada y sin lo enterrado (vaciados y zapatas), junto con una descripción que pide **la misma geometría, los mismos huecos y el mismo encuadre** y que nombra los materiales de cada elemento. Tarda entre medio minuto y dos minutos; mientras, se puede seguir trabajando.",
+            },
+            {
+              type: "img",
+              src: shot("cad-render-view"),
+              alt: "La imagen de la vista 3D que se manda al servicio de render",
+              caption: "Lo que se manda: el edificio con sus materiales y sus ventanas, sobre el cielo. El servicio lo devuelve convertido en foto.",
+            },
+            {
+              type: "p",
+              text: "La foto se guarda **junto a la obra** (`<obra> - render 1.png`, `render 2`…), se añade a las **fotos de la partida elegida** (o de la obra, si no hay ninguna) y se abre en su pestaña, donde se puede recortar, anotar o exportar. Con deshacer se quita de las fotos.",
+            },
+            {
+              type: "note",
+              text: "El render lo hace el servicio elegido con su clave: cada imagen se cobra en su cuenta de ese servicio. La vista 3D y su descripción salen del equipo solo al pulsar **Render con IA**.",
             },
           ],
         },
@@ -545,7 +597,7 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "**Dibujar con JSON** abre un editor con un ejemplo. El JSON lleva un mensaje y una lista de **operaciones** que se hacen en orden: `layer` (crear una capa), `current_layer`, `add` (dibujar objetos), `move`, `copy`, `rotate`, `scale`, `mirror`, `set` (cambiar capa, color, elemento BIM, texto o altura) y `delete`. Las medidas van en metros y los ángulos en grados.",
+              text: "**Dibujar con JSON** abre un editor con un ejemplo. El JSON lleva un mensaje y una lista de **operaciones** que se hacen en orden: `layer` (crear una capa), `current_layer`, `add` (dibujar objetos), `move`, `copy`, `rotate`, `scale`, `mirror`, `set` (cambiar capa, color, elemento BIM, texto, altura o material) y `delete`. Las medidas van en metros y los ángulos en grados.",
             },
             {
               type: "code",

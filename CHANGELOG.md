@@ -3,6 +3,13 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.186 — 2026-12-10
+
+- **Presupuestos de obra (C++)**: **materiales** en el CAD. Cada objeto puede llevar un material (ladrillo, bloque de hormigón, hormigón, piedra, baldosa, madera, césped, vidrio, enlucido o teja) con el botón **Material** o la orden `MAT ladrillo` (`MAT -` lo quita), con deshacer. La vista 3D lo enseña con su color y sus juntas (hiladas, piezas, tablas), que de lejos se juntan para que no salga un borrón, y el panel de la derecha dice el material de lo elegido. Se guarda con la obra y va en el JSON (`"mt"`, también en `set`). En el ejemplo, las fachadas son de ladrillo, los tabiques enlucidos, el núcleo de bloque y la estructura de hormigón.
+- **Render con IA**: convierte la vista 3D en una foto realista con **Google Gemini** u **OpenAI** (cada uno con su clave, guardada en el Llavero). Se elige la luz (día soleado, atardecer, nublado o noche), jardín, coche, personas y una indicación libre. Se manda la vista a 1536 × 1024 sin resaltar nada ni lo enterrado, con una descripción que pide la misma geometría y los mismos huecos y nombra los materiales; si el modelo no está en la cuenta, prueba el siguiente. La foto se guarda junto a la obra, va a las fotos de la partida elegida (o de la obra) y se abre en su pestaña.
+- **Destino C++**: los diálogos propios de la app (ajustes, claves, JSON) también salen centrados sobre su ventana.
+- Su manual en PDF trae la sección «Materiales y render con IA», con capturas nuevas en español e inglés.
+
 ## 1.0.185 — 2026-12-10
 
 - **Presupuestos de obra (C++)**: **vista 3D** del plano. El botón **Vista 3D** (en las pestañas Plano y Arquitectura, o la orden `3D`) enseña los muros con su altura y sus huecos (mochetas, dinteles y alféizares), las puertas con su hoja, las ventanas con su vidrio translúcido, los forjados y las zapatas a su cota, y lo demás con altura extruido con el color de su capa. Se gira arrastrando, se desplaza con ⇧ o el botón central y se acerca con la rueda; un clic elige el objeto, que se puede vincular a una partida igual que en planta, y la partida elegida se resalta también en 3D. **Corte a 1,5 m** corta el edificio para ver la planta por dentro, con lo cortado en gris oscuro. `2D` (o cualquier orden de dibujo) vuelve a la planta.

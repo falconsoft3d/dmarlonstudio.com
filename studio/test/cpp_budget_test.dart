@@ -153,10 +153,10 @@ void main() {
   );
 
   // Las obras de verdad de 00/por_implmentar (no van al repositorio): cada una
-  // se abre y vuelve igual al céntimo por BC3, SQLite, Excel BIM30 y Plantilla
+  // se abre y vuelve igual por BC3, SQLite, Excel BIM30 y Plantilla
   // 2000; las que se conocen, con su total (el BC3 y el Excel de la misma obra).
   test(
-    'obras de verdad (00/por_implmentar): totales al céntimo en todos los formatos',
+    'obras de verdad (00/por_implmentar): los mismos totales en todos los formatos',
     () async {
       final dir = Directory(p.join('..', '00', 'por_implmentar'));
       if (!dir.existsSync()) return markTestSkipped('Sin 00/por_implmentar.');

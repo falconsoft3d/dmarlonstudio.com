@@ -1120,7 +1120,7 @@ struct Budget {
     return x && x->margin >= 0 ? x->margin : margin;
   }
 
-  // Las líneas de la descomposición, con sus importes redondeados al céntimo.
+  // Las líneas de la descomposición, con sus importes redondeados a dos decimales.
   std::vector<Line> lines(const std::string& code) const {
     std::vector<Line> out;
     const Concept* x = get(code);
@@ -18313,6 +18313,157 @@ public:
   }
 };
 
+// ---- Acerca de: la app, su versión y su licencia, lo que hace y quién la hizo
+// Va encima de toda la ventana, como la licencia (y sale igual en las capturas).
+class AboutSheet : public Fl_Group {
+public:
+  lic::License l;
+  std::string version;
+  Fl_Button *license, *web, *manual, *close;
+  std::function<void()> on_license, on_web, on_manual, on_close;
+  static const int CW = 860, CH = 560, SIDE = 280;
+  static Fl_Button* flat(const char* label, Fl_Callback* cb) {
+    auto* b = new Fl_Button(0, 0, 10, 10, label);
+    b->box(FL_FLAT_BOX);
+    b->labelsize(13);
+    b->clear_visible_focus();
+    b->callback(cb);
+    return b;
+  }
+  AboutSheet(int x, int y, int w, int h) : Fl_Group(x, y, w, h) {
+    license = flat(tx::ABOUT_BTN_LIC, [](Fl_Widget* w, void*) { auto* s = (AboutSheet*)w->parent(); if (s->on_license) s->on_license(); });
+    web = flat(tx::ABOUT_BTN_WEB, [](Fl_Widget* w, void*) { auto* s = (AboutSheet*)w->parent(); if (s->on_web) s->on_web(); });
+    manual = flat(tx::ABOUT_BTN_MANUAL, [](Fl_Widget* w, void*) { auto* s = (AboutSheet*)w->parent(); if (s->on_manual) s->on_manual(); });
+    close = flat(tx::LIC_CLOSE, [](Fl_Widget* w, void*) { auto* s = (AboutSheet*)w->parent(); if (s->on_close) s->on_close(); });
+    close->labelfont(FL_HELVETICA_BOLD);
+    end();
+    resizable(nullptr);
+  }
+  int left() const { return x() + (w() - CW) / 2; }
+  int top() const { return y() + std::max(10, (h() - CH) / 2); }
+  void layout() {
+    int L = left() + SIDE, Y = top(), by = Y + CH - 58;
+    license->resize(L + 32, by, 120, 36);
+    web->resize(L + 160, by, 120, 36);
+    manual->resize(L + 288, by, 130, 36);
+    close->resize(left() + CW - 32 - 110, by, 110, 36);
+  }
+  void resize(int X, int Y, int W, int H) override {
+    Fl_Widget::resize(X, Y, W, H);
+    layout();
+  }
+  int handle(int e) override {
+    if (e == FL_KEYBOARD && (Fl::event_key() == FL_Escape || Fl::event_key() == FL_Enter)) {
+      if (on_close) on_close();
+      return 1;
+    }
+    int r = Fl_Group::handle(e);
+    if (e == FL_PUSH || e == FL_RELEASE || e == FL_DRAG || e == FL_MOUSEWHEEL || e == FL_MOVE || e == FL_SHORTCUT || e == FL_KEYBOARD) return 1;
+    return r;
+  }
+  void draw() override {
+    const Theme& t = T();
+    layout();
+    fl_color(mix(t.win, t.head, t.dark ? 0.35f : 0.62f));
+    fl_rectf(x(), y(), w(), h());
+    int L = left(), Y = top();
+    // Una sombra corta y la tarjeta.
+    fl_color(mix(t.win, t.head, t.dark ? 0.6f : 0.8f));
+    fl_rectf(L + 4, Y + 6, CW, CH);
+    fl_color(t.card);
+    fl_rectf(L, Y, CW, CH);
+    // A la izquierda, la banda de la marca: del azul de la app al oscuro de la cabecera.
+    Fl_Color a = t.dark ? 0x1d4ed800 : 0x2563eb00, b = 0x0f172a00;
+    for (int i = 0; i < CH; i += 2) {
+      fl_color(mix(a, b, (float)i / CH));
+      fl_rectf(L, Y + i, SIDE, 2);
+    }
+    // Una retícula fina, como la de un plano.
+    for (int gx = L + 20; gx < L + SIDE; gx += 20)
+      for (int i = 0; i < CH; i += 4) {
+        fl_color(mix(mix(a, b, (float)i / CH), FL_WHITE, 0.07f));
+        fl_yxline(gx, Y + i, Y + i + 3);
+      }
+    for (int gy = Y + 20; gy < Y + CH; gy += 20) {
+      fl_color(mix(mix(a, b, (float)(gy - Y) / CH), FL_WHITE, 0.07f));
+      fl_xyline(L, gy, L + SIDE - 1);
+    }
+    fl_color(FL_WHITE);
+    fl_rounded_rectf(L + 32, Y + 40, 76, 76, 16);
+    icon(I_CUBE, L + 44, Y + 52, 52, a, 0x0f172a00);
+    fl_font(FL_HELVETICA_BOLD, 24);
+    fl_color(FL_WHITE);
+    fl_draw(tx::APP, L + 32, Y + 138, SIDE - 50, 64, FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_WRAP | FL_ALIGN_INSIDE);
+    fl_font(FL_HELVETICA_BOLD, 13);
+    fl_color(0xbfdbfe00);
+    fl_draw("BIM30", L + 32, Y + 206, SIDE - 50, 18, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    fl_font(FL_HELVETICA, 13);
+    fl_color(0xe2e8f000);
+    fl_draw(fmt(tx::ABOUT_VERSION, {version}).c_str(), L + 32, Y + 228, SIDE - 50, 18, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    // La licencia, en una píldora.
+    const char* name = l.state == lic::L_PRO ? tx::LIC_PRO : l.state == lic::L_EXPIRED ? tx::LIC_EXPIRED : tx::LIC_EDU;
+    Fl_Color pill = l.state == lic::L_PRO ? 0x16a34a00 : l.state == lic::L_EXPIRED ? 0xd9770600 : 0xffffff00;
+    fl_font(FL_HELVETICA_BOLD, 12);
+    int pw = (int)fl_width(name) + 26;
+    fl_color(pill);
+    fl_rounded_rectf(L + 32, Y + 262, pw, 26, 13);
+    fl_color(l.state == lic::L_EDU ? a : FL_WHITE);
+    fl_draw(name, L + 32, Y + 262, pw, 26, FL_ALIGN_CENTER);
+    if (l.state == lic::L_PRO && !l.holder.empty()) {
+      fl_font(FL_HELVETICA, 12);
+      fl_color(0xe2e8f000);
+      fl_draw(fit(l.company.empty() ? l.holder : l.holder + " · " + l.company, SIDE - 60).c_str(), L + 32, Y + 294, SIDE - 50, 18, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    }
+    fl_font(FL_HELVETICA, 12);
+    fl_color(0xcbd5e100);
+    fl_draw(tx::ABOUT_BUILT, L + 32, Y + CH - 120, SIDE - 56, 80, FL_ALIGN_LEFT | FL_ALIGN_BOTTOM | FL_ALIGN_WRAP | FL_ALIGN_INSIDE);
+    // A la derecha: qué es y lo que hace, en ocho tarjetas.
+    int R = L + SIDE + 32, RW = CW - SIDE - 64;
+    fl_font(FL_HELVETICA_BOLD, 11);
+    fl_color(t.accent);
+    fl_draw(tx::ABOUT_TITLE, R, Y + 30, RW, 16, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    fl_font(FL_HELVETICA_BOLD, 18);
+    fl_color(t.ink);
+    fl_draw(tx::ABOUT_HEAD, R, Y + 50, RW, 26, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    fl_font(FL_HELVETICA, 13);
+    fl_color(t.ink2);
+    fl_draw(tx::ABOUT_LEAD, R, Y + 82, RW, 56, FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_WRAP | FL_ALIGN_INSIDE);
+    const int ic[8] = {I_BUDGET, I_MLINE, I_GANTT, I_CERT, I_AI, I_WORD, I_EXPORT, I_LOCK};
+    const char* const ft[8] = {tx::ABOUT_F1, tx::ABOUT_F2, tx::ABOUT_F3, tx::ABOUT_F4, tx::ABOUT_F5, tx::ABOUT_F6, tx::ABOUT_F7, tx::ABOUT_F8};
+    const char* const fd[8] = {tx::ABOUT_F1_D, tx::ABOUT_F2_D, tx::ABOUT_F3_D, tx::ABOUT_F4_D, tx::ABOUT_F5_D, tx::ABOUT_F6_D, tx::ABOUT_F7_D, tx::ABOUT_F8_D};
+    const Fl_Color fc[8] = {0x2563eb00, 0x16a34a00, 0xea580c00, 0x0f766e00, 0x7c3aed00, 0x1d4ed800, 0xca8a0400, 0x64748b00};
+    int cw = (RW - 12) / 2, chh = 62;
+    for (int k = 0; k < 8; k++) {
+      int cx = R + (k % 2) * (cw + 12), cy = Y + 146 + (k / 2) * (chh + 10);
+      fl_color(t.dark ? t.alt : 0xf8fafc00);
+      fl_rounded_rectf(cx, cy, cw, chh, 8);
+      fl_color(t.border);
+      fl_rounded_rect(cx, cy, cw, chh, 8);
+      fl_color(mix(t.card, fc[k], 0.14f));
+      fl_rounded_rectf(cx + 10, cy + 13, 36, 36, 8);
+      icon(ic[k], cx + 16, cy + 19, 24, fc[k]);
+      fl_font(FL_HELVETICA_BOLD, 13);
+      fl_color(t.ink);
+      fl_draw(fit(ft[k], cw - 66).c_str(), cx + 56, cy + 9, cw - 64, 18, FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+      fl_font(FL_HELVETICA, 11);
+      fl_color(t.muted);
+      fl_draw(fd[k], cx + 56, cy + 28, cw - 64, 30, FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_WRAP | FL_ALIGN_INSIDE);
+    }
+    fl_font(FL_HELVETICA, 11);
+    fl_color(t.muted);
+    fl_draw(tx::ABOUT_COPY, R, Y + CH - 104, RW, 36, FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_WRAP | FL_ALIGN_INSIDE);
+    fl_color(t.border);
+    fl_xyline(L + SIDE + 1, Y + CH - 70, L + CW - 2);
+    for (Fl_Button* bt : {license, web, manual}) {
+      bt->color(t.hover);
+      bt->labelcolor(t.ink);
+    }
+    close->color(t.accent);
+    close->labelcolor(FL_WHITE);
+    draw_children();
+  }
+};
+
 }  // namespace pb
 
 // ---- la hoja de cálculo en pantalla: la barra de fórmulas, la cuadrícula con su
@@ -21979,6 +22130,7 @@ public:
   int pin_fails = 0;
   pb::LockScreen* lockscr = nullptr;
   pb::LicenseSheet* licscr = nullptr;
+  pb::AboutSheet* aboutscr = nullptr;
   // La licencia: la clave guardada (presupuestos.cfg: license=), lo que dice y la clave pública que la comprueba.
   std::string license_key, lic_pk = pb::lic::PUBLIC_KEY;
   pb::lic::License license;
@@ -22520,6 +22672,13 @@ public:
     licscr->on_buy = [] { if (self()) self()->buy_license(); };
     licscr->on_close = [] { if (self()) self()->hide_license(); };
     licscr->hide();
+    aboutscr = new pb::AboutSheet(0, 0, w(), h());
+    insert(*aboutscr, find(lockscr));
+    aboutscr->on_license = [] { if (self()) { self()->hide_about(); self()->act(A_LICENSE); } };
+    aboutscr->on_web = [] { if (self() && self()->live) fl_open_uri(tx::ABOUT_WEB_URL); };
+    aboutscr->on_manual = [] { if (self() && self()->live) fl_open_uri(tx::ABOUT_MANUAL_URL); };
+    aboutscr->on_close = [] { if (self()) self()->hide_about(); };
+    aboutscr->hide();
     apply_license();
     size_range(1100, 700);
     apply_theme();
@@ -22672,6 +22831,7 @@ public:
                           (Fl_Widget*)pGantt, (Fl_Widget*)pPlan, (Fl_Widget*)pCert, (Fl_Widget*)pAi}) p->hide();
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
     if (licscr && licscr->visible()) licscr->resize(0, 0, W, H);
+    if (aboutscr && aboutscr->visible()) aboutscr->resize(0, 0, W, H);
     start->hide();
     if (cur_book >= 0) {   // un libro o una imagen: ocupa todo
       Fl_Widget* on = is_img() ? (Fl_Widget*)imgv : is_pdf() ? (Fl_Widget*)pdfv : is_word() ? (Fl_Widget*)docv : is_ppt() ? (Fl_Widget*)slv : is_folder() ? (Fl_Widget*)fldv : (Fl_Widget*)sheetv;
@@ -26608,6 +26768,21 @@ public:
     if (!locked) Menu1->activate();
     redraw();
   }
+  // ---- Acerca de
+  void show_about() {
+    aboutscr->l = license;
+    aboutscr->version = tx::APP_VERSION;
+    Menu1->deactivate();
+    aboutscr->resize(0, 0, w(), h());
+    aboutscr->show();
+    if (live) aboutscr->take_focus();
+    redraw();
+  }
+  void hide_about() {
+    aboutscr->hide();
+    if (!locked) Menu1->activate();
+    redraw();
+  }
   void buy_license() {
     if (live) fl_open_uri(tx::LIC_BUY_URL);
   }
@@ -28092,6 +28267,10 @@ public:
       return 1;
     }
     if (locked) return e == FL_SHORTCUT ? 1 : FormDesign::handle(e);   // bloqueada: los atajos no llegan a nada
+    if (aboutscr && aboutscr->visible()) {   // Acerca de abierto: Esc lo cierra; los atajos no llegan al presupuesto
+      if (e == FL_SHORTCUT && Fl::event_key() == FL_Escape) { hide_about(); return 1; }
+      return e == FL_SHORTCUT ? 1 : FormDesign::handle(e);
+    }
     if (licscr && licscr->visible()) {   // la licencia abierta: Esc la cierra; los atajos no llegan al presupuesto
       if (e == FL_SHORTCUT && Fl::event_key() == FL_Escape) { hide_license(); return 1; }
       return e == FL_SHORTCUT ? 1 : FormDesign::handle(e);
@@ -28147,7 +28326,7 @@ public:
     if (item == tx::MP_CLOSE) close_doc(cur);
     else if (item == tx::MP_QUIT) quit();
     else if (item == tx::MP_FIND) find_in_tree();
-    else if (item == tx::MP_ABOUT) fl_message("%s\n\n%s%s", app_name().c_str(), tx::ABOUT_TEXT, tx::LIC_ABOUT);
+    else if (item == tx::MP_ABOUT) show_about();
   }
 
   // ---- capturas y pruebas, sin ventana
@@ -28449,6 +28628,13 @@ public:
         set_mode(M_BUDGET);
         close_doc(cur);
       }
+    }
+    // Acerca de.
+    {
+      message.clear();
+      show_about();
+      render_to(dir + "/about.png");
+      hide_about();
     }
     // La licencia: la educativa y una profesional (firmada con la clave de las pruebas).
     {
@@ -28907,7 +29093,7 @@ public:
     std::string xerr;
     chk(pb::read_file(tmp + "/acacias.xlsx", csv) && pb::is_zip(csv) && pb::parse_xlsx(csv, xb, xerr) && xb.get("03.01.004") &&
             close_to(xb.total(xb.root), total) && close_to(xb.sale_total(xb.root), sale),
-        "Excel escrito: con los márgenes y al céntimo");
+        "Excel escrito: con los márgenes y los mismos totales");
     // Importar el BC3 dentro de un capítulo de una obra nueva.
     new_doc();
     chk(import_into(tmp + "/acacias.bc3") && close_to(B().total(B().root), total), "importar un BC3");
@@ -29042,7 +29228,7 @@ public:
     }
     pin_hash = keep_pin;
     save_config();
-    // Exportar a Excel y volver a abrirlo: lo mismo, al céntimo.
+    // Exportar a Excel y volver a abrirlo: lo mismo.
     {
       std::string xl = tmp + "/ui.xlsx";
       double t0 = B().total(B().root);
@@ -29145,7 +29331,7 @@ public:
       double t0 = B().total(B().root);
       chk(export_p2000(tmp + "/ui-p2000"), "exportar en Plantilla 2000");
       size_t nd = docs.size();
-      chk(open_path(tmp + "/ui-p2000.xlsx") && docs.size() == nd + 1 && close_to(B().total(B().root), t0), "abrir la Plantilla 2000, al céntimo");
+      chk(open_path(tmp + "/ui-p2000.xlsx") && docs.size() == nd + 1 && close_to(B().total(B().root), t0), "abrir la Plantilla 2000, con el mismo total");
       close_doc(cur);
       switch_doc(0);
       plan_tab = 0;
@@ -29455,6 +29641,14 @@ public:
       chk(license.state == pb::lic::L_EDU && !has(config_text(), "license=") && pb::lic::report_mark() == tx::LIC_MARK, "licencia: quitada");
       hide_license();
       chk(!licscr->visible() && Menu1->active(), "licencia: se cierra");
+      show_about();
+      chk(aboutscr->visible() && !Menu1->active() && aboutscr->version == tx::APP_VERSION, "acerca de: se abre, con la versión");
+      aboutscr->on_license();
+      chk(!aboutscr->visible() && licscr->visible(), "acerca de: su botón Licencia lleva a la licencia");
+      hide_license();
+      show_about();
+      aboutscr->on_close();
+      chk(!aboutscr->visible() && Menu1->active(), "acerca de: se cierra");
       lic_pk = keep_pk;
       license_key = keep_key;
       apply_license();

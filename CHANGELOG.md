@@ -3,47 +3,53 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.182 — 2026-12-10
+
+- **Presupuestos de obra (C++)**: **Acerca de, rehecho**. Ayuda → Acerca de ya no es un aviso con todo el texto en una línea que se salía de la pantalla: abre una pantalla propia, como la de la licencia, con el icono, el nombre y la **versión**, la **licencia** con la que funciona (educativa o profesional, con su titular), qué es la app y **ocho tarjetas** con lo que hace (presupuestos, mediciones y BIM, programación, certificación, asistente IA, documentos, formatos abiertos y privacidad), quién la hizo y botones para ir a la **Licencia…**, a **bim30.com** o al **Manual (PDF)**. Esc, Intro o **Cerrar** vuelven a la obra.
+- Textos: la web, el manual, las guías, las novedades y bim30.com hablan de los totales de forma más sencilla, sin coletillas.
+- Su manual en PDF trae la sección «Acerca de» en el capítulo Licencia, con la captura nueva en español e inglés.
+
 ## 1.0.181 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **la obra en su propio archivo, `.b30`**. **Guardar** propone `.b30` y lo añade si se escribe el nombre sin extensión; por dentro sigue siendo una base SQLite, así que cualquier herramienta de SQLite la lee. **Abrir** muestra los `.b30` junto a los BC3 y Excel, y sigue abriendo los `.sqlite` y `.db` de versiones anteriores (al guardarlos conservan su nombre; **Guardar como** los pasa a `.b30`). En macOS, la app se asocia a los `.b30`: un doble clic en el Finder abre el presupuesto en su pestaña.
 - **Arreglado en el destino C++ (FLTK)**: en macOS, el diálogo **Abrir** dejaba en gris todos los archivos cuando el filtro tenía varias extensiones (por ejemplo, los presupuestos `.sqlite`), porque FLTK recibía los patrones separados por espacios. Ahora van como `*.{b30,sqlite,bc3,xlsx}` y se pueden elegir; vale para todas las apps C++ que hace DMarlon Studio.
-- Su manual en PDF lo explica en «La obra en su archivo .b30»; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF lo explica en «La obra en su archivo .b30».
 
 ## 1.0.180 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **Nuevo pregunta qué crear**. Desde la cinta, el menú **Archivo**, el **+** de las pestañas o ⌘/Ctrl + N sale un diálogo con seis tarjetas: **Presupuesto**, **Documento** (Word, .docx), **Hoja de cálculo** (un libro de Excel con una hoja), **PDF** (una página A4 en blanco para marcar y anotar), **Imagen** (un lienzo blanco de 1280 × 720 en PNG) y **Presentación** (un .pptx con su portada, con el mismo tema que la que sale de la obra). Cada uno se abre en su pestaña con su cinta, y al guardarlo pregunta dónde; Esc o **Cancelar** no crean nada. La tarjeta **Nuevo presupuesto** de la pantalla de inicio sigue creando la obra sin preguntar.
 - Arreglado: con un documento delante, el presupuesto nuevo se quedaba detrás de él; ahora pasa delante.
-- Su manual en PDF lo explica en «Primeros pasos», con una captura nueva del diálogo en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF lo explica en «Primeros pasos», con una captura nueva del diálogo en español e inglés.
 
 ## 1.0.179 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **clic derecho en el árbol**. Sobre un capítulo, una partida o un recurso abre su menú: **Abrir**, **Nuevo subcapítulo dentro** y **Nueva partida dentro** (en la raíz, **Nuevo capítulo** y **Nueva partida**), **Nuevo capítulo / Nueva partida al mismo nivel** (justo detrás), **Copiar**, **Cortar**, **Pegar** (dentro de un capítulo o detrás de una partida), **Duplicar**, **Subir**, **Bajar**, **Eliminar**, y **Expandir todo lo de dentro** o **Contraer**. Trabaja sobre el nodo pulsado sin tener que buscarlo en la tabla, y todo se deshace con ⌘/Ctrl + Z.
 - **Sin la barra oscura del buscador**: la cinta sube justo debajo del menú y gana sitio para la obra; el **candado** (bloquear con PIN) y las **iniciales** del usuario pasan a la derecha de las pestañas de la cinta. El nombre de la obra sigue en el título de la ventana, y ⌘/Ctrl + F lleva al filtro del árbol, que busca capítulos y partidas por código o nombre.
-- Su manual en PDF trae la sección «El menú del árbol (clic derecho)» y la ventana al día, con las capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF trae la sección «El menú del árbol (clic derecho)» y la ventana al día, con las capturas nuevas en español e inglés.
 
 ## 1.0.178 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **ya no abre presupuestos por su cuenta**. Al arrancar no carga el ejemplo ni crea una obra vacía, y al cerrar la pestaña del último presupuesto no aparece otro «Presupuesto N»: queda la nueva **pantalla de inicio**, con cuatro tarjetas: **Nuevo presupuesto**, **Abrir presupuesto** (SQLite, BC3 o Excel), **Abrir el ejemplo** y **Abrir un documento** (Excel, Word, PowerPoint, PDF o una imagen).
 - Sin presupuesto, la cinta y los menús solo dejan crear o abrir (y el tema, las preferencias, la clave de la IA, los servidores MCP, la licencia y el bloqueo); la barra de estado dice «Sin presupuesto abierto». Los libros y documentos se abren y se editan igual en su pestaña, aunque no se enlazan a ninguna partida hasta que haya un presupuesto; al cerrarlos, vuelve la pantalla de inicio.
-- Su manual en PDF lo explica en «Primeros pasos», con una captura nueva de la pantalla de inicio en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF lo explica en «Primeros pasos», con una captura nueva de la pantalla de inicio en español e inglés.
 
 ## 1.0.177 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **la tabla de arriba no cambia nunca**. En un capítulo, dentro de una partida o dentro de un recurso, las columnas son las mismas y con los mismos títulos: Concepto, Código, Nombre, Ud, **Cantidad**, Costo, Importe, Margen, Precio, Importe venta y Enlace BIM. Dentro de una partida, la columna ya no pasa a llamarse Rendimiento: en Cantidad va lo que entra de cada recurso en una unidad de la partida, y el rendimiento sigue abajo, en la pestaña **Descomposición**.
 - **La cantidad, abajo**: la barra de la cantidad deja de ocupar sitio encima de la tabla y pasa a la cabecera del panel **Medición / Desglose de cantidades**, a la derecha del título, con el código, el nombre, la cantidad para escribirla y su precio e importe. Vale para la línea elegida en un capítulo y, dentro de una partida, para la propia partida; si sale de las mediciones solo se lee, con el enlace **Ver las mediciones** cuando esa pestaña no está abierta.
-- Su manual en PDF lo explica en «Entrar en una partida», con las capturas al día en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF lo explica en «Entrar en una partida», con las capturas al día en español e inglés.
 
 ## 1.0.176 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **las mismas columnas siempre**. Al entrar en una partida, la tabla ya no quita columnas: lleva las mismas que un capítulo (Concepto, Código, Nombre, Ud, Rendimiento, Costo, Importe, Margen, Precio e Importe venta, y Enlace BIM con el visor cerrado), así las columnas no bailan al pasar de un capítulo a una partida. El **Margen** es el de la partida y, con él, el **Precio** y el **Importe venta** de cada recurso; el total de la venta es el precio de venta de la partida, el mismo que en su capítulo. Esas tres columnas solo se leen dentro de la partida.
-- Su manual en PDF lo explica en «Entrar en una partida», con la captura al día en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF lo explica en «Entrar en una partida», con la captura al día en español e inglés.
 
 ## 1.0.175 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **editar en las tablas se ve otra vez**. Al cambiar una celda (doble clic, Intro, F2 o empezar a escribir), el cuadro de edición quedaba tapado por la propia celda: se veía un recuadro en blanco sin el número y, a veces, lo que se escribía iba a parar al buscador de arriba. Ahora el cuadro se pinta encima de la celda, con lo que se escribe y un borde de color, y el teclado se queda en la tabla al elegir una fila o al moverse por ella.
 - **La cantidad de la partida, a la vista**: dentro de una partida, encima de los descompuestos, la barra **Cantidad de la partida** enseña cuántas unidades lleva la obra, con su precio y su importe, y se cambia ahí mismo (Intro para guardar, Esc para dejarla como estaba, ⌘/Ctrl + Z para deshacer). Si la partida tiene mediciones, la cantidad sale de ellas y el enlace **Ver las mediciones** abre su pestaña.
 - En el árbol de presupuesto, los capítulos y las partidas se abren con **+** y se cierran con **−** (antes, triángulos); lo mismo en la vista comparativa.
-- Su manual en PDF explica la barra de la cantidad y cómo editar una celda, con la captura de dentro de la partida al día en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF explica la barra de la cantidad y cómo editar una celda, con la captura de dentro de la partida al día en español e inglés.
 
 ## 1.0.174 — 2026-12-09
 
@@ -51,7 +57,7 @@ con `node scripts/version.mjs <versión|patch|minor|major>`.
 - **Guardar** deja las notas **en el mismo PDF**, como anotaciones normales (/Highlight, /Text y /Square con su aspecto), así que se ven en Acrobat, Vista Previa, Edge o Chrome. Se añaden al final del archivo (una actualización incremental, también si el PDF tiene la tabla de objetos en un flujo): lo que ya tenía el PDF (contenido, firmas, formularios y enlaces) no se toca. **Guardar como** deja una copia con las notas. Con la licencia profesional, cada nota lleva como autor el nombre del titular.
 - Las notas hechas con otros programas (resaltados, subrayados, tachados, notas y recuadros) se ven y se pueden borrar o cambiar; **Copiar notas** pone todas en texto, página a página, con lo resaltado entre «» y su comentario, para un correo o un acta. Un PDF cifrado se ve, pero no se guardan notas en él. Se probó guardando y volviendo a leer más de 300 PDF reales.
 - La cinta del PDF queda más corta para que quepa todo: **Siguiente** y **Tamaño real** salen de la cinta (Intro o F3 va al próximo resultado).
-- Su manual en PDF amplía el capítulo «Documentos» con la sección «Anotar un PDF» y una captura nueva en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF amplía el capítulo «Documentos» con la sección «Anotar un PDF» y una captura nueva en español e inglés.
 
 ## 1.0.173 — 2026-12-09
 
@@ -59,21 +65,21 @@ con `node scripts/version.mjs <versión|patch|minor|major>`.
 - Una carpeta se abre en su pestaña (con **Abrir carpeta** también sin enlazarla) con todos sus archivos, los de las subcarpetas incluidos, y **lo que se saca de cada uno**: las páginas y las palabras de un PDF o un Word, las diapositivas de un PowerPoint, las hojas y las celdas con números de un Excel o un CSV (sin volver a calcular las fórmulas) y el tamaño y la fecha de cada foto (la de la cámara, del EXIF). Se leen en otro hilo, sin parar la ventana, y lo ya leído no se vuelve a leer.
 - **Buscar en los archivos** (⌘/Ctrl + F) busca una palabra en lo que dicen todos y en sus nombres, sin mayúsculas ni tildes, con cuántas veces sale y un trozo de alrededor; **Copiar la lista** la deja lista para pegar en Excel; **Abrir el archivo** lo abre en su pestaña (o con su programa, un DWG o un vídeo) y **Mostrar en la carpeta**, en el Finder o el Explorador.
 - **Preguntar a la IA** lleva lo que dicen los archivos (o solo los encontrados) a la próxima pregunta del asistente, con una pregunta ya escrita sobre las mediciones, materiales, marcas, precios y plazos para la partida; la IA dice de qué archivo sale cada dato.
-- Su manual en PDF amplía el capítulo «Documentos» con la sección de las carpetas enlazadas y tres capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF amplía el capítulo «Documentos» con la sección de las carpetas enlazadas y tres capturas nuevas en español e inglés.
 
 ## 1.0.172 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **servidores MCP en el asistente IA**. La IA puede usar herramientas de fuera de la app (la tarifa de un proveedor, un ERP, una base de precios, las carpetas de las obras) con servidores **MCP** (Model Context Protocol). Los de **internet** (una URL https, con su token si lo pide) los conecta la API de Anthropic con el conector MCP; los de **este equipo** son programas, como en Claude Desktop (por ejemplo `npx -y @modelcontextprotocol/server-filesystem …`): la app los arranca con el PATH de la terminal, lee sus herramientas, se las ofrece a Claude y **pregunta antes de cada llamada** (Permitir, Permitir siempre en esta sesión o No).
 - Nueva ventana **Servidores MCP** (pestaña IA o menú Ver): añadir, editar, quitar, activar o desactivar, **Probar** (arranca el programa o llama a la URL y dice cuántas herramientas tiene) e **Importar de Claude Desktop**. La lista va en `mcp.json`, con el formato de Claude Desktop y solo legible por el usuario.
 - En el chat, cada respuesta enseña en gris las herramientas que usó («Usó proveedor · buscar_precio»), y arriba a la derecha cuántos servidores hay activados. Las respuestas con herramientas van en varias vueltas (con el razonamiento y las llamadas tal cual), y si la entrada de una herramienta llega mal, la IA recibe el error en vez de llamarla.
-- Su manual en PDF amplía el capítulo «Asistente IA» con la sección de los servidores MCP y una captura nueva en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF amplía el capítulo «Asistente IA» con la sección de los servidores MCP y una captura nueva en español e inglés.
 
 ## 1.0.171 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **PowerPoint en pestañas**. **Documentos → Abrir documento** abre también presentaciones de **PowerPoint** en su pestaña (con el icono naranja), con las miniaturas a la izquierda, la diapositiva en el centro y sus notas debajo: textos con viñetas, numeración, giro y los colores del tema, formas (rectángulos, elipses, flechas, cheurones, conectores…), tablas con sus bandas, imágenes recortadas y fondos. **.pptx**, **.pptm** y **.ppsx** se ven, se presentan y se les cambia el texto de los cuadros y de las celdas (doble clic, Intro o **Editar texto**), con deshacer; al guardar solo se reescriben las diapositivas cambiadas y lo demás (animaciones, transiciones, gráficos…) queda tal cual, y un .ppsx sigue siendo un pase de diapositivas. Un **.ppt** o **.pps** de PowerPoint 97-2003 se lee (textos con su estilo, formas, grupos, tablas y fondos) para verlo, buscar en él, copiar su texto y presentarlo.
 - La cinta de Documentos trae los botones de PowerPoint: **Anterior** y **Siguiente**, **Editar texto**, **Presentar** a pantalla completa (F5), **Buscar** sin mayúsculas ni tildes (va a la diapositiva y elige el cuadro), **Copiar texto** de la diapositiva y **Añadir a la partida** (registro `~F` del BC3). La barra de estado dice la diapositiva y lo elegido.
 - **Informes → Presupuesto en PowerPoint** hace una presentación de 16:9 con su tema y su patrón: la portada con la obra, el propietario y el total, el resumen por capítulos (importe y %) y el resumen del presupuesto, para la oferta o la reunión con el cliente; se abre igual en PowerPoint y en LibreOffice.
-- Su manual en PDF amplía el capítulo «Documentos: Excel, Word, PowerPoint, imágenes y PDF», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF amplía el capítulo «Documentos: Excel, Word, PowerPoint, imágenes y PDF», con capturas nuevas en español e inglés.
 
 ## 1.0.170 — 2026-12-09
 
@@ -81,45 +87,45 @@ con `node scripts/version.mjs <versión|patch|minor|major>`.
 - La cinta de Documentos trae los botones de Word: **negrita, cursiva y subrayado** (⌘/Ctrl + B, I, U), **Normal, Título 1 y Título 2** con los estilos del propio documento, **alineación** a la izquierda, centrada, a la derecha y justificada, **viñetas y numeración**, **tabla**, **buscar** sin mayúsculas ni tildes y **añadir a la partida**. Se ven las imágenes, las tablas (con celdas unidas y sombreadas), las listas y las tabulaciones; Intro, Mayús + Intro (salto de línea) y ⌘/Ctrl + Intro (salto de página), copiar y pegar con otras apps, deshacer y rehacer, y en la barra de estado la página, las palabras y el zoom.
 - **Informes → Presupuesto en Word** hace un documento con el nombre de la obra, el propietario, el resumen por capítulos (importe y %) y el cierre del presupuesto (estándar o APU), para completar la memoria o la oferta.
 - Un Word va a la partida como sus fotos y PDF (registro `~F` del BC3); la pestaña de abajo pasa a llamarse **Imágenes y documentos**.
-- Su manual en PDF amplía el capítulo «Documentos: Excel, Word, imágenes y PDF», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF amplía el capítulo «Documentos: Excel, Word, imágenes y PDF», con capturas nuevas en español e inglés.
 
 ## 1.0.169 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **PDF en pestañas**. **Documentos → Abrir documento** abre también **PDF** (fichas técnicas, planos, pliegos, ofertas o los propios informes de la app) en su pestaña, con las páginas una debajo de otra, zoom (⌘/Ctrl + rueda, acercar, alejar, ajustar al ancho y tamaño real), una barra para ir a cualquier sitio y las teclas de pasar página. **Buscar** encuentra una palabra o una frase en todo el PDF sin distinguir mayúsculas ni tildes y la recuadra (Intro o **Siguiente** va a la próxima); **Copiar texto** lleva el de la página al portapapeles; **Guardar como** deja una copia.
 - El PDF se lee sin librerías (objetos y flujos de objetos, filtros Flate, LZW y ASCII85 con sus predictores, árbol de páginas, fuentes con ToUnicode); en macOS las páginas se dibujan con el motor de PDF del sistema y en Windows con un intérprete propio que pinta textos, rellenos, líneas e imágenes.
 - **Añadir a la partida** también con un PDF: la pestaña de abajo pasa a llamarse **Imágenes y PDF** y enseña su primera página en miniatura; se guarda en el .sqlite y en BC3 (registro `~F`, que también se lee).
-- Su manual en PDF amplía el capítulo «Documentos: Excel, imágenes y PDF», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF amplía el capítulo «Documentos: Excel, imágenes y PDF», con capturas nuevas en español e inglés.
 
 ## 1.0.168 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **imágenes en pestañas**. **Documentos → Abrir documento** abre también fotos y planos en **PNG, JPEG, BMP y GIF** en su propia pestaña (las fotos del móvil, derechas según su EXIF), con un visor con zoom (⌘/Ctrl + rueda hacia el ratón, acercar, alejar, ajustar y tamaño real) y la cinta de Documentos con los botones de la imagen: **girar** a la izquierda y a la derecha, **voltear** horizontal y vertical, **recortar** un rectángulo elegido con el ratón y **cambiar el tamaño** en píxeles o en %, con deshacer. Se guarda en **PNG** o en **JPEG** (con un codificador propio, sin librerías).
 - **Fotos de las partidas**: **Añadir a la partida** pone la imagen entre las fotos de la partida elegida; la nueva pestaña **Imágenes** del panel de abajo las enseña en miniatura (doble clic la abre, Supr la quita). Se guardan en el .sqlite (tabla `concept_picture`) y en BC3 (registro `~G`), que también se lee; si la obra cambia de carpeta, se buscan junto a ella.
-- Su manual en PDF amplía el capítulo «Documentos: Excel e imágenes», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF amplía el capítulo «Documentos: Excel e imágenes», con capturas nuevas en español e inglés.
 
 ## 1.0.167 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **documentos de Excel en pestañas**. Nueva pestaña **Documentos** en la cinta para **abrir, editar y crear libros de Excel** junto a las obras, cada uno en su propia pestaña (con el icono verde de hoja de cálculo): **.xlsx/.xlsm** con sus hojas, fórmulas, anchos de columna y formatos de número; **.xls** de Excel 97-2003 (leído del contenedor OLE y sus registros BIFF8) y **CSV** con «;», «,» o tabulador, en UTF-8 o Windows-1252. La hoja tiene barra de fórmulas, selección de rangos, filas y columnas, copiar, cortar y pegar con Excel o LibreOffice (las fórmulas mueven sus referencias), autosuma, hojas nuevas, renombrar y eliminar, deshacer por libro, y en la barra de estado la suma, el promedio y el recuento de lo elegido. Las fórmulas más usadas se escriben en español o en inglés (SUMA/SUM, PROMEDIO, SUMAPRODUCTO, SUMAR.SI, CONTAR.SI, REDONDEAR, SI, Y, O…) con referencias a otras hojas; se respetan las **tablas de Excel** (`Tabla1[[#Esta fila];[PRECIO]]`) y la **precisión de pantalla**. Se guarda como .xlsx (o CSV).
 - **Mediciones vinculadas a Excel**: con unas celdas elegidas en un libro, **Mediciones → Desde Excel** (o **Documentos → Asociar a la partida**) añade a la partida una línea de medición con su suma; si el libro cambia, la línea se pone al día al volver a la obra, y **Actualizar vínculos** lo lee del disco (o junto a la obra, si se movió). El vínculo se guarda en el .sqlite (tabla `measurement_link`).
-- Probado con los Excel de obras reales de 00/por_implmentar: sus 8289 fórmulas dan lo mismo que en Excel, también al pasarlos a .xls y CSV; las obras siguen al céntimo en BC3 y Excel. Su manual en PDF trae el capítulo «Documentos: libros de Excel», con capturas nuevas en español e inglés.
+- Probado con los Excel de obras reales de 00/por_implmentar: sus 8289 fórmulas dan lo mismo que en Excel, también al pasarlos a .xls y CSV. Su manual en PDF trae el capítulo «Documentos: libros de Excel», con capturas nuevas en español e inglés.
 
 ## 1.0.166 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **licencia**. El código sigue público, con la licencia **PolyForm Noncommercial 1.0.0**: gratis para aprender, enseñar, investigar y uso no comercial. El uso profesional necesita una **licencia profesional de BIM30**, que se activa en **Ayuda → Licencia…** pegando una clave `BIM30-…` con el titular, la empresa, los puestos y la caducidad **firmados con Ed25519**: la app lleva solo la clave pública y comprueba la firma sin conexión (SHA-512 y Ed25519 en C++ sin librerías, probados con los vectores de FIPS 180 y RFC 8032). Sin licencia profesional, el pie de los informes en PDF dice «Licencia educativa · uso no comercial» y el título y la barra de estado lo indican; todas las funciones son las mismas. La clave se guarda en `presupuestos.cfg` (`license=`); se puede quitar o cambiar por otra.
 - La descarga para macOS y Windows lleva `LICENSE.md` (en español e inglés, con el texto de la licencia) y el código, su aviso de copyright.
 - bim30.com: página de la licencia (educativa y profesional) y un script para firmar las claves, una a una o todas las de un archivo JSON (`npm run licencias`), con la clave privada fuera del repositorio.
-- Su manual en PDF trae el capítulo «Licencia», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF trae el capítulo «Licencia», con capturas nuevas en español e inglés.
 
 ## 1.0.165 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **asistente IA**. Nueva pestaña **IA** en la cinta con un chat integrado con **Claude** (Opus 5.5, la API de mensajes de Anthropic) que conoce la obra abierta: los datos y el cierre, los capítulos y partidas con cantidades, precios e importes, la partida elegida con su descompuesto y lo certificado. La respuesta llega en directo (streaming) desde otro hilo; botones y sugerencias para **resumir la obra**, **revisar el presupuesto**, **explicar la partida**, **ideas de ahorro** y **redactar la memoria**; detener, copiar la respuesta y chat nuevo. La **clave API** va en el Llavero de macOS (en Windows, en un archivo solo para el usuario), nunca en la línea de órdenes de curl ni en `presupuestos.cfg`; el modelo se puede cambiar. Si el modelo declina, el servidor sigue con otro (fallbacks); los datos de la obra solo se vuelven a mandar cuando cambian.
 - En inglés, la pestaña y los informes «Presupuesto» se llaman «Budget» (antes salía «Construction Budget»).
-- Su manual en PDF trae el capítulo «Asistente IA», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF trae el capítulo «Asistente IA», con capturas nuevas en español e inglés.
 
 ## 1.0.164 — 2026-12-09
 
 - **Presupuestos de obra (C++)**: **certificación de obra**. Nueva pestaña **Certificación** en la cinta con su vista: cada certificación guarda lo ejecutado en su periodo y la app calcula lo **anterior**, lo **actual** y lo **a origen** de cada partida, con su % e importes al precio del presupuesto; se escribe en Actual, A origen o % origen. **Según el avance** certifica con el % físico del seguimiento de la programación y **Todo lo pendiente** cierra la obra. El resumen sigue el cierre del presupuesto (estándar o APU) y añade la **retención de garantía** y el **líquido a percibir**; fecha, nombre y retención en «Fecha y retención». Informe **Certificación** en PDF y Excel, el Resumen muestra lo certificado a origen y todo se guarda en SQLite y se deshace.
 - Las columnas de las tablas piden el ancho de su título entero, para que no se corte.
-- Su manual en PDF trae el capítulo «Certificación de obra», con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF trae el capítulo «Certificación de obra», con capturas nuevas en español e inglés.
 
 ## 1.0.163 — 2026-12-09
 
@@ -130,14 +136,14 @@ con `node scripts/version.mjs <versión|patch|minor|major>`.
 
 - **Presupuestos de obra (C++)**: presupuesto tipo **APU** (análisis de precios unitarios) además del estándar. Cada presupuesto elige su tipo de cálculo (botón «Cálculo APU» o «Datos de la obra»); en el APU la partida lleva su **rendimiento** y cada mano de obra o equipo su **cuadrilla** (la cantidad sale de cuadrilla × jornada ÷ rendimiento), la descomposición va por grupos (materiales, mano de obra, equipo y herramienta, subcontratos y transporte, otros) con sus subtotales, la **herramienta menor** es un % sobre la mano de obra, y el cierre es costo directo + **AIU** (administración, imprevistos y utilidad) con el IVA sobre la utilidad o sobre todo. Todo se guarda en SQLite y se deshace.
 - Informes **APU formato estándar** y **Presupuesto formato estándar**, cada uno en **PDF** (escrito por la app, A4 con cabecera y número de página) y en **Excel**, desde la pestaña y el menú Informes.
-- Su manual en PDF trae el capítulo del APU, con capturas nuevas en español e inglés; las obras de 00/por_implmentar siguen al céntimo en BC3 y Excel.
+- Su manual en PDF trae el capítulo del APU, con capturas nuevas en español e inglés.
 - Pruebas: la del dominó admite que la primera mano cierre la partida (a veces se llega a los puntos en una sola mano); en GitHub la compilación de la 1.0.161 falló por eso.
 
 ## 1.0.161 — 2026-12-09
 
 - Nueva demo **Presupuestos de obra (C++)**: presupuestos de obra al estilo de una suite de oficina, inspirados en BIM30, con una cinta de pestañas; el árbol de capítulos (verde), partidas (amarillo) y recursos con sus iconos; descompuestos con materiales, mano de obra, equipos, subcontratos y medios auxiliares en porcentaje; mediciones con fórmulas y enlaces BIM; coste, margen y venta; un banco de precios; varios presupuestos en pestañas para comparar, copiar y pegar entre ellos (también por el portapapeles del sistema y desde las bases de precios de la web con «Copiar BC3»); modo claro y oscuro y bloqueo con PIN.
 - Programación de obra: diagrama de Gantt con duraciones por rendimiento, vínculos FC, CC, FF y CF con desfases en días, días naturales o porcentaje, camino crítico, restricciones, fechas límite y calendario con festivos; seguimiento con línea base, fecha de estado, actualizar según lo programado, redistribución de recursos, curva S y valor ganado (SPI, CPI y EAC); exportar e importar la programación en XML.
-- La obra se guarda en un archivo SQLite que se comparte, y se importa y exporta en BC3 (FIEBDC-3), Excel BIM30 y Plantilla 2000, con los totales al céntimo; abre también bases de precios BC3 enteras (más de 44.000 conceptos).
+- La obra se guarda en un archivo SQLite que se comparte, y se importa y exporta en BC3 (FIEBDC-3), Excel BIM30 y Plantilla 2000; abre también bases de precios BC3 enteras (más de 44.000 conceptos).
 - Su página de demo trae, además de «Cómo funciona» y «Cómo se hizo», el **manual completo en PDF** de la app, en español e inglés (scripts/build-docs.mjs imprime los manuales de las demos de landing/content/app-manuals).
 
 ## 1.0.160 — 2026-12-04
@@ -244,7 +250,7 @@ con `node scripts/version.mjs <versión|patch|minor|major>`.
   - Lee los registros ~V, ~K, ~C, ~D, ~Y, ~T, ~M y ~L, en los juegos de caracteres 850, 437 y ANSI (y UTF-8), con registros partidos en varias líneas, sinónimos y referencias a capítulos sin el «#».
   - Un árbol con el presupuesto, los capítulos y subcapítulos, las partidas y sus descompuestos (mano de obra, maquinaria, materiales, auxiliares y porcentajes), cada uno con su insignia e importe; las ramas se llenan al abrirlas.
   - Para cada concepto: cabecera con unidad, cantidad, precio e importe; la descomposición (clic en una línea para bajar a ella), las mediciones con subtotales parciales, acumulados y fórmulas, y el texto con el pliego de condiciones.
-  - Recalcula los precios con sus reglas: porcentajes con máscara («MO%AUX» solo sobre la mano de obra), partidas auxiliares, redondeo al céntimo y los costes indirectos del ~K (se usa la forma que cuadra con el archivo); si un precio no coincide con el del archivo, lo avisa. Probado con archivos BC3 reales de otros programas.
+  - Recalcula los precios con sus reglas: porcentajes con máscara («MO%AUX» solo sobre la mano de obra), partidas auxiliares, el redondeo y los costes indirectos del ~K (se usa la forma que cuadra con el archivo); si un precio no coincide con el del archivo, lo avisa. Probado con archivos BC3 reales de otros programas.
   - Resumen del presupuesto: datos del archivo, ejecución material, gastos generales, beneficio industrial, ejecución por contrata e IVA, en qué se va el dinero (mano de obra, maquinaria, materiales…) y las partidas de mayor importe.
   - Búsqueda por código o texto (sin acentos; Intro pasa al siguiente), exportación de capítulos y partidas a CSV, arrastrar y soltar, abrir desde el Finder y un presupuesto de ejemplo (reforma de vivienda). En español y en inglés.
 

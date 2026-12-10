@@ -3908,17 +3908,6 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid ""
-"\n"
-"\n"
-"Licencia: gratis para aprender y para uso no comercial (PolyForm Noncommercial 1.0.0); el uso profesional necesita una licencia de BIM30 (Ayuda → Licencia…)."
-msgstr ""
-"\n"
-"\n"
-"License: free for learning and non-commercial use (PolyForm Noncommercial 1.0.0); professional use needs a BIM30 license (Help → License…)."
-
-#: lib/code/tk_showcase_cpp_budget.dart
-msgctxt "obra"
 msgid "  ·  MCP: {0}"
 msgstr "  ·  MCP: {0}"
 
@@ -3964,6 +3953,11 @@ msgstr ", {0} without their workbook"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ".b30 (SQLite), BC3, Excel BIM30 y XML."
+msgstr ".b30 (SQLite), BC3, BIM30 Excel and XML."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "/jornada"
 msgstr "/day"
 
@@ -3971,6 +3965,16 @@ msgstr "/day"
 msgctxt "obra"
 msgid "A origen"
 msgstr "To date"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "A origen, anterior y actual, en PDF y Excel."
+msgstr "To date, previous and current, in PDF and Excel."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "ACERCA DE"
+msgstr "ABOUT"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -4662,6 +4666,11 @@ msgstr "Chapters and items (code, summary: quantity unit × price = amount):"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Capítulos, partidas y recursos, márgenes y APU."
+msgstr "Chapters, items and resources, margins and unit price analysis."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Carpeta leída de nuevo: {0} archivos."
 msgstr "Folder read again: {0} files."
 
@@ -4796,6 +4805,11 @@ msgstr "Foundations.pdf"
 msgctxt "obra"
 msgid "Claude"
 msgstr "Claude"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Claude revisa, explica y redacta la obra."
+msgstr "Claude reviews, explains and writes about the project."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5727,6 +5741,11 @@ msgstr "Excel {0}!{1} · {2}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Excel, Word, PowerPoint, PDF e imágenes."
+msgstr "Excel, Word, PowerPoint, PDF and images."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Excel, Word, PowerPoint, PDF o una imagen, en su pestaña."
 msgstr "Excel, Word, PowerPoint, PDF or an image, in its tab."
 
@@ -5921,6 +5940,11 @@ msgstr "Finish"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Formatos abiertos"
+msgstr "Open formats"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Fotos"
 msgstr "Photos"
 
@@ -5936,8 +5960,18 @@ msgstr "Formula"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Fórmulas, enlaces IFC y celdas de Excel."
+msgstr "Formulas, IFC links and Excel cells."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "GANADO (EV)"
 msgstr "EARNED (EV)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Gantt, camino crítico, recursos y curva S."
+msgstr "Gantt, critical path, resources and S-curve."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6072,6 +6106,11 @@ msgstr "Save the image to a file first."
 msgctxt "obra"
 msgid "Hay vínculos en ciclo: revise las predecesoras"
 msgstr "There are circular links: check the predecessors"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Hecha en C++17 con FLTK: abre al momento, ocupa unos pocos megas y no instala nada más."
+msgstr "Made in C++17 with FLTK: it opens instantly, takes a few megabytes and installs nothing else."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6677,6 +6716,11 @@ msgstr "Labor: {0} h  ·  Equipment: {1} h"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Manual (PDF)"
+msgstr "Manual (PDF)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Manual. Déjela vacía para volver a calcularla por rendimiento."
 msgstr "Manual. Leave it empty to compute it from yield again."
 
@@ -6738,6 +6782,11 @@ msgstr "Materials"
 msgctxt "obra"
 msgid "Mediciones"
 msgstr "Measurements"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Mediciones y BIM"
+msgstr "Measurements and BIM"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7663,6 +7712,11 @@ msgstr "Budget: {0} [SOURCE]"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Presupuestos"
+msgstr "Budgets"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Presupuestos (BIM30 .b30, BC3 o Excel)|*.b30;*.B30;*.sqlite;*.db;*.bc3;*.BC3;*.xlsx"
 msgstr "Budgets (BIM30 .b30, BC3 or Excel)|*.b30;*.B30;*.sqlite;*.db;*.bc3;*.BC3;*.xlsx"
 
@@ -7695,13 +7749,18 @@ msgstr "Construction budgets in C++ with FLTK, in the style of an office suite: 
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Presupuestos de obra es una demo de DMarlon Studio hecha en C++ con FLTK, al estilo de una suite de oficina. Lleva capítulos, partidas y sus recursos (materiales, mano de obra, equipos y subcontratos), mediciones con fórmulas y enlaces BIM (IFC), márgenes y precio de venta, banco de precios, resumen, varios presupuestos en pestañas y una vista para copiar partidas de uno a otro arrastrando. Cada obra se guarda en un archivo .b30 (por dentro, SQLite) para compartirla, e importa y exporta BC3 (FIEBDC-3)."
-msgstr "Construction Budgets is a DMarlon Studio demo made in C++ with FLTK, in the style of an office suite. It has chapters, items and their resources (materials, labor, equipment and subcontracts), measurements with formulas and BIM (IFC) links, margins and sale price, a price bank, a summary, several budgets in tabs and a view to copy items from one to another by dragging. Each project is saved in a .b30 file (SQLite inside) to share it, and it imports and exports BC3 (FIEBDC-3)."
+msgid "Presupuestos de obra · BIM30 · código fuente público"
+msgstr "Construction Budgets · BIM30 · public source code"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Presupuestos de obra · BIM30 · código fuente público"
-msgstr "Construction Budgets · BIM30 · public source code"
+msgid "Presupuestos, mediciones y obra en una sola app"
+msgstr "Budgets, measurements and site work in one app"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Privacidad"
+msgstr "Privacy"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8372,6 +8431,11 @@ msgstr "No servers yet: press Add… or Import from Claude Desktop."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Todo en su equipo; bloqueo con PIN."
+msgstr "Everything stays on your computer; PIN lock."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Todo lo\n"
 "pendiente"
@@ -8491,6 +8555,11 @@ msgstr "A white 1280 × 720 PNG canvas."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Una app nativa para macOS y Windows, sin cuentas ni nube: la obra va en un archivo .b30 que se comparte como cualquier documento, y se entiende con BC3 (FIEBDC-3), Excel y XML."
+msgstr "A native app for macOS and Windows, with no accounts and no cloud: the project goes in a .b30 file you share like any document, and it works with BC3 (FIEBDC-3), Excel and XML."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Una obra guardada (.b30) o un BC3 o Excel de otro programa (⌘/Ctrl + O)."
 msgstr "A saved project (.b30), or a BC3 or Excel file from another program (⌘/Ctrl + O)."
 
@@ -8600,6 +8669,11 @@ msgstr "See the measurements"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Versión {0}"
+msgstr "Version {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Visor BIM"
 msgstr "BIM viewer"
 
@@ -8685,6 +8759,11 @@ msgstr "blue"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "bim30.com"
+msgstr "bim30.com"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "coste directo"
 msgstr "direct cost"
 
@@ -8737,6 +8816,16 @@ msgstr "site-photo.png"
 msgctxt "obra"
 msgid "https://bim30.com/licencia"
 msgstr "https://bim30.com/en/license"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "https://www.bim30.com"
+msgstr "https://www.bim30.com/en"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "https://www.bim30.com/manual/BIM30-Manual-es.pdf"
+msgstr "https://www.bim30.com/manual/BIM30-Manual-en.pdf"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9007,6 +9096,11 @@ msgstr "{0}× · {1}"
 msgctxt "obra"
 msgid "~/Obras/"
 msgstr "~/Jobs/"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "© 2026 Marlon Falcón Hernández · hecha con DMarlon Studio. Código fuente público con la licencia PolyForm Noncommercial 1.0.0; el uso profesional necesita la licencia de BIM30."
+msgstr "© 2026 Marlon Falcón Hernández · made with DMarlon Studio. Public source code under the PolyForm Noncommercial 1.0.0 license; professional use needs the BIM30 license."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

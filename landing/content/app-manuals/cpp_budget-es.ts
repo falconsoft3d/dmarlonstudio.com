@@ -254,7 +254,7 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "Cada línea lleva su **coste** (lo que cuesta hacerla) y su **margen**: el **precio** de venta es el coste más el margen y el **importe de venta**, el precio por la cantidad. Una partida sin margen propio usa el de la obra. Los totales se redondean al céntimo como en el documento de origen.",
+              text: "Cada línea lleva su **coste** (lo que cuesta hacerla) y su **margen**: el **precio** de venta es el coste más el margen y el **importe de venta**, el precio por la cantidad. Una partida sin margen propio usa el de la obra. Los totales se redondean como en el documento de origen.",
             },
             {
               type: "code",
@@ -623,11 +623,11 @@ export const budgetEs: Manual = {
         },
         {
           id: "exactitud",
-          title: "Totales al céntimo",
+          title: "Los mismos totales que el original",
           blocks: [
             {
               type: "p",
-              text: "Al importar un BC3 o un Excel, la app recalcula todo desde los recursos con el mismo redondeo que el archivo de origen, y el total coincide al céntimo. Una obra que entra en BC3 y sale en Excel BIM30, Plantilla 2000, SQLite y otra vez BC3 conserva sus capítulos y su total.",
+              text: "Al importar un BC3 o un Excel, la app recalcula todo desde los recursos con el mismo redondeo que el archivo de origen, y el total coincide. Una obra que entra en BC3 y sale en Excel BIM30, Plantilla 2000, SQLite y otra vez BC3 conserva sus capítulos y su total.",
             },
           ],
         },
@@ -1123,6 +1123,22 @@ export const budgetEs: Manual = {
       summary: "Gratis para aprender y para uso no comercial; el uso profesional necesita una licencia de BIM30 que se activa con una clave.",
       sections: [
         {
+          id: "acerca-de",
+          title: "Acerca de",
+          blocks: [
+            {
+              type: "p",
+              text: "**Ayuda → Acerca de Presupuestos de obra** abre una pantalla con la app y su versión, la licencia con la que funciona (educativa o profesional, con el titular), lo que hace en ocho tarjetas y quién la hizo. Desde ella se va a la **Licencia…**, a **bim30.com** o al **Manual (PDF)**; **Cerrar**, Esc o Intro vuelven a la obra.",
+            },
+            {
+              type: "img",
+              src: shot("about"),
+              alt: "La pantalla Acerca de con la versión, la licencia y las funciones de la app",
+              caption: "Ayuda → Acerca de: la versión, la licencia y lo que hace la app.",
+            },
+          ],
+        },
+        {
           id: "dos-licencias",
           title: "Educativa y profesional",
           blocks: [
@@ -1289,7 +1305,7 @@ export const budgetEs: Manual = {
             {
               type: "note",
               tone: "info",
-              text: "Una función que la app no conoce conserva el valor que guardó Excel. Se respetan también las referencias a tablas de Excel (`Tabla1[[#Esta fila];[PRECIO]]`) y la opción «precisión de pantalla» de los libros que la usan: con los Excel de obras reales, cada fórmula da lo mismo que en Excel, al céntimo.",
+              text: "Una función que la app no conoce conserva el valor que guardó Excel. Se respetan también las referencias a tablas de Excel (`Tabla1[[#Esta fila];[PRECIO]]`) y la opción «precisión de pantalla» de los libros que la usan: con los Excel de obras reales, cada fórmula da lo mismo que en Excel.",
             },
           ],
         },
@@ -1794,7 +1810,7 @@ export const budgetEs: Manual = {
                 ["¿Puedo usarla en mi empresa sin pagar?", "Para aprender o probarla, sí. Para el trabajo profesional (presupuestos para clientes, su empresa o como autónomo) necesita la licencia profesional: Ayuda → Licencia…."],
                 ["¿Puedo sumar celdas de un Excel en una medición?", "Sí: abra el Excel en **Documentos**, elija las celdas y pulse **Mediciones → Desde Excel** con la partida elegida. La línea se pone al día si cambia el libro."],
                 ["¿Cómo comparto una obra?", "Guárdela y envíe el archivo `.b30`; quien lo abra ve lo mismo, con la programación y el seguimiento. Para otro programa de presupuestos, exporte a BC3."],
-                ["¿El total importado es el mismo del archivo?", "Sí: la app recalcula desde los recursos con el mismo redondeo que el programa de origen, también los medios auxiliares en porcentaje, y el total sale al céntimo."],
+                ["¿El total importado es el mismo del archivo?", "Sí: la app recalcula desde los recursos con el mismo redondeo que el programa de origen, también los medios auxiliares en porcentaje, y el total sale igual."],
                 ["¿Por qué no puedo pegar recursos en un capítulo?", "En un capítulo solo van capítulos y partidas: entre en una partida (doble clic) y pegue allí."],
                 ["¿Por qué una tarea tiene holgura negativa?", "Tiene una fecha límite o una restricción que no se cumple: revise su ficha."],
                 ["¿Dónde se guardan las preferencias?", "El modo claro u oscuro, los paneles plegados, el idioma, el cálculo por defecto y el PIN cifrado con PBKDF2-SHA256 (nunca el PIN) se guardan en `presupuestos.cfg`, en la carpeta de configuración del usuario, con el modelo de la IA si se cambió; la clave API de la IA va en el Llavero de macOS (en Windows, en su propio archivo solo para el usuario); la obra, siempre en su archivo."],

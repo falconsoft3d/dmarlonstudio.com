@@ -2383,6 +2383,22 @@ if (exts) pats = "*.{" + pats + "}";
 # un doble clic en el Finder llega a fl_open_callback, que abre la obra.
 DOC_TYPES = {"cpp_budget": ("b30", "com.bim30.budget", "Presupuesto BIM30")}
 `;
+const pbAbout = String.raw`// Acerca de: una hoja encima de toda la ventana (como la licencia), no un fl_message.
+class AboutSheet : public Fl_Group {
+  lic::License l;                       // la licencia de ahora: educativa, profesional o caducada
+  std::string version;
+  Fl_Button *license, *web, *manual, *close;
+  static const int CW = 860, CH = 560, SIDE = 280;
+  void draw() override {
+    // a la izquierda, la banda de la marca con su degradado y una retícula de plano;
+    // a la derecha, qué es y ocho tarjetas con su icono dibujado en código
+    for (int k = 0; k < 8; k++) { /* tarjeta, icono, título y una línea */ }
+    draw_children();
+  }
+};
+// Ayuda → Acerca de
+else if (item == tx::MP_ABOUT) show_about();
+`;
 const pbPdfNote = String.raw`// Guardar las notas: una actualización incremental al final del mismo archivo. Lo que
 // había no se toca; la página se reescribe con su /Annots y la nueva tabla apunta a /Prev.
 out = raw;                                        // el PDF tal cual
@@ -3684,8 +3700,8 @@ const es: Record<string, DemoMade> = {
         code: { file: "Form1.cpp", text: pbGlyph },
       },
       {
-        title: "5. Precios al céntimo",
-        text: "Cada línea se redondea al céntimo como en el programa de origen, y los porcentajes (medios auxiliares, costes indirectos) se aplican a las líneas anteriores que empiezan por su máscara. Un % con rendimiento 0 en el BC3 lleva el porcentaje en su precio: con esa regla, las obras reales cuadran al céntimo.",
+        title: "5. Precios y redondeo",
+        text: "Cada línea se redondea como en el programa de origen, y los porcentajes (medios auxiliares, costes indirectos) se aplican a las líneas anteriores que empiezan por su máscara. Un % con rendimiento 0 en el BC3 lleva el porcentaje en su precio: con esa regla, las obras reales cuadran.",
         code: { file: "Form1.cpp", text: pbPct },
       },
       {
@@ -3782,6 +3798,11 @@ const es: Record<string, DemoMade> = {
         title: "24. El archivo .b30",
         text: "La obra tiene su propia extensión, .b30, que por dentro sigue siendo una base SQLite: guardar la propone y la añade si falta, y abrir reconoce la obra por su cabecera, no por el nombre, así que los .sqlite de antes se siguen abriendo. Al probarlo salió un fallo del destino C++ de DMarlon Studio: con varios patrones en el filtro del diálogo de macOS, FLTK los recibía separados por espacios y no coincidía ningún archivo; ahora van como *.{b30,sqlite,…}, para todas las apps C++. En macOS, el empaquetado declara el tipo .b30 en el Info.plist de la .app, y el doble clic en el Finder llega a fl_open_callback.",
         code: { file: "Form1.cpp", text: pbB30 },
+      },
+      {
+        title: "25. Acerca de",
+        text: "Antes, Ayuda → Acerca de era un fl_message con todo el texto en una línea que no cabía en la pantalla. Ahora es una hoja encima de la ventana, como la de la licencia: a la izquierda la marca con el icono, la versión y la licencia de ahora; a la derecha, qué es la app y ocho tarjetas con lo que hace, cada una con su icono dibujado en código. Sus botones llevan a la licencia, a bim30.com y al manual. Es un widget más, así que sale igual en las capturas del manual, y las pruebas comprueban que se abre, que lleva a la licencia y que se cierra.",
+        code: { file: "Form1.cpp", text: pbAbout },
       },
     ],
   },
@@ -5061,8 +5082,8 @@ const en: Record<string, DemoMade> = {
         code: { file: "Form1.cpp", text: pbGlyph },
       },
       {
-        title: "5. Prices to the cent",
-        text: "Each line is rounded to the cent as in the source program, and percentages (auxiliary means, indirect costs) apply to the previous lines that start with their mask. A % with yield 0 in the BC3 carries the percentage in its price: with that rule, real projects match to the cent.",
+        title: "5. Prices and rounding",
+        text: "Each line is rounded as in the source program, and percentages (auxiliary means, indirect costs) apply to the previous lines that start with their mask. A % with yield 0 in the BC3 carries the percentage in its price: with that rule, real projects match.",
         code: { file: "Form1.cpp", text: pbPct },
       },
       {
@@ -5159,6 +5180,11 @@ const en: Record<string, DemoMade> = {
         title: "24. The .b30 file",
         text: "The project has its own extension, .b30, which is still a SQLite database inside: saving suggests it and adds it when missing, and opening recognizes the project by its header, not its name, so older .sqlite files still open. Testing it turned up a bug in DMarlon Studio's C++ target: with several patterns in the macOS dialog filter, FLTK got them separated by spaces and no file matched; now they go as *.{b30,sqlite,…}, for every C++ app. On macOS, packaging declares the .b30 type in the .app's Info.plist, and a double-click in the Finder reaches fl_open_callback.",
         code: { file: "Form1.cpp", text: pbB30 },
+      },
+      {
+        title: "25. About",
+        text: "Help → About used to be an fl_message with all the text on one line that did not fit on the screen. Now it is a sheet over the window, like the license one: on the left the brand with the icon, the version and the current license; on the right, what the app is and eight cards with what it does, each with its icon drawn in code. Its buttons go to the license, to bim30.com and to the manual. It is one more widget, so it looks the same in the manual screenshots, and the tests check that it opens, leads to the license and closes.",
+        code: { file: "Form1.cpp", text: pbAbout },
       },
     ],
   },

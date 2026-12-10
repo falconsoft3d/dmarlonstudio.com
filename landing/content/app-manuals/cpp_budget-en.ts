@@ -254,7 +254,7 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "Each line has its **cost** (what it takes to build it) and its **margin**: the sale **price** is the cost plus the margin, and the **sale amount** is the price times the quantity. An item without its own margin uses the project's. Totals are rounded to the cent as in the source document.",
+              text: "Each line has its **cost** (what it takes to build it) and its **margin**: the sale **price** is the cost plus the margin, and the **sale amount** is the price times the quantity. An item without its own margin uses the project's. Totals are rounded as in the source document.",
             },
             {
               type: "code",
@@ -623,11 +623,11 @@ export const budgetEn: Manual = {
         },
         {
           id: "exact",
-          title: "Totals to the cent",
+          title: "The same totals as the original",
           blocks: [
             {
               type: "p",
-              text: "When importing a BC3 or an Excel file, the app recalculates everything from the resources with the same rounding as the source file, and the total matches to the cent. A project that comes in as BC3 and goes out as BIM30 Excel, Template 2000, SQLite and BC3 again keeps its chapters and its total.",
+              text: "When importing a BC3 or an Excel file, the app recalculates everything from the resources with the same rounding as the source file, and the total matches. A project that comes in as BC3 and goes out as BIM30 Excel, Template 2000, SQLite and BC3 again keeps its chapters and its total.",
             },
           ],
         },
@@ -1123,6 +1123,22 @@ export const budgetEn: Manual = {
       summary: "Free for learning and non-commercial use; professional use needs a BIM30 license, activated with a key.",
       sections: [
         {
+          id: "about",
+          title: "About",
+          blocks: [
+            {
+              type: "p",
+              text: "**Help → About Construction Budgets** opens a screen with the app and its version, the license it runs under (educational or professional, with the holder), what it does in eight cards and who made it. From there you can go to **License…**, to **bim30.com** or to the **Manual (PDF)**; **Close**, Esc or Enter take you back to the project.",
+            },
+            {
+              type: "img",
+              src: shot("about"),
+              alt: "The About screen with the version, the license and the app's features",
+              caption: "Help → About: the version, the license and what the app does.",
+            },
+          ],
+        },
+        {
           id: "two-licenses",
           title: "Educational and professional",
           blocks: [
@@ -1289,7 +1305,7 @@ export const budgetEn: Manual = {
             {
               type: "note",
               tone: "info",
-              text: "A function the app does not know keeps the value Excel saved. Excel table references (`Table1[[#This Row],[PRICE]]`) and the «precision as displayed» option of workbooks that use it are honoured too: with the Excel files of real projects, every formula gives the same result as in Excel, to the cent.",
+              text: "A function the app does not know keeps the value Excel saved. Excel table references (`Table1[[#This Row],[PRICE]]`) and the «precision as displayed» option of workbooks that use it are honoured too: with the Excel files of real projects, every formula gives the same result as in Excel.",
             },
           ],
         },
@@ -1794,7 +1810,7 @@ export const budgetEn: Manual = {
                 ["Can I use it at my company without paying?", "To learn or try it out, yes. For professional work (budgets for clients, your company or as a freelancer) you need the professional license: Help → License…."],
                 ["Can I add up cells from an Excel file in a measurement?", "Yes: open the Excel file in **Documents**, select the cells and press **Measurements → From Excel** with the item selected. The line updates if the workbook changes."],
                 ["How do I share a project?", "Save it and send the `.b30` file; whoever opens it sees the same, with the schedule and the tracking. For another budgeting program, export to BC3."],
-                ["Is the imported total the same as the file's?", "Yes: the app recalculates from the resources with the same rounding as the source program, auxiliary means in percent included, and the total comes out to the cent."],
+                ["Is the imported total the same as the file's?", "Yes: the app recalculates from the resources with the same rounding as the source program, auxiliary means in percent included, and the total comes out the same."],
                 ["Why can't I paste resources into a chapter?", "Only chapters and items go in a chapter: go into an item (double-click) and paste there."],
                 ["Why does a task have negative float?", "It has a deadline or a constraint that is not met: check its activity tab."],
                 ["Where are the preferences kept?", "Light or dark mode, the folded panels, the language, the default calculation and the PIN encrypted with PBKDF2-SHA256 (never the PIN itself) are kept in `presupuestos.cfg`, in the user's configuration folder, with the AI model if it was changed; the AI API key goes in the macOS Keychain (on Windows, in its own file only the user can read); the project, always in its own file."],

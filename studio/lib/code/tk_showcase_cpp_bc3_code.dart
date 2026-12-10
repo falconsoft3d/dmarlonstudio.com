@@ -394,7 +394,7 @@ struct Budget {
     memo_total.clear();
   }
 
-  // Las líneas de la descomposición, con sus importes redondeados al céntimo.
+  // Las líneas de la descomposición, con sus importes redondeados a dos decimales.
   std::vector<Line> lines(const std::string& code) const {
     std::vector<Line> out;
     const Concept* x = get(code);

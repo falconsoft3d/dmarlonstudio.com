@@ -120,6 +120,8 @@ def publish(src, lang, slug):
         for f in files: z.write(os.path.join(out, f["path"]), os.path.join(top, f["path"]))
         script = meta.get("script", "casa_mediterranea.py")
         z.write(os.path.join(HERE, script), os.path.join(top, "api", script))
+        for extra in meta.get("script_data", []):   # los datos que lee el guion (data/...)
+            z.write(os.path.join(HERE, extra), os.path.join(top, "api", extra))
         if "about" in meta:
             readme = GENERIC[lang].format(name=meta["name"], about=meta["about"], b30=b30, d1=d["planos"], d3=d["pres"], d4=d["prog"], d5=d["docs"],
                                           plans_text=meta["plans_text"], docs_text=meta["docs_text"], script=script)
@@ -168,6 +170,7 @@ def publish(src, lang, slug):
         "earthworks": meta.get("earthworks"),
         "road": meta.get("road"),
         "robot": meta.get("robot"),
+        "gis": meta.get("gis"),
         "built": meta["built"],
         "budget": {"currency": prj["currency"], "cost": tree["amount"], "sale": prj["sale"],
                    "items": prj["items"], "resources": prj["resources"],

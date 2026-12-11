@@ -423,7 +423,7 @@ def num(v, d=1):
     t = f"{v:,.{d}f}"
     return t.replace(",", "X").replace(".", ",").replace("X", ".") if ES else t
 
-meta = {"slug": SLUG, "name": NAME, "lang": LANG, "b30": B30, "dirs": D, "plans": [s[0] for s in SHEETS], "script": "alumbrado_barrio.py", "show_plans": len(SHEETS),
+meta = {"slug": SLUG, "name": NAME, "lang": LANG, "b30": B30, "dirs": D, "plans": [s[0] for s in SHEETS], "script": "alumbrado_barrio.py", "script_data": ["data/chamberi_calles.geojson"], "show_plans": len(SHEETS),
         "about": T("El alumbrado público y el arbolado de unas manzanas de Chamberí (Madrid), en el SIG de BIM30: las calles son las de OpenStreetMap\n"
                    "(© colaboradores de OpenStreetMap, ODbL) y el inventario de farolas, árboles y mobiliario, el presupuesto y la programación son inventados para el ejemplo.",
                    "The street lighting and trees of a few blocks of Chamberí (Madrid), in BIM30's GIS: the streets are OpenStreetMap's\n"

@@ -3,6 +3,10 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.199 — 2026-12-11
+
+- **Web (bim30.com): dossier de BIM30**, en el menú de arriba (Dossier / Brochure) y en `/dossier` y `/en/dossier`: ocho hojas A4 apaisadas al estilo de un folleto abierto, en turquesa y blanco, con lo que ofrece la app (presupuesto, planos y BIM, obra), el recorrido de una obra de la descarga a la entrega, del plano al presupuesto (arquitectura, estructura y tierras), la programación (Gantt, curva S y certificaciones), la IA y la API, las seis obras de ejemplo, los formatos y la licencia. Las hojas se miden en proporción a su ancho, así la página y el PDF son iguales; el PDF (español e inglés) se descarga desde la página y se rehace con `scripts/dossier-pdf.sh`.
+
 ## 1.0.198 — 2026-12-11
 
 - **Presupuestos de obra (C++)**: nueva pestaña **Tierras** en el CAD, el **movimiento de tierras** de ERPSqlite. Los **puntos del terreno** se dan con un clic y su cota (`TPUNTO`), se importan de un CSV, TXT o XYZ (o se pegan) o se carga el ejemplo; la app los **triangula** (Delaunay) y, con una **rasante** (`RASANTE 101,5`) o unas **plataformas** a su cota (polilíneas cerradas en la capa `PLATAFORMAS`: `PLATAFORMA 104,5`), calcula el **desmonte** y el **terraplén** con sus **taludes** (`TALUD 1 1,5`), lo que sobra **esponjado** (`ESPONJ 1,25`) o lo que falta, y la **superficie afectada**, en total y por plataforma. Se ven las zonas por profundidades, las **curvas de nivel** del terreno y del terreno acabado y los puntos con su cota; **Perfil** dibuja el perfil de una línea con el rayado y la guitarra de distancias, cotas y diferencias, y **Crear partidas** hace el capítulo (desbroce, excavación, terraplén y transporte o préstamo) medido desde el terreno. Las mediciones nuevas `desmonte`, `terraplén`, `transporte`, `préstamo` y `superficie afectada` se ponen al día si cambia el terreno o una plataforma; las láminas sacan la leyenda del desmonte y del terraplén con los volúmenes, y la vista 3D, el terreno acabado en colores.

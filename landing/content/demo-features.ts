@@ -104,6 +104,18 @@ const es: Record<string, DemoFeature[]> = {
           alt: "Una parcela con dos plataformas y una balsa: el desmonte en naranjas y el terraplén en verdes",
         },
         {
+          title: "Carreteras",
+          text: "En la misma pestaña, una carretera es un eje con su sección tipo y su rasante. La app pone un perfil cada tantos metros sobre el terreno, con la plataforma, el bombeo y los taludes hasta cortar el terreno, y da el desmonte, el terraplén y el diagrama de masas. Dibuja el perfil longitudinal con los acuerdos y las pendientes y los transversales con sus áreas.",
+          points: [
+            "Rasante con vértices y acuerdos parabólicos",
+            "Tabla de perfiles: PK, terreno, rasante, áreas, volúmenes y masas",
+            "Láminas por tramos con una ventana, hasta 1:50.000",
+            "Por la API y la herramienta MCP get_road: una carretera de 10 km en bim30.com",
+          ],
+          image: "cad-road",
+          alt: "Una carretera sobre las curvas de nivel: la plataforma en gris, los taludes por alturas y los PK",
+        },
+        {
           title: "La medición sale del plano",
           text: "Lo que mide un objeto depende de la unidad de la partida: metros de longitud, metros cuadrados de área (o de una cara de muro, sin sus puertas y ventanas), metros cúbicos de volumen (también sin los huecos) o unidades. Una partida de puertas o de ventanas cuenta los huecos de los muros elegidos.",
           points: [
@@ -314,6 +326,18 @@ const en: Record<string, DemoFeature[]> = {
           ],
           image: "cad-earth",
           alt: "A site with two pads and a pond: cut in oranges and fill in greens",
+        },
+        {
+          title: "Roads",
+          text: "On the same tab, a road is a centre line with its typical section and its grade line. The app places a section every so many metres over the ground, with the formation, the crossfall and the slopes down to the ground, and gives the cut, the fill and the mass haul diagram. It draws the long profile with the vertical curves and grades, and the cross sections with their areas.",
+          points: [
+            "Grade line with vertices and parabolic vertical curves",
+            "Table of sections: chainage, ground, grade, areas, volumes and mass haul",
+            "Sheets by stretch with a window, up to 1:50,000",
+            "Through the API and the get_road MCP tool: a 10 km road on bim30.com",
+          ],
+          image: "cad-road",
+          alt: "A road over the contours: the formation in grey, the slopes by height and the chainages",
         },
         {
           title: "The measurement comes from the plan",

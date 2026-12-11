@@ -539,6 +539,47 @@ export const budgetEn: Manual = {
           ],
         },
         {
+          id: "plan-road",
+          title: "Roads: centre line, grade line, sections and mass haul",
+          blocks: [
+            {
+              type: "p",
+              text: "On the **Earthworks** tab, a **road** is a **centre line** (a line, polyline or arc on the `AXIS` layer) with its **typical section** (the formation width and the crossfall) and its **grade line**: the vertices with their chainage, level and vertical curve length. The app works it out over the ground every so many metres (the **step**): at each section, the grade level on the centre line, the formation with its crossfall, the cut and fill **slopes** down to the ground and the **areas**; between sections, the **volumes** by average end areas, and along the centre line, the **mass haul diagram**.",
+            },
+            {
+              type: "img",
+              src: shot("cad-road"),
+              alt: "A 1.2 km road over the contours: the formation in grey, the slopes by height and the chainages along the centre line",
+              caption: "The road in plan: the formation in grey, the slopes coloured by height (oranges in cut, greens in fill) and the chainages along the centre line. The status bar gives the cut and fill.",
+            },
+            {
+              type: "table",
+              head: ["Data", "What it is"],
+              rows: [
+                ["**Centre line**", "The road's line. Through the API it is given by its `axis` (the object's id) or by its points (`axis_points`), and then the app draws it on the `AXIS` layer."],
+                ["**Width** and **crossfall**", "The total formation width (carriageway, shoulders and verges) and its fall each side of the centre line, in %."],
+                ["**Step** and **start**", "How many metres between sections, and the chainage at the start of the centre line."],
+                ["**Grade line vertices**", "`[chainage, level, curve]`: straight grades between vertices and parabolic vertical curves of the given length. The grades and curves appear on the long profile."],
+              ],
+            },
+            {
+              type: "ul",
+              items: [
+                "**In plan**: the formation in grey, the slopes by height, the toe of the slopes in brown and the chainages every 100 m (every 500 m if the centre line is over 20 km), labelled every 500 m. In the **3D view**, the road cuts into the ground.",
+                "**The long profile**: the ground, the grade line, the vertices with their chainage, level and curve, the grades in % and the table of chainages, levels and differences, at the vertical exaggeration you ask for (×20, for instance).",
+                "**The cross sections**, every so many metres or at the given chainages: the formation, the slopes, the cut and fill hatching, their areas and the table of offsets and levels.",
+                "**Measuring**: an item linked to the centre line measures the road's cut, fill and affected area, like a pad.",
+                "**Sheets by stretch**: a **window** (`{\"op\":\"window\",\"box\":[x0,y0,x1,y1]}` in the drawing JSON) clips the sheet to a stretch of the route; scales go up to 1:50,000.",
+                "Through the **API**, `PUT /plans/{n}/earth` with `roads` sets the roads; `GET /plans/{n}/earth/road?axis=&every=` gives the table of sections (chainage, ground, grade line, difference, areas, where the slopes meet the ground, cumulative volumes and mass haul), and `POST /plans/{n}/earth/section` with `road` draws the long profile (`profile: true`) or the cross sections (`every` or `stations`). For an AI, the `get_road` MCP tool.",
+              ],
+            },
+            {
+              type: "note",
+              text: "It is a design calculation with a symmetrical typical section, without superelevation or widening; ditches, pavement and culverts are measured in their own items. The job is settled with the sections measured on site. bim30.com has a 10 km road made entirely through the API.",
+            },
+          ],
+        },
+        {
           id: "plan-3d",
           title: "The 3D view",
           blocks: [

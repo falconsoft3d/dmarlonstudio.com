@@ -539,6 +539,47 @@ export const budgetEs: Manual = {
           ],
         },
         {
+          id: "plano-carretera",
+          title: "Carreteras: eje, rasante, perfiles y diagrama de masas",
+          blocks: [
+            {
+              type: "p",
+              text: "En la pestaña **Tierras**, una **carretera** es un **eje** (una línea, una polilínea o un arco de la capa `EJE`) con su **sección tipo** (el ancho de la plataforma y el bombeo) y su **rasante**: los vértices con su PK, su cota y la longitud del acuerdo. La app la calcula sobre el terreno cada tantos metros (el **paso**): en cada perfil, la cota de la rasante en el eje, la plataforma con su bombeo, los **taludes** de desmonte y de terraplén hasta cortar el terreno y las **áreas**; entre perfiles, los **volúmenes** por la media de las áreas, y a lo largo del eje, el **diagrama de masas**.",
+            },
+            {
+              type: "img",
+              src: shot("cad-road"),
+              alt: "Una carretera de 1,2 km sobre las curvas de nivel: la plataforma en gris, los taludes por alturas y los PK a lo largo del eje",
+              caption: "La planta de la carretera: la plataforma en gris, los taludes coloreados por su altura (naranjas en desmonte, verdes en terraplén) y los PK a lo largo del eje. La barra de estado da el desmonte y el terraplén.",
+            },
+            {
+              type: "table",
+              head: ["Dato", "Qué es"],
+              rows: [
+                ["**Eje**", "La línea de la carretera. Por la API se da por su `axis` (el id del objeto) o por sus puntos (`axis_points`), y entonces la app lo dibuja en la capa `EJE`."],
+                ["**Ancho** y **bombeo**", "El ancho total de la plataforma (calzada, arcenes y bermas) y su caída a cada lado del eje, en %."],
+                ["**Paso** e **inicio**", "Cada cuántos metros hay un perfil y el PK del origen del eje."],
+                ["**Vértices de la rasante**", "`[PK, cota, acuerdo]`: rectas entre vértices y acuerdos parabólicos de la longitud que se diga. Las pendientes y los acuerdos salen en el perfil longitudinal."],
+              ],
+            },
+            {
+              type: "ul",
+              items: [
+                "**En planta**: la plataforma en gris, los taludes por su altura, el pie de los taludes en marrón y los PK cada 100 m (cada 500 m si el eje pasa de 20 km), rotulados cada 500 m. En la **vista 3D**, la carretera recorta el terreno.",
+                "**El perfil longitudinal**: el terreno, la rasante, los vértices con su PK, su cota y su acuerdo, las pendientes en % y la guitarra de PK, cotas y diferencias, con la escala vertical que se pida (por ejemplo, ×20).",
+                "**Los perfiles transversales**, cada tantos metros o en los PK que se digan: la plataforma, los taludes, el rayado del desmonte y del terraplén, sus áreas y la guitarra de distancias al eje y cotas.",
+                "**La medición**: una partida vinculada al eje mide el desmonte, el terraplén y la superficie afectada de la carretera, como una plataforma.",
+                "**Láminas por tramos**: una **ventana** (`{\"op\":\"window\",\"box\":[x0,y0,x1,y1]}` en el JSON de dibujo) recorta la lámina a un tramo del trazado; las escalas llegan a 1:50.000.",
+                "Por la **API**, `PUT /plans/{n}/earth` con `roads` pone las carreteras; `GET /plans/{n}/earth/road?axis=&every=` da la tabla de perfiles (PK, terreno, rasante, diferencia, áreas, dónde cortan los taludes, volúmenes acumulados y masas), y `POST /plans/{n}/earth/section` con `road` dibuja el longitudinal (`profile: true`) o los transversales (`every` o `stations`). Para una IA, la herramienta MCP `get_road`.",
+              ],
+            },
+            {
+              type: "note",
+              text: "Es un cálculo de proyecto con una sección tipo simétrica, sin peraltes ni sobreanchos; las cunetas, el firme y las obras de drenaje se miden en sus partidas. La obra se liquida con los perfiles medidos en el terreno. En bim30.com hay una carretera de 10 km hecha entera por la API.",
+            },
+          ],
+        },
+        {
           id: "plano-3d",
           title: "La vista 3D",
           blocks: [

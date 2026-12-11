@@ -194,8 +194,64 @@ struct EwPad {
   CBox box;
   double cut = 0, fill = 0, ca = 0, fa = 0;   // lo suyo (con sus taludes)
 };
+// ---- carreteras: la rasante, los perfiles transversales y sus volúmenes
+// La cota de la rasante en el PK [pk] (m): rectas entre los vértices y, en cada vértice con acuerdo de
+// longitud L, la parábola que va de L/2 antes a L/2 después (tangente a las dos rectas).
+inline double ew_grade(const EwRoad& r, double pk) {
+  const auto& v = r.v;
+  if (v.empty()) return std::numeric_limits<double>::quiet_NaN();
+  if (v.size() == 1) return v[0][1];
+  auto g = [&](size_t i) { return (v[i + 1][1] - v[i][1]) / std::max(1e-9, v[i + 1][0] - v[i][0]); };
+  for (size_t k = 1; k + 1 < v.size(); k++) {
+    double L = v[k][2];
+    if (L <= 0 || pk < v[k][0] - L / 2 || pk > v[k][0] + L / 2) continue;
+    double g1 = g(k - 1), g2 = g(k), x = pk - (v[k][0] - L / 2);
+    return v[k][1] - g1 * L / 2 + g1 * x + (g2 - g1) / (2 * L) * x * x;
+  }
+  size_t i = 0;
+  while (i + 2 < v.size() && pk > v[i + 1][0]) i++;
+  return v[i][1] + g(i) * (pk - v[i][0]);
+}
+// Un perfil transversal: en el eje, la cota del terreno y la de la rasante; a cada lado, dónde corta
+// el talud al terreno (desde el eje, m) y si es desmonte (-1) o terraplén (1); sus áreas y anchos.
+struct EwSt {
+  double s = 0;                // del origen del eje (m)
+  CPt p, n;                    // el punto del eje y la normal a la izquierda (unitaria)
+  double zg = 0, zr = 0;       // terreno y rasante en el eje (m)
+  double ol = 0, orr = 0;      // el pie o la cabeza del talud, a la izquierda y a la derecha (m)
+  int sl = 0, sr = 0;          // -1 desmonte, 1 terraplén
+  double ca = 0, fa = 0;       // áreas de desmonte y de terraplén (m²)
+  double wc = 0, wf = 0;       // anchos ocupados en desmonte y en terraplén (m)
+  double vc = 0, vf = 0, mass = 0;   // volúmenes desde el origen y la ordenada de la curva de masas (m³)
+  bool ok = false;
+};
+struct EwRoadCalc {
+  int axis = 0;
+  std::string name;
+  double len = 0, s0 = 0, w = 7, cf = 2;   // longitud (m), PK del origen (m), ancho (m) y bombeo (%)
+  std::vector<CPt> path;
+  std::vector<double> cum;                 // la distancia de cada vértice al origen (m)
+  std::vector<EwSt> st;
+  double cut = 0, fill = 0, ca = 0, fa = 0;
+  // El punto del eje a [s] m del origen y la normal a la izquierda.
+  bool at(double s, double u, CPt& p, CPt& n) const {
+    if (path.size() < 2) return false;
+    s = std::max(0.0, std::min(len, s));
+    size_t k = (size_t)(std::upper_bound(cum.begin(), cum.end(), s) - cum.begin());
+    k = std::max<size_t>(1, std::min(path.size() - 1, k));
+    CPt a = path[k - 1], b = path[k], d = b - a;
+    double l = std::hypot(d.x, d.y);
+    if (l < 1e-12) return false;
+    double t = (s - cum[k - 1]) / std::max(1e-12, cum[k] - cum[k - 1]);
+    p = a + d * t;
+    n = CPt{-d.y / l, d.x / l};
+    (void)u;
+    return true;
+  }
+};
 // El cálculo: la malla de nudos con la cota del terreno y la del proyecto (NaN fuera del terreno).
 struct EarthCalc {
+  std::vector<EwRoadCalc> roads;
   bool ok = false;
   double u = 1, tc = 1, tf = 1.5, sw = 1;
   EarthTin tin;
@@ -231,6 +287,77 @@ struct EarthCalc {
     return true;
   }
 };
+// La cota del proyecto de la carretera a [o] m del eje (a la izquierda, positivo) en el perfil [t]; NaN
+// fuera de los taludes (allí manda el terreno).
+inline double ew_road_z(const EarthCalc& C, const EwRoadCalc& R, const EwSt& t, double o) {
+  double a = std::fabs(o), b = R.w / 2, ze = t.zr - R.cf / 100 * b;
+  if (a <= b) return t.zr - R.cf / 100 * a;
+  int side = o >= 0 ? t.sl : t.sr;
+  double c = o >= 0 ? t.ol : t.orr;
+  if (a > c + 1e-9) return std::numeric_limits<double>::quiet_NaN();
+  return side < 0 ? ze + (a - b) / C.tc : ze - (a - b) / C.tf;
+}
+// El perfil transversal en [s] m del origen: los taludes hasta el terreno, cada 0,5 m, y las áreas.
+inline EwSt ew_station(const EarthCalc& C, const EwRoadCalc& R, const EwRoad& r, double s) {
+  EwSt t;
+  t.s = s;
+  if (!R.at(s, C.u, t.p, t.n)) return t;
+  double zb;
+  if (!C.tin.at(t.p, t.zg, zb)) return t;
+  t.zr = ew_grade(r, R.s0 + s);
+  if (std::isnan(t.zr)) return t;
+  double b = R.w / 2, ze = t.zr - R.cf / 100 * b, u = C.u;
+  double rmax = std::min(600.0, b + (std::max(C.zmax, t.zr) - std::min(C.zmin, t.zr) + 2) * std::max(C.tc, C.tf) + 2);
+  auto ground = [&](double o, double& z) { double zz; return C.tin.at(t.p + t.n * (o / u), z, zz); };
+  for (int side = 0; side < 2; side++) {
+    double sg = side == 0 ? 1 : -1, g;
+    if (!ground(sg * b, g)) return t;
+    int st = g >= ze ? -1 : 1;
+    double c = b, prev = g - ze;   // ground − slope
+    for (double a = b + 0.5; a <= rmax + 1e-9; a += 0.5) {
+      double ga;
+      if (!ground(sg * a, ga)) { c = a - 0.5; break; }
+      double sl = st < 0 ? ze + (a - b) / C.tc : ze - (a - b) / C.tf, f = ga - sl;
+      if ((st < 0 && f <= 0) || (st > 0 && f >= 0)) { c = a - 0.5 + (std::fabs(prev - f) > 1e-12 ? 0.5 * prev / (prev - f) : 0.5); break; }
+      prev = f;
+      c = a;
+    }
+    if (side == 0) { t.ol = c; t.sl = st; }
+    else { t.orr = c; t.sr = st; }
+  }
+  // las áreas: la diferencia proyecto − terreno, cada 0,25 m, cortada en el cero
+  double prev_d = 0;
+  bool have = false;
+  const double da = 0.25;
+  for (double o = -t.orr; o <= t.ol + 1e-9; o += da) {
+    double oo = std::min(o, t.ol), g;
+    if (!ground(oo, g)) { have = false; continue; }
+    double dz = ew_road_z(C, R, t, oo);
+    double d = std::isnan(dz) ? 0 : dz - g;
+    if (have) {
+      if ((prev_d >= 0) == (d >= 0)) {
+        double a = std::fabs(prev_d + d) / 2 * da;
+        if (prev_d + d >= 0) { t.fa += a; if (prev_d > 0 || d > 0) t.wf += da; }
+        else { t.ca += a; t.wc += da; }
+      } else {
+        double k = prev_d / (prev_d - d);
+        (prev_d >= 0 ? t.fa : t.ca) += std::fabs(prev_d) / 2 * da * k;
+        (d >= 0 ? t.fa : t.ca) += std::fabs(d) / 2 * da * (1 - k);
+        (prev_d >= 0 ? t.wf : t.wc) += da * k;
+        (d >= 0 ? t.wf : t.wc) += da * (1 - k);
+      }
+    }
+    prev_d = d;
+    have = true;
+  }
+  t.ok = true;
+  return t;
+}
+inline const EwRoadCalc* ew_road(const EarthCalc& C, int axis) {
+  for (auto& R : C.roads)
+    if (R.axis == axis) return &R;
+  return nullptr;
+}
 // La huella del modelo (para no calcularlo otra vez si no cambió).
 inline uint64_t ew_hash(const CadPlan& pl) {
   uint64_t h = 1469598103934665603ull;
@@ -242,6 +369,14 @@ inline uint64_t ew_hash(const CadPlan& pl) {
   const CadEarth& e = pl.ea;
   D(pl.unit_m()); D(e.lvl); D(e.sw); D(e.tc); D(e.tf);
   for (auto& q : e.pts) { D(q.x); D(q.y); D(q.z); D(q.zd); }
+  for (auto& r : e.roads) {
+    D(r.axis); D(r.w); D(r.cf); D(r.step); D(r.s0);
+    for (auto& v : r.v) { D(v[0]); D(v[1]); D(v[2]); }
+    if (const CadEnt* x = pl.find(r.axis)) {
+      D(x->type); D(x->r); D(x->a0); D(x->a1); D(x->closed ? 1.0 : 0.0);
+      for (auto& q : x->p) { D(q.x); D(q.y); }
+    }
+  }
   for (auto& x : pl.e)
     if (ew_is_pad(x)) {
       D(x.id); D(x.elev);
@@ -329,6 +464,48 @@ inline std::shared_ptr<const EarthCalc> earth_calc(const CadPlan& pl) {
         if (o >= 0) { EwPad& p = C.pads[(size_t)o]; p.cut += cut; p.fill += fill; p.ca += ca; p.fa += fa; }
       }
     }
+  // las carreteras: un perfil transversal cada «step» m (y en el final); volúmenes por áreas medias
+  for (auto& r : e.roads) {
+    const CadEnt* x = pl.find(r.axis);
+    if (!x || r.v.empty() || !(x->type == CE_LINE || x->type == CE_PLINE || x->type == CE_ARC)) continue;
+    EwRoadCalc R;
+    R.axis = r.axis;
+    R.name = r.name;
+    R.s0 = r.s0;
+    R.w = r.w > 0 ? r.w : 7;
+    R.cf = r.cf;
+    bool loop = false;
+    R.path = cad_path(*x, loop, 720);
+    if (loop && !R.path.empty()) R.path.push_back(R.path[0]);
+    if (R.path.size() < 2) continue;
+    R.cum.push_back(0);
+    for (size_t k = 1; k < R.path.size(); k++) R.cum.push_back(R.cum.back() + cdist(R.path[k - 1], R.path[k]) * C.u);
+    R.len = R.cum.back();
+    double stp = r.step > 0 ? r.step : 20;
+    int n = std::max(1, (int)std::ceil(R.len / stp - 1e-9));
+    for (int k = 0; k <= n; k++) R.st.push_back(ew_station(C, R, r, std::min(R.len, k * stp)));
+    for (size_t k = 0; k < R.st.size(); k++) {
+      EwSt& t = R.st[k];
+      if (k > 0) {
+        const EwSt& a = R.st[k - 1];
+        double ds = t.s - a.s;
+        t.vc = a.vc;
+        t.vf = a.vf;
+        if (a.ok && t.ok) {
+          t.vc += (a.ca + t.ca) / 2 * ds;
+          t.vf += (a.fa + t.fa) / 2 * ds;
+          R.ca += (a.wc + t.wc) / 2 * ds;
+          R.fa += (a.wf + t.wf) / 2 * ds;
+        }
+      }
+      t.mass = t.vc - t.vf;
+      if (t.ok) { C.zmin = std::min(C.zmin, t.zr); C.zmax = std::max(C.zmax, t.zr); }
+    }
+    R.cut = R.st.back().vc;
+    R.fill = R.st.back().vf;
+    C.cut += R.cut; C.fill += R.fill; C.ca += R.ca; C.fa += R.fa;
+    C.roads.push_back(std::move(R));
+  }
   C.ok = true;
   cache.insert(cache.begin(), {h, r});
   if (cache.size() > 6) cache.pop_back();
@@ -345,7 +522,11 @@ inline double earth_measure(const CadPlan& pl, const std::vector<int>& ids, int 
   else {
     std::set<int> pads;
     std::vector<std::vector<CPt>> zones;
+    double rc = 0, rf = 0, rca = 0, rfa = 0;   // las carreteras (por su eje)
+    for (int id : ids)
+      if (const EwRoadCalc* R = ew_road(*C, id)) { rc += R->cut; rf += R->fill; rca += R->ca; rfa += R->fa; }
     for (int id : ids) {
+      if (ew_road(*C, id)) continue;
       bool pad = false;
       for (size_t k = 0; k < C->pads.size(); k++)
         if (C->pads[k].id == id) { pads.insert((int)k); pad = true; }
@@ -375,6 +556,7 @@ inline double earth_measure(const CadPlan& pl, const std::vector<int>& ids, int 
           }
         }
     }
+    cut += rc; fill += rf; ca += rca; fa += rfa;
   }
   double v = what == 0 ? cut : what == 1 ? fill : what == 2 ? std::max(0.0, cut - fill) * C->sw : what == 3 ? std::max(0.0, fill - cut) : ca + fa;
   return std::round(v * 10000) / 10000;
@@ -459,6 +641,7 @@ struct EwPrim {
   double lw = 0.25;
   std::string text;
   double th = 0;
+  double rot = 0;   // el giro del texto (grados; en las láminas)
 };
 inline std::string ew_num(double v, int dec = 2) { return number(std::fabs(v) < 0.5 * std::pow(10.0, -dec) ? 0 : v, dec, true); }
 inline std::string ew_short(double v) {   // 1,5 o 1.5, y 1 (sin los ceros de sobra)
@@ -496,6 +679,62 @@ inline std::vector<EwPrim> earth_prims(const CadPlan& pl, int show, double th) {
       }
     }
   }
+  if (C)   // las carreteras: la plataforma y los taludes por profundidades, sus bordes y los PK
+    for (auto& R : C->roads) {
+      double b = R.w / 2;
+      auto P = [&](const EwSt& t, double o) { return t.p + t.n * (o / C->u); };
+      if (show & 1)
+        for (size_t k = 1; k < R.st.size(); k++) {
+          const EwSt &a = R.st[k - 1], &t = R.st[k];
+          if (!a.ok || !t.ok) continue;
+          // la plataforma, gris; cada talud, del color de su altura (la del desmonte o la del terraplén)
+          auto slope = [&](const EwSt& q, int side) {
+            double c = side > 0 ? q.ol : q.orr;
+            int st = side > 0 ? q.sl : q.sr;
+            return (c - b) / (st < 0 ? C->tc : C->tf) * (st < 0 ? -1 : 1);
+          };
+          int kl = ew_class((slope(a, 1) + slope(t, 1)) / 2), kr = ew_class((slope(a, -1) + slope(t, -1)) / 2);
+          o.push_back({1, {P(a, b), P(a, -b), P(t, -b), P(t, b)}, 0xADB5BD, 0});
+          o.push_back({1, {P(a, b), P(a, a.ol), P(t, t.ol), P(t, b)}, kl == 0 ? 0xDEE2E6 : ew_class_rgb(kl), 0});
+          o.push_back({1, {P(a, -b), P(a, -a.orr), P(t, -t.orr), P(t, -b)}, kr == 0 ? 0xDEE2E6 : ew_class_rgb(kr), 0});
+        }
+      for (int which = 0; which < 4; which++) {   // los bordes de la plataforma y las líneas de los taludes
+        std::vector<CPt> run;
+        auto flush = [&] { if (run.size() >= 2) o.push_back({0, run, which < 2 ? 0x343A40u : 0x8D6E63u, which < 2 ? 0.35 : 0.2}); run.clear(); };
+        for (auto& t : R.st) {
+          if (!t.ok) { flush(); continue; }
+          run.push_back(P(t, which == 0 ? b : which == 1 ? -b : which == 2 ? t.ol : -t.orr));
+        }
+        flush();
+      }
+      if (show & 64) {   // los PK: una raya cada 100 m (500 m si es muy larga) y el rótulo cada 5
+        double tk = R.len > 20000 ? 500 : 100;
+        int first = (int)std::ceil((R.s0 - 1e-9) / tk);
+        for (int m = first; m * tk <= R.s0 + R.len + 1e-9; m++) {
+          double s = m * tk - R.s0;
+          CPt p, n;
+          if (!R.at(s, C->u, p, n)) continue;
+          bool big = m % 5 == 0;
+          double e = b + (big ? 4 : 2);
+          o.push_back({0, {p + n * (e / C->u), p - n * (e / C->u)}, 0x212529, big ? 0.35 : 0.2});
+          if (!big) continue;
+          int km = (int)std::floor(m * tk / 1000 + 1e-9);
+          char buf[32];
+          std::snprintf(buf, sizeof buf, "%d+%03d", km, (int)std::lround(m * tk - km * 1000.0));
+          EwPrim t;
+          t.kind = 2;
+          t.rgb = 0x212529;
+          t.text = buf;
+          t.th = th * 0.9;
+          double a = deg(std::atan2(n.y, n.x));
+          bool flip = a > 90.01 || a < -89.99;
+          t.rot = flip ? a + 180 : a;
+          double tl = th > 0 ? t.th * 0.62 * (double)t.text.size() : 0;
+          t.p = {flip ? p + n * ((e + 1 + tl) / C->u) : p + n * ((e + 1) / C->u)};
+          o.push_back(t);
+        }
+      }
+    }
   if (C && (show & 8))   // la triangulación
     for (auto& t : C->tin.t) o.push_back({0, {C->tin.p[(size_t)t[0]], C->tin.p[(size_t)t[1]], C->tin.p[(size_t)t[2]], C->tin.p[(size_t)t[0]]}, 0xADB5BD, 0.15});
   if (C && (show & (2 | 16))) {
@@ -547,9 +786,56 @@ inline void earth_faces3(const CadPlan& pl, Scene3& s) {
   auto C = earth_calc(pl);
   if (!C) return;
   int k = std::max(1, std::max(C->nx, C->ny) / 90);
+  // lo que ocupan las carreteras (de pie a pie de talud): el terreno deja ese hueco, que llenan ellas
+  std::vector<char> taken;
+  if (!C->roads.empty()) {
+    taken.assign((size_t)C->nx * C->ny, 0);
+    for (auto& R : C->roads)
+      for (size_t m = 1; m < R.st.size(); m++) {
+        const EwSt &a = R.st[m - 1], &t = R.st[m];
+        if (!a.ok || !t.ok) continue;
+        std::vector<CPt> poly = {a.p + a.n * (a.ol / C->u), t.p + t.n * (t.ol / C->u), t.p - t.n * (t.orr / C->u), a.p - a.n * (a.orr / C->u)};
+        CBox bb;
+        for (auto& q : poly) bb.add(q);
+        int i0 = std::max(0, (int)((bb.x0 - C->x0) / C->cs)), i1 = std::min(C->nx - 1, (int)((bb.x1 - C->x0) / C->cs));
+        int j0 = std::max(0, (int)((bb.y0 - C->y0) / C->cs)), j1 = std::min(C->ny - 1, (int)((bb.y1 - C->y0) / C->cs));
+        for (int jj = j0; jj <= j1; jj++)
+          for (int ii = i0; ii <= i1; ii++)
+            if (ew_inside(poly, {C->x0 + (ii + 0.5) * C->cs, C->y0 + (jj + 0.5) * C->cs})) taken[(size_t)jj * C->nx + ii] = 1;
+      }
+  }
   for (int j = 0; j < C->ny; j += k)
     for (int i = 0; i < C->nx; i += k) {
       int i1 = std::min(C->nx, i + k), j1 = std::min(C->ny, j + k);
+      if (!taken.empty()) {   // un trozo grande de terreno bajo la carretera: se baja a la malla fina
+        bool any = false;
+        for (int jj = j; jj < j1 && !any; jj++)
+          for (int ii = i; ii < i1 && !any; ii++) any = taken[(size_t)jj * C->nx + ii];
+        if (any) {
+          for (int jj = j; jj < j1; jj++)
+            for (int ii = i; ii < i1; ii++) {
+              if (taken[(size_t)jj * C->nx + ii]) continue;
+              size_t q[4] = {C->at(ii, jj), C->at(ii + 1, jj), C->at(ii + 1, jj + 1), C->at(ii, jj + 1)};
+              CPt c[4] = {C->node(ii, jj), C->node(ii + 1, jj), C->node(ii + 1, jj + 1), C->node(ii, jj + 1)};
+              bool ok = true;
+              for (size_t n : q) ok = ok && !std::isnan(C->z[n]);
+              if (!ok) continue;
+              V3 v[4];
+              for (int m = 0; m < 4; m++) v[m] = {c[m].x, c[m].y, C->d[q[m]] / C->u};
+              for (int t = 0; t < 2; t++) {
+                Face3 f;
+                f.p = {v[0], v[t + 1], v[t + 2]};
+                f.n = vunit(vcross(f.p[1] - f.p[0], f.p[2] - f.p[0]));
+                if (f.n.z < 0) { std::swap(f.p[1], f.p[2]); f.n = f.n * -1; }
+                f.two = true;
+                f.edges = 0;
+                f.rgb = 0x9DBF7A;
+                s.add(std::move(f));
+              }
+            }
+          continue;
+        }
+      }
       size_t q[4] = {C->at(i, j), C->at(i1, j), C->at(i1, j1), C->at(i, j1)};
       CPt c[4] = {C->node(i, j), C->node(i1, j), C->node(i1, j1), C->node(i, j1)};
       bool ok = true;
@@ -560,6 +846,7 @@ inline void earth_faces3(const CadPlan& pl, Scene3& s) {
       }
       if (!ok) continue;
       unsigned rgb = ew_class_rgb(ew_class(diff / 4));
+      if (!C->roads.empty()) rgb = 0x9DBF7A;   // con carreteras, el campo; ellas van encima con lo suyo
       V3 v[4];
       for (int m = 0; m < 4; m++) v[m] = {c[m].x, c[m].y, C->d[q[m]] / C->u};
       for (int t = 0; t < 2; t++) {
@@ -573,6 +860,37 @@ inline void earth_faces3(const CadPlan& pl, Scene3& s) {
         s.add(std::move(f));
       }
     }
+  // las carreteras: la plataforma (gris, con su bombeo) y los taludes, un poco por encima del terreno
+  for (auto& R : C->roads) {
+    double b = R.w / 2, lift = 0.15;
+    auto V = [&](const EwSt& t, double o, double z) { CPt q = t.p + t.n * (o / C->u); return V3{q.x, q.y, (z + lift) / C->u}; };
+    auto quad = [&](V3 a, V3 bq, V3 c, V3 d, unsigned rgb) {
+      for (int t = 0; t < 2; t++) {
+        Face3 f;
+        f.p = t == 0 ? std::vector<V3>{a, bq, c} : std::vector<V3>{a, c, d};
+        f.n = vunit(vcross(f.p[1] - f.p[0], f.p[2] - f.p[0]));
+        if (f.n.z < 0) { std::swap(f.p[1], f.p[2]); f.n = f.n * -1; }
+        f.two = true;
+        f.edges = 0;
+        f.rgb = rgb;
+        s.add(std::move(f));
+      }
+    };
+    for (size_t k = 1; k < R.st.size(); k++) {
+      const EwSt &a = R.st[k - 1], &t = R.st[k];
+      if (!a.ok || !t.ok) continue;
+      double ea = a.zr - R.cf / 100 * b, et = t.zr - R.cf / 100 * b;
+      quad(V(a, b, ea), V(a, 0, a.zr), V(t, 0, t.zr), V(t, b, et), 0x5C636A);
+      quad(V(a, 0, a.zr), V(a, -b, ea), V(t, -b, et), V(t, 0, t.zr), 0x5C636A);
+      auto foot = [&](const EwSt& q, int side) {   // la cota del pie o la cabeza del talud
+        double c = side > 0 ? q.ol : q.orr, e = q.zr - R.cf / 100 * b;
+        int st = side > 0 ? q.sl : q.sr;
+        return st < 0 ? e + (c - b) / C->tc : e - (c - b) / C->tf;
+      };
+      quad(V(a, b, ea), V(a, a.ol, foot(a, 1)), V(t, t.ol, foot(t, 1)), V(t, b, et), ew_class_rgb(t.sl < 0 ? -2 : 2));
+      quad(V(a, -b, ea), V(a, -a.orr, foot(a, -1)), V(t, -t.orr, foot(t, -1)), V(t, -b, et), ew_class_rgb(t.sr < 0 ? -2 : 2));
+    }
+  }
 }
 // El ejemplo (el de ERPSqlite): una ladera de 40 × 30 m (cada 5 m) con una loma, y la rasante a la
 // cota 101,5 (desmonte arriba, terraplén abajo).
@@ -638,6 +956,9 @@ struct EwSection {
   bool ok = false;
   double len = 0, ca = 0, fa = 0, zmin = 0, zmax = 0;   // longitud (m), áreas de desmonte y terraplén (m²)
   std::vector<double> s, z, d;                          // distancia al origen (m) y cotas (m; NaN fuera)
+  double s0 = 0;                                        // lo que se suma a la distancia en los rótulos (PK del origen, o −ancho)
+  bool km = false;                                      // los rótulos como PK (1+250)
+  std::vector<std::array<double, 3>> pv;                // los vértices de la rasante (distancia, cota, acuerdo), en un longitudinal
 };
 inline EwSection earth_section(const CadPlan& pl, const std::vector<CPt>& path, double step_m) {
   EwSection S;
@@ -677,6 +998,87 @@ inline EwSection earth_section(const CadPlan& pl, const std::vector<CPt>& path, 
     }
   }
   S.ok = S.zmin <= S.zmax;
+  return S;
+}
+// Las áreas de desmonte y terraplén y el alto y bajo de un perfil ya muestreado.
+inline void ew_section_close(EwSection& S) {
+  S.zmin = 1e300;
+  S.zmax = -1e300;
+  S.ca = S.fa = 0;
+  for (size_t k = 0; k < S.s.size(); k++) {
+    if (std::isnan(S.z[k])) continue;
+    S.zmin = std::min({S.zmin, S.z[k], S.d[k]});
+    S.zmax = std::max({S.zmax, S.z[k], S.d[k]});
+    if (k == 0 || std::isnan(S.z[k - 1])) continue;
+    double a = S.d[k - 1] - S.z[k - 1], b = S.d[k] - S.z[k], ds = S.s[k] - S.s[k - 1];
+    if ((a >= 0) == (b >= 0)) (a >= 0 ? S.fa : S.ca) += std::fabs(a + b) / 2 * ds;
+    else {
+      double t = a / (a - b);
+      (a >= 0 ? S.fa : S.ca) += std::fabs(a) / 2 * ds * t;
+      (b >= 0 ? S.fa : S.ca) += std::fabs(b) / 2 * ds * (1 - t);
+    }
+  }
+  S.ok = S.zmin <= S.zmax;
+}
+inline const EwRoad* ew_road_def(const CadPlan& pl, int axis) {
+  for (auto& r : pl.ea.roads)
+    if (r.axis == axis) return &r;
+  return nullptr;
+}
+// El perfil transversal de la carretera del eje [axis] en el PK [pk] (m), de −[half] a +[half] m del eje
+// (0: hasta los taludes y 5 m más). Mirando hacia donde crecen los PK: la izquierda, a la izquierda.
+inline EwSection road_cross(const CadPlan& pl, int axis, double pk, double half) {
+  EwSection S;
+  auto C = earth_calc(pl);
+  const EwRoad* r = ew_road_def(pl, axis);
+  if (!C || !r) return S;
+  const EwRoadCalc* R = ew_road(*C, axis);
+  if (!R) return S;
+  EwSt t = ew_station(*C, *R, *r, pk - R->s0);
+  if (!t.ok) return S;
+  if (half <= 0) half = std::ceil((std::max(t.ol, t.orr) + 5) / 5) * 5;
+  const double NaN = std::numeric_limits<double>::quiet_NaN();
+  for (double o = -half; o <= half + 1e-9; o += 0.25) {
+    double g, zz;
+    bool in = C->tin.at(t.p + t.n * (-o / C->u), g, zz);   // de izquierda a derecha en el dibujo: de la izquierda del eje a la derecha
+    double dz = in ? ew_road_z(*C, *R, t, -o) : NaN;
+    S.s.push_back(o + half);
+    S.z.push_back(in ? g : NaN);
+    S.d.push_back(in ? (std::isnan(dz) ? g : dz) : NaN);
+  }
+  S.len = 2 * half;
+  S.s0 = -half;
+  ew_section_close(S);
+  return S;
+}
+// El perfil longitudinal de la carretera, del PK [from] al [to] (m; to ≤ from: hasta el final), con la
+// cota del terreno en el eje y la rasante, cada [step] m (0: 5 m).
+inline EwSection road_profile(const CadPlan& pl, int axis, double from, double to, double step) {
+  EwSection S;
+  auto C = earth_calc(pl);
+  const EwRoad* r = ew_road_def(pl, axis);
+  if (!C || !r) return S;
+  const EwRoadCalc* R = ew_road(*C, axis);
+  if (!R) return S;
+  double a = std::max(R->s0, from), b = to > from ? std::min(R->s0 + R->len, to) : R->s0 + R->len;
+  if (b <= a) return S;
+  if (step <= 0) step = std::max(1.0, std::min(5.0, (b - a) / 2000));
+  const double NaN = std::numeric_limits<double>::quiet_NaN();
+  int n = std::max(1, (int)std::ceil((b - a) / step - 1e-9));
+  for (int k = 0; k <= n; k++) {
+    double pk = std::min(b, a + k * step);
+    CPt p, nn;
+    double g, zz;
+    bool in = R->at(pk - R->s0, C->u, p, nn) && C->tin.at(p, g, zz);
+    S.s.push_back(pk - a);
+    S.z.push_back(in ? g : NaN);
+    S.d.push_back(in ? ew_grade(*r, pk) : NaN);
+  }
+  S.len = b - a;
+  S.s0 = a;
+  S.km = true;
+  for (auto& v : r->v) S.pv.push_back({v[0] - a, v[1], v[2]});
+  ew_section_close(S);
   return S;
 }
 // El perfil dibujado (en unidades del plano de destino, desde [org]): el terreno, el proyecto, el
@@ -741,18 +1143,20 @@ inline EwDrawn earth_section_prims(const EwSection& S, CPt org, double u, double
       }
     return false;
   };
+  bool km = S.km || (S.s0 == 0 && S.len >= 1000);
   auto station = [&](double s) {
-    if (S.len < 1000) return ew_num(s, std::fabs(s - std::round(s)) < 1e-6 ? 0 : 2);
-    int km = (int)std::floor(s / 1000 + 1e-9);
-    double m = s - km * 1000.0;
+    if (!km) return ew_num(s, std::fabs(s - std::round(s)) < 1e-6 ? 0 : 2);
+    s = std::round(s);
+    int k = (int)std::floor(s / 1000 + 1e-9);
+    double m = s - k * 1000.0;
     char b[32];
-    std::snprintf(b, sizeof b, "%d+%03d", km, (int)std::lround(m));
+    std::snprintf(b, sizeof b, "%d+%03d", k, (int)std::lround(m));
     return std::string(b);
   };
-  int nt = (int)std::floor(S.len / tick + 1e-9);
-  std::vector<double> marks;
-  for (int i = 0; i <= nt; i++) marks.push_back(i * tick);
-  if (S.len - nt * tick > tick * 0.35) marks.push_back(S.len);
+  std::vector<double> marks;   // en las múltiplos de la marca (de lo rotulado), y los extremos si quedan lejos
+  for (double v = std::ceil((S.s0 - 1e-9) / tick) * tick; v <= S.s0 + S.len + 1e-9; v += tick) marks.push_back(v - S.s0);
+  if (marks.empty() || marks.front() > tick * 0.35) marks.insert(marks.begin(), 0);
+  if (S.len - marks.back() > tick * 0.35) marks.push_back(S.len);
   for (double s : marks) {
     double z, d;
     double x = X(s);
@@ -766,12 +1170,51 @@ inline EwDrawn earth_section_prims(const EwSection& S, CPt org, double u, double
       q.p = {{x + th * 0.3, g0 - rh * (r + 1) + th * 0.4}};
       o.push_back(q);
     };
-    put(0, station(s), 7);
+    put(0, station(s + S.s0), 7);
     if (!at(s, z, d)) continue;
     o.push_back({{{x, Y(std::min(z, d))}, {x, org.y}}, 9});   // la vertical de la marca, tenue
     put(1, ew_num(z), 34);
     put(2, ew_num(d), 1);
     put(3, (d - z >= 0 ? "+" : "") + ew_num(d - z), d < z - 0.005 ? 30 : 3);
+  }
+  // en un longitudinal: los vértices de la rasante (PK, cota y acuerdo) y la pendiente de cada recta
+  for (size_t k = 0; k < S.pv.size(); k++) {
+    const auto& v = S.pv[k];
+    if (k + 1 < S.pv.size()) {
+      const auto& w = S.pv[k + 1];
+      double a = std::max(0.0, v[0]), b = std::min(S.len, w[0]);
+      if (b - a > S.len * 0.05) {
+        double g = (w[1] - v[1]) / std::max(1e-9, w[0] - v[0]), m = (a + b) / 2, zm = v[1] + g * (m - v[0]);
+        std::string t = (g >= 0 ? "+" : "") + ew_num(g * 100, 2) + " %";
+        double rot = deg(std::atan(g * vs / hs)), tw = th * 0.8 * 0.55 * (double)t.size();
+        CPt at{X(m) - tw / 2 * std::cos(rot * CAD_PI / 180), Y(zm) - tw / 2 * std::sin(rot * CAD_PI / 180) + th * 0.5};
+        StPrim q;
+        q.p = {at};
+        q.color = 1;
+        q.text = t;
+        q.th = th * 0.8;
+        q.rot = rot;
+        o.push_back(q);
+      }
+    }
+    if (v[0] < -1e-9 || v[0] > S.len + 1e-9) continue;
+    double x = X(v[0]), y = Y(v[1]);
+    o.push_back({{{x - th * 0.45, y + th * 0.9}, {x + th * 0.45, y + th * 0.9}, {x, y}}, 1, true});
+    std::string t = "V " + station(v[0] + S.s0) + "  z " + ew_num(v[1]) + (v[2] > 0 ? "  L " + ew_num(v[2], 0) : std::string());
+    double y0 = y + th * 1.3, tl = th * 0.75 * 0.55 * (double)t.size();
+    o.push_back({{{x, y + th * 0.9}, {x, y0 + tl}}, 9});
+    StPrim q;
+    q.p = {{x - th * 0.35, y0}};
+    q.color = 1;
+    q.text = t;
+    q.th = th * 0.75;
+    q.rot = 90;
+    o.push_back(q);
+    top = std::max(top, y0 + tl + th * 0.6);
+    if (v[2] > 0) {   // los extremos del acuerdo
+      for (double e : {v[0] - v[2] / 2, v[0] + v[2] / 2})
+        if (e >= 0 && e <= S.len) o.push_back({{{X(e), y - th * 0.6}, {X(e), y + th * 0.6}}, 1});
+    }
   }
   if (!title.empty()) o.push_back({{{org.x - lab, top + th * 0.6}}, 7, false, title, th * 1.3});
   R.w = W + lab;
@@ -816,11 +1259,19 @@ const _budgetEarthView = r'''
     };
     int X0 = x(), Y0 = y(), X1 = x() + w(), Y1 = y() + h();
     for (auto& q : ew_cache) {
-      if (q.kind == 1 && q.p.size() == 4) {
+      if (q.kind == 1 && q.p.size() == 4 && q.p[0].y == q.p[1].y && q.p[1].x == q.p[2].x) {   // una tira de la malla
         int a = SX(q.p[0].x), b = SX(q.p[2].x), c = SY(q.p[2].y), d = SY(q.p[0].y);
         if (b < X0 || a > X1 || d < Y0 || c > Y1) continue;
         fl_color(col(q.rgb, true));
         fl_rectf(a, c, std::max(1, b - a), std::max(1, d - c));
+      } else if (q.kind == 1 && q.p.size() >= 3) {   // un trozo de carretera
+        int bx0 = 1 << 30, bx1 = -(1 << 30), by0 = 1 << 30, by1 = -(1 << 30);
+        for (auto& v : q.p) { int X = SX(v.x), Y = SY(v.y); bx0 = std::min(bx0, X); bx1 = std::max(bx1, X); by0 = std::min(by0, Y); by1 = std::max(by1, Y); }
+        if (bx1 < X0 || bx0 > X1 || by1 < Y0 || by0 > Y1) continue;
+        fl_color(col(q.rgb, true));
+        fl_begin_complex_polygon();
+        for (auto& v : q.p) fl_vertex(SX(v.x), SY(v.y));
+        fl_end_complex_polygon();
       }
     }
     for (auto& q : ew_cache) {

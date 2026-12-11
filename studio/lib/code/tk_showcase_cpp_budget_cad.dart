@@ -123,12 +123,21 @@ struct EPt {
   double zd = std::numeric_limits<double>::quiet_NaN();   // la cota de proyecto del punto (NaN: la rasante)
   bool has_zd() const { return !std::isnan(zd); }
 };
+// Una carretera: su eje (una línea, polilínea o arco del plano), la rasante por sus vértices con su
+// acuerdo parabólico y la sección (ancho de la plataforma y bombeo); se calcula perfil a perfil.
+struct EwRoad {
+  int axis = 0;                              // el objeto del eje
+  std::string name;
+  double w = 7, cf = 2, step = 20, s0 = 0;   // ancho de la plataforma (m), bombeo (%), un perfil cada (m) y PK del origen (m)
+  std::vector<std::array<double, 3>> v;      // la rasante: PK (m), cota (m) y longitud del acuerdo (m)
+};
 struct CadEarth {
+  std::vector<EwRoad> roads;
   std::vector<EPt> pts;
   double lvl = std::numeric_limits<double>::quiet_NaN();   // la rasante (m) de los puntos sin cota propia; NaN: el terreno se queda
   double sw = 1;                 // esponjamiento de lo excavado (1,25: un 25 % más al cargarlo)
   double tc = 1, tf = 1.5;       // taludes de desmonte y de terraplén (horizontal por 1 de vertical)
-  int show = 1 | 2 | 4;          // 1 desmonte y terraplén, 2 curvas de nivel, 4 puntos, 8 triángulos, 16 curvas del proyecto, 32 nombres y cotas
+  int show = 1 | 2 | 4 | 64;     // 1 desmonte y terraplén, 2 curvas de nivel, 4 puntos, 8 triángulos, 16 curvas del proyecto, 32 nombres y cotas, 64 PK de las carreteras
   double step = 0;               // la equidistancia de las curvas (m; 0: automática)
   bool empty() const { return pts.empty(); }
   bool has_lvl() const { return !std::isnan(lvl); }
@@ -142,6 +151,8 @@ struct CadPlan {
   int next = 1;
   CadStruct st;            // apoyos, rótulas y cargas del cálculo de estructuras
   CadEarth ea;             // el movimiento de tierras: puntos del terreno, rasante y taludes
+  double wx0 = 0, wy0 = 0, wx1 = 0, wy1 = 0;   // la ventana de las láminas (un tramo del plano); sin ella, todo
+  bool has_win() const { return wx1 > wx0 && wy1 > wy0; }
   double unit_m() const { return units == 2 ? 0.001 : units == 1 ? 0.01 : 1; }
   CadEnt* find(int id) {
     for (auto& x : e)
@@ -1235,6 +1246,11 @@ inline std::string cad_to_text(const CadPlan& pl) {
   if (!ea.empty() || ea.has_lvl() || ea.sw != 1)
     o += "TE\t" + (ea.has_lvl() ? plain(ea.lvl, 9) : std::string()) + "\t" + plain(ea.sw, 9) + "\t" + plain(ea.tc, 9) + "\t" + plain(ea.tf, 9) + "\t" +
          std::to_string(ea.show) + "\t" + plain(ea.step, 9) + "\n";
+  for (auto& r : ea.roads) {   // las carreteras: el eje y su sección, y los vértices de su rasante
+    o += "TR\t" + std::to_string(r.axis) + "\t" + plain(r.w, 9) + "\t" + plain(r.cf, 9) + "\t" + plain(r.step, 9) + "\t" + plain(r.s0, 9) + "\t" + cad_esc(r.name) + "\n";
+    for (auto& v : r.v) o += "TV\t" + plain(v[0], 9) + "\t" + plain(v[1], 9) + "\t" + plain(v[2], 9) + "\n";
+  }
+  if (pl.has_win()) o += "W\t" + plain(pl.wx0, 9) + "\t" + plain(pl.wy0, 9) + "\t" + plain(pl.wx1, 9) + "\t" + plain(pl.wy1, 9) + "\n";
   for (auto& q : ea.pts)
     o += "TP\t" + cad_esc(q.n) + "\t" + plain(q.x, 9) + "\t" + plain(q.y, 9) + "\t" + plain(q.z, 9) + "\t" + (q.has_zd() ? plain(q.zd, 9) : std::string()) + "\n";
   return o;
@@ -1278,6 +1294,19 @@ inline bool cad_from_text(const std::string& s, CadPlan& pl) {
       pl.ea.tf = d(4) > 0 ? d(4) : 1.5;
       if (f.size() > 5) pl.ea.show = (int)d(5);
       if (f.size() > 6) pl.ea.step = std::max(0.0, d(6));
+    } else if (f[0] == "TR" && f.size() >= 6) {
+      EwRoad r;
+      r.axis = (int)d(1);
+      r.w = d(2) > 0 ? d(2) : 7;
+      r.cf = d(3);
+      r.step = d(4) > 0 ? d(4) : 20;
+      r.s0 = d(5);
+      if (f.size() > 6) r.name = cad_unesc(f[6]);
+      pl.ea.roads.push_back(r);
+    } else if (f[0] == "TV" && f.size() >= 4) {
+      if (!pl.ea.roads.empty()) pl.ea.roads.back().v.push_back({d(1), d(2), std::max(0.0, d(3))});
+    } else if (f[0] == "W" && f.size() >= 5) {
+      pl.wx0 = d(1); pl.wy0 = d(2); pl.wx1 = d(3); pl.wy1 = d(4);
     } else if (f[0] == "TP" && f.size() >= 5) {
       EPt q;
       q.n = cad_unesc(f[1]);
@@ -2190,6 +2219,14 @@ inline int cad_json_apply(CadPlan& pl, const std::string& text, std::set<int>& s
       if (jnum(op["color"], c) && c >= 1 && c <= 255) l.color = (int)c;
       if (op["on"].t == Json::BOOL) l.on = op["on"].b;
       if (op["locked"].t == Json::BOOL) l.locked = op["locked"].b;
+    } else if (k == "window") {   // la ventana de las láminas: [x0, y0, x1, y1]; null o [] la quita
+      const Json& bx = op["box"];
+      double v[4];
+      bool ok = bx.t == Json::ARR && bx.a.size() == 4;
+      for (int i = 0; ok && i < 4; i++) ok = jnum(bx.a[(size_t)i], v[i]);
+      if (ok && v[2] > v[0] && v[3] > v[1]) { pl.wx0 = v[0]; pl.wy0 = v[1]; pl.wx1 = v[2]; pl.wy1 = v[3]; }
+      else pl.wx0 = pl.wy0 = pl.wx1 = pl.wy1 = 0;
+      changes++;
     } else if (k == "current_layer") {
       std::string n = trim(op["name"].str());
       if (!n.empty()) { pl.ensure(n); pl.cur = n; }
@@ -2352,6 +2389,7 @@ const char* const CAD_AI_SPEC = R"SPEC(You draw building plans for the BIM30 CAD
 Operations, run in order:
 - {"op":"layer","name":"Walls","color":8}  create or change a layer (color: AutoCAD index 1-255)
 - {"op":"current_layer","name":"Walls"}  the layer of the next objects
+- {"op":"window","box":[x0,y0,x1,y1]}  the part of the plan its sheets show (a stretch of a road); "box":null shows all
 - {"op":"add","entities":[ENTITY, ...]}  draw objects
 - {"op":"delete","sel":SEL}
 - {"op":"move","sel":SEL,"dx":2,"dy":0}  and "copy" with the same fields

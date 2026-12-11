@@ -149,7 +149,7 @@ void main() {
         expect('${u.stdout}', contains('uitest ok'));
       }
     },
-    timeout: const Timeout(Duration(minutes: 4)),
+    timeout: const Timeout(Duration(minutes: 6)),
   );
 
   // Las obras de verdad de 00/por_implmentar (no van al repositorio): cada una

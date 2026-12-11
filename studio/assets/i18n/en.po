@@ -5462,6 +5462,11 @@ msgstr "Design level"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cota rasante"
+msgstr "Grade level"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Cota terreno"
 msgstr "Ground level"
 
@@ -5829,6 +5834,11 @@ msgstr "Distance"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Distancia al eje"
+msgstr "Offset from axis"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Distancia: {0} m  ·  ΔX {1}  ·  ΔY {2}  ·  ángulo {3}°"
 msgstr "Distance: {0} m  ·  ΔX {1}  ·  ΔY {2}  ·  angle {3}°"
 
@@ -5911,6 +5921,11 @@ msgstr "Working days"
 msgctxt "obra"
 msgid "Dónde está"
 msgstr "Where it is"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "EJE"
+msgstr "AXIS"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7721,6 +7736,11 @@ msgstr "Length"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Longitudinal {0} a {1}"
+msgstr "Long profile {0} to {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Los dos PIN no coinciden."
 msgstr "The two PINs do not match."
 
@@ -8646,6 +8666,16 @@ msgstr "Wrong PIN ({0})"
 msgctxt "obra"
 msgid "PIN nuevo (4 a 12 cifras)"
 msgstr "New PIN (4 to 12 digits)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PK"
+msgstr "Chainage"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PK {0}"
+msgstr "Chainage {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

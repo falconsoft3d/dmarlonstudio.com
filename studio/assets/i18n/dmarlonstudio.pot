@@ -5376,6 +5376,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cota rasante"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Cota terreno"
 msgstr ""
 
@@ -5727,6 +5732,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Distancia al eje"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Distancia: {0} m  ·  ΔX {1}  ·  ΔY {2}  ·  ángulo {3}°"
 msgstr ""
 
@@ -5808,6 +5818,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Dónde está"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "EJE"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7545,6 +7560,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Longitudinal {0} a {1}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Los dos PIN no coinciden."
 msgstr ""
 
@@ -8451,6 +8471,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "PIN nuevo (4 a 12 cifras)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PK"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PK {0}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

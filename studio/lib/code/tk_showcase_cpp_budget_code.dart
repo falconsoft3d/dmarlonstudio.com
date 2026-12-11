@@ -4579,7 +4579,7 @@ struct SheetInfo {
   std::set<int> hl;    // los objetos resaltados (los que miden una partida), en naranja y encima
 };
 struct SheetPrim {
-  int kind = 0;   // 0 trazo abierto, 1 relleno, 2 texto, 3 trazo cerrado
+  int kind = 0;   // 0 trazo abierto, 1 relleno, 2 texto, 3 trazo cerrado, 4 recortar a p[0]-p[1] (lo de después), 5 dejar de recortar
   std::vector<CPt> p;   // en puntos (1/72"), con el origen abajo a la izquierda
   unsigned rgb = 0;
   double lw = 0.3;
@@ -4609,10 +4609,10 @@ inline unsigned sheet_rgb(int aci) {
   return r << 16 | g << 8 | b;
 }
 inline int sheet_scale_for(double wm, double hm, double aw, double ah) {
-  static const int sc[] = {20, 25, 50, 75, 100, 125, 150, 200, 250, 500, 1000, 1250, 1500, 2000, 2500, 5000};
+  static const int sc[] = {20, 25, 50, 75, 100, 125, 150, 200, 250, 500, 1000, 1250, 1500, 2000, 2500, 5000, 10000, 20000, 25000, 50000};
   for (int s : sc)
     if (wm * 1000 / s * 72 / 25.4 <= aw * 0.92 && hm * 1000 / s * 72 / 25.4 <= ah * 0.92) return s;   // con aire alrededor
-  return 10000;
+  return 100000;
 }
 inline Sheet sheet_make(const CadPlan& pl, const SheetInfo& in) {
   Sheet s;
@@ -4640,6 +4640,11 @@ inline Sheet sheet_make(const CadPlan& pl, const SheetInfo& in) {
   // la zona de dibujo: el marco menos la franja del cajetín
   double ax = M + 14, ay = M + TBH + 14, aw = s.W - 2 * M - 28, ah = s.H - 2 * M - TBH - 28;
   CBox b = cad_extents(pl, true);
+  if (pl.has_win()) {   // la ventana: solo ese tramo del plano, recortado
+    b = CBox();
+    b.add(CPt{pl.wx0, pl.wy0});
+    b.add(CPt{pl.wx1, pl.wy1});
+  }
   if (!b.ok()) b = {0, 0, 10, 10};
   double u = pl.unit_m();
   double wm = std::max(1e-6, (b.x1 - b.x0) * u), hm = std::max(1e-6, (b.y1 - b.y0) * u);
@@ -4652,12 +4657,13 @@ inline Sheet sheet_make(const CadPlan& pl, const SheetInfo& in) {
     for (auto& p : v) o.push_back(T(p));
     return o;
   };
+  if (pl.has_win()) { CPt a = T({pl.wx0, pl.wy0}), c = T({pl.wx1, pl.wy1}); add(4, {a, c}, 0, 0); }
   // el terreno, debajo de todo: el desmonte y el terraplén por profundidades, las curvas de nivel y los puntos
   bool earth_zones = false;
   if (!pl.ea.empty()) {
     for (auto& q : earth_prims(pl, pl.ea.show, 2.4 / k)) {
       if (q.kind == 1) { add(1, TT(q.p), q.rgb, 0); earth_zones = true; }
-      else if (q.kind == 2) { if (!q.p.empty()) { CPt a = T(q.p[0]); text(q.text, a.x + 1, a.y + 1, std::max(3.2, q.th * k), false, q.rgb); } }
+      else if (q.kind == 2) { if (!q.p.empty()) { CPt a = T(q.p[0]); text(q.text, a.x + 1, a.y + 1, std::max(3.2, q.th * k), false, q.rgb, q.rot); } }
       else add(0, TT(q.p), q.rgb, q.lw);
     }
   }
@@ -4715,6 +4721,7 @@ inline Sheet sheet_make(const CadPlan& pl, const SheetInfo& in) {
     if (p.size() < 2) continue;
     add(loop ? 3 : 0, TT(p), c, hi ? 1.6 : x.layer == "0" ? 0.35 : 0.3);
   }
+  if (pl.has_win()) add(5, {}, 0, 0);
   // el marco
   rect(M, M, s.W - M, s.H - M, 0x000000, 1.2);
   rect(M + 4, M + 4, s.W - M - 4, s.H - M - 4, 0x000000, 0.4);
@@ -4743,7 +4750,7 @@ inline Sheet sheet_make(const CadPlan& pl, const SheetInfo& in) {
   cell(tx0 + 150, ty0, tx::SHEET_APP, std::string(tx::APP) + " · BIM30");
   cell(tx0 + 290, ty0, tx::SHEET_NOTE, in.note.empty() ? std::string("—") : in.note);
   // la escala gráfica: 0 a 1, 2, 5, 10 o 20 m, según la escala
-  double step = s.scale <= 50 ? 1 : s.scale <= 150 ? 2 : s.scale <= 500 ? 5 : 20;
+  double step = s.scale <= 50 ? 1 : s.scale <= 150 ? 2 : s.scale <= 500 ? 5 : s.scale <= 2500 ? 20 : s.scale <= 5000 ? 50 : s.scale <= 10000 ? 100 : s.scale <= 25000 ? 250 : 500;
   double seg = step * 1000.0 / s.scale * 72 / 25.4, bx = M + 18, by = M + 30;
   for (int i = 0; i < 5; i++) {
     double x0 = bx + seg * i;
@@ -4798,6 +4805,8 @@ inline std::string sheet_pdf(const std::vector<Sheet>& sheets) {
              f(q.p[0].x) + " " + f(q.p[0].y) + " Tm " + pdf_str(to_ansi(q.text)) + " Tj ET\n";
         continue;
       }
+      if (q.kind == 4 && q.p.size() == 2) { o += "q " + f(q.p[0].x) + " " + f(q.p[0].y) + " " + f(q.p[1].x - q.p[0].x) + " " + f(q.p[1].y - q.p[0].y) + " re W n\n"; continue; }
+      if (q.kind == 5) { o += "Q\n"; continue; }
       if (q.p.size() < 2) continue;
       std::string path = f(q.p[0].x) + " " + f(q.p[0].y) + " m";
       for (size_t i = 1; i < q.p.size(); i++) path += " " + f(q.p[i].x) + " " + f(q.p[i].y) + " l";
@@ -4834,7 +4843,15 @@ inline bool sheet_png(const Sheet& s, const std::string& file, double dpi = 150)
   fl_rectf(0, 0, W, H);
   auto X = [&](double x) { return x * z; };
   auto Y = [&](double y) { return H - y * z; };
+  int clips = 0;
   for (auto& q : s.v) {
+    if (q.kind == 4 && q.p.size() == 2) {
+      int x0 = (int)std::floor(X(q.p[0].x)), y0 = (int)std::floor(Y(q.p[1].y)), x1 = (int)std::ceil(X(q.p[1].x)), y1 = (int)std::ceil(Y(q.p[0].y));
+      fl_push_clip(x0, y0, x1 - x0, y1 - y0);
+      clips++;
+      continue;
+    }
+    if (q.kind == 5) { if (clips) { fl_pop_clip(); clips--; } continue; }
     fl_color((Fl_Color)((q.rgb >> 16 & 255) << 24 | (q.rgb >> 8 & 255) << 16 | (q.rgb & 255) << 8));
     if (q.kind == 2) {
       int px = std::max(1, (int)std::lround(q.size * z));
@@ -4856,6 +4873,7 @@ inline bool sheet_png(const Sheet& s, const std::string& file, double dpi = 150)
     fl_end_line();
     fl_line_style(0);
   }
+  while (clips--) fl_pop_clip();
   Fl_RGB_Image* img = surf.image();
   Fl_Surface_Device::pop_current();
   bool ok = img && fl_write_png(file.c_str(), img) == 0;
@@ -30937,7 +30955,7 @@ public:
     o.set("fill_slope", rd(e.tf));
     o.set("contour_step", rd(e.step));
     pb::Json sh = pb::Json::object();
-    static const std::pair<const char*, int> bits[] = {{"zones", 1}, {"contours", 2}, {"points", 4}, {"triangles", 8}, {"design_contours", 16}, {"labels", 32}};
+    static const std::pair<const char*, int> bits[] = {{"zones", 1}, {"contours", 2}, {"points", 4}, {"triangles", 8}, {"design_contours", 16}, {"labels", 32}, {"stations", 64}};
     for (auto& b : bits) sh.set(b.first, pb::Json::boolean((e.show & b.second) != 0));
     o.set("show", sh);
     auto C = pb::earth_calc(pl);
@@ -30981,6 +30999,42 @@ public:
       pads.push(j);
     }
     o.set("pads", pads);
+    pb::Json roads = pb::Json::array();
+    for (auto& r : e.roads) {
+      pb::Json j = pb::Json::object();
+      j.set("axis", jN(r.axis));
+      j.set("name", jS(r.name));
+      j.set("width", rd(r.w));
+      j.set("crossfall", rd(r.cf));
+      j.set("step", rd(r.step));
+      j.set("start", rd(r.s0));
+      pb::Json pv = pb::Json::array();
+      for (auto& v : r.v) {
+        pb::Json a = pb::Json::array();
+        a.push(rd(v[0]));
+        a.push(rd(v[1]));
+        a.push(rd(v[2]));
+        pv.push(a);
+      }
+      j.set("pvis", pv);
+      if (C)
+        if (const pb::EwRoadCalc* R = pb::ew_road(*C, r.axis)) {
+          int off = 0;
+          for (auto& t : R->st) off += t.ok ? 0 : 1;
+          j.set("length", rd(R->len));
+          j.set("end", rd(R->s0 + R->len));
+          j.set("stations", jN((double)R->st.size()));
+          j.set("off_terrain", jN(off));
+          j.set("cut", rd(R->cut));
+          j.set("fill", rd(R->fill));
+          j.set("balance", rd(R->fill - R->cut));
+          j.set("cut_area", rd(R->ca));
+          j.set("fill_area", rd(R->fa));
+          j.set("area", rd(R->ca + R->fa));
+        }
+      roads.push(j);
+    }
+    o.set("roads", roads);
     if (with_points) {
       pb::Json a = pb::Json::array();
       for (auto& q : e.pts) {
@@ -31061,7 +31115,7 @@ public:
       if (!pos("cut_slope", e.tc) || !pos("fill_slope", e.tf)) return api_fail(out, 400, "bad_value", "Slopes are horizontal per 1 vertical (1.5 = 3H:2V), above 0.");
       if (api_has(in, "contour_step")) e.step = std::max(0.0, api_num(in["contour_step"], 0));
       if (in["show"].t == pb::Json::OBJ) {
-        static const std::pair<const char*, int> bits[] = {{"zones", 1}, {"contours", 2}, {"points", 4}, {"triangles", 8}, {"design_contours", 16}, {"labels", 32}};
+        static const std::pair<const char*, int> bits[] = {{"zones", 1}, {"contours", 2}, {"points", 4}, {"triangles", 8}, {"design_contours", 16}, {"labels", 32}, {"stations", 64}};
         for (auto& b : bits)
           if (in["show"][b.first].t == pb::Json::BOOL) e.show = in["show"][b.first].b ? e.show | b.second : e.show & ~b.second;
       }
@@ -31089,6 +31143,42 @@ public:
           pl.add(c);
         }
       }
+      if (in["roads"].t == pb::Json::ARR) {   // las carreteras: su eje (un objeto o sus puntos), la sección y la rasante (sustituyen a las que había)
+        const char* bad_road = "Each road is {\"axis\": id of a line, polyline or arc, or \"axis_points\": [[x, y], ...], \"name\", \"width\" (m, above 0), \"crossfall\" (%), \"step\" (m), \"start\" (chainage of the start, m), \"pvis\": [[chainage, level, curve length], ...] in order (1 or more)}.";
+        std::vector<pb::EwRoad> rs;
+        for (auto& x : in["roads"].a) {
+          pb::EwRoad r;
+          if (x["axis_points"].t == pb::Json::ARR) {
+            pb::CadEnt c;
+            c.type = pb::CE_PLINE;
+            c.layer = x["layer"].str().empty() ? std::string(tx::EW_L_AXIS) : x["layer"].str();
+            c.bim = x["name"].str();
+            for (auto& pp : x["axis_points"].a) {
+              pb::CPt v;
+              if (api_read_pt(pp, v)) c.p.push_back(v);
+            }
+            if (c.p.size() < 2) return api_fail(out, 400, "bad_road", bad_road);
+            pl.ensure(c.layer, 1);
+            r.axis = pl.add(c);
+          } else r.axis = (int)api_num(x["axis"], 0);
+          const pb::CadEnt* ax = pl.find(r.axis);
+          if (!ax || !(ax->type == pb::CE_LINE || ax->type == pb::CE_PLINE || ax->type == pb::CE_ARC)) return api_fail(out, 400, "bad_road", bad_road);
+          r.name = x["name"].str();
+          r.w = api_num(x["width"], 7);
+          r.cf = api_num(x["crossfall"], 2);
+          r.step = api_num(x["step"], 20);
+          r.s0 = api_num(x["start"], 0);
+          for (auto& v : x["pvis"].a) {
+            if (v.t != pb::Json::ARR || v.a.size() < 2 || v.a[0].t != pb::Json::NUM || v.a[1].t != pb::Json::NUM) return api_fail(out, 400, "bad_road", bad_road);
+            r.v.push_back({v.a[0].n, v.a[1].n, v.a.size() > 2 ? std::max(0.0, api_num(v.a[2], 0)) : 0.0});
+          }
+          bool sorted = true;
+          for (size_t k = 1; k < r.v.size(); k++) sorted = sorted && r.v[k][0] > r.v[k - 1][0];
+          if (r.w <= 0 || r.step <= 0 || r.v.empty() || !sorted) return api_fail(out, 400, "bad_road", bad_road);
+          rs.push_back(r);
+        }
+        e.roads = rs;
+      }
       D().cplan = i;
       before();
       B().plans[(size_t)i] = pl;
@@ -31097,12 +31187,104 @@ public:
       out = api_earth(B().plans[(size_t)i], false);
       return 200;
     }
+    if (what == "road" && get) {   // la tabla de los perfiles de una carretera: cotas, áreas, volúmenes y curva de masas
+      const pb::CadPlan& pl = B().plans[(size_t)i];
+      auto C = pb::earth_calc(pl);
+      if (!C || C->roads.empty()) return api_fail(out, 409, "no_road", "The plan has no road on a terrain: PUT /plans/{n}/earth with \"roads\" first.");
+      const pb::EwRoadCalc* R = &C->roads[0];
+      if (q.count("axis")) {
+        double a = 0;
+        pb::num(q["axis"], a);
+        R = pb::ew_road(*C, (int)a);
+        if (!R) return api_fail(out, 404, "not_found", "No road with that axis.");
+      }
+      double every = 0;
+      if (q.count("every")) pb::num(q["every"], every);
+      auto rd = [](double v, int k = 3) { double f = std::pow(10.0, k); double x = std::round(v * f) / f; return jN(x == 0 ? 0 : x); };
+      out = pb::Json::object();
+      out.set("axis", jN(R->axis));
+      out.set("name", jS(R->name));
+      out.set("start", rd(R->s0));
+      out.set("length", rd(R->len));
+      out.set("width", rd(R->w));
+      out.set("crossfall", rd(R->cf));
+      out.set("cut", rd(R->cut));
+      out.set("fill", rd(R->fill));
+      out.set("cut_area", rd(R->ca));
+      out.set("fill_area", rd(R->fa));
+      pb::Json a = pb::Json::array();
+      for (size_t k = 0; k < R->st.size(); k++) {
+        const pb::EwSt& t = R->st[k];
+        double pk = R->s0 + t.s;
+        if (every > 0 && k + 1 < R->st.size() && std::fabs(std::remainder(pk, every)) > 1e-6) continue;
+        pb::Json j = pb::Json::object();
+        j.set("pk", rd(pk));
+        j.set("x", rd(t.p.x, 4));
+        j.set("y", rd(t.p.y, 4));
+        j.set("ok", pb::Json::boolean(t.ok));
+        if (t.ok) {
+          j.set("ground", rd(t.zg));
+          j.set("grade", rd(t.zr));
+          j.set("diff", rd(t.zr - t.zg));
+          j.set("cut_area", rd(t.ca));
+          j.set("fill_area", rd(t.fa));
+          j.set("left", rd(t.ol));
+          j.set("right", rd(t.orr));
+        }
+        j.set("cut", rd(t.vc));
+        j.set("fill", rd(t.vf));
+        j.set("mass", rd(t.mass));
+        a.push(j);
+      }
+      out.set("stations", a);
+      return 200;
+    }
     if (what == "section" && method == "POST") {   // perfiles del terreno, dibujados en un plano (nuevo o el dado)
       std::vector<pb::Json> list;
-      if (in["sections"].t == pb::Json::ARR) list = in["sections"].a;
-      else list.push_back(in);
+      std::vector<pb::EwSection> given;   // los de una carretera: el longitudinal o los transversales, ya calculados
       const pb::CadPlan src = B().plans[(size_t)i];
       if (!pb::earth_calc(src)) return api_fail(out, 409, "no_terrain", "The plan has fewer than 3 terrain points: PUT /plans/{n}/earth first.");
+      bool road = api_has(in, "road");
+      if (road) {
+        int axis = (int)api_num(in["road"], 0);
+        auto C = pb::earth_calc(src);
+        const pb::EwRoadCalc* R = pb::ew_road(*C, axis);
+        if (!R) return api_fail(out, 404, "not_found", "No road with that axis (\"road\": the axis id, from GET /plans/{n}/earth).");
+        auto pkname = [](double pk) {
+          pk = std::round(pk);
+          int k = (int)std::floor(pk / 1000 + 1e-9);
+          char b[32];
+          std::snprintf(b, sizeof b, "%d+%03d", k, (int)std::lround(pk - k * 1000.0));
+          return std::string(b);
+        };
+        double from = api_has(in, "from") ? api_num(in["from"], 0) : R->s0, to = api_has(in, "to") ? api_num(in["to"], 0) : R->s0 + R->len;
+        if (in["profile"].b) {
+          pb::EwSection S = pb::road_profile(src, axis, from, to, api_num(in["step"], 0));
+          if (!S.ok) return api_fail(out, 400, "off_terrain", "That stretch of the road is not on the terrain.");
+          pb::Json j = pb::Json::object();
+          j.set("name", jS(in["section_name"].str().empty() ? pb::fmt(tx::EW_LONG_NAME, {pkname(S.s0), pkname(S.s0 + S.len)}) : in["section_name"].str()));
+          j.set("title", in["title"]);
+          list.push_back(j);
+          given.push_back(S);
+        } else {
+          std::vector<double> pks;
+          for (auto& v : in["stations"].a)
+            if (v.t == pb::Json::NUM) pks.push_back(v.n);
+          double every = api_num(in["every"], 0);
+          if (pks.empty() && every > 0)
+            for (double v = std::ceil((from - 1e-9) / every) * every; v <= to + 1e-9; v += every) pks.push_back(v);
+          if (pks.empty() || pks.size() > 400) return api_fail(out, 400, "bad_stations", "Give \"stations\": [chainage, ...] or \"every\": m (with \"from\" and \"to\"), 400 at most.");
+          for (double pk : pks) {
+            pb::EwSection S = pb::road_cross(src, axis, pk, api_num(in["half_width"], 0));
+            if (!S.ok) return api_fail(out, 400, "off_terrain", "A cross section is not on the terrain: chainage " + pkname(pk) + ".");
+            pb::Json j = pb::Json::object();
+            j.set("name", jS(pb::fmt(tx::EW_CROSS_NAME, {pkname(pk)})));
+            list.push_back(j);
+            given.push_back(S);
+          }
+        }
+      } else if (in["sections"].t == pb::Json::ARR) list = in["sections"].a;
+      else list.push_back(in);
       int into = in["into"].t == pb::Json::NUM ? (int)in["into"].n : -1;
       if (into >= (int)B().plans.size() || into < -1) return api_fail(out, 404, "not_found", "\"into\" is a plan index or \"new\".");
       double vs = api_num(in["v_scale"], 10), hs = api_num(in["h_scale"], 1), th = api_num(in["text"], 0), tick = api_num(in["tick"], 0), step = api_num(in["step"], 0);
@@ -31110,6 +31292,7 @@ public:
       if (vs <= 0 || hs <= 0) return api_fail(out, 400, "bad_scale", "\"v_scale\" and \"h_scale\" are above 0.");
       std::vector<std::vector<pb::CPt>> paths;
       for (auto& sx : list) {
+        if (road) break;
         std::vector<pb::CPt> p;
         for (auto& v : sx["path"].a) {
           pb::CPt c;
@@ -31141,6 +31324,13 @@ public:
         std::string title = sx["title"].str().empty() ? pb::fmt(tx::EW_PROFILE_TITLE, {w.nm, pb::plain(vs, 2)}) : sx["title"].str();
         pb::CadPlan tmp;
         tmp.units = t.units;
+        if (road) {
+          w.S = given[k];
+          bool cross = !w.S.km;
+          w.d = pb::earth_section_prims(w.S, {0, 0}, tmp.unit_m(), hs, vs, th, tick, title,
+                                        {tx::EW_DATUM, cross ? tx::EW_ROW_OFFSET : tx::EW_ROW_PK, tx::EW_ROW_Z, cross ? tx::EW_ROW_ZD : tx::EW_ROW_GRADE, tx::EW_ROW_DIFF});
+          pb::st_prims_to_layer(tmp, w.d.prims, w.layer, 7);
+        } else
         w.d = ew_draw_section(src, paths[k], tmp, title, w.layer, {0, 0}, hs, vs, th, tick, step, w.S);
         if (!w.S.ok) return api_fail(out, 400, "off_terrain", "A section path does not cross the terrain.");
         w.b = pb::cad_extents(tmp, false);
@@ -31172,6 +31362,7 @@ public:
           j.set("fill_area", jN(std::round(w.S.fa * 1000) / 1000));
           j.set("z_min", jN(std::round(w.S.zmin * 1000) / 1000));
           j.set("z_max", jN(std::round(w.S.zmax * 1000) / 1000));
+          if (road) j.set("start", jN(std::round(w.S.s0 * 1000) / 1000));
           secs.push(j);
         }
         cursor = y + bot;
@@ -31210,7 +31401,7 @@ public:
       for (const char* e : {"GET /projects", "POST /projects", "POST /projects/{id}/select", "GET /project", "GET /tree?depth=3", "GET /items?q=&limit=50",
                             "GET /items/{code}", "POST /items", "PATCH /items/{code}", "DELETE /items/{code}?chapter=", "POST /items/{code}/resources",
                             "POST /items/{code}/measurements", "POST /chapters", "GET /resources?kind=&q=", "PATCH /resources/{code}", "GET /plans",
-                            "GET /plans/{index}", "POST /plans/{index}/draw", "GET /plans/{index}/structure", "PUT /plans/{index}/structure", "GET /plans/{index}/analyze", "POST /plans/{index}/analyze", "GET /plans/{index}/earth", "PUT /plans/{index}/earth", "POST /plans/{index}/earth/section", "POST /plans/{index}/earth/items", "GET /price-databases?q=", "POST /price-databases/copy", "GET /schedule", "PATCH /schedule",
+                            "GET /plans/{index}", "POST /plans/{index}/draw", "GET /plans/{index}/structure", "PUT /plans/{index}/structure", "GET /plans/{index}/analyze", "POST /plans/{index}/analyze", "GET /plans/{index}/earth", "PUT /plans/{index}/earth", "POST /plans/{index}/earth/section", "GET /plans/{index}/earth/road", "POST /plans/{index}/earth/items", "GET /price-databases?q=", "POST /price-databases/copy", "GET /schedule", "PATCH /schedule",
                             "PATCH /schedule/{code}", "POST /export", "POST /documents", "POST /render", "GET /render", "POST /screenshot", "POST /save", "POST /undo"})
         eps.push(jS(e));
       out.set("endpoints", eps);
@@ -32204,12 +32395,14 @@ public:
          R"J({"type":"object","properties":{"index":{"type":"integer"},"e_gpa":{"type":"number","description":"Elastic modulus of b x h sections in GPa (steel profiles use 210)"},"supports":{"type":"array","items":{"type":"object","properties":{"at":{"type":"array","items":{"type":"number"}},"type":{"type":"string","enum":["fixed","pin","rollx","rolly"]}}}},"hinges":{"type":"array","items":{"type":"array","items":{"type":"number"}}},"point_loads":{"type":"array","items":{"type":"object","properties":{"at":{"type":"array","items":{"type":"number"}},"value":{"type":"number","description":"kN (kN·m for ccw/cw)"},"dir":{"type":"string","enum":["down","up","left","right","ccw","cw"]}}}},"line_loads":{"type":"array","items":{"type":"object","properties":{"from":{"type":"array","items":{"type":"number"}},"to":{"type":"array","items":{"type":"number"}},"q":{"type":"number","description":"kN/m (or q1 and q2 for a trapezoidal load)"},"q1":{"type":"number"},"q2":{"type":"number"},"dir":{"type":"string","enum":["down","up","left","right"]}}}}},"required":["index"]})J", true},
         {"analyze_structure", "Analyse a CAD plan's 2D frame or truss (stiffness method): classification, reactions, axial (N, + tension), shear (V) and bending (M) maxima per bar, deflection and the steel check. With draw, writes the diagrams as layers for the sheets.",
          R"J({"type":"object","properties":{"index":{"type":"integer"},"draw":{"type":"array","items":{"type":"string","enum":["model","N","V","M","D","R"]},"description":"Layers to write: model (supports and loads), N, V, M, D (deflected shape), R (reactions)"},"into":{"description":"A plan index or \"new\" (a new plan with the frame and the diagrams); default the same plan"},"name":{"type":"string","description":"Name of the new plan"},"scale":{"type":"number","description":"Plan units per kN (or kN·m); default fits the drawing"}},"required":["index"]})J", true},
-        {"get_earth", "The earthworks of a CAD plan: terrain points (x, y in plan units, z in m), design level, swell, cut and fill slopes, pads (closed polylines on PLAT layers at their level, with their slopes down or up to the terrain) and the volumes: cut, fill, balance, haul (surplus x swell), borrow, areas, per pad too.",
+        {"get_earth", "The earthworks of a CAD plan: terrain points (x, y in plan units, z in m), design level, swell, cut and fill slopes, pads (closed polylines on PLAT layers at their level, with their slopes down or up to the terrain), roads (axis, grade line, width) and the volumes: cut, fill, balance, haul (surplus x swell), borrow, areas, per pad and per road too.",
          R"J({"type":"object","properties":{"index":{"type":"integer"},"points":{"type":"boolean","description":"Also list every terrain point"}},"required":["index"]})J", false},
         {"set_earth", "Set the earthworks of a CAD plan (each key given replaces that value): terrain points, design level, swell, slopes, the pads and what the plan shows. Items measured from it (cut, fill, haul, borrow, earth-area) update by themselves.",
-         R"J({"type":"object","properties":{"index":{"type":"integer"},"points":{"type":"array","description":"Replace the terrain points: [x, y, z], [x, y, z, design_z], [\"P1\", x, y, z, design_z] or {name, x, y, z, design}"},"add_points":{"type":"array","description":"Append terrain points (same forms)"},"points_text":{"type":"string","description":"Append points from CSV text: name; x; y; z; design_z or x y z per line"},"clear":{"type":"boolean","description":"Remove the points first"},"level":{"type":["number","null"],"description":"Design level (m) of the points without their own; null: those points stay as they are"},"swell":{"type":"number","description":"Swell factor of the excavated soil (1.25)"},"cut_slope":{"type":"number","description":"Cut slope, horizontal per 1 vertical (1)"},"fill_slope":{"type":"number","description":"Fill slope, horizontal per 1 vertical (1.5)"},"pads":{"type":"array","description":"Replace the pads: {name, points: [[x, y], ...], level (m), layer (optional, starts with PLAT)}"},"contour_step":{"type":"number","description":"Contour interval in m (0: automatic)"},"show":{"type":"object","description":"zones, contours, points, triangles, design_contours, labels (booleans)"}},"required":["index"]})J", true},
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"points":{"type":"array","description":"Replace the terrain points: [x, y, z], [x, y, z, design_z], [\"P1\", x, y, z, design_z] or {name, x, y, z, design}"},"add_points":{"type":"array","description":"Append terrain points (same forms)"},"points_text":{"type":"string","description":"Append points from CSV text: name; x; y; z; design_z or x y z per line"},"clear":{"type":"boolean","description":"Remove the points first"},"level":{"type":["number","null"],"description":"Design level (m) of the points without their own; null: those points stay as they are"},"swell":{"type":"number","description":"Swell factor of the excavated soil (1.25)"},"cut_slope":{"type":"number","description":"Cut slope, horizontal per 1 vertical (1)"},"fill_slope":{"type":"number","description":"Fill slope, horizontal per 1 vertical (1.5)"},"pads":{"type":"array","description":"Replace the pads: {name, points: [[x, y], ...], level (m), layer (optional, starts with PLAT)}"},"contour_step":{"type":"number","description":"Contour interval in m (0: automatic)"},"show":{"type":"object","description":"zones, contours, points, triangles, design_contours, labels, stations (booleans)"},"roads":{"type":"array","description":"Replace the roads: {axis (id of a line, polyline or arc) or axis_points [[x, y], ...], name, width (platform, m), crossfall (%), step (a cross section every m, 20), start (chainage of the start, m), pvis: [[chainage, level, vertical curve length], ...]}; cross sections with cut and fill slopes down or up to the terrain, volumes by average end areas"}},"required":["index"]})J", true},
         {"earth_sections", "Draw terrain profiles of a CAD plan along polylines (terrain, design, cut and fill hatched, and the table of distances and levels) into a new plan or a given one, stacked one under another, to print as sheets; returns each one's cut and fill areas.",
-         R"J({"type":"object","properties":{"index":{"type":"integer"},"sections":{"type":"array","items":{"type":"object","properties":{"path":{"type":"array","description":"[[x, y], [x, y], ...] in plan units"},"name":{"type":"string"},"title":{"type":"string"},"origin":{"type":"array"}}}},"into":{"description":"A plan index; default a new plan"},"name":{"type":"string","description":"Name of the new plan"},"v_scale":{"type":"number","description":"Vertical exaggeration (10)"},"h_scale":{"type":"number"},"text":{"type":"number","description":"Text height in plan units"},"tick":{"type":"number","description":"Distance between marks in m"},"step":{"type":"number","description":"Sampling step in m"},"columns":{"type":"integer","description":"Sections side by side per row (1)"}},"required":["index","sections"]})J", true},
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"sections":{"type":"array","items":{"type":"object","properties":{"path":{"type":"array","description":"[[x, y], [x, y], ...] in plan units"},"name":{"type":"string"},"title":{"type":"string"},"origin":{"type":"array"}}}},"into":{"description":"A plan index; default a new plan"},"name":{"type":"string","description":"Name of the new plan"},"v_scale":{"type":"number","description":"Vertical exaggeration (10)"},"h_scale":{"type":"number"},"text":{"type":"number","description":"Text height in plan units"},"tick":{"type":"number","description":"Distance between marks in m"},"step":{"type":"number","description":"Sampling step in m"},"columns":{"type":"integer","description":"Sections side by side per row (1)"},"road":{"type":"integer","description":"Instead of sections: the axis id of a road; draws its cross sections (stations or every) or, with profile, its long profile with the grade line"},"profile":{"type":"boolean"},"from":{"type":"number","description":"First chainage (m)"},"to":{"type":"number","description":"Last chainage (m)"},"stations":{"type":"array","items":{"type":"number"},"description":"Chainages of the cross sections (m)"},"every":{"type":"number","description":"A cross section every m, from from to to"},"half_width":{"type":"number","description":"Half width of the cross sections (m); default to the slopes and 5 m more"}},"required":["index"]})J", true},
+        {"get_road", "The cross sections of a road of a CAD plan, from its start to its end: chainage, ground and grade level on the axis, cut and fill areas, where the slopes meet the terrain, cumulative cut and fill and the mass haul ordinate.",
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"axis":{"type":"integer","description":"The road's axis id (default the first road)"},"every":{"type":"number","description":"Only the stations every m (and the last)"}},"required":["index"]})J", false},
         {"earth_items", "Create a chapter with the earthworks items of a CAD plan (clearing, cut, fill, and haul of the surplus or borrow of the shortfall), each measured from the terrain.",
          R"J({"type":"object","properties":{"index":{"type":"integer"},"parent":{"type":"string","description":"Parent chapter code (default the root)"},"name":{"type":"string","description":"Chapter name"}},"required":["index"]})J", true},
         {"search_price_databases", "Search the open price databases (BC3 or projects) by code or description.",
@@ -32278,6 +32471,11 @@ public:
     }
     if (n == "set_earth") return api_route("PUT", {"plans", S("index"), "earth"}, q, a, ro, out);
     if (n == "earth_sections") return api_route("POST", {"plans", S("index"), "earth", "section"}, q, a, ro, out);
+    if (n == "get_road") {
+      if (a["axis"].t == pb::Json::NUM) q["axis"] = pb::plain(a["axis"].n, 0);
+      if (a["every"].t == pb::Json::NUM) q["every"] = pb::plain(a["every"].n, 6);
+      return api_route("GET", {"plans", S("index"), "earth", "road"}, q, a, ro, out);
+    }
     if (n == "earth_items") return api_route("POST", {"plans", S("index"), "earth", "items"}, q, a, ro, out);
     if (n == "set_structure") return api_route("PUT", {"plans", S("index"), "structure"}, q, a, ro, out);
     if (n == "analyze_structure") return api_route(a["draw"].t == pb::Json::NUL ? "GET" : "POST", {"plans", S("index"), "analyze"}, q, a, ro, out);
@@ -32411,8 +32609,10 @@ public:
     o += "| GET | /api/v1/plans/{index}/analyze | | Analyse the 2D frame: reactions, N/V/M maxima per bar, deflection, steel check |\n";
     o += "| POST | /api/v1/plans/{index}/analyze | `{\"draw\":[\"model\",\"N\",\"M\"],\"into\":\"new\",\"name\":\"Axial forces\"}` | The same, and the diagrams written as layers (model, N, V, M, D, R) for the sheets |\n";
     o += "| GET | /api/v1/plans/{index}/earth | `?points=1` | Earthworks: terrain, grade, slopes, pads and volumes (cut, fill, haul, borrow) |\n";
-    o += "| PUT | /api/v1/plans/{index}/earth | `{\"points\":[[0,0,101.2],[10,0,102.5],[0,10,100.8]],\"level\":101,\"swell\":1.25,\"pads\":[{\"name\":\"A\",\"points\":[[2,2],[8,2],[8,8],[2,8]],\"level\":101.5}]}` | Terrain points, grade, swell, slopes, pads and what is shown |\n";
+    o += "| PUT | /api/v1/plans/{index}/earth | `{\"points\":[[0,0,101.2],[10,0,102.5],[0,10,100.8]],\"level\":101,\"swell\":1.25,\"pads\":[{\"name\":\"A\",\"points\":[[2,2],[8,2],[8,8],[2,8]],\"level\":101.5}],\"roads\":[{\"axis_points\":[[0,5],[10,5]],\"width\":7,\"pvis\":[[0,101],[10,101.4]]}]}` | Terrain points, grade, swell, slopes, pads, roads and what is shown |\n";
     o += "| POST | /api/v1/plans/{index}/earth/section | `{\"sections\":[{\"name\":\"A-A'\",\"path\":[[0,5],[10,5]]}],\"v_scale\":10,\"columns\":2}` | Terrain profiles drawn in a new plan (or `into`), in rows of `columns` |\n";
+    o += "| POST | /api/v1/plans/{index}/earth/section | `{\"road\":12,\"every\":500,\"v_scale\":2,\"columns\":3}` or `{\"road\":12,\"profile\":true,\"from\":0,\"to\":2500}` | A road's cross sections, or its long profile with the grade line, vertices and grades |\n";
+    o += "| GET | /api/v1/plans/{index}/earth/road | `?axis=12&every=100` | A road's stations: levels, cut and fill areas, slope ends, volumes and mass haul |\n";
     o += "| POST | /api/v1/plans/{index}/earth/items | `{\"parent\":\"01#\"}` | A chapter with the earthworks items measured from the terrain |\n";
     o += "| GET | /api/v1/price-databases | `?q=footing` | Open price databases and matches |\n";
     o += "| POST | /api/v1/price-databases/copy | `{\"db\":0,\"code\":\"02.001\",\"to\":\"03\"}` | Copy into the project |\n";
@@ -34652,6 +34852,56 @@ public:
         cadv->sc *= 2.2;
         cadv->redraw();
         render_to(dir + "/cad-earth-pts.png");
+        message.clear();
+        act(A_UNDO);
+        ribbon->cur = RT_CAD;
+      }
+      // Tierras: una carretera de 1,2 km sobre una ladera con una loma y una vaguada, con su rasante y sus taludes
+      {
+        new_plan();
+        pb::CadPlan& rp = *cad_plan();
+        rp.name = tx::R_EARTH;
+        auto zt = [](double x, double y) {
+          return 200 + 0.012 * x + 0.03 * y + 9 * std::exp(-((x - 330) * (x - 330)) / (2 * 120.0 * 120)) - 8 * std::exp(-((x - 820) * (x - 820)) / (2 * 110.0 * 110)) +
+                 1.5 * std::sin(x / 70) * std::cos(y / 55);
+        };
+        for (int j = 0; j <= 16; j++)
+          for (int i = 0; i <= 64; i++) {
+            pb::EPt q;
+            q.n = "P" + std::to_string(rp.ea.pts.size() + 1);
+            q.x = i * 20.0 - 40;
+            q.y = j * 20.0 - 160;
+            q.z = std::round(zt(q.x, q.y) * 100) / 100;
+            rp.ea.pts.push_back(q);
+          }
+        pb::CadEnt ax;
+        ax.type = pb::CE_PLINE;
+        ax.layer = tx::EW_L_AXIS;
+        rp.ensure(ax.layer, 1);
+        for (int k = 0; k <= 60; k++) {   // una recta, una curva suave y otra recta
+          double x = k * 20.0, y = x < 400 ? -40 : x < 800 ? -40 + 80 * (1 - std::cos((x - 400) / 400 * 3.14159265)) / 2 : 40;
+          ax.p.push_back({x, y});
+        }
+        int axid = rp.add(ax);
+        pb::EwRoad r;
+        r.axis = axid;
+        r.name = "R1";
+        r.w = 11.5;
+        r.v = {{0, 202.5, 0}, {600, 211.0, 160}, {1200, 210.5, 0}};
+        rp.ea.roads = {r};
+        rp.ea.tc = 1;
+        rp.ea.tf = 1.5;
+        rp.ea.show = 1 | 2 | 64;
+        ribbon->cur = RT_EARTH;
+        open_cad();
+        cadv->pl = cad_plan();
+        cadv->sel.clear();
+        cadv->sc = 0;
+        refresh(false);
+        fill_cad_side();
+        message = pb::earth_summary(rp);
+        status();
+        render_to(dir + "/cad-road.png");
         message.clear();
         act(A_UNDO);
         ribbon->cur = RT_CAD;
@@ -37488,6 +37738,58 @@ public:
         std::remove((tmp + "/earth.png").c_str());
         ribbon->cur = 1;
         set_mode(M_BUDGET);
+      }
+      {   // una carretera: terreno llano a la cota 100 (300 × 80 m) y un eje recto de 200 m, 10 m de ancho
+        size_t nr = B().plans.size();
+        std::string ir = std::to_string(nr), base = "/api/v1/plans/" + ir;
+        call("POST", base + "/draw", "{\"name\":\"Carretera\",\"json\":{\"ops\":[]}}");
+        std::string pts;
+        for (int j = 0; j <= 8; j++)
+          for (int i = 0; i <= 30; i++) pts += std::string(pts.empty() ? "" : ",") + "[" + std::to_string(i * 10) + "," + std::to_string(j * 10 - 40) + ",100]";
+        auto r1 = call("PUT", base + "/earth", "{\"points\":[" + pts + "],\"fill_slope\":1.5,\"cut_slope\":1,\"roads\":[{\"name\":\"R1\",\"axis_points\":[[20,0],[220,0]],\"width\":10,\"crossfall\":0,\"step\":20,\"start\":1000,\"pvis\":[[1000,101],[1200,101]]}]}");
+        auto r1j = J(r1);
+        const pb::Json& rr = r1j["roads"].a.empty() ? pb::Json() : r1j["roads"].a[0];
+        chk(r1.status == 200 && r1j["roads"].a.size() == 1 && std::abs(rr["length"].n - 200) < 1e-6 && std::abs(rr["fill"].n - 2300) < 1 && rr["cut"].n < 0.01 &&
+                rr["off_terrain"].n == 0 && std::abs(r1j["summary"]["fill"].n - 2300) < 1 && B().plans[nr].layer(tx::EW_L_AXIS),
+            "carretera: 1 m de terraplén con taludes 3:2: 11,5 m² por perfil, 2.300 m³ en 200 m");
+        int axis = (int)rr["axis"].n;
+        chk(std::abs(pb::earth_measure(B().plans[nr], {axis}, 1) - 2300) < 1 && std::abs(pb::earth_measure(B().plans[nr], {axis}, 4) - 13 * 200) < 2,
+            "carretera: lo que mide su eje (terraplén y superficie ocupada)");
+        auto r2 = J(call("PUT", base + "/earth", "{\"roads\":[{\"axis\":" + std::to_string(axis) + ",\"width\":10,\"crossfall\":0,\"start\":1000,\"pvis\":[[1000,99],[1200,99]]}]}"));
+        chk(std::abs(r2["roads"].a[0]["cut"].n - 2200) < 1 && r2["roads"].a[0]["fill"].n < 0.01, "carretera: 1 m de desmonte con taludes 1:1: 2.200 m³");
+        pb::EwRoad vr;
+        vr.v = {{0, 100, 0}, {100, 102, 40}, {200, 100, 0}};
+        chk(std::abs(pb::ew_grade(vr, 100) - 101.8) < 1e-9 && std::abs(pb::ew_grade(vr, 80) - 101.6) < 1e-9 && std::abs(pb::ew_grade(vr, 150) - 101) < 1e-9 &&
+                std::abs(pb::ew_grade(vr, 250) - 99) < 1e-9,
+            "carretera: la rasante con su acuerdo parabólico");
+        auto tb = J(call("GET", base + "/earth/road?every=100", "", tro));
+        chk(tb["stations"].a.size() == 3 && std::abs(tb["stations"].a[1]["pk"].n - 1100) < 1e-6 && std::abs(tb["stations"].a[1]["cut_area"].n - 11) < 0.01 &&
+                std::abs(tb["stations"].a[2]["mass"].n - 2200) < 1 && std::abs(tb["stations"].a[1]["left"].n - 6) < 0.01,
+            "carretera: la tabla de perfiles (PK, áreas, taludes y curva de masas)");
+        size_t ns = B().plans.size();
+        auto cs = J(call("POST", base + "/earth/section", "{\"road\":" + std::to_string(axis) + ",\"every\":100,\"v_scale\":1,\"columns\":3,\"name\":\"Transversales\"}"));
+        chk(cs["sections"].a.size() == 3 && std::abs(cs["sections"].a[0]["cut_area"].n - 11) < 0.1 && B().plans.size() == ns + 1 &&
+                B().plans[ns].layer(pb::fmt(tx::EW_L_SECTION, {pb::fmt(tx::EW_CROSS_NAME, {"1+000"})})),
+            "carretera: los perfiles transversales, uno cada 100 m");
+        auto lp = J(call("POST", base + "/earth/section", "{\"road\":" + std::to_string(axis) + ",\"profile\":true,\"into\":" + std::to_string(ns) + "}"));
+        chk(lp["sections"].a.size() == 1 && std::abs(lp["sections"].a[0]["length"].n - 200) < 1e-6 && std::abs(lp["sections"].a[0]["cut_area"].n - 200) < 1,
+            "carretera: el perfil longitudinal con la rasante");
+        chk(call("PUT", base + "/earth", "{\"roads\":[{\"axis\":99999,\"pvis\":[[0,1]]}]}").status == 400 &&
+                call("PUT", base + "/earth", "{\"roads\":[{\"axis_points\":[[0,0],[1,0]],\"pvis\":[[5,1],[2,1]]}]}").status == 400 &&
+                call("GET", "/api/v1/plans/" + std::to_string(ns) + "/earth/road").status == 409 &&
+                call("POST", base + "/earth/section", "{\"road\":" + std::to_string(axis) + "}").status == 400,
+            "carretera: un eje o una rasante malos, 400; sin carretera, 409; sin perfiles, 400");
+        pb::CadPlan rt;
+        call("POST", base + "/draw", "{\"json\":{\"ops\":[{\"op\":\"window\",\"box\":[50,-30,150,30]}]}}");
+        chk(pb::cad_from_text(pb::cad_to_text(B().plans[nr]), rt) && rt.ea.roads.size() == 1 && rt.ea.roads[0].v.size() == 2 && rt.has_win() && rt.wx1 == 150 &&
+                std::abs(pb::cad_measure(rt, {axis}, pb::CQ_CUT) - 2200) < 1,
+            "carretera: se guarda con el plano (y la ventana de las láminas)");
+        pb::Sheet sh = pb::sheet_make(B().plans[nr], pb::SheetInfo{});
+        bool clip = false;
+        for (auto& q : sh.v) clip = clip || q.kind == 4;
+        chk(clip && sh.scale == 500, "carretera: la lámina de un tramo, recortada a su ventana");
+        auto r5 = J(call("POST", "/mcp", "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"get_road\",\"arguments\":{\"index\":" + ir + ",\"every\":100}}}", tro));
+        chk(!r5["result"]["isError"].b && r5["result"]["content"].a[0]["text"].str().find("\"mass\"") != std::string::npos, "carretera: por MCP");
       }
       if (cur_book >= 0) leave_to_budget();
       if (cur != sample_doc) switch_doc(sample_doc);

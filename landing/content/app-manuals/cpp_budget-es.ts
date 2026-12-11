@@ -1026,7 +1026,7 @@ export const budgetEs: Manual = {
           blocks: [
             {
               type: "p",
-              text: "**Base al lado** (en las pestañas **Presupuesto**, **Base de precios** y **Vista**) pone la base de precios a la derecha del presupuesto, de arriba abajo, en lugar del visor: su árbol con el buscador y, debajo, la ficha estrecha de lo elegido (precio por unidad, mano de obra y rendimiento por jornada). Se oculta con el mismo botón o con el icono de su título, y la app recuerda si la dejó abierta.",
+              text: "**Base al lado** (en las pestañas **Inicio**, **Presupuesto**, **Base de precios** y **Vista**), o un clic en la franja **Base de precios** del borde derecho (debajo de la del visor BIM cuando está plegado, o a su derecha cuando está abierto), pone la base de precios a la derecha del presupuesto, de arriba abajo, en lugar del visor: su árbol con el buscador y, debajo, la ficha estrecha de lo elegido (precio por unidad, mano de obra y rendimiento por jornada). Se oculta con el mismo botón o con el icono de su título, y la app recuerda si la dejó abierta.",
             },
             {
               type: "img",

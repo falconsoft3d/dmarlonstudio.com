@@ -3,6 +3,11 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.204 — 2026-12-11
+
+- **Presupuestos de obra (C++): la base de precios, a mano en el presupuesto.** En el borde derecho hay ahora una franja **Base de precios**: con el visor BIM plegado va debajo de la suya, y con el visor abierto, a su derecha. Un clic pone al lado del presupuesto la base que se importó o se abrió en la pestaña **Base de precios** (su árbol, el buscador y la ficha), lista para arrastrar sus partidas a los capítulos. El botón **Base al lado** está también en la pestaña **Inicio**.
+- **Manual** y capturas al día.
+
 ## 1.0.203 — 2026-12-11
 
 - **Décima obra de ejemplo**: una **casa sobre una cascada**, inspirada en la Casa de la Cascada de Frank Lloyd Wright y redibujada con planos propios y aproximados, hecha entera por la API (`scripts/examples/casa_cascada.py`, 322 llamadas en la primera pasada): tres niveles (395 m² y 190 m² de terrazas) sobre un arroyo que cae 4,50 m; **veinte láminas** A3 (emplazamiento con las curvas de nivel de un levantamiento de 613 puntos, nivel del arroyo con los machones y su cimentación, las tres plantas, cubiertas, alzados sur y oeste, secciones A-A y B-B, perfiles del arroyo y de la cascada, planta de estructura, los dos **voladizos calculados** por la app —la viga V1 de 40×120 que vuela 5,50 m y la V2 de 40×100 que vuela 5,00 m— con sus cargas, flectores, cortantes, deformada y reacciones, y las instalaciones de **electricidad**, **fontanería y saneamiento** y **climatización**); el modelo 3D con el terreno, el arroyo, la cascada y la poza; el presupuesto de 41 partidas medido desde los planos, la programación, la memoria con el cálculo y el armado de los voladizos y los cuadros en Excel. Publicada en bim30.com.

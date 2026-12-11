@@ -1026,7 +1026,7 @@ export const budgetEn: Manual = {
           blocks: [
             {
               type: "p",
-              text: "**Database alongside** (on the **Budget**, **Price database** and **View** tabs) puts the price database on the right of the budget, top to bottom, instead of the viewer: its tree with the search box and, below it, the narrow card of what is picked (unit price, labor and output per day). Hide it with the same button or the icon on its title; the app remembers whether you left it open.",
+              text: "**Database alongside** (on the **Home**, **Budget**, **Price database** and **View** tabs), or a click on the **Price database** strip on the right edge (below the BIM viewer's strip when it is folded, or to its right when it is open), puts the price database on the right of the budget, top to bottom, instead of the viewer: its tree with the search box and, below it, the narrow card of what is picked (unit price, labor and output per day). Hide it with the same button or the icon on its title; the app remembers whether you left it open.",
             },
             {
               type: "img",

@@ -23902,6 +23902,7 @@ public:
   pb::Edge* edgeL = nullptr;
   pb::PathTag* pathtag = nullptr;   // la ruta de la app, en la barra de estado
   pb::Edge* edgeR = nullptr;
+  pb::Edge* edgeB = nullptr;   // la franja de la base de precios: la abre al lado del presupuesto
   bool live = true, dark = false, show_panel = true, text_snap = false, filling = false;
   Mode mode = M_BUDGET;
   std::string message, last_query, config_file;
@@ -24320,6 +24321,11 @@ public:
     edgeR->right = true;
     edgeR->text = tx::P_BIM;
     edgeR->on_click = [] { if (self()) self()->act(A_PANEL); };
+    edgeB = new pb::Edge(0, 0, 10, 10);
+    edgeB->right = true;
+    edgeB->text = tx::P_PDB_SIDE;
+    edgeB->tooltip(tx::PDB_SIDE_TIP);
+    edgeB->on_click = [] { if (self()) self()->act(A_PDB_SIDE); };
     WorkHost->end();
     grid->on_link = [](int r, int) { if (self()) { self()->pick_line(r); self()->right_tab = 0; self()->show_panel = true; self()->refresh(); } };
     grid->on_check = [](int) { if (self()) self()->ribbon->redraw(); };
@@ -24700,6 +24706,7 @@ public:
          {{{pb::I_NEW, A_NEW, tx::B_NEW, blue}, {pb::I_OPEN, A_OPEN, tx::B_OPEN, gold}, {pb::I_SAVE, A_SAVE, tx::B_SAVE, blue}, {pb::I_SAVEAS, A_SAVEAS, tx::B_SAVEAS, blue}},
           {{pb::I_IMPORT, A_IMPORT, tx::B_IMPORT, teal}, {pb::I_EXPORT, A_EXPORT_BC3, tx::B_EXPORT, teal}, {pb::I_XLSX, A_EXPORT_XLSX, tx::B_XLSX, green}},
           {{pb::I_UNDO, A_UNDO, tx::B_UNDO, gray}, {pb::I_REDO, A_REDO, tx::B_REDO, gray}},
+          {{pb::I_PANEL, A_PDB_SIDE, tx::B_PDB_SIDE, teal}},
           {{pb::I_SAMPLE, A_SAMPLE, tx::B_SAMPLE, orange}}}},
         {tx::R_BUDGET,
          {{{pb::I_CHAPTER, A_CHAPTER, tx::B_CHAPTER, gold}, {pb::I_SUBCHAPTER, A_SUBCHAPTER, tx::B_SUBCHAPTER, gold}, {pb::I_ITEM, A_ITEM, tx::B_ITEM, blue}},
@@ -24905,6 +24912,7 @@ public:
     int y0 = wy + 44, ch = H - sh - y0 - 8, x0 = 10, tw = tree_folded ? 30 : 290;
     edgeL->hide();
     edgeR->hide();
+    edgeB->hide();
     for (Fl_Widget* p : {(Fl_Widget*)pTree, (Fl_Widget*)pMain, (Fl_Widget*)pRight, (Fl_Widget*)pBottom, (Fl_Widget*)pBank, (Fl_Widget*)pSum, (Fl_Widget*)pCmpA, (Fl_Widget*)pCmpB,
                           (Fl_Widget*)pGantt, (Fl_Widget*)pPlan, (Fl_Widget*)pCert, (Fl_Widget*)pAi, (Fl_Widget*)pCad, (Fl_Widget*)pPdbTree, (Fl_Widget*)pPdb, (Fl_Widget*)pPdbSide}) p->hide();
     if (lockscr && locked) lockscr->resize(0, 0, W, H);
@@ -24975,10 +24983,16 @@ public:
       place(pMain, x1, y0, mw, th);
       place(grid, x1 + 1, y0 + 40, mw - 2, th - 46);
       if (pdb_side) {
-      } else if (!show_panel) {
+      } else if (!show_panel) {   // plegados al borde: arriba el visor y debajo la base de precios
+        int eh = (th - 8) / 2;
         edgeR->show();
-        place(edgeR, x1 + mw + 8, y0, rw, th);
+        place(edgeR, x1 + mw + 8, y0, rw, eh);
+        edgeB->show();
+        place(edgeB, x1 + mw + 8, y0 + eh + 8, rw, th - eh - 8);
       } else {
+        rw -= 38;   // a su derecha, la franja de la base de precios
+        edgeB->show();
+        place(edgeB, x1 + mw + 8 + rw + 8, y0, 30, th);
         pRight->show();
         int rx = x1 + mw + 8;
         place(pRight, rx, y0, rw, th);
@@ -36438,8 +36452,10 @@ public:
     chk(!edgeL->visible() && pTree->visible(), "árbol desplegado");
     act(A_PANEL);
     chk(edgeR->visible() && !pRight->visible() && edgeR->x() + edgeR->w() > w() - 20, "visor plegado al borde derecho");
+    chk(edgeB->visible() && edgeB->x() == edgeR->x() && edgeB->y() > edgeR->y() + edgeR->h(), "plegado: debajo del visor, la franja de la base de precios");
     act(A_PANEL);
     chk(!edgeR->visible() && pRight->visible(), "visor desplegado");
+    chk(edgeB->visible() && edgeB->x() >= pRight->x() + pRight->w() && edgeB->x() + edgeB->w() > w() - 20, "la franja de la base de precios, a la derecha del visor");
     // Bloquear con PIN.
     std::string keep_pin = pin_hash;
     pin_hash.clear();
@@ -38365,9 +38381,11 @@ public:
         ribbon->cur = 1;
         ribbon->on_tab(1);
         mode = M_BUDGET;
-        act(A_PDB_SIDE);
         lay();
-        chk(pdb_side && checked(A_PDB_SIDE) && pPdbSide->visible() && pdbsTree->visible() && pdbsCard->visible() && pMain->visible() && !pRight->visible() &&
+        chk(edgeB->visible(), "al lado: la franja de la base de precios en el borde derecho");
+        edgeB->on_click();   // un clic en la franja: la base al lado
+        lay();
+        chk(!edgeB->visible() && pdb_side && checked(A_PDB_SIDE) && pPdbSide->visible() && pdbsTree->visible() && pdbsCard->visible() && pMain->visible() && !pRight->visible() &&
                 pPdbSide->x() >= pMain->x() + pMain->w() && pPdbSide->x() + pPdbSide->w() <= w() && pBottom->x() + pBottom->w() <= pPdbSide->x(),
             "al lado: la base a la derecha del presupuesto, de arriba abajo");
         chk(pdbsTree->root()->children() == (int)pdbs.size(), "al lado: el árbol con las bases");

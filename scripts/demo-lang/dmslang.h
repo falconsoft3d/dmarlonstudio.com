@@ -213,7 +213,9 @@ static void dms_lang_add_menu(void*) {
 }
 
 static void dms_lang_start() {
-  if (dms_lang_wanted() != DMS_LANG) {
+  // un guion sin ventana (DMS_BUDGET_SCRIPT) o DMS_LANG_KEEP: el idioma de este ejecutable, sin abrir el otro
+  bool keep = std::getenv("DMS_BUDGET_SCRIPT") || std::getenv("DMS_LANG_KEEP");
+  if (!keep && dms_lang_wanted() != DMS_LANG) {
     std::string other = dms_lang_other();
     if (dms_lang_exists(other)) {
       dms_lang_launch(other);

@@ -4288,7 +4288,7 @@ public:
       for (auto& fc : s.f) {
         bool glass = fc.mat == MAT_GLASS || (fc.mk >= 0 && std::string(cad_mats()[(size_t)fc.mk].key) == "glass");
         if (fc.p.size() < 3 || glass != (pass == 1)) continue;
-        if (plain3d) {   // para el render: lo enterrado (excavación, zapatas) no se ve
+        if (plain3d && pl->ea.empty()) {   // para el render: lo enterrado (excavación, zapatas) no se ve; con terreno lo tapa él (y se ven un cauce o una poza bajo la cota 0)
           double top = -1e300;
           for (auto& q : fc.p) top = std::max(top, q.z);
           if (top <= 1e-6) continue;

@@ -136,7 +136,7 @@ def publish(src, lang, slug):
     links = []
     if os.path.isdir(items_dir):
         os.makedirs(os.path.join(out, "cad"))
-        plan_no = {n: i + 1 for i, n in enumerate(meta["plans"][:10])}
+        plan_no = {n: i + 1 for i, n in enumerate(meta["plans"])}
         for fn in sorted(os.listdir(items_dir)):
             if not fn.endswith(".json"): continue
             it = json.load(open(os.path.join(items_dir, fn)))

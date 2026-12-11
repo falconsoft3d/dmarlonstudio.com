@@ -3,6 +3,13 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.203 — 2026-12-11
+
+- **Décima obra de ejemplo**: una **casa sobre una cascada**, inspirada en la Casa de la Cascada de Frank Lloyd Wright y redibujada con planos propios y aproximados, hecha entera por la API (`scripts/examples/casa_cascada.py`, 322 llamadas en la primera pasada): tres niveles (395 m² y 190 m² de terrazas) sobre un arroyo que cae 4,50 m; **veinte láminas** A3 (emplazamiento con las curvas de nivel de un levantamiento de 613 puntos, nivel del arroyo con los machones y su cimentación, las tres plantas, cubiertas, alzados sur y oeste, secciones A-A y B-B, perfiles del arroyo y de la cascada, planta de estructura, los dos **voladizos calculados** por la app —la viga V1 de 40×120 que vuela 5,50 m y la V2 de 40×100 que vuela 5,00 m— con sus cargas, flectores, cortantes, deformada y reacciones, y las instalaciones de **electricidad**, **fontanería y saneamiento** y **climatización**); el modelo 3D con el terreno, el arroyo, la cascada y la poza; el presupuesto de 41 partidas medido desde los planos, la programación, la memoria con el cálculo y el armado de los voladizos y los cuadros en Excel. Publicada en bim30.com.
+- **Presupuestos de obra (C++)**: en la imagen para el render (y en `POST /api/v1/render`), un plano con **terreno** enseña también lo que queda por debajo de la cota 0 (un cauce, una poza, un sótano en ladera): lo enterrado lo tapa el propio terreno. Sin terreno, lo de debajo de la cota 0 sigue sin verse.
+- `publish_example.py` enlaza las partidas con todas las láminas en que se miden, no solo con las diez primeras.
+- **Manual**: la vista 3D explica las cotas de base y el terreno en el render.
+
 ## 1.0.202 — 2026-12-11
 
 - **Presupuestos de obra (C++): SIG** en el CAD, en una pestaña nueva. **Ubicar** da al origen del plano una latitud, una longitud y un giro, y debajo del dibujo se ve un **mapa de fondo**: OpenStreetMap, satélite, topográfico (OpenTopoMap) o cualquier servidor de teselas `{z}/{x}/{y}` (también `file://`), con su **opacidad**. Las teselas se descargan en segundo plano y se guardan en la caché (`DMS_GIS_CACHE`; `DMS_GIS_OFFLINE` no descarga nada). La proyección es local (Mercator con su escala en la latitud del origen): las medidas del plano son las del terreno.

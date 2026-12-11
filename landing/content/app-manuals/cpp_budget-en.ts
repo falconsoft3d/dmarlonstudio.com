@@ -698,6 +698,10 @@ export const budgetEn: Manual = {
               type: "note",
               text: "The 3D view comes from the same plan: change a wall, a door or a layer in plan and it changes in 3D. To draw, go back to the plan with `2D`, with **3D view** again or with any drawing command.",
             },
+            {
+              type: "p",
+              text: "Each object rises from its **base level** to its **height**, so a house of several floors fits in one plan: each floor's walls and slabs at their level, the piers from the stream bed and the cantilevered terraces. In the render image (the one `POST /api/v1/render` returns too) whatever lies below level 0 is hidden, such as the excavation or the footings; if the plan has **terrain** (**Earthworks** tab), everything is shown and the ground itself hides what is buried, so a stream bed, a pool or a basement on a slope come out. The sample house over the waterfall was made this way.",
+            },
           ],
         },
         {

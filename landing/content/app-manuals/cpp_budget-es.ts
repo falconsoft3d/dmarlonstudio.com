@@ -698,6 +698,10 @@ export const budgetEs: Manual = {
               type: "note",
               text: "La vista 3D sale del mismo plano: al cambiar un muro, una puerta o una capa en planta, cambia en 3D. Para dibujar se vuelve a la planta con `2D`, con **Vista 3D** otra vez o con cualquier orden de dibujo.",
             },
+            {
+              type: "p",
+              text: "Cada objeto se levanta desde su **cota de base** hasta su **altura**, así que una casa de varias plantas se monta en un solo plano: los muros y las losas de cada planta a su cota, los machones desde el cauce y las terrazas en voladizo. En la imagen para el render (la que da también `POST /api/v1/render`) lo que queda por debajo de la cota 0 no se ve, como la excavación o las zapatas; si el plano tiene **terreno** (pestaña **Tierras**), se ve todo y lo enterrado lo tapa el propio terreno, de modo que salen un cauce, una poza o un sótano en ladera. La obra de ejemplo de la casa sobre la cascada se ha hecho así.",
+            },
           ],
         },
         {

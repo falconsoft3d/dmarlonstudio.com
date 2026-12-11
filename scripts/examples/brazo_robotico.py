@@ -688,6 +688,8 @@ def build():
     for m, p, b in sheet_bom(): calls.append(call(m, p, b))
     for m, p, b in model_calls(): calls.append(call(m, p, b))
     calls.append(call("GET", f"/api/v1/plans/{P_MODEL}/stl", save=os.path.join(D["data"], "meshes.json")))
+    for p in (P_BASE, P_ARMS, P_GRIP):   # las piezas como se imprimen: su tamaño
+        calls.append(call("GET", f"/api/v1/plans/{p}/stl", save=os.path.join(D["data"], f"meshes-{p}.json")))
     for code, name in CH:
         calls.append(call("POST", "/api/v1/chapters", {"name": name, "code": code}))
     made = set()
@@ -796,6 +798,9 @@ if PASS == "docs":
     walk(tree, q)
     kg = q["01.001"]["quantity"]
     by = {m["name"]: m for m in meshes}
+    for p in (P_BASE, P_ARMS, P_GRIP):   # el tamaño, de la planta de cada pieza tal como se imprime
+        for m in json.load(open(os.path.join(dd, f"meshes-{p}.json")))["meshes"]:
+            if m["view"] == "top" and m["name"] in by: by[m["name"]] = {**by[m["name"]], "size_m": m["size_m"]}
     md = [f"# {T('Memoria del brazo robótico', 'Robot arm report')}", "", f"## {NAME}", "",
           T("Proyecto de ejemplo de BIM30. Todo (las piezas en STL, las láminas, el presupuesto, la programación y estos documentos) se ha hecho con la propia app, por su API: "
             "las piezas se importan desde STL y la app las dibuja en cada vista quitando las aristas ocultas, mide su volumen y lo lleva al presupuesto.",

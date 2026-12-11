@@ -576,6 +576,7 @@ struct StPrim {
   std::string text;   // si lleva texto, p[0] es su sitio
   double th = 0;
   double pri = 0;     // un rótulo con prioridad (> 0, el valor): si pisa a otro, se queda el mayor; con 0, siempre se pone
+  double rot = 0;     // el giro del texto (grados)
 };
 // El sitio que ocupa un rótulo (aproximado: el ancho por el número de letras).
 struct StBox { double x0, y0, x1, y1; };
@@ -807,6 +808,7 @@ inline int st_prims_to_layer(CadPlan& pl, const std::vector<StPrim>& prims, cons
       x.type = CE_TEXT;
       x.p = {q.p[0] + shift};
       x.th = q.th;
+      x.rot = q.rot;
       x.text = q.text;
     } else {
       if (q.p.size() < 2) continue;

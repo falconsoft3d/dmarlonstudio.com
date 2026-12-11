@@ -487,6 +487,58 @@ export const budgetEs: Manual = {
           ],
         },
         {
+          id: "plano-tierras",
+          title: "Movimiento de tierras: terreno, plataformas, desmonte y terraplén",
+          blocks: [
+            {
+              type: "p",
+              text: "La pestaña **Tierras** calcula el movimiento de tierras de una parcela, como el módulo de ERPSqlite: se dan los **puntos del terreno** (X, Y y cota), la app los **triangula** y, con una **rasante** o unas **plataformas** a su cota, calcula el **desmonte** y el **terraplén** con sus **taludes**, el **esponjamiento** de lo que sobra y la **superficie afectada**. Las partidas del presupuesto se miden desde el terreno: si cambia una plataforma, se ponen al día solas.",
+            },
+            {
+              type: "img",
+              src: shot("cad-earth"),
+              alt: "Una parcela con dos plataformas y una balsa: el desmonte en naranjas y el terraplén en verdes, con las curvas del terreno y las del proyecto",
+              caption: "Desmonte (naranjas) y terraplén (verdes) por profundidades, con los taludes alrededor de cada plataforma; en marrón, las curvas del terreno, y en rojo, las del terreno acabado. La barra de estado da los volúmenes.",
+            },
+            {
+              type: "table",
+              head: ["Botón (orden)", "Qué hace"],
+              rows: [
+                ["**Punto** (`TPUNTO`)", "Un punto del terreno en cada clic, a la cota que se escriba (la última se repite)."],
+                ["**Importar puntos**", "Un CSV, TXT o XYZ de la estación total o del GPS: cada línea, `nombre; X; Y; Z; Z proyecto` o `X Y Z`. También se pueden pegar."],
+                ["**Ejemplo** (`TEJEMPLO`)", "El terreno de ejemplo de ERPSqlite, para probar."],
+                ["**Rasante** (`RASANTE 101,5`)", "La cota de proyecto de todos los puntos que no tengan la suya (`RASANTE -` la quita)."],
+                ["**Plataforma** (`PLATAFORMA 104,5`)", "Una explanada a su cota: una polilínea cerrada en la capa `PLATAFORMAS`. Con polilíneas elegidas, las convierte; si no, se dibuja."],
+                ["**Taludes** (`TALUD 1 1,5`)", "Los taludes de desmonte y de terraplén, en horizontal por 1 de vertical: desde el borde de cada plataforma hasta cortar el terreno."],
+                ["**Esponjamiento** (`ESPONJ 1,25`)", "Lo que sobra se transporta esponjado: 1,25 es un 25 % más al cargarlo."],
+                ["**Calcular** (`TIERRAS`)", "Los puntos, los triángulos, el desmonte, el terraplén, lo que sobra o lo que falta y la superficie afectada, en la barra de estado."],
+                ["**Desmonte y terraplén**, **Curvas de nivel**, **Ver puntos**", "Lo que se ve sobre el plano: las zonas por profundidades, las curvas (del terreno y del proyecto; `CURVAS 0,5` cambia la equidistancia) y los puntos con su nombre y su cota."],
+                ["**Perfil** (`PERFIL`)", "Con una línea o una polilínea elegida, dibuja en un plano nuevo el perfil del terreno y del proyecto, con el rayado del desmonte y del terraplén y la guitarra de distancias, cotas y diferencias."],
+                ["**Crear partidas**", "Un capítulo con el desbroce, la excavación, el terraplén y el transporte a vertedero (o el préstamo), cada uno medido desde el terreno."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("cad-earth-pts"),
+              alt: "Los puntos del levantamiento con su nombre y su cota, y las curvas de nivel del terreno",
+              caption: "Ver puntos: cada punto del levantamiento con su nombre y su cota, sobre las curvas de nivel.",
+            },
+            {
+              type: "ul",
+              items: [
+                "**El cálculo**: el terreno se triangula (Delaunay) y el proyecto se evalúa en una malla fina; en cada triángulo, el volumen se parte por la línea donde el proyecto corta al terreno. Cada plataforma da su desmonte y su terraplén con sus taludes.",
+                "**La medición desde el terreno**: al vincular una partida con el plano, las medidas `desmonte`, `terraplén`, `transporte`, `préstamo` y `superficie afectada` miden todo el terreno o solo las plataformas elegidas.",
+                "**En las láminas**: el desmonte y el terraplén salen con su leyenda por profundidades y los volúmenes, entre la escala gráfica y el cajetín.",
+                "Por la **API**, `PUT /plans/{n}/earth` pone los puntos, la rasante, los taludes y las plataformas; `GET /plans/{n}/earth` da los volúmenes (también por plataforma); `POST /plans/{n}/earth/section` dibuja perfiles (en `columns` columnas) y `POST /plans/{n}/earth/items` crea las partidas.",
+              ],
+            },
+            {
+              type: "note",
+              text: "Es un cálculo de proyecto con la malla de puntos que se dé: cuanto más denso el levantamiento, más fiel. La obra se liquida con los perfiles medidos en el terreno.",
+            },
+          ],
+        },
+        {
           id: "plano-3d",
           title: "La vista 3D",
           blocks: [

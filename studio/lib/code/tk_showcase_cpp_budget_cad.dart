@@ -114,6 +114,25 @@ struct CadStruct {
   std::vector<StLine> dl;
   bool empty() const { return sup.empty() && hin.empty() && pl.empty() && dl.empty(); }
 };
+// ---- el movimiento de tierras del plano (como el de ERPSqlite: lib/cad/earthwork.dart): los puntos del
+// terreno (x, y en unidades del plano; cotas en m), la rasante, el esponjamiento y los taludes. Las
+// plataformas son polilíneas cerradas en capas que empiezan por «PLAT», a la cota de su elevación.
+struct EPt {
+  std::string n;
+  double x = 0, y = 0, z = 0;
+  double zd = std::numeric_limits<double>::quiet_NaN();   // la cota de proyecto del punto (NaN: la rasante)
+  bool has_zd() const { return !std::isnan(zd); }
+};
+struct CadEarth {
+  std::vector<EPt> pts;
+  double lvl = std::numeric_limits<double>::quiet_NaN();   // la rasante (m) de los puntos sin cota propia; NaN: el terreno se queda
+  double sw = 1;                 // esponjamiento de lo excavado (1,25: un 25 % más al cargarlo)
+  double tc = 1, tf = 1.5;       // taludes de desmonte y de terraplén (horizontal por 1 de vertical)
+  int show = 1 | 2 | 4;          // 1 desmonte y terraplén, 2 curvas de nivel, 4 puntos, 8 triángulos, 16 curvas del proyecto, 32 nombres y cotas
+  double step = 0;               // la equidistancia de las curvas (m; 0: automática)
+  bool empty() const { return pts.empty(); }
+  bool has_lvl() const { return !std::isnan(lvl); }
+};
 struct CadPlan {
   std::string name;
   int units = 0;   // 0 metros, 1 centímetros, 2 milímetros
@@ -122,6 +141,7 @@ struct CadPlan {
   std::string cur = "0";   // la capa en la que se dibuja
   int next = 1;
   CadStruct st;            // apoyos, rótulas y cargas del cálculo de estructuras
+  CadEarth ea;             // el movimiento de tierras: puntos del terreno, rasante y taludes
   double unit_m() const { return units == 2 ? 0.001 : units == 1 ? 0.01 : 1; }
   CadEnt* find(int id) {
     for (auto& x : e)
@@ -554,6 +574,7 @@ inline CBox cad_extents(const CadPlan& pl, bool only_shown = true) {
   CBox b;
   for (auto& x : pl.e)
     if (!only_shown || pl.shown(x)) b.add(cad_box(x));
+  for (auto& q : pl.ea.pts) b.add(CPt{q.x, q.y});   // el terreno
   return b;
 }
 // Lo cerca que pasa el objeto del punto (para elegirlo con un clic).
@@ -752,6 +773,7 @@ struct Face3 {
   bool cap = false;    // tapa horizontal (puede ser cóncava)
   unsigned edges = ~0u;   // el bit i: la arista i (de p[i] a p[i+1]) se marca
   int mk = -1;            // el material (en cad_mats), si lo tiene
+  unsigned rgb = 0;       // un color propio (el terreno), si no es 0
 };
 struct Line3 {
   V3 a, b;
@@ -1023,8 +1045,10 @@ inline std::vector<std::vector<V3>> hip_roof(const std::vector<CPt>& p, double z
   for (size_t i = 0; i < p.size(); i++) out.push_back({v3(p[i], z), v3(p[(i + 1) % p.size()], z), apex});
   return out;
 }
+// ---- earth-model-hook
 inline Scene3 cad_scene(const CadPlan& pl, double cut = 0) {
   Scene3 s;
+  earth_faces3(pl, s);   // el terreno con su desmonte y su terraplén
   for (auto& x : pl.e) {
     if (!pl.shown(x) || x.type == CE_TEXT || x.type == CE_DIM || x.type == CE_POINT) continue;
     if (x.type == CE_WALL && x.height != 0) { wall_faces3(x, cut, s); continue; }
@@ -1098,7 +1122,7 @@ inline Scene3 cad_scene(const CadPlan& pl, double cut = 0) {
 }
 
 // ---- medir para el presupuesto: qué se mide según la unidad de la partida
-enum CadQty { CQ_COUNT, CQ_LEN, CQ_AREA, CQ_SIDE, CQ_VOL, CQ_DOORS, CQ_WINDOWS, CQ_N };
+enum CadQty { CQ_COUNT, CQ_LEN, CQ_AREA, CQ_SIDE, CQ_VOL, CQ_DOORS, CQ_WINDOWS, CQ_CUT, CQ_FILL, CQ_HAUL, CQ_BORROW, CQ_EAREA, CQ_N };   // del movimiento de tierras: desmonte, terraplén, transporte, préstamo y superficie
 inline int cad_qty_for(const std::string& unit) {
   std::string u;
   for (char c : fold(unit))
@@ -1109,7 +1133,7 @@ inline int cad_qty_for(const std::string& unit) {
   return CQ_COUNT;
 }
 inline const char* cad_qty_key(int k) {
-  static const char* const n[CQ_N] = {"count", "length", "area", "side", "volume", "doors", "windows"};
+  static const char* const n[CQ_N] = {"count", "length", "area", "side", "volume", "doors", "windows", "cut", "fill", "haul", "borrow", "earth-area"};
   return n[std::max(0, std::min(CQ_N - 1, k))];
 }
 inline int cad_qty_from_key(const std::string& s) {
@@ -1119,6 +1143,7 @@ inline int cad_qty_from_key(const std::string& s) {
 }
 // La medida de unos objetos (en m, m² y m³ según las unidades del plano).
 inline double cad_measure(const CadPlan& pl, const std::vector<int>& ids, int kind) {
+  if (kind >= CQ_CUT && kind <= CQ_EAREA) return earth_measure(pl, ids, kind - CQ_CUT);   // el movimiento de tierras (sin objetos: todo el terreno)
   double u = pl.unit_m(), q = 0;
   for (int id : ids) {
     const CadEnt* x = pl.find(id);
@@ -1205,6 +1230,13 @@ inline std::string cad_to_text(const CadPlan& pl) {
   for (auto& q : st.hin) o += "SH\t" + P(q) + "\n";
   for (auto& q : st.pl) o += "SP\t" + P(q.p) + "\t" + plain(q.v, 9) + "\t" + cad_esc(q.d) + "\n";
   for (auto& q : st.dl) o += "SL\t" + P(q.a) + "\t" + P(q.b) + "\t" + plain(q.q1, 9) + "\t" + plain(q.q2, 9) + "\t" + cad_esc(q.d) + "\n";
+  // el movimiento de tierras: sus datos y sus puntos (nombre, x, y, cota y cota de proyecto)
+  const CadEarth& ea = pl.ea;
+  if (!ea.empty() || ea.has_lvl() || ea.sw != 1)
+    o += "TE\t" + (ea.has_lvl() ? plain(ea.lvl, 9) : std::string()) + "\t" + plain(ea.sw, 9) + "\t" + plain(ea.tc, 9) + "\t" + plain(ea.tf, 9) + "\t" +
+         std::to_string(ea.show) + "\t" + plain(ea.step, 9) + "\n";
+  for (auto& q : ea.pts)
+    o += "TP\t" + cad_esc(q.n) + "\t" + plain(q.x, 9) + "\t" + plain(q.y, 9) + "\t" + plain(q.z, 9) + "\t" + (q.has_zd() ? plain(q.zd, 9) : std::string()) + "\n";
   return o;
 }
 inline bool cad_from_text(const std::string& s, CadPlan& pl) {
@@ -1238,6 +1270,21 @@ inline bool cad_from_text(const std::string& s, CadPlan& pl) {
       else if (f[0] == "SH") pl.st.hin.push_back(P(1));
       else if (f[0] == "SP") pl.st.pl.push_back({P(1), d(2), S(3)});
       else if (f[0] == "SL") pl.st.dl.push_back({P(1), P(2), d(3), d(4), S(5)});
+    } else if (f[0] == "TE" && f.size() >= 5) {   // el movimiento de tierras
+      double v;
+      if (num(f[1], v)) pl.ea.lvl = v;
+      pl.ea.sw = d(2) > 0 ? d(2) : 1;
+      pl.ea.tc = d(3) > 0 ? d(3) : 1;
+      pl.ea.tf = d(4) > 0 ? d(4) : 1.5;
+      if (f.size() > 5) pl.ea.show = (int)d(5);
+      if (f.size() > 6) pl.ea.step = std::max(0.0, d(6));
+    } else if (f[0] == "TP" && f.size() >= 5) {
+      EPt q;
+      q.n = cad_unesc(f[1]);
+      q.x = d(2); q.y = d(3); q.z = d(4);
+      double v;
+      if (f.size() > 5 && num(f[5], v)) q.zd = v;
+      pl.ea.pts.push_back(q);
     } else if (f[0] == "E" && f.size() >= 16) {
       CadEnt x;
       x.id = (int)d(1);
@@ -2491,7 +2538,8 @@ inline bool cad_render_parse(const std::string& provider, const std::string& bod
 // ---- el plano en pantalla: ver, dibujar y editar (o solo ver, en el panel BIM)
 enum CadTool { CT_SELECT, CT_LINE, CT_PLINE, CT_RECT, CT_CIRCLE, CT_ARC, CT_TEXT, CT_DIM, CT_POINT, CT_MOVE, CT_COPY, CT_ROTATE,
                CT_SCALE, CT_MIRROR, CT_OFFSET, CT_DIST, CT_AREA, CT_WALL, CT_DOOR, CT_WINDOW, CT_ROOM,
-               CT_SUPPORT, CT_HINGE, CT_PLOAD, CT_DLOAD, CT_STDEL, CT_COUNT };   // el cálculo de estructuras
+               CT_SUPPORT, CT_HINGE, CT_PLOAD, CT_DLOAD, CT_STDEL,   // el cálculo de estructuras
+               CT_EPOINT, CT_COUNT };                                 // un punto del terreno
 inline bool cad_needs_sel(int t) { return t == CT_MOVE || t == CT_COPY || t == CT_ROTATE || t == CT_SCALE || t == CT_MIRROR; }
 class CadView : public Fl_Widget {
 public:
@@ -2571,7 +2619,7 @@ public:
                                                 tx::CAD_P_TEXT1, tx::CAD_P_DIM1, tx::CAD_P_POINT, tx::CAD_P_BASE, tx::CAD_P_BASE, tx::CAD_P_BASE,
                                                 tx::CAD_P_BASE, tx::CAD_P_MIR1, tx::CAD_P_OFF1, tx::CAD_P_DIST1, tx::CAD_P_AREA,
                                                 tx::CAD_P_WALL1, tx::CAD_P_DOOR, tx::CAD_P_WINDOW, tx::CAD_P_ROOM1,
-                                                tx::CAD_P_SUPPORT, tx::CAD_P_HINGE, tx::CAD_P_PLOAD, tx::CAD_P_DLOAD1, tx::CAD_P_STDEL};
+                                                tx::CAD_P_SUPPORT, tx::CAD_P_HINGE, tx::CAD_P_PLOAD, tx::CAD_P_DLOAD1, tx::CAD_P_STDEL, tx::CAD_P_EPOINT};
     if (step < 0) prompt = tx::CAD_P_PICK;
     else if (step == 0 && tool == CT_OFFSET) prompt = fmt(tx::CAD_P_OFF1, {plain(off_dist, 4)});
     else if (step == 0 && (tool == CT_WALL || tool == CT_ROOM)) prompt = fmt(first[tool], {plain(wall_th, 3), plain(wall_hz, 3)});
@@ -2600,6 +2648,7 @@ public:
       case CT_WALL: prompt = tx::CAD_P_WALL2; break;
       case CT_ROOM: prompt = tx::CAD_P_ROOM2; break;
       case CT_DLOAD: prompt = tx::CAD_P_DLOAD2; break;
+      case CT_EPOINT: prompt = fmt(tx::CAD_P_EPOINT2, {ew_num(ew_last_z())}); break;
       default: prompt = first[tool];
     }
     if (on_prompt) on_prompt();
@@ -2664,6 +2713,7 @@ public:
     if (tool == CT_WALL && pts.size() >= 2) { finish_wall(false); return; }
     if (tool == CT_AREA && pts.size() >= 3) { finish_area_if_any(); return; }
     if (tool == CT_OFFSET && step == 0) { step = 1; set_prompt(); return; }
+    if (tool == CT_EPOINT && step == 1) { ew_add_point(ew_last_z()); return; }   // la cota del punto anterior
     if (tool != CT_SELECT) { cancel(); return; }
   }
   void finish_pline(bool close) {
@@ -2671,6 +2721,10 @@ public:
     x.type = CE_PLINE;
     x.p = pts;
     x.closed = close && pts.size() > 2;
+    if (!std::isnan(ew_pad_next) && pl && ew_pad_layer(pl->cur) && pts.size() > 2) {   // una plataforma: cerrada, a su cota
+      x.closed = true;
+      x.elev = ew_pad_next / pl->unit_m();
+    }
     pts.clear();
     step = 0;
     add(x);
@@ -2844,6 +2898,7 @@ public:
 
   // ---- el cálculo de estructuras (como el de ERPSqlite): los apoyos, las rótulas y las cargas se
   // ponen con un clic en los nudos; Calcular enseña el diagrama elegido y se pone al día al cambiar el plano
+// ---- earth-view-hook
   std::string st_sup = "pin", st_dir = "down";
   double st_v = 10, st_q1 = 5, st_q2 = 5;
   bool st_on = false;                     // calculado: los resultados se ven
@@ -3112,6 +3167,10 @@ public:
         pts.push_back(p);
         step = 1;
         break;
+      case CT_EPOINT:   // el sitio; luego se escribe su cota
+        pts = {p};
+        step = 1;
+        break;
       case CT_WALL:
         if (pts.size() > 2 && cdist(p, pts[0]) * sc < 6) { finish_wall(true); return; }
         pts.push_back(p);
@@ -3332,6 +3391,7 @@ public:
       return true;
     }
     if (st_command(u)) return true;
+    if (ew_command(u)) return true;
     if (u == "F" || u == "FLIP" || u == "VOLTEAR") { if (!flip_opening()) say(tx::CAD_M_NOOPEN); return true; }
     if ((u == "H" || u == "ALTURA" || u == "HEIGHT") && (tool == CT_WALL || tool == CT_ROOM)) { height_next = true; say(tx::CAD_M_ASK_H); return true; }
     if (u == "E" || u == "B" || u == "ERASE" || u == "BORRA" || u == "BORRAR" || u == "SUPR") { erase_sel(); return true; }
@@ -3359,6 +3419,7 @@ public:
       if (tool == CT_CIRCLE && step == 1) radius(v);
       else if (tool == CT_ROTATE && step == 1) angle(v);
       else if (tool == CT_SCALE && step == 1) factor(v);
+      else if (tool == CT_EPOINT && step == 1) ew_add_point(v);
       else if (tool == CT_OFFSET && step == 0) { if (v > 0) { off_dist = v; step = 1; set_prompt(); } }
       else if ((tool == CT_WALL || tool == CT_ROOM) && step == 0) {   // el espesor (o la altura, tras «H»), en metros
         double m = v * (pl ? pl->unit_m() : 1);
@@ -3632,6 +3693,7 @@ public:
     fl_color(bg());
     fl_rectf(x(), y(), w(), h());
     draw_grid();
+    draw_earth();   // el terreno: desmonte y terraplén, curvas de nivel y puntos (debajo de todo)
     if (pl) {
       const Fl_Color glow = 0x06b6d400;
       bool any_hi = !hi.empty();
@@ -3916,8 +3978,9 @@ public:
       double gx0 = std::floor((s.lo.x - m) / step_g) * step_g, gx1 = std::ceil((s.hi.x + m) / step_g) * step_g;
       double gy0 = std::floor((s.lo.y - m) / step_g) * step_g, gy1 = std::ceil((s.hi.y + m) / step_g) * step_g;
       unsigned gc = mix_rgb(sky1, rgb_of(t.ink), t.dark ? 0.16 : 0.1);
-      for (double gx = gx0; gx <= gx1 + 1e-9; gx += step_g) line({gx, gy0, 0}, {gx, gy1, 0}, gc, false);
-      for (double gy = gy0; gy <= gy1 + 1e-9; gy += step_g) line({gx0, gy, 0}, {gx1, gy, 0}, gc, false);
+      double gz = pl->ea.empty() ? 0 : s.lo.z;   // con terreno, a su cota más baja
+      for (double gx = gx0; gx <= gx1 + 1e-9; gx += step_g) line({gx, gy0, gz}, {gx, gy1, gz}, gc, false);
+      for (double gy = gy0; gy <= gy1 + 1e-9; gy += step_g) line({gx0, gy, gz}, {gx1, gy, gz}, gc, false);
     }
     V3 sun = vunit({std::cos(rad(38)) * std::cos(rad(125)), std::cos(rad(38)) * std::sin(rad(125)), std::sin(rad(38))});
     struct Edge { V3 a, b; unsigned c; };
@@ -3950,6 +4013,7 @@ public:
         }
         bool has_mat = fc.mk >= 0 && fc.mat != MAT_CUT;   // con material: se resalta menos, para que se vea
         if (has_mat) base = cad_mats()[(size_t)fc.mk].rgb;
+        if (fc.rgb) base = fc.rgb;   // el terreno: su color
         base = tint(base, fc.owner, has_mat);
         double lam = std::max(0.0, vdot(n, sun)), k = 0.62 + 0.38 * lam;
         if (n.z > 0.9) k = std::max(k, 0.93);   // lo de arriba, con luz

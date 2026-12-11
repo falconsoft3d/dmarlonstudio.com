@@ -487,6 +487,58 @@ export const budgetEn: Manual = {
           ],
         },
         {
+          id: "plano-tierras",
+          title: "Earthworks: ground, pads, cut and fill",
+          blocks: [
+            {
+              type: "p",
+              text: "The **Earthworks** tab calculates the earthworks of a site, like ERPSqlite's module: you give the **ground points** (X, Y and level), the app **triangulates** them and, with a **grade** or some **pads** at their level, works out the **cut** and the **fill** with their **slopes**, the **swell** of the surplus and the **affected area**. The budget items are measured from the terrain: if a pad changes, they update by themselves.",
+            },
+            {
+              type: "img",
+              src: shot("cad-earth"),
+              alt: "A site with two pads and a pond: cut in oranges and fill in greens, with the ground and design contours",
+              caption: "Cut (oranges) and fill (greens) by depth, with the slopes around each pad; in brown, the ground contours, and in red, those of the finished ground. The status bar gives the volumes.",
+            },
+            {
+              type: "table",
+              head: ["Button (command)", "What it does"],
+              rows: [
+                ["**Point** (`EPOINT`)", "One ground point per click, at the level you type (the last one repeats)."],
+                ["**Import points**", "A CSV, TXT or XYZ from the total station or the GPS: each line `name; X; Y; Z; design Z` or `X Y Z`. They can be pasted too."],
+                ["**Sample** (`EARTHSAMPLE`)", "ERPSqlite's sample terrain, to try it out."],
+                ["**Grade** (`GRADE 101.5`)", "The design level of every point without its own (`GRADE -` removes it)."],
+                ["**Pad** (`PAD 104.5`)", "A level platform: a closed polyline on the `PLATFORMS` layer. With polylines picked, it converts them; otherwise you draw it."],
+                ["**Slopes** (`SLOPES 1 1.5`)", "The cut and fill slopes, horizontal per 1 vertical: from the edge of each pad down or up to the ground."],
+                ["**Swell** (`SWELL 1.25`)", "The surplus is hauled swollen: 1.25 is 25 % more once loaded."],
+                ["**Calculate** (`EARTH`)", "Points, triangles, cut, fill, surplus or shortfall and the affected area, in the status bar."],
+                ["**Cut and fill**, **Contour lines**, **Show points**", "What you see on the plan: the zones by depth, the contours (ground and design; `CONTOURS 0.5` changes the interval) and the points with their name and level."],
+                ["**Section** (`PROFILE`)", "With a line or polyline picked, it draws the ground and design profile on a new plan, with the cut and fill hatching and the table of distances, levels and differences."],
+                ["**Create items**", "A chapter with clearing, excavation, embankment and haulage to the tip (or borrow), each one measured from the terrain."],
+              ],
+            },
+            {
+              type: "img",
+              src: shot("cad-earth-pts"),
+              alt: "The survey points with their name and level, and the ground contours",
+              caption: "Show points: each survey point with its name and level, over the contour lines.",
+            },
+            {
+              type: "ul",
+              items: [
+                "**The calculation**: the ground is triangulated (Delaunay) and the design is evaluated on a fine grid; in each triangle, the volume is split along the line where the design meets the ground. Each pad gives its own cut and fill with its slopes.",
+                "**Measuring from the terrain**: when an item is linked to the plan, the `cut`, `fill`, `haul`, `borrow` and `earth-area` measures take the whole terrain or only the picked pads.",
+                "**On the sheets**: cut and fill come out with their legend by depth and the volumes, between the scale bar and the title block.",
+                "Through the **API**, `PUT /plans/{n}/earth` sets the points, grade, slopes and pads; `GET /plans/{n}/earth` returns the volumes (per pad too); `POST /plans/{n}/earth/section` draws sections (in `columns` columns) and `POST /plans/{n}/earth/items` creates the items.",
+              ],
+            },
+            {
+              type: "note",
+              text: "It is a design calculation on the point grid you give: the denser the survey, the closer it gets. The job is settled with the sections measured on site.",
+            },
+          ],
+        },
+        {
           id: "plan-3d",
           title: "The 3D view",
           blocks: [

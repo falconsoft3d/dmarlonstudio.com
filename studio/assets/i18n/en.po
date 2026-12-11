@@ -4370,6 +4370,11 @@ msgstr "Apply this margin to every item"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Aporte de tierras de préstamo para terraplén"
+msgstr "Borrow fill imported for embankment"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Apoyo ({0}): elija el nudo:"
 msgstr "Support ({0}): pick the node:"
 
@@ -4986,6 +4991,11 @@ msgstr "Line load: last point:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Carga y transporte a vertedero de las tierras sobrantes (esponjadas)"
+msgstr "Loading and haulage of the surplus soil to the tip (swollen)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Carpeta leída de nuevo: {0} archivos."
 msgstr "Folder read again: {0} files."
 
@@ -5178,6 +5188,11 @@ msgstr "API key saved"
 msgctxt "obra"
 msgid "Clave de la licencia profesional"
 msgstr "Professional license key"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Coeficiente de esponjamiento de lo excavado (1,25: un 25 % más al cargarlo):"
+msgstr "Swell factor of the excavated soil (1.25: 25 % more once loaded):"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5432,6 +5447,26 @@ msgstr "Dimension"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Cota de la plataforma en m (elija antes polilíneas cerradas para convertirlas, o dibújela después):"
+msgstr "Pad level in m (pick closed polylines first to convert them, or draw it afterwards):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cota del terreno en m <{0}>:"
+msgstr "Ground level in m <{0}>:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cota proyecto"
+msgstr "Design level"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Cota terreno"
+msgstr "Ground level"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Cota: primer punto:"
 msgstr "Dimension: first point:"
 
@@ -5444,6 +5479,15 @@ msgstr "Dimension: second point:"
 msgctxt "obra"
 msgid "Cotas"
 msgstr "Dimensions"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Crear\n"
+"partidas"
+msgstr ""
+"Create\n"
+"items"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5494,6 +5538,15 @@ msgstr "Italic"
 msgctxt "obra"
 msgid "Curva S y valor ganado"
 msgstr "S-curve and earned value"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Curvas\n"
+"de nivel"
+msgstr ""
+"Contour\n"
+"lines"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5604,6 +5657,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Del terreno del plano «{0}»: {1}"
+msgstr "From the terrain of plan “{0}”: {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Demasiadas peticiones o sin saldo en la cuenta de {0}: espere un poco o revise su plan."
 msgstr "Too many requests or no credit on the {0} account: wait a moment or check your plan."
 
@@ -5626,6 +5684,11 @@ msgstr "Right"
 msgctxt "obra"
 msgid "Desbloquear"
 msgstr "Unlock"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Desbroce y limpieza del terreno, con retirada de la tierra vegetal"
+msgstr "Site clearing and grubbing, with topsoil stripping"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5671,6 +5734,30 @@ msgstr "Undone"
 msgctxt "obra"
 msgid "Deslizante"
 msgstr "Roller"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Desmonte"
+msgstr "Cut"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Desmonte y\n"
+"terraplén"
+msgstr ""
+"Cut and\n"
+"fill"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Desmonte y terraplén (profundidad bajo o sobre el terreno)"
+msgstr "Cut and fill (depth below or height above the ground)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Desmonte {0} m³ · terraplén {1} m³ · {3} {2} m³"
+msgstr "Cut {0} m³ · fill {1} m³ · {3} {2} m³"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5729,6 +5816,16 @@ msgstr ""
 msgctxt "obra"
 msgid "Dibujar con JSON"
 msgstr "Draw with JSON"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Dibuje la plataforma (cota {0} m) como una polilínea; se cierra sola."
+msgstr "Draw the pad (level {0} m) as a polyline; it closes by itself."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Distancia"
+msgstr "Distance"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -5862,6 +5959,11 @@ msgstr "Contract total"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ejemplo"
+msgstr "Sample"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Ejemplo abierto: un edificio de 12 viviendas"
 msgstr "Sample opened: a building with 12 homes"
 
@@ -5977,6 +6079,11 @@ msgstr "The MCP server «{0}» closed."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "El terreno tiene {0} puntos: hacen falta al menos 3 (Punto, Importar puntos o Ejemplo)."
+msgstr "The terrain has {0} points: at least 3 are needed (Point, Import points or Sample)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Elegido: {0}"
 msgstr "Selected: {0}"
 
@@ -6064,6 +6171,11 @@ msgstr "Pick a file in the list."
 msgctxt "obra"
 msgid "Elija un recurso en Recursos y escriba su Máx. ud."
 msgstr "Pick a resource in Resources and type its Max. units."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija una línea o una polilínea del plano y vuelva a pulsar Perfil (o escriba PERFIL)."
+msgstr "Pick a line or a polyline of the plan and press Section again (or type PROFILE)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6294,6 +6406,11 @@ msgstr "Type DLOAD, the value in kN/m (two for a triangular load) and the direct
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Escriba CURVAS y la equidistancia en m (CURVAS 0: automática)."
+msgstr "Type CONTOURS and the interval in m (CONTOURS 0: automatic)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Escriba DIAG y N (axiles), V (cortantes), M (flectores), D (deformada), R (reacciones) o 0 (ninguno)."
 msgstr "Type DIAG and N (axial), V (shear), M (bending), D (deflection), R (reactions) or 0 (none)."
 
@@ -6304,8 +6421,28 @@ msgstr "Type EMOD and the elastic modulus in GPa of the b × h sections (for exa
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Escriba ESPONJ y el coeficiente de esponjamiento (por ejemplo ESPONJ 1,25)."
+msgstr "Type SWELL and the swell factor (for example SWELL 1.25)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Escriba MAT y el material (por ejemplo MAT ladrillo); MAT - lo quita."
 msgstr "Type MAT and the material (for example MAT brick); MAT - removes it."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba PLATAFORMA y su cota en m (por ejemplo PLATAFORMA 104,5); con polilíneas elegidas, las convierte."
+msgstr "Type PAD and its level in m (for example PAD 104.5); with polylines picked, it converts them."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba RASANTE y la cota en m (por ejemplo RASANTE 101,5); RASANTE - la quita."
+msgstr "Type GRADE and the level in m (for example GRADE 101.5); GRADE - removes it."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Escriba TALUD y los taludes de desmonte y de terraplén, en horizontal por 1 de vertical (por ejemplo TALUD 1 1,5)."
+msgstr "Type SLOPES and the cut and fill slopes, horizontal per 1 vertical (for example SLOPES 1 1.5)."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6379,6 +6516,18 @@ msgstr "Thickness"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Esponja-\n"
+"miento"
+msgstr "Swell"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Esponjamiento {0}: lo que sobra se transporta esponjado."
+msgstr "Swell {0}: the surplus is hauled swollen."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Esquema"
 msgstr "Frame"
 
@@ -6431,6 +6580,11 @@ msgstr "Structure of plan “{0}”: supports and loads changed"
 msgctxt "obra"
 msgid "Estándar"
 msgstr "Standard"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Excavación en desmonte con medios mecánicos"
+msgstr "Bulk excavation by machine"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7103,6 +7257,15 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Importar\n"
+"puntos"
+msgstr ""
+"Import\n"
+"points"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Importar BC3 o Excel…"
 msgstr "Import BC3 or Excel…"
 
@@ -7115,6 +7278,11 @@ msgstr "Import from Claude"
 msgctxt "obra"
 msgid "Importar programación (XML)…"
 msgstr "Import schedule (XML)…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importar puntos del terreno"
+msgstr "Import terrain points"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7861,6 +8029,16 @@ msgstr "Move"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Movimiento de tierras"
+msgstr "Earthworks"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Movimiento de tierras del plano «{0}» cambiado"
+msgstr "Earthworks of plan “{0}” changed"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Muro"
 msgstr "Wall"
 
@@ -8138,6 +8316,11 @@ msgstr "Could not take the image of the 3D view."
 msgctxt "obra"
 msgid "No se pudo usar «{0}»: {1}"
 msgstr "«{0}» could not be used: {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se reconoce ningún punto: cada línea, «nombre; X; Y; Z; Z proyecto» o «X Y Z»."
+msgstr "No point recognised: each line is “name; X; Y; Z; design Z” or “X Y Z”."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8431,6 +8614,11 @@ msgstr "ITEM"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "PC {0}"
+msgstr "Datum {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "PDF"
 msgstr "PDF"
 
@@ -8468,6 +8656,11 @@ msgstr "PLANNED (PV)"
 msgctxt "obra"
 msgid "PLANOS DE LA OBRA"
 msgstr "PLANS"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "PLATAFORMAS"
+msgstr "PLATFORMS"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8600,6 +8793,21 @@ msgstr "Thinking"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Perfil"
+msgstr "Section"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Perfil {0}"
+msgstr "Section {0}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Perfil {0}  ·  escala vertical ×{1}"
+msgstr "Section {0}  ·  vertical scale ×{1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Permitir"
 msgstr "Allow"
 
@@ -8660,6 +8868,11 @@ msgstr "Plan “{0}”: analysis diagrams drawn"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Plano «{0}»: perfiles del terreno dibujados"
+msgstr "Plan “{0}”: terrain sections drawn"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Plano «{0}»: {1} objetos ({2})"
 msgstr "Plan “{0}”: {1} objects ({2})"
 
@@ -8701,6 +8914,11 @@ msgid ""
 msgstr ""
 "Template\n"
 "2000"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Plataforma"
+msgstr "Pad"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9126,6 +9344,11 @@ msgstr "First click on a door or window of a wall."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Punto"
+msgstr "Point"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Punto base:"
 msgstr "Base point:"
 
@@ -9136,8 +9359,23 @@ msgstr "Destination point:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Punto del terreno: precise su sitio (Esc para terminar):"
+msgstr "Terrain point: pick its place (Esc to finish):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Punto {0} a la cota {1} m."
+msgstr "Point {0} at level {1} m."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Punto: dónde:"
 msgstr "Point: location:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Puntos (CSV, TXT o XYZ)|*.csv;*.CSV;*.txt;*.TXT;*.xyz;*.XYZ"
+msgstr "Points (CSV, TXT or XYZ)|*.csv;*.CSV;*.txt;*.TXT;*.xyz;*.XYZ"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9207,6 +9445,21 @@ msgstr "GRID"
 msgctxt "obra"
 msgid "Radio o un punto:"
 msgstr "Radius or a point:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Rasante"
+msgstr "Grade"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Rasante (cota de proyecto en m de los puntos sin cota propia):"
+msgstr "Grade (design level in m of the points without their own):"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Rasante a la cota {0} m."
+msgstr "Grade at level {0} m."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9702,6 +9955,11 @@ msgstr "No budget open"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Sin rasante: los puntos sin cota de proyecto se quedan como están."
+msgstr "No grade: the points without a design level stay as they are."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "SmartArt"
 msgstr "SmartArt"
 
@@ -9817,6 +10075,26 @@ msgstr "Strikethrough"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Taludes"
+msgstr "Slopes"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Taludes de desmonte y de terraplén (horizontal por 1 de vertical), por ejemplo «1 1,5»:"
+msgstr "Cut and fill slopes (horizontal per 1 vertical), for example “1 1.5”:"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Taludes {0}:1 en desmonte y {1}:1 en terraplén · esponjamiento {2} · a transportar {3} m³"
+msgstr "Slopes {0}:1 in cut and {1}:1 in fill · swell {2} · to haul {3} m³"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Taludes: desmonte {0}:1 y terraplén {1}:1."
+msgstr "Slopes: cut {0}:1 and fill {1}:1."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Tamaño"
 msgstr "Size"
 
@@ -9829,6 +10107,21 @@ msgstr "Actual size"
 msgctxt "obra"
 msgid "Tejados con la pendiente nueva: {0}."
 msgstr "Roofs with the new pitch: {0}."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Terraplén"
+msgstr "Fill"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Terraplén (+) / desmonte (-)"
+msgstr "Fill (+) / cut (-)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Terraplén con tierras de la propia obra, extendido y compactado por tongadas"
+msgstr "Embankment with site-won soil, spread and compacted in layers"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9859,6 +10152,11 @@ msgstr "Labels"
 msgctxt "obra"
 msgid "The user did not allow this tool call."
 msgstr "The user did not allow this tool call."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Tierras"
+msgstr "Earthworks"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -10195,6 +10493,11 @@ msgstr "See the measurements"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Ver puntos"
+msgstr "Show points"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Versión {0}"
 msgstr "Version {0}"
 
@@ -10367,6 +10670,11 @@ msgstr "electrical-panels.xlsx"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "desmonte"
+msgstr "cut"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "dic"
 msgstr "Dec"
 
@@ -10399,6 +10707,11 @@ msgstr "Jan"
 msgctxt "obra"
 msgid "es"
 msgstr "en"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "faltan"
+msgstr "short"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -10507,6 +10820,11 @@ msgstr "las-acacias-budget.pdf"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "préstamo de lo que falta"
+msgstr "borrow for the shortfall"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "puertas"
 msgstr "doors"
 
@@ -10537,8 +10855,28 @@ msgstr "Sep"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "sobran"
+msgstr "surplus"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "superficie afectada"
+msgstr "affected area"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "superficie de los lados"
 msgstr "side area"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "terraplén"
+msgstr "fill"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "transporte de lo que sobra"
+msgstr "haulage of the surplus"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -10772,6 +11110,11 @@ msgstr "{0} items updated as scheduled"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0} partidas del movimiento de tierras en el capítulo {1}, medidas desde el terreno"
+msgstr "{0} earthworks items in chapter {1}, measured from the terrain"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0} partidas encadenadas en FC"
 msgstr "{0} items chained in FS"
 
@@ -10782,8 +11125,23 @@ msgstr "{0} items moved to stay within {1} units of {2}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0} plataformas a la cota {1} m."
+msgstr "{0} pads at level {1} m."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0} precios cambiados un {1} %"
 msgstr "{0} prices changed by {1} %"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} puntos del terreno importados en «{1}»"
+msgstr "{0} terrain points imported into “{1}”"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} puntos y {1} triángulos. Desmonte {2} m³, terraplén {3} m³: {5} {4} m³. Superficie afectada {6} m², {7} plataformas."
+msgstr "{0} points and {1} triangles. Cut {2} m³, fill {3} m³: {5} {4} m³. Affected area {6} m², {7} pads."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -10822,8 +11180,18 @@ msgstr "{0} → {1} · {2} working days · {3} critical"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0}: perfil {1}"
+msgstr "{0}: section {1}"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0}: {1} barras y {2} nudos. Axil máx. {3} kN, cortante máx. {4} kN, flector máx. {5} kN·m."
 msgstr "{0}: {1} bars and {2} nodes. Max. axial {3} kN, max. shear {4} kN, max. bending {5} kN·m."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0}: {1} m de perfil, desmonte {2} m² y terraplén {3} m²"
+msgstr "{0}: {1} m of section, cut {2} m² and fill {3} m²"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

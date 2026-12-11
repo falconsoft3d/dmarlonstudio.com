@@ -7,6 +7,7 @@ const _budgetIncludes = r'''#ifdef _WIN32
 #include <ws2tcpip.h>
 #endif
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -20,6 +21,7 @@ const _budgetIncludes = r'''#ifdef _WIN32
 #include <deque>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -4607,7 +4609,7 @@ inline unsigned sheet_rgb(int aci) {
   return r << 16 | g << 8 | b;
 }
 inline int sheet_scale_for(double wm, double hm, double aw, double ah) {
-  static const int sc[] = {20, 25, 50, 75, 100, 125, 150, 200, 250, 500, 1000, 2000, 5000};
+  static const int sc[] = {20, 25, 50, 75, 100, 125, 150, 200, 250, 500, 1000, 1250, 1500, 2000, 2500, 5000};
   for (int s : sc)
     if (wm * 1000 / s * 72 / 25.4 <= aw * 0.92 && hm * 1000 / s * 72 / 25.4 <= ah * 0.92) return s;   // con aire alrededor
   return 10000;
@@ -4650,6 +4652,15 @@ inline Sheet sheet_make(const CadPlan& pl, const SheetInfo& in) {
     for (auto& p : v) o.push_back(T(p));
     return o;
   };
+  // el terreno, debajo de todo: el desmonte y el terraplén por profundidades, las curvas de nivel y los puntos
+  bool earth_zones = false;
+  if (!pl.ea.empty()) {
+    for (auto& q : earth_prims(pl, pl.ea.show, 2.4 / k)) {
+      if (q.kind == 1) { add(1, TT(q.p), q.rgb, 0); earth_zones = true; }
+      else if (q.kind == 2) { if (!q.p.empty()) { CPt a = T(q.p[0]); text(q.text, a.x + 1, a.y + 1, std::max(3.2, q.th * k), false, q.rgb); } }
+      else add(0, TT(q.p), q.rgb, q.lw);
+    }
+  }
   for (int pass = 0; pass < (in.hl.empty() ? 1 : 2); pass++)   // lo resaltado, al final: encima de todo
   for (auto& x : pl.e) {
     if (!pl.shown(x)) continue;
@@ -4742,6 +4753,28 @@ inline Sheet sheet_make(const CadPlan& pl, const SheetInfo& in) {
   }
   text(number(step * 5, 0) + " m", bx + seg * 5 - 2, by + 8, 6, false);
   text("1:" + std::to_string(s.scale), bx, by - 10, 7, true);
+  // la leyenda del desmonte y el terraplén (entre la escala gráfica y el cajetín), con sus volúmenes
+  if (earth_zones)
+    if (auto C = earth_calc(pl)) {
+      double lx = bx + seg * 5 + 46, ly = ty1 - 14;
+      if (tx0 - lx > 300) {
+        text(tx::EW_LEG_TITLE, lx, ly, 7.5, true);
+        const std::string ranges[4] = {"0 - " + ew_short(0.5), ew_short(0.5) + " - " + ew_short(1.5), ew_short(1.5) + " - 3", "> 3"};
+        for (int side = 0; side < 2; side++) {
+          double yy = ly - 16 - side * 14;
+          text(side == 0 ? tx::EW_LEG_CUT : tx::EW_LEG_FILL, lx, yy + 1, 6.5, false);
+          for (int c = 0; c < 4; c++) {
+            double x0 = lx + 62 + c * 52;
+            add(1, {{x0, yy}, {x0 + 14, yy}, {x0 + 14, yy + 8}, {x0, yy + 8}}, ew_class_rgb(side == 0 ? -(c + 1) : c + 1), 0);
+            rect(x0, yy, x0 + 14, yy + 8, 0x6B7280, 0.25);
+            text(std::string(ranges[c]) + " m", x0 + 17, yy + 1.5, 5.5, false, 0x374151);
+          }
+        }
+        double bal = C->fill - C->cut;
+        text(fmt(tx::EW_LEG_TOTALS, {ew_num(C->cut, 0), ew_num(C->fill, 0), ew_num(std::fabs(bal), 0), bal > 0 ? tx::EW_M_SHORT : tx::EW_M_LEFT}), lx, ly - 50, 6.5, true, 0x1F2937);
+        text(fmt(tx::EW_LEG_SLOPES, {ew_short(C->tc), ew_short(C->tf), ew_short(C->sw), ew_num(C->haul(), 0)}), lx, ly - 61, 5.8, false, 0x4B5563);
+      }
+    }
   return s;
 }
 // Las láminas en un PDF (una por página).
@@ -14074,7 +14107,8 @@ enum Icon {
   I_GANTT, I_CALENDAR, I_CRIT, I_BASELINE, I_STATUS, I_PROGRESS, I_LEVEL, I_MINUS, I_PRINT, I_APU, I_TOOL, I_PREFS, I_CERT, I_AI, I_CHAT, I_IDEA, I_WRITE,
   I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_PPT, I_PRESENT, I_FOLDER, I_FILE, I_MARKER, I_STICKY, I_FRAME, I_COLORS,
   I_CAD, I_LINE, I_PLINE, I_RECT, I_CIRCLE, I_ARC, I_TEXT, I_DIM, I_MOVE, I_ROTATE, I_MIRROR, I_OFFSET, I_DIST, I_AREA, I_JSON, I_WALL, I_DOOR, I_WINDOW, I_ROOM, I_FLIP, I_VIEW3D, I_SECTION, I_BRICKS, I_RENDER,
-  I_ST_BAR, I_ST_FIXED, I_ST_PIN, I_ST_ROLL, I_ST_HINGE, I_ST_LOAD, I_ST_DLOAD, I_ST_CALC, I_ST_N, I_ST_V, I_ST_M, I_ST_DEF, I_ST_REAC, I_COUNT
+  I_ST_BAR, I_ST_FIXED, I_ST_PIN, I_ST_ROLL, I_ST_HINGE, I_ST_LOAD, I_ST_DLOAD, I_ST_CALC, I_ST_N, I_ST_V, I_ST_M, I_ST_DEF, I_ST_REAC,
+  I_EW_POINT, I_EW_LEVEL, I_EW_PAD, I_EW_SLOPE, I_EW_CALC, I_EW_CUTFILL, I_EW_CONTOUR, I_EW_PROFILE, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -14510,6 +14544,43 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       pen(c, 2); fl_begin_line();
       for (int k = 0; k <= 12; k++) { double t = k / 12.0; fl_vertex(X(3 + 18 * t), Y(8 + 9 * std::sin(t * 3.14159))); }
       fl_end_line();
+      break;
+    // ---- el movimiento de tierras
+    case I_EW_POINT:   // un punto del terreno con su cota
+      pen(c2, 1.5); L(4, 20, 20, 20);
+      pen(c, 1.8); L(12, 6, 12, 16); L(7, 11, 17, 11);
+      fl_color(c); fl_pie(X(10), Y(9), S(4), S(4), 0, 360);
+      break;
+    case I_EW_LEVEL:   // la rasante: una línea a trazos sobre el terreno
+      pen(c2, 1.5); fl_begin_line(); fl_vertex(X(2), Y(18)); fl_vertex(X(8), Y(13)); fl_vertex(X(14), Y(16)); fl_vertex(X(22), Y(9)); fl_end_line();
+      pen(c, 2); L(2, 12, 6, 12); L(9, 12, 13, 12); L(16, 12, 20, 12);
+      break;
+    case I_EW_PAD:   // una plataforma con sus taludes
+      pen(c, 2); L(7, 10, 17, 10);
+      pen(c2, 1.6); L(7, 10, 2, 19); L(17, 10, 22, 19); L(2, 19, 22, 19);
+      break;
+    case I_EW_SLOPE:   // un talud: el triángulo de su pendiente
+      pen(c, 1.8); L(3, 19, 21, 7);
+      pen(c2, 1.4); L(3, 19, 21, 19); L(21, 19, 21, 7);
+      break;
+    case I_EW_CALC:   // una montaña
+      pen(c, 1.8); fl_begin_line(); fl_vertex(X(2), Y(20)); fl_vertex(X(9), Y(8)); fl_vertex(X(13), Y(14)); fl_vertex(X(16), Y(10)); fl_vertex(X(22), Y(20)); fl_end_line();
+      pen(c2, 1.4); L(2, 20, 22, 20); L(7, 11.5, 11, 11.5);
+      break;
+    case I_EW_CUTFILL:   // el desmonte (arriba) y el terraplén (abajo) del terreno con la rasante
+      fl_color(mix(c, FL_WHITE, 0.5f)); fl_begin_polygon(); fl_vertex(X(2), Y(12)); fl_vertex(X(12), Y(12)); fl_vertex(X(2), Y(5)); fl_end_polygon();
+      fl_color(mix(c2, FL_WHITE, 0.5f)); fl_begin_polygon(); fl_vertex(X(12), Y(12)); fl_vertex(X(22), Y(12)); fl_vertex(X(22), Y(19)); fl_end_polygon();
+      pen(c, 1.6); L(2, 5, 22, 19);
+      pen(c2, 1.6); L(2, 12, 22, 12);
+      break;
+    case I_EW_CONTOUR:   // curvas de nivel
+      pen(c, 1.5); fl_arc(X(3), Y(5), S(18), S(14), 0, 360);
+      pen(c2, 1.5); fl_arc(X(7), Y(8), S(10), S(8), 0, 360);
+      fl_color(c); fl_pie(X(10.5), Y(10.5), S(3), S(3), 0, 360);
+      break;
+    case I_EW_PROFILE:   // un perfil: el terreno sobre la guitarra
+      pen(c2, 1.3); L(3, 16, 21, 16); L(3, 20, 21, 20); L(3, 4, 3, 20);
+      pen(c, 1.8); fl_begin_line(); fl_vertex(X(4), Y(11)); fl_vertex(X(9), Y(6)); fl_vertex(X(14), Y(12)); fl_vertex(X(20), Y(8)); fl_end_line();
       break;
     case I_ST_REAC:   // las reacciones: flechas hacia arriba bajo los apoyos
       pen(c2, 2); L(3, 6, 21, 6);
@@ -23452,11 +23523,14 @@ enum Action {
   A_CAD_MOVE, A_CAD_COPY, A_CAD_ROTATE, A_CAD_MIRROR, A_CAD_OFFSET, A_CAD_ERASE, A_CAD_DIST, A_CAD_AREA, A_CAD_LINK, A_CAD_JSON, A_CAD_FIT,
   A_CAD_WALL, A_CAD_DOOR, A_CAD_WINDOW, A_CAD_ROOM, A_CAD_FLIP, A_CAD_3D, A_CAD_CUT, A_CAD_MAT, A_CAD_RENDER,
   A_ST_BAR, A_ST_FIXED, A_ST_PIN, A_ST_ROLL, A_ST_HINGE, A_ST_LOAD, A_ST_DLOAD, A_ST_DEL, A_ST_E, A_ST_CALC, A_ST_N, A_ST_V, A_ST_M, A_ST_DEF, A_ST_REAC,
-  A_PDB_OPEN, A_PDB_SAMPLE, A_PDB_DOC, A_PDB_CLOSE, A_PDB_COPY, A_PDB_SIDE, A_API, A_CAD_SHEETS
+  A_PDB_OPEN, A_PDB_SAMPLE, A_PDB_DOC, A_PDB_CLOSE, A_PDB_COPY, A_PDB_SIDE, A_API, A_CAD_SHEETS,
+  A_EW_POINT, A_EW_IMPORT, A_EW_SAMPLE, A_EW_LEVEL, A_EW_PAD, A_EW_SLOPES, A_EW_SWELL, A_EW_CALC, A_EW_ZONES, A_EW_CONTOURS, A_EW_POINTS, A_EW_PROFILE, A_EW_ITEMS
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI, M_CAD };
 // Las pestañas de la cinta del plano (CAD), de la base de precios, de los documentos y de Vista.
-const int RT_CAD = 8, RT_ARCH = 9, RT_STRUCT = 10, RT_PDB = 11, RT_DOCS = 12, RT_VIEW = 13;
+const int RT_CAD = 8, RT_ARCH = 9, RT_STRUCT = 10, RT_EARTH = 11, RT_PDB = 12, RT_DOCS = 13, RT_VIEW = 14;
+// Las pestañas del plano: Plano, Arquitectura, Estructura y Tierras.
+inline bool rt_plan(int t) { return t == RT_CAD || t == RT_ARCH || t == RT_STRUCT || t == RT_EARTH; }
 
 class Form1 : public FormDesign {
 public:
@@ -23906,7 +23980,7 @@ public:
         if (t == 0 || t == RT_VIEW) return;
         self()->leave_to_budget();
       }
-      if (t == RT_CAD || t == RT_ARCH || t == RT_STRUCT) {   // Plano, Arquitectura y Estructura
+      if (rt_plan(t)) {   // Plano, Arquitectura, Estructura y Tierras
         if (self()->mode != M_CAD) self()->set_mode(M_CAD);
         return;
       }
@@ -24180,6 +24254,7 @@ public:
       self()->status();
     };
     cadv->on_undo = [] { if (self()) self()->act(A_UNDO); };
+    cadv->on_profile = [](const std::vector<pb::CPt>& p) { if (self()) self()->ew_profile_new(p); };
     cadv->on_type = [](const std::string& t) {
       if (!self()) return;
       self()->cadcmd->take_focus();
@@ -24416,6 +24491,14 @@ public:
           {{pb::I_ST_LOAD, A_ST_LOAD, tx::B_ST_LOAD, orange}, {pb::I_ST_DLOAD, A_ST_DLOAD, tx::B_ST_DLOAD, orange}, {pb::I_DELETE, A_ST_DEL, tx::B_ST_DEL, red}},
           {{pb::I_ST_CALC, A_ST_CALC, tx::B_ST_CALC, green}, {pb::I_ST_N, A_ST_N, tx::B_ST_N, red}, {pb::I_ST_V, A_ST_V, tx::B_ST_V, green},
            {pb::I_ST_M, A_ST_M, tx::B_ST_M, violet}, {pb::I_ST_DEF, A_ST_DEF, tx::B_ST_DEF, gold}, {pb::I_ST_REAC, A_ST_REAC, tx::B_ST_REAC, teal}},
+          {{pb::I_VIEW3D, A_CAD_3D, tx::B_CAD_3D, blue}, {pb::I_PDF, A_CAD_SHEETS, tx::B_CAD_SHEETS, red}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
+        {tx::R_EARTH,
+         {{{pb::I_EW_POINT, A_EW_POINT, tx::B_EW_POINT, violet}, {pb::I_OPEN, A_EW_IMPORT, tx::B_EW_IMPORT, gold}, {pb::I_SAMPLE, A_EW_SAMPLE, tx::B_EW_SAMPLE, orange}},
+          {{pb::I_EW_LEVEL, A_EW_LEVEL, tx::B_EW_LEVEL, red}, {pb::I_EW_PAD, A_EW_PAD, tx::B_EW_PAD, violet}, {pb::I_EW_SLOPE, A_EW_SLOPES, tx::B_EW_SLOPES, orange},
+           {pb::I_SETTINGS, A_EW_SWELL, tx::B_EW_SWELL, gray}},
+          {{pb::I_EW_CALC, A_EW_CALC, tx::B_EW_CALC, green}, {pb::I_EW_CUTFILL, A_EW_ZONES, tx::B_EW_ZONES, orange}, {pb::I_EW_CONTOUR, A_EW_CONTOURS, tx::B_EW_CONTOURS, teal},
+           {pb::I_EW_POINT, A_EW_POINTS, tx::B_EW_POINTS, violet}},
+          {{pb::I_EW_PROFILE, A_EW_PROFILE, tx::B_EW_PROFILE, blue}, {pb::I_LINK, A_EW_ITEMS, tx::B_EW_ITEMS, green}},
           {{pb::I_VIEW3D, A_CAD_3D, tx::B_CAD_3D, blue}, {pb::I_PDF, A_CAD_SHEETS, tx::B_CAD_SHEETS, red}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
         {tx::R_PDB,
          {{{pb::I_OPEN, A_PDB_OPEN, tx::B_PDB_OPEN, gold}, {pb::I_BUDGET, A_PDB_DOC, tx::B_PDB_DOC, blue}, {pb::I_SAMPLE, A_PDB_SAMPLE, tx::B_PDB_SAMPLE, orange}},
@@ -26460,7 +26543,7 @@ public:
   void open_cad() {
     if (!has_doc()) return;
     if (cur_book >= 0) leave_to_budget();
-    if (ribbon->cur != RT_ARCH && ribbon->cur != RT_STRUCT) ribbon->cur = RT_CAD;
+    if (!rt_plan(ribbon->cur)) ribbon->cur = RT_CAD;
     if (mode != M_CAD) set_mode(M_CAD);
     ribbon->redraw();
     if (live) cadv->take_focus();
@@ -26641,6 +26724,17 @@ public:
         else if (x->type == pb::CE_WALL || (x->height != 0 && (x->type == pb::CE_LINE || x->type == pb::CE_PLINE || x->type == pb::CE_ARC))) walls = true;
       }
     if (k == pb::CQ_AREA && walls && !shapes) k = pb::CQ_SIDE;
+    if (!pl.ea.empty() && (k == pb::CQ_VOL || k == pb::CQ_AREA)) {   // con terreno: las partidas del movimiento de tierras por su nombre
+      std::string n = pb::fold(name);
+      auto has = [&](std::initializer_list<const char*> w) { for (const char* x : w) if (n.find(x) != std::string::npos) return true; return false; };
+      bool pads = !ids.empty();
+      for (int id : ids) if (const pb::CadEnt* x = pl.find(id); !x || !pb::ew_is_pad(*x)) pads = false;
+      if (k == pb::CQ_VOL && has({"transporte", "vertedero", "haul", "disposal"})) return pb::CQ_HAUL;
+      if (k == pb::CQ_VOL && has({"prestamo", "borrow", "aporte"})) return pb::CQ_BORROW;
+      if (k == pb::CQ_VOL && has({"excava", "desmonte", "vaciado", "cut", "excavat"})) return pb::CQ_CUT;
+      if (k == pb::CQ_VOL && has({"terraplen", "relleno", "fill", "embank"})) return pb::CQ_FILL;
+      if (k == pb::CQ_AREA && (pads || ids.empty()) && has({"desbroce", "despeje", "tierra vegetal", "clearing", "topsoil", "strip"})) return pb::CQ_EAREA;
+    }
     if (k == pb::CQ_COUNT && arch) {
       std::string n = pb::fold(name);
       if (n.find("puerta") != std::string::npos || n.find("door") != std::string::npos) k = pb::CQ_DOORS;
@@ -26656,6 +26750,11 @@ public:
       case pb::CQ_VOL: return tx::CAD_Q_VOL;
       case pb::CQ_DOORS: return tx::CAD_Q_DOORS;
       case pb::CQ_WINDOWS: return tx::CAD_Q_WINDOWS;
+      case pb::CQ_CUT: return tx::CAD_Q_CUT;
+      case pb::CQ_FILL: return tx::CAD_Q_FILL;
+      case pb::CQ_HAUL: return tx::CAD_Q_HAUL;
+      case pb::CQ_BORROW: return tx::CAD_Q_BORROW;
+      case pb::CQ_EAREA: return tx::CAD_Q_EAREA;
       default: return tx::CAD_Q_COUNT;
     }
   }
@@ -26701,6 +26800,99 @@ public:
     open_cad();
     cad_command(v);
     if (live) cadv->take_focus();
+  }
+  // ---- el movimiento de tierras desde la cinta (pestaña Tierras)
+  std::string ew_level_txt, ew_pad_txt, ew_slope_txt, ew_swell_txt;
+  void ew_cmd(const std::string& v) {
+    if (!has_doc()) return;
+    ribbon->cur = RT_EARTH;
+    open_cad();
+    cad_command(v);
+    if (live) cadv->take_focus();
+  }
+  // Los puntos del terreno de un archivo (CSV, TXT o XYZ: «nombre; x; y; z; z proyecto» o «x y z»).
+  bool ew_import(const std::string& path) {
+    std::string raw;
+    if (!pb::read_file(path, raw)) { fail(pb::fmt(tx::ERR_READ, {path})); return false; }
+    if (!cad_plan()) new_plan();
+    pb::CadPlan* pl = cad_plan();
+    auto pts = pb::earth_parse_points(raw, pl->ea.pts.size() + 1);
+    if (pts.empty()) { fail(tx::EW_ERR_NOPOINTS); return false; }
+    before();
+    for (auto& q : pts) pl->ea.pts.push_back(q);
+    cadv->sc = 0;
+    ribbon->cur = RT_EARTH;
+    open_cad();
+    after(pb::fmt(tx::EW_MSG_IMPORTED, {std::to_string(pts.size()), pl->name}) + "  \xc2\xb7  " + pb::earth_summary(*pl));
+    return true;
+  }
+  // Ver u ocultar una parte del mapa: 1 desmonte y terraplén, 2 curvas de nivel, 4 puntos (con sus nombres).
+  void ew_toggle(int bit) {
+    pb::CadPlan* pl = cad_plan();
+    if (!pl) return;
+    before();
+    pl->ea.show ^= bit;
+    if (bit == 4) pl->ea.show = (pl->ea.show & 4) ? pl->ea.show | 32 : pl->ea.show & ~32;
+    ribbon->cur = RT_EARTH;
+    open_cad();
+    after();
+  }
+  // Un perfil del terreno a lo largo de [path] de [src], dibujado en la capa [layer] de [t] desde [org].
+  pb::EwDrawn ew_draw_section(const pb::CadPlan& src, const std::vector<pb::CPt>& path, pb::CadPlan& t, const std::string& title, const std::string& layer,
+                              pb::CPt org, double hs, double vs, double th, double tick, double step, pb::EwSection& S) {
+    S = pb::earth_section(src, path, step);
+    if (!S.ok) return {};
+    auto d = pb::earth_section_prims(S, org, t.unit_m(), hs, vs, th, tick, title, {tx::EW_DATUM, tx::EW_ROW_DIST, tx::EW_ROW_Z, tx::EW_ROW_ZD, tx::EW_ROW_DIFF});
+    pb::st_prims_to_layer(t, d.prims, layer, 7);
+    return d;
+  }
+  // PERFIL: el perfil de lo elegido, en un plano nuevo.
+  void ew_profile_new(const std::vector<pb::CPt>& path) {
+    if (!cad_plan()) return;
+    pb::CadPlan sp = *cad_plan();
+    int n = 1;
+    for (auto& x : B().plans) if (x.name.rfind(pb::fmt(tx::EW_PROFILE_NAME, {sp.name, ""}), 0) == 0) n++;
+    new_plan();
+    pb::CadPlan& t = B().plans[(size_t)D().cplan];
+    t.units = sp.units;
+    t.name = pb::fmt(tx::EW_PROFILE_NAME, {sp.name, std::to_string(n)});
+    pb::EwSection S;
+    ew_draw_section(sp, path, t, pb::fmt(tx::EW_PROFILE_TITLE, {t.name, "10"}), tx::EW_L_PROFILE, {0, 0}, 1, 10, 0, 0, 0, S);
+    cadv->sc = 0;
+    ribbon->cur = RT_EARTH;
+    after(pb::fmt(tx::EW_MSG_PROFILE, {t.name, pb::ew_num(S.len), pb::ew_num(S.ca), pb::ew_num(S.fa)}));
+  }
+  // Las partidas del movimiento de tierras del plano [pi], en un capítulo nuevo dentro de [parent], cada una
+  // con su medición vinculada al terreno (se pone al día sola): desbroce, desmonte, terraplén y transporte
+  // de lo que sobra o préstamo de lo que falta. Devuelve el código del capítulo (vacío si no hay terreno).
+  std::string earth_items(int pi, const std::string& parent0, const std::string& name) {
+    if (pi < 0 || pi >= (int)B().plans.size() || !pb::earth_calc(B().plans[(size_t)pi])) return "";
+    const pb::CadPlan& pl = B().plans[(size_t)pi];
+    std::string parent = parent0.empty() ? B().root : parent0;
+    before();
+    std::string ch = B().chapter_code(parent);
+    B().create(pb::K_CHAPTER, ch, name.empty() ? std::string(tx::EW_CHAPTER) : name, "");
+    B().insert_child(parent, {ch, 1});
+    auto C = pb::earth_calc(pl);
+    struct Row { const char* name; const char* unit; int kind; double price; };
+    std::vector<Row> rows = {{tx::EW_I_CLEAR, "m2", pb::CQ_EAREA, 0.85}, {tx::EW_I_CUT, "m3", pb::CQ_CUT, 3.40}, {tx::EW_I_FILL, "m3", pb::CQ_FILL, 5.20}};
+    if (C->cut > C->fill) rows.push_back({tx::EW_I_HAUL, "m3", pb::CQ_HAUL, 4.60});
+    else if (C->fill > C->cut) rows.push_back({tx::EW_I_BORROW, "m3", pb::CQ_BORROW, 9.80});
+    for (auto& r : rows) {
+      std::string code = B().item_code(ch);
+      B().create(pb::K_ITEM, code, r.name, r.unit, r.price);
+      B().insert_child(ch, {code, 1});
+      pb::MLine nl;
+      double v = pb::cad_measure(pl, {}, r.kind);
+      nl.comment = pb::fmt(tx::EW_LINK_COMMENT, {pl.name, cad_qty_name(r.kind)});
+      nl.f[0] = pb::plain(v, 6);
+      nl.cplan = pl.name;
+      nl.ckind = r.kind;
+      B().m[pb::Budget::mkey(ch, code)].lines.push_back(nl);
+      B().measured(ch, code);
+    }
+    after(pb::fmt(tx::EW_MSG_ITEMS, {std::to_string(rows.size()), pb::Budget::bare(ch)}));
+    return ch;
   }
   void cad_command(const std::string& v) {
     if (!has_doc()) return;
@@ -26814,7 +27006,7 @@ public:
     cadv->sel = sel;
     sync_cad_lines();
     mode = M_CAD;
-    if (ribbon->cur != RT_ARCH && ribbon->cur != RT_STRUCT) ribbon->cur = RT_CAD;
+    if (!rt_plan(ribbon->cur)) ribbon->cur = RT_CAD;
     if (was_empty) cadv->sc = 0;
     std::string m = pb::fmt(tx::MSG_CAD_JSON, {std::to_string(n)});
     after(msg.empty() ? m : msg + "  \xc2\xb7  " + m);
@@ -29200,7 +29392,7 @@ public:
     if (on && !pdb_loaded) pdb_load_saved();
     pdb_side = on;
     if (on) {
-      if (ribbon->cur == RT_PDB || ribbon->cur == RT_CAD || ribbon->cur == RT_ARCH || ribbon->cur == RT_STRUCT || ribbon->cur == RT_DOCS) ribbon->cur = 1;
+      if (ribbon->cur == RT_PDB || rt_plan(ribbon->cur) || ribbon->cur == RT_DOCS) ribbon->cur = 1;
       if (cur_book >= 0) leave_to_budget();
       mode = M_BUDGET;
       pdb_fill();
@@ -30732,6 +30924,276 @@ public:
     out.set("layers", layers);
     return 200;
   }
+  // ---- el movimiento de tierras por la API: GET/PUT /plans/{n}/earth, POST /plans/{n}/earth/section y /earth/items
+  static pb::Json api_earth(const pb::CadPlan& pl, bool with_points) {
+    pb::Json o = pb::Json::object();
+    const pb::CadEarth& e = pl.ea;
+    auto rd = [](double v, int k = 3) { double f = std::pow(10.0, k); double x = std::round(v * f) / f; return jN(x == 0 ? 0 : x); };
+    o.set("units", jS(pl.unit_m() == 1 ? "m" : pl.unit_m() == 0.01 ? "cm" : "mm"));
+    o.set("points", jN((double)e.pts.size()));
+    o.set("level", e.has_lvl() ? rd(e.lvl) : pb::Json());
+    o.set("swell", rd(e.sw));
+    o.set("cut_slope", rd(e.tc));
+    o.set("fill_slope", rd(e.tf));
+    o.set("contour_step", rd(e.step));
+    pb::Json sh = pb::Json::object();
+    static const std::pair<const char*, int> bits[] = {{"zones", 1}, {"contours", 2}, {"points", 4}, {"triangles", 8}, {"design_contours", 16}, {"labels", 32}};
+    for (auto& b : bits) sh.set(b.first, pb::Json::boolean((e.show & b.second) != 0));
+    o.set("show", sh);
+    auto C = pb::earth_calc(pl);
+    pb::Json sm = pb::Json::object();
+    sm.set("ok", pb::Json::boolean(C != nullptr));
+    if (C) {
+      sm.set("triangles", jN((double)C->tin.t.size()));
+      sm.set("cut", rd(C->cut));
+      sm.set("fill", rd(C->fill));
+      sm.set("balance", rd(C->fill - C->cut));
+      sm.set("haul", rd(C->haul()));
+      sm.set("borrow", rd(C->borrow()));
+      sm.set("cut_area", rd(C->ca));
+      sm.set("fill_area", rd(C->fa));
+      sm.set("area", rd(C->ca + C->fa));
+      sm.set("z_min", rd(C->zmin));
+      sm.set("z_max", rd(C->zmax));
+      sm.set("cell", rd(C->cs * C->u));
+    }
+    o.set("summary", sm);
+    pb::Json pads = pb::Json::array();
+    for (auto& x : pl.e) {
+      if (!pb::ew_is_pad(x)) continue;
+      pb::Json j = pb::Json::object();
+      j.set("id", jN(x.id));
+      j.set("name", jS(x.bim));
+      j.set("layer", jS(x.layer));
+      j.set("level", rd(x.elev * pl.unit_m()));
+      j.set("area", rd(pb::cad_area(x) * pl.unit_m() * pl.unit_m()));
+      if (C)
+        for (auto& p : C->pads)
+          if (p.id == x.id) {
+            j.set("cut", rd(p.cut));
+            j.set("fill", rd(p.fill));
+            j.set("cut_area", rd(p.ca));
+            j.set("fill_area", rd(p.fa));
+          }
+      pb::Json pts = pb::Json::array();
+      for (auto& q : x.p) pts.push(api_pt(q));
+      j.set("outline", pts);
+      pads.push(j);
+    }
+    o.set("pads", pads);
+    if (with_points) {
+      pb::Json a = pb::Json::array();
+      for (auto& q : e.pts) {
+        pb::Json j = pb::Json::array();
+        j.push(jS(q.n));
+        j.push(rd(q.x, 6));
+        j.push(rd(q.y, 6));
+        j.push(rd(q.z, 4));
+        j.push(q.has_zd() ? rd(q.zd, 4) : pb::Json());
+        a.push(j);
+      }
+      o.set("point_list", a);
+    }
+    return o;
+  }
+  static bool api_earth_point(const pb::Json& j, pb::EPt& p) {   // [x, y, z], [x, y, z, zd], ["P1", x, y, z, zd] o {"name", "x", "y", "z", "design"}
+    if (j.t == pb::Json::OBJ) {
+      if (j["x"].t != pb::Json::NUM || j["y"].t != pb::Json::NUM || j["z"].t != pb::Json::NUM) return false;
+      p.n = j["name"].str();
+      p.x = j["x"].n; p.y = j["y"].n; p.z = j["z"].n;
+      if (j["design"].t == pb::Json::NUM) p.zd = j["design"].n;
+      return true;
+    }
+    if (j.t != pb::Json::ARR) return false;
+    size_t k = 0;
+    if (!j.a.empty() && j.a[0].t == pb::Json::STR) { p.n = j.a[0].s; k = 1; }
+    if (j.a.size() < k + 3) return false;
+    for (size_t i = k; i < k + 3; i++)
+      if (j.a[i].t != pb::Json::NUM) return false;
+    p.x = j.a[k].n; p.y = j.a[k + 1].n; p.z = j.a[k + 2].n;
+    if (j.a.size() > k + 3 && j.a[k + 3].t == pb::Json::NUM) p.zd = j.a[k + 3].n;
+    return true;
+  }
+  int api_earth_route(const std::string& method, const std::string& what, int i, const pb::Json& in, std::map<std::string, std::string>& q, pb::Json& out) {
+    if (i >= (int)B().plans.size()) return api_fail(out, 404, "not_found", "No plan with that index.");
+    bool get = method == "GET";
+    if (what.empty() && get) { out = api_earth(B().plans[(size_t)i], q.count("points") && q["points"] != "0"); return 200; }
+    if (what.empty() && (method == "PUT" || method == "PATCH")) {   // cambia solo las claves que lleva
+      pb::CadPlan pl = B().plans[(size_t)i];
+      pb::CadEarth& e = pl.ea;
+      auto readpts = [&](const pb::Json& arr, std::vector<pb::EPt>& v) {
+        for (auto& x : arr.a) {
+          pb::EPt p;
+          if (!api_earth_point(x, p)) return false;
+          if (p.n.empty()) p.n = "P" + std::to_string(e.pts.size() + v.size() + 1);
+          v.push_back(p);
+        }
+        return true;
+      };
+      const char* bad_pt = "Each point is [x, y, z], [x, y, z, design_z], [\"name\", x, y, z, design_z] or {\"name\", \"x\", \"y\", \"z\", \"design\"} (x, y in plan units; z in m).";
+      if (in["clear"].b) e.pts.clear();
+      if (in["points"].t == pb::Json::ARR) {
+        std::vector<pb::EPt> v;
+        e.pts.clear();
+        if (!readpts(in["points"], v)) return api_fail(out, 400, "bad_point", bad_pt);
+        e.pts = v;
+      }
+      if (in["add_points"].t == pb::Json::ARR) {
+        std::vector<pb::EPt> v;
+        if (!readpts(in["add_points"], v)) return api_fail(out, 400, "bad_point", bad_pt);
+        e.pts.insert(e.pts.end(), v.begin(), v.end());
+      }
+      if (in["points_text"].t == pb::Json::STR) {
+        auto v = pb::earth_parse_points(in["points_text"].s, e.pts.size() + 1);
+        e.pts.insert(e.pts.end(), v.begin(), v.end());
+      }
+      bool has_level = false;   // "level": null quita la rasante
+      for (auto& kv : in.o) has_level = has_level || kv.first == "level";
+      if (has_level) e.lvl = in["level"].t == pb::Json::NUM ? in["level"].n : std::numeric_limits<double>::quiet_NaN();
+      auto pos = [&](const char* k, double& v) {
+        if (!api_has(in, k)) return true;
+        double x = api_num(in[k], 0);
+        if (x <= 0) return false;
+        v = x;
+        return true;
+      };
+      if (!pos("swell", e.sw)) return api_fail(out, 400, "bad_value", "\"swell\" is the swell factor of the excavated soil (1.25 = 25 % more), above 0.");
+      if (!pos("cut_slope", e.tc) || !pos("fill_slope", e.tf)) return api_fail(out, 400, "bad_value", "Slopes are horizontal per 1 vertical (1.5 = 3H:2V), above 0.");
+      if (api_has(in, "contour_step")) e.step = std::max(0.0, api_num(in["contour_step"], 0));
+      if (in["show"].t == pb::Json::OBJ) {
+        static const std::pair<const char*, int> bits[] = {{"zones", 1}, {"contours", 2}, {"points", 4}, {"triangles", 8}, {"design_contours", 16}, {"labels", 32}};
+        for (auto& b : bits)
+          if (in["show"][b.first].t == pb::Json::BOOL) e.show = in["show"][b.first].b ? e.show | b.second : e.show & ~b.second;
+      }
+      if (in["pads"].t == pb::Json::ARR) {   // las plataformas: polilíneas cerradas a su cota (sustituyen a las que había)
+        std::vector<pb::CadEnt> add;
+        for (auto& x : in["pads"].a) {
+          pb::CadEnt c;
+          c.type = pb::CE_PLINE;
+          c.closed = true;
+          c.layer = x["layer"].str().empty() ? std::string(tx::EW_L_PAD) : x["layer"].str();
+          c.bim = x["name"].str();
+          for (auto& pp : x["points"].a) {
+            pb::CPt v;
+            if (api_read_pt(pp, v)) c.p.push_back(v);
+          }
+          if (c.p.size() < 3 || x["level"].t != pb::Json::NUM || pb::fold(c.layer).rfind("plat", 0) != 0)
+            return api_fail(out, 400, "bad_pad", "Each pad is {\"name\", \"points\": [[x, y], ...] (3 or more), \"level\": m, \"layer\" (optional, must start with PLAT)}.");
+          c.elev = x["level"].n / pl.unit_m();
+          if (!x["color"].str().empty() || x["color"].t == pb::Json::NUM) c.color = (int)api_num(x["color"], 256);
+          add.push_back(c);
+        }
+        pl.e.erase(std::remove_if(pl.e.begin(), pl.e.end(), [](const pb::CadEnt& x) { return pb::ew_is_pad(x); }), pl.e.end());
+        for (auto& c : add) {
+          pl.ensure(c.layer, 6);
+          pl.add(c);
+        }
+      }
+      D().cplan = i;
+      before();
+      B().plans[(size_t)i] = pl;
+      sync_cad_lines();
+      after(pb::fmt(tx::API_MSG_EARTH, {pl.name}));
+      out = api_earth(B().plans[(size_t)i], false);
+      return 200;
+    }
+    if (what == "section" && method == "POST") {   // perfiles del terreno, dibujados en un plano (nuevo o el dado)
+      std::vector<pb::Json> list;
+      if (in["sections"].t == pb::Json::ARR) list = in["sections"].a;
+      else list.push_back(in);
+      const pb::CadPlan src = B().plans[(size_t)i];
+      if (!pb::earth_calc(src)) return api_fail(out, 409, "no_terrain", "The plan has fewer than 3 terrain points: PUT /plans/{n}/earth first.");
+      int into = in["into"].t == pb::Json::NUM ? (int)in["into"].n : -1;
+      if (into >= (int)B().plans.size() || into < -1) return api_fail(out, 404, "not_found", "\"into\" is a plan index or \"new\".");
+      double vs = api_num(in["v_scale"], 10), hs = api_num(in["h_scale"], 1), th = api_num(in["text"], 0), tick = api_num(in["tick"], 0), step = api_num(in["step"], 0);
+      double gap = api_num(in["gap"], 0);
+      if (vs <= 0 || hs <= 0) return api_fail(out, 400, "bad_scale", "\"v_scale\" and \"h_scale\" are above 0.");
+      std::vector<std::vector<pb::CPt>> paths;
+      for (auto& sx : list) {
+        std::vector<pb::CPt> p;
+        for (auto& v : sx["path"].a) {
+          pb::CPt c;
+          if (api_read_pt(v, c)) p.push_back(c);
+        }
+        if (p.size() < 2) return api_fail(out, 400, "bad_path", "Each section has \"path\": [[x, y], [x, y], ...] (2 or more points, plan units).");
+        paths.push_back(p);
+      }
+      if (into == -1) {
+        new_plan();
+        into = D().cplan;
+        pb::CadPlan& t = B().plans[(size_t)into];
+        t.units = src.units;
+        t.name = pb::trim(in["name"].str()).empty() ? pb::fmt(tx::EW_PROFILE_NAME, {src.name, std::to_string(into + 1)}) : pb::trim(in["name"].str());
+      } else {
+        D().cplan = into;
+        before();
+      }
+      pb::CadPlan& t = B().plans[(size_t)into];
+      pb::Json secs = pb::Json::array();
+      // primero se dibuja cada perfil aparte; luego se colocan de arriba abajo, en "columns" columnas
+      struct Drawn { std::string nm, layer; pb::EwDrawn d; pb::EwSection S; pb::CBox b; };
+      std::vector<Drawn> dv;
+      for (size_t k = 0; k < list.size(); k++) {
+        const pb::Json& sx = list[k];
+        Drawn w;
+        w.nm = sx["name"].str().empty() ? std::to_string(k + 1) : sx["name"].str();
+        w.layer = sx["layer"].str().empty() ? pb::fmt(tx::EW_L_SECTION, {w.nm}) : sx["layer"].str();
+        std::string title = sx["title"].str().empty() ? pb::fmt(tx::EW_PROFILE_TITLE, {w.nm, pb::plain(vs, 2)}) : sx["title"].str();
+        pb::CadPlan tmp;
+        tmp.units = t.units;
+        w.d = ew_draw_section(src, paths[k], tmp, title, w.layer, {0, 0}, hs, vs, th, tick, step, w.S);
+        if (!w.S.ok) return api_fail(out, 400, "off_terrain", "A section path does not cross the terrain.");
+        w.b = pb::cad_extents(tmp, false);
+        dv.push_back(w);
+      }
+      int cols = std::max(1, std::min((int)dv.size(), (int)api_num(in["columns"], 1)));
+      double cw = 0;   // el ancho de una columna: el del perfil más ancho
+      for (auto& w : dv) cw = std::max(cw, w.b.x1 - w.b.x0);
+      double cursor = 0;
+      for (size_t r = 0; r * cols < dv.size(); r++) {   // fila a fila: la altura de la fila es la del perfil más alto
+        double top = -1e300, bot = 1e300;
+        for (size_t c = 0; c < (size_t)cols && r * cols + c < dv.size(); c++) {
+          top = std::max(top, dv[r * cols + c].b.y1);
+          bot = std::min(bot, dv[r * cols + c].b.y0);
+        }
+        double g = gap > 0 ? gap : (top - bot) * 0.12;
+        double y = r == 0 ? 0 : cursor - g - top;
+        for (size_t c = 0; c < (size_t)cols && r * cols + c < dv.size(); c++) {
+          size_t k = r * cols + c;
+          Drawn& w = dv[k];
+          pb::CPt org;
+          if (!api_read_pt(list[k]["origin"], org)) org = {(double)c * cw * 1.08, y};
+          pb::st_prims_to_layer(t, w.d.prims, w.layer, 7, org);
+          pb::Json j = pb::Json::object();
+          j.set("name", jS(w.nm));
+          j.set("layer", jS(w.layer));
+          j.set("length", jN(std::round(w.S.len * 1000) / 1000));
+          j.set("cut_area", jN(std::round(w.S.ca * 1000) / 1000));
+          j.set("fill_area", jN(std::round(w.S.fa * 1000) / 1000));
+          j.set("z_min", jN(std::round(w.S.zmin * 1000) / 1000));
+          j.set("z_max", jN(std::round(w.S.zmax * 1000) / 1000));
+          secs.push(j);
+        }
+        cursor = y + bot;
+      }
+      sync_cad_lines();
+      cadv->sc = 0;
+      after(pb::fmt(tx::API_MSG_EARTH_SECTION, {t.name}));
+      out = pb::Json::object();
+      out.set("drawn_into", jN(into));
+      out.set("sections", secs);
+      return 200;
+    }
+    if (what == "items" && method == "POST") {   // las partidas del movimiento de tierras, medidas desde el terreno
+      std::string parent = in["parent"].str().empty() ? B().root : api_code(in["parent"].str());
+      if (parent.empty() || !pb::is_group(B().kind(parent))) return api_fail(out, 404, "not_found", "No such parent chapter.");
+      std::string ch = earth_items(i, parent, pb::trim(in["name"].str()));
+      if (ch.empty()) return api_fail(out, 409, "no_terrain", "The plan has fewer than 3 terrain points: PUT /plans/{n}/earth first.");
+      out = api_brief(ch);
+      return 201;
+    }
+    return api_fail(out, 405, "method_not_allowed", "That method is not used on this path.");
+  }
   int api_route(const std::string& method, const std::vector<std::string>& seg, std::map<std::string, std::string> q, const pb::Json& in, bool ro,
                 pb::Json& out) {
     out = pb::Json::object();
@@ -30748,7 +31210,7 @@ public:
       for (const char* e : {"GET /projects", "POST /projects", "POST /projects/{id}/select", "GET /project", "GET /tree?depth=3", "GET /items?q=&limit=50",
                             "GET /items/{code}", "POST /items", "PATCH /items/{code}", "DELETE /items/{code}?chapter=", "POST /items/{code}/resources",
                             "POST /items/{code}/measurements", "POST /chapters", "GET /resources?kind=&q=", "PATCH /resources/{code}", "GET /plans",
-                            "GET /plans/{index}", "POST /plans/{index}/draw", "GET /plans/{index}/structure", "PUT /plans/{index}/structure", "GET /plans/{index}/analyze", "POST /plans/{index}/analyze", "GET /price-databases?q=", "POST /price-databases/copy", "GET /schedule", "PATCH /schedule",
+                            "GET /plans/{index}", "POST /plans/{index}/draw", "GET /plans/{index}/structure", "PUT /plans/{index}/structure", "GET /plans/{index}/analyze", "POST /plans/{index}/analyze", "GET /plans/{index}/earth", "PUT /plans/{index}/earth", "POST /plans/{index}/earth/section", "POST /plans/{index}/earth/items", "GET /price-databases?q=", "POST /price-databases/copy", "GET /schedule", "PATCH /schedule",
                             "PATCH /schedule/{code}", "POST /export", "POST /documents", "POST /render", "GET /render", "POST /screenshot", "POST /save", "POST /undo"})
         eps.push(jS(e));
       out.set("endpoints", eps);
@@ -31018,20 +31480,24 @@ public:
           int pi = (int)api_num(in["plan"], -1);
           if (pi < 0 || pi >= (int)B().plans.size()) return api_fail(out, 404, "not_found", "No plan with that index.");
           const pb::CadPlan& pl = B().plans[(size_t)pi];
+          std::string mk = pb::fold(in["measure"].str());
+          int ek = mk == "cut" ? pb::CQ_CUT : mk == "fill" ? pb::CQ_FILL : mk == "haul" ? pb::CQ_HAUL : mk == "borrow" ? pb::CQ_BORROW : mk == "earth-area" ? pb::CQ_EAREA : -1;
+          if (ek >= 0 && !pb::earth_calc(pl)) return api_fail(out, 409, "no_terrain", "The plan has fewer than 3 terrain points: PUT /plans/{n}/earth first.");
           std::vector<int> ids;
           if (in["ids"].t == pb::Json::ARR)
             for (auto& x : in["ids"].a) ids.push_back((int)api_num(x, -1));
           else {
             std::string lay = in["layer"].str(), bim = in["bim"].str();
-            if (lay.empty() && bim.empty()) return api_fail(out, 400, "missing", "Send \"ids\", \"layer\" or \"bim\" to pick the plan objects.");
-            for (auto& e : pl.e)
-              if ((lay.empty() || e.layer == lay) && (bim.empty() || e.bim == bim)) ids.push_back(e.id);
+            if (lay.empty() && bim.empty() && ek < 0) return api_fail(out, 400, "missing", "Send \"ids\", \"layer\" or \"bim\" to pick the plan objects.");
+            if (!lay.empty() || !bim.empty())
+              for (auto& e : pl.e)
+                if ((lay.empty() || e.layer == lay) && (bim.empty() || e.bim == bim)) ids.push_back(e.id);
           }
+          size_t asked = ids.size() + (in["layer"].str().empty() && in["bim"].str().empty() ? 0 : 1);
           ids.erase(std::remove_if(ids.begin(), ids.end(), [&](int id) { return !pl.find(id); }), ids.end());
-          if (ids.empty()) return api_fail(out, 400, "no_objects", "No plan objects match.");
+          if (ids.empty() && (ek < 0 || asked > 0)) return api_fail(out, 400, "no_objects", "No plan objects match.");
           const pb::Concept* xc = B().get(code);
-          std::string mk = pb::fold(in["measure"].str());
-          int k = mk == "count" ? pb::CQ_COUNT : mk == "length" ? pb::CQ_LEN : mk == "area" ? pb::CQ_AREA : mk == "side" || mk == "wall-area" ? pb::CQ_SIDE
+          int k = ek >= 0 ? ek : mk == "count" ? pb::CQ_COUNT : mk == "length" ? pb::CQ_LEN : mk == "area" ? pb::CQ_AREA : mk == "side" || mk == "wall-area" ? pb::CQ_SIDE
                   : mk == "volume" ? pb::CQ_VOL : mk == "doors" ? pb::CQ_DOORS : mk == "windows" ? pb::CQ_WINDOWS
                                    : cad_kind_for(pl, ids, xc ? xc->unit : "", xc ? xc->name : "");
           double v = pb::cad_measure(pl, ids, k);
@@ -31127,6 +31593,7 @@ public:
         return 200;
       }
       if (seg.size() == 3 && (seg[2] == "structure" || seg[2] == "analyze")) return api_structure_route(method, seg[2], i, in, out);
+      if ((seg.size() == 3 || seg.size() == 4) && seg[2] == "earth") return api_earth_route(method, seg.size() == 4 ? seg[3] : "", i, in, q, out);
       if (draw) {
         std::string js = in["json"].t == pb::Json::STR ? in["json"].s : in["json"].t != pb::Json::NUL ? pb::json_text(in["json"]) : pb::json_text(in);
         if (i == (int)B().plans.size()) new_plan();
@@ -31238,7 +31705,12 @@ public:
           for (auto& pp : api_parents(code))
             if (const pb::Measure* me = B().measure(pp, code))
               for (auto& l : me->lines)
-                if (l.cplan == B().plans[(size_t)i].name) hl.insert(l.cids.begin(), l.cids.end());
+                if (l.cplan == B().plans[(size_t)i].name) {
+                  hl.insert(l.cids.begin(), l.cids.end());
+                  if (l.cids.empty() && l.ckind >= pb::CQ_CUT && l.ckind <= pb::CQ_EAREA)   // el terreno entero: sus plataformas
+                    for (auto& x : B().plans[(size_t)i].e)
+                      if (pb::ew_is_pad(x)) hl.insert(x.id);
+                }
           if (hl.empty()) return api_fail(out, 409, "not_linked", "That item has no measurement linked to this plan.");
         }
         ok = export_sheet_png(i, p, (int)api_num(in["scale"], 0), std::max(50.0, std::min(300.0, api_num(in["dpi"], 150))), in["number"].str(), hl);
@@ -31345,7 +31817,7 @@ public:
       std::string file = in["file"].str(), view = pb::fold(in["view"].str().empty() ? std::string("budget") : in["view"].str());
       if (file.empty()) file = pb::cad_tmp() + "/bim30-screenshot.png";
       if (pb::fold(pb::ext_of(file)) != "png") file += ".png";
-      static const std::set<std::string> views = {"budget", "item", "gantt", "resources", "scurve", "summary", "bank", "cert", "ai", "plan", "3d", "structure"};
+      static const std::set<std::string> views = {"budget", "item", "gantt", "resources", "scurve", "summary", "bank", "cert", "ai", "plan", "3d", "structure", "earth"};
       if (!views.count(view)) return api_fail(out, 400, "bad_view", "view is budget, item, gantt, resources, scurve, summary, bank, cert, ai, plan, 3d or structure.");
       if (cur_book >= 0) leave_to_budget();
       // la partida pedida: su capítulo, de la raíz a él
@@ -31417,7 +31889,8 @@ public:
           pick_plan(pi);
         }
         if (!cad_plan()) return api_fail(out, 409, "no_plan", "The project has no plan.");
-        ribbon->cur = view == "structure" ? RT_STRUCT : pb::fold(in["tab"].str()) == "architecture" ? RT_ARCH : RT_CAD;
+        std::string tab_ = pb::fold(in["tab"].str());
+        ribbon->cur = view == "structure" ? RT_STRUCT : view == "earth" || tab_ == "earth" ? RT_EARTH : tab_ == "architecture" ? RT_ARCH : RT_CAD;
         open_cad();
         cadv->pl = cad_plan();
         cadv->sel.clear();
@@ -31454,6 +31927,7 @@ public:
             else if (dg != "n") return api_fail(out, 400, "bad_diagram", "diagram is n, v, m, def or reactions.");
           }
         }
+        if (view == "earth" || tab_ == "earth") message = pb::earth_summary(*cad_plan());
         fill_cad_side();
       }
       if (!in["message"].str().empty()) message = in["message"].str();
@@ -31730,6 +32204,14 @@ public:
          R"J({"type":"object","properties":{"index":{"type":"integer"},"e_gpa":{"type":"number","description":"Elastic modulus of b x h sections in GPa (steel profiles use 210)"},"supports":{"type":"array","items":{"type":"object","properties":{"at":{"type":"array","items":{"type":"number"}},"type":{"type":"string","enum":["fixed","pin","rollx","rolly"]}}}},"hinges":{"type":"array","items":{"type":"array","items":{"type":"number"}}},"point_loads":{"type":"array","items":{"type":"object","properties":{"at":{"type":"array","items":{"type":"number"}},"value":{"type":"number","description":"kN (kN·m for ccw/cw)"},"dir":{"type":"string","enum":["down","up","left","right","ccw","cw"]}}}},"line_loads":{"type":"array","items":{"type":"object","properties":{"from":{"type":"array","items":{"type":"number"}},"to":{"type":"array","items":{"type":"number"}},"q":{"type":"number","description":"kN/m (or q1 and q2 for a trapezoidal load)"},"q1":{"type":"number"},"q2":{"type":"number"},"dir":{"type":"string","enum":["down","up","left","right"]}}}}},"required":["index"]})J", true},
         {"analyze_structure", "Analyse a CAD plan's 2D frame or truss (stiffness method): classification, reactions, axial (N, + tension), shear (V) and bending (M) maxima per bar, deflection and the steel check. With draw, writes the diagrams as layers for the sheets.",
          R"J({"type":"object","properties":{"index":{"type":"integer"},"draw":{"type":"array","items":{"type":"string","enum":["model","N","V","M","D","R"]},"description":"Layers to write: model (supports and loads), N, V, M, D (deflected shape), R (reactions)"},"into":{"description":"A plan index or \"new\" (a new plan with the frame and the diagrams); default the same plan"},"name":{"type":"string","description":"Name of the new plan"},"scale":{"type":"number","description":"Plan units per kN (or kN·m); default fits the drawing"}},"required":["index"]})J", true},
+        {"get_earth", "The earthworks of a CAD plan: terrain points (x, y in plan units, z in m), design level, swell, cut and fill slopes, pads (closed polylines on PLAT layers at their level, with their slopes down or up to the terrain) and the volumes: cut, fill, balance, haul (surplus x swell), borrow, areas, per pad too.",
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"points":{"type":"boolean","description":"Also list every terrain point"}},"required":["index"]})J", false},
+        {"set_earth", "Set the earthworks of a CAD plan (each key given replaces that value): terrain points, design level, swell, slopes, the pads and what the plan shows. Items measured from it (cut, fill, haul, borrow, earth-area) update by themselves.",
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"points":{"type":"array","description":"Replace the terrain points: [x, y, z], [x, y, z, design_z], [\"P1\", x, y, z, design_z] or {name, x, y, z, design}"},"add_points":{"type":"array","description":"Append terrain points (same forms)"},"points_text":{"type":"string","description":"Append points from CSV text: name; x; y; z; design_z or x y z per line"},"clear":{"type":"boolean","description":"Remove the points first"},"level":{"type":["number","null"],"description":"Design level (m) of the points without their own; null: those points stay as they are"},"swell":{"type":"number","description":"Swell factor of the excavated soil (1.25)"},"cut_slope":{"type":"number","description":"Cut slope, horizontal per 1 vertical (1)"},"fill_slope":{"type":"number","description":"Fill slope, horizontal per 1 vertical (1.5)"},"pads":{"type":"array","description":"Replace the pads: {name, points: [[x, y], ...], level (m), layer (optional, starts with PLAT)}"},"contour_step":{"type":"number","description":"Contour interval in m (0: automatic)"},"show":{"type":"object","description":"zones, contours, points, triangles, design_contours, labels (booleans)"}},"required":["index"]})J", true},
+        {"earth_sections", "Draw terrain profiles of a CAD plan along polylines (terrain, design, cut and fill hatched, and the table of distances and levels) into a new plan or a given one, stacked one under another, to print as sheets; returns each one's cut and fill areas.",
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"sections":{"type":"array","items":{"type":"object","properties":{"path":{"type":"array","description":"[[x, y], [x, y], ...] in plan units"},"name":{"type":"string"},"title":{"type":"string"},"origin":{"type":"array"}}}},"into":{"description":"A plan index; default a new plan"},"name":{"type":"string","description":"Name of the new plan"},"v_scale":{"type":"number","description":"Vertical exaggeration (10)"},"h_scale":{"type":"number"},"text":{"type":"number","description":"Text height in plan units"},"tick":{"type":"number","description":"Distance between marks in m"},"step":{"type":"number","description":"Sampling step in m"},"columns":{"type":"integer","description":"Sections side by side per row (1)"}},"required":["index","sections"]})J", true},
+        {"earth_items", "Create a chapter with the earthworks items of a CAD plan (clearing, cut, fill, and haul of the surplus or borrow of the shortfall), each measured from the terrain.",
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"parent":{"type":"string","description":"Parent chapter code (default the root)"},"name":{"type":"string","description":"Chapter name"}},"required":["index"]})J", true},
         {"search_price_databases", "Search the open price databases (BC3 or projects) by code or description.",
          R"J({"type":"object","properties":{"q":{"type":"string"},"limit":{"type":"integer"}},"required":["q"]})J", false},
         {"copy_from_price_database", "Copy an item (with its breakdown), chapter or resource from a price database into the current project.",
@@ -31752,7 +32234,7 @@ public:
          R"J({"type":"object","properties":{"plan":{"type":"integer"},"provider":{"type":"string","enum":["openai","gemini"]},"mood":{"type":"string","enum":["sunny","golden","overcast","night"]},"garden":{"type":"boolean"},"car":{"type":"boolean"},"people":{"type":"boolean"},"extra":{"type":"string","description":"More instructions for the image"},"yaw":{"type":"number","description":"Camera angle around the building, degrees"},"pitch":{"type":"number","description":"Camera height angle, degrees"},"zoom":{"type":"number"}}})J", true},
         {"get_render", "Whether the render is still running, and the image file when it is done.", R"J({"type":"object","properties":{}})J", false},
         {"screenshot", "See the app: a screenshot of BIM30's window in a view (the budget at an item, inside an item, the Gantt, resources, S-curve, summary, price bank, certification, AI, a plan, its 3D view or its structure diagrams). The app stays in that view.",
-         R"J({"type":"object","properties":{"view":{"type":"string","enum":["budget","item","gantt","resources","scurve","summary","bank","cert","ai","plan","3d","structure"]},"item":{"type":"string","description":"Item or chapter code to select"},"plan":{"type":"integer"},"layer":{"type":"string","description":"Select the plan objects on this layer"},"bim":{"type":"string","description":"Select the plan objects with this BIM name"},"tab":{"type":"string","enum":["plan","architecture"]},"diagram":{"type":"string","enum":["n","v","m","def","reactions"]},"yaw":{"type":"number"},"pitch":{"type":"number"},"zoom":{"type":"number"},"bottom":{"type":"integer","description":"Budget: lower panel tab (0 measurements, 1 breakdown, 2 properties, 3 text, 4 pictures and links)"},"right":{"type":"integer","description":"Budget: right panel tab (0 viewer, 1 costs)"},"dark":{"type":"boolean"},"file":{"type":"string","description":"Where to write the PNG (default a temporary file)"}}})J", false},
+         R"J({"type":"object","properties":{"view":{"type":"string","enum":["budget","item","gantt","resources","scurve","summary","bank","cert","ai","plan","3d","structure","earth"]},"item":{"type":"string","description":"Item or chapter code to select"},"plan":{"type":"integer"},"layer":{"type":"string","description":"Select the plan objects on this layer"},"bim":{"type":"string","description":"Select the plan objects with this BIM name"},"tab":{"type":"string","enum":["plan","architecture","earth"]},"diagram":{"type":"string","enum":["n","v","m","def","reactions"]},"yaw":{"type":"number"},"pitch":{"type":"number"},"zoom":{"type":"number"},"bottom":{"type":"integer","description":"Budget: lower panel tab (0 measurements, 1 breakdown, 2 properties, 3 text, 4 pictures and links)"},"right":{"type":"integer","description":"Budget: right panel tab (0 viewer, 1 costs)"},"dark":{"type":"boolean"},"file":{"type":"string","description":"Where to write the PNG (default a temporary file)"}}})J", false},
         {"save_project", "Save the current project (.b30).", R"J({"type":"object","properties":{"path":{"type":"string","description":"Only for a project never saved"}}})J", true},
         {"undo", "Undo the last change.", R"J({"type":"object","properties":{}})J", true},
     };
@@ -31790,6 +32272,13 @@ public:
     if (n == "get_plan") return api_route("GET", {"plans", S("index")}, q, a, ro, out);
     if (n == "draw_plan") return api_route("POST", {"plans", S("index"), "draw"}, q, a, ro, out);
     if (n == "get_structure") return api_route("GET", {"plans", S("index"), "structure"}, q, a, ro, out);
+    if (n == "get_earth") {
+      if (a["points"].b) q["points"] = "1";
+      return api_route("GET", {"plans", S("index"), "earth"}, q, a, ro, out);
+    }
+    if (n == "set_earth") return api_route("PUT", {"plans", S("index"), "earth"}, q, a, ro, out);
+    if (n == "earth_sections") return api_route("POST", {"plans", S("index"), "earth", "section"}, q, a, ro, out);
+    if (n == "earth_items") return api_route("POST", {"plans", S("index"), "earth", "items"}, q, a, ro, out);
     if (n == "set_structure") return api_route("PUT", {"plans", S("index"), "structure"}, q, a, ro, out);
     if (n == "analyze_structure") return api_route(a["draw"].t == pb::Json::NUL ? "GET" : "POST", {"plans", S("index"), "analyze"}, q, a, ro, out);
     if (n == "search_price_databases") return api_route("GET", {"price-databases"}, q, a, ro, out);
@@ -31921,6 +32410,10 @@ public:
     o += "| PUT | /api/v1/plans/{index}/structure | `{\"supports\":[{\"at\":[0,0],\"type\":\"pin\"}],\"hinges\":[[0,0]],\"point_loads\":[{\"at\":[3,4],\"value\":10,\"dir\":\"down\"}],\"line_loads\":[{\"from\":[0,4],\"to\":[6,4],\"q\":5,\"dir\":\"down\"}],\"e_gpa\":30}` | Supports (fixed, pin, rollx, rolly), hinges and loads; each list given replaces that one |\n";
     o += "| GET | /api/v1/plans/{index}/analyze | | Analyse the 2D frame: reactions, N/V/M maxima per bar, deflection, steel check |\n";
     o += "| POST | /api/v1/plans/{index}/analyze | `{\"draw\":[\"model\",\"N\",\"M\"],\"into\":\"new\",\"name\":\"Axial forces\"}` | The same, and the diagrams written as layers (model, N, V, M, D, R) for the sheets |\n";
+    o += "| GET | /api/v1/plans/{index}/earth | `?points=1` | Earthworks: terrain, grade, slopes, pads and volumes (cut, fill, haul, borrow) |\n";
+    o += "| PUT | /api/v1/plans/{index}/earth | `{\"points\":[[0,0,101.2],[10,0,102.5],[0,10,100.8]],\"level\":101,\"swell\":1.25,\"pads\":[{\"name\":\"A\",\"points\":[[2,2],[8,2],[8,8],[2,8]],\"level\":101.5}]}` | Terrain points, grade, swell, slopes, pads and what is shown |\n";
+    o += "| POST | /api/v1/plans/{index}/earth/section | `{\"sections\":[{\"name\":\"A-A'\",\"path\":[[0,5],[10,5]]}],\"v_scale\":10,\"columns\":2}` | Terrain profiles drawn in a new plan (or `into`), in rows of `columns` |\n";
+    o += "| POST | /api/v1/plans/{index}/earth/items | `{\"parent\":\"01#\"}` | A chapter with the earthworks items measured from the terrain |\n";
     o += "| GET | /api/v1/price-databases | `?q=footing` | Open price databases and matches |\n";
     o += "| POST | /api/v1/price-databases/copy | `{\"db\":0,\"code\":\"02.001\",\"to\":\"03\"}` | Copy into the project |\n";
     o += "| GET | /api/v1/schedule | | Gantt: start, finish, durations, links, critical path |\n";
@@ -31940,6 +32433,14 @@ public:
          "a hinge releases the moment of every bar at that node (put hinges at every node of a truss). Supports, hinges and loads use plan coordinates; "
          "loads in kN, kN/m or kN·m. The result: positive N is tension; the steel check is S275 with buckling curve b. "
          "`draw` writes the diagrams as layers, into the same plan or a new one (`\"into\":\"new\"`) to print as sheets.\n\n";
+    o += "## Earthworks (set_earth, get_earth, earth_sections, earth_items)\n\nThe terrain of a plan is a list of survey points: x, y in plan units and z in metres, optionally with their own design level. "
+         "They are triangulated (Delaunay) and compared with the design surface: each point's design level, else `level` (the general grade), else the terrain itself. "
+         "Pads are closed polylines on layers whose name starts with `PLAT` (set them with `pads`): flat at their `level`, with slopes down to the terrain (`fill_slope`, "
+         "horizontal per 1 vertical) or up to it (`cut_slope`). Volumes come from a fine grid: cut, fill, balance, haul (surplus times `swell`) and borrow, in total and per pad. "
+         "Measure items from it with `POST /items/{code}/measurements` and `{\"plan\": n, \"measure\": \"cut\" | \"fill\" | \"haul\" | \"borrow\" | \"earth-area\"}`: "
+         "without objects it is the whole terrain; with the `ids` (or `layer`/`bim`) of pads it is those pads and their slopes; with other closed polylines, what falls inside. "
+         "`earth_sections` draws profiles along polylines (vertical exaggeration `v_scale`, 10 by default) for the sheets; `earth_items` creates the usual chapter at once. "
+         "The plan shows the cut (oranges) and fill (greens) by depth, contours, the points and the triangles (`show`); the screenshot view `earth` shows it with its totals.\n\n";
     o += "## CAD JSON (draw_plan)\n\nCoordinates in metres. A plan is changed with a list of operations; `wall` takes its thickness (`th`), height (`hz`) and "
          "openings (`ops`: doors and windows at a distance `at` along the wall). Example:\n\n```json\n" + cad_json_template() + "\n```\n\n";
     o += "## Errors\n\nErrors come as `{\"error\":{\"code\":\"...\",\"message\":\"...\"}}` with HTTP 400 (bad input), 401 (token), 403 (read-only token), "
@@ -32557,6 +33058,8 @@ public:
       case A_CAD_MAT: return cad_plan() != nullptr && mode == M_CAD && !cadv->sel.empty();
       case A_CAD_RENDER: return cad_plan() != nullptr && !rnd_busy;
       case A_ST_CALC: case A_ST_N: case A_ST_V: case A_ST_M: case A_ST_DEF: case A_ST_REAC: return cad_plan() != nullptr;
+      case A_EW_CALC: case A_EW_ZONES: case A_EW_CONTOURS: case A_EW_POINTS: case A_EW_PROFILE: case A_EW_ITEMS: case A_EW_LEVEL: case A_EW_SLOPES: case A_EW_SWELL:
+        return cad_plan() != nullptr && !cad_plan()->ea.empty();
       case A_CAD_ERASE: return mode == M_CAD && !cadv->sel.empty();
       case A_CAD_FLIP: return mode == M_CAD && cadv->op_idx >= 0 && cadv->sel.count(cadv->op_wall) > 0;
       case A_CAD_LINK: return mode == M_CAD && cad_plan() && !cadv->sel.empty() && !sel_item().empty();
@@ -32593,6 +33096,8 @@ public:
       case A_ST_FIXED: case A_ST_PIN: case A_ST_ROLL:
         return mode == M_CAD && cadv->tool == pb::CT_SUPPORT && cadv->st_sup == (a == A_ST_FIXED ? "fixed" : a == A_ST_PIN ? "pin" : "rollx");
       case A_ST_HINGE: return mode == M_CAD && cadv->tool == pb::CT_HINGE;
+      case A_EW_POINT: return mode == M_CAD && cadv->tool == pb::CT_EPOINT;
+      case A_EW_ZONES: case A_EW_CONTOURS: case A_EW_POINTS: return cad_plan() && !cad_plan()->ea.empty() && (cad_plan()->ea.show & (a == A_EW_ZONES ? 1 : a == A_EW_CONTOURS ? 2 : 4));
       case A_ST_LOAD: return mode == M_CAD && cadv->tool == pb::CT_PLOAD;
       case A_ST_DLOAD: return mode == M_CAD && cadv->tool == pb::CT_DLOAD;
       case A_ST_DEL: return mode == M_CAD && cadv->tool == pb::CT_STDEL;
@@ -32724,6 +33229,45 @@ public:
         int w = a == A_ST_N ? pb::SD_N : a == A_ST_V ? pb::SD_V : a == A_ST_M ? pb::SD_M : a == A_ST_DEF ? pb::SD_DEF : pb::SD_REAC;
         bool on = cadv->st_on && cadv->st_show == w;
         st_cmd(on ? "DIAG 0" : std::string("DIAG ") + (a == A_ST_N ? "N" : a == A_ST_V ? "V" : a == A_ST_M ? "M" : a == A_ST_DEF ? "D" : "R"));
+        break;
+      }
+      case A_EW_POINT: ew_cmd("TPUNTO"); break;
+      case A_EW_SAMPLE: ew_cmd("TEJEMPLO"); break;
+      case A_EW_CALC: ew_cmd("TIERRAS"); break;
+      case A_EW_PROFILE: ew_cmd("PERFIL"); break;
+      case A_EW_ZONES: ew_toggle(1); break;
+      case A_EW_CONTOURS: ew_toggle(2); break;
+      case A_EW_POINTS: ew_toggle(4); break;
+      case A_EW_IMPORT: {
+        DlgOpen.title(tx::DLG_EW_OPEN);
+        DlgOpen.filter(tx::FILTER_EW);
+        std::string p = DlgOpen.execute();
+        if (!p.empty()) ew_import(p);
+        break;
+      }
+      case A_EW_ITEMS: {
+        std::string ch = chap();
+        if (earth_items(D().cplan, pb::is_group(B().kind(ch)) ? ch : B().root, "").empty()) fail(pb::fmt(tx::EW_M_FEW, {std::to_string(cad_plan() ? cad_plan()->ea.pts.size() : 0)}));
+        break;
+      }
+      case A_EW_LEVEL: case A_EW_PAD: case A_EW_SLOPES: case A_EW_SWELL: {   // piden un valor: la rasante, la cota, los taludes o el esponjamiento
+        const pb::CadPlan* pl = cad_plan();
+        std::string& keep = a == A_EW_LEVEL ? ew_level_txt : a == A_EW_PAD ? ew_pad_txt : a == A_EW_SLOPES ? ew_slope_txt : ew_swell_txt;
+        std::string v = keep;
+        if (v.empty() && pl) {
+          if (a == A_EW_LEVEL) v = pl->ea.has_lvl() ? pb::number(pl->ea.lvl, 2, false) : "";
+          else if (a == A_EW_SLOPES) v = pb::number(pl->ea.tc, 2, false) + " " + pb::number(pl->ea.tf, 2, false);
+          else if (a == A_EW_SWELL) v = pb::number(pl->ea.sw, 2, false);
+        }
+        if (live) {
+          dms_center_ask();
+          const char* r = fl_input("%s", v.c_str(), a == A_EW_LEVEL ? tx::EW_ASK_LEVEL : a == A_EW_PAD ? tx::EW_ASK_PAD : a == A_EW_SLOPES ? tx::EW_ASK_SLOPES : tx::EW_ASK_SWELL);
+          if (!r || !*r) break;
+          v = r;
+        }
+        if (v.empty()) break;
+        keep = v;
+        ew_cmd(std::string(a == A_EW_LEVEL ? "RASANTE " : a == A_EW_PAD ? "PLATAFORMA " : a == A_EW_SLOPES ? "TALUD " : "ESPONJ ") + v);
         break;
       }
       case A_CAD_3D: case A_CAD_CUT: {   // la vista 3D (o vuelta a la planta) y el corte a 1,5 m
@@ -34056,6 +34600,59 @@ public:
         cadv->st_show = pb::SD_N;
         cadv->st_res.reset();
         act(A_UNDO);
+        act(A_UNDO);
+        ribbon->cur = RT_CAD;
+      }
+      // Tierras: una parcela con un cerro y una vaguada, dos plataformas y una balsa; el desmonte y el terraplén
+      {
+        new_plan();
+        pb::CadPlan& ep = *cad_plan();
+        ep.name = tx::R_EARTH;
+        auto zt = [](double x, double y) {
+          return 99 + 0.022 * x + 0.018 * y + 5.5 * std::exp(-((x - 200) * (x - 200) + (y - 165) * (y - 165)) / (2 * 38.0 * 38)) +
+                 2.2 * std::exp(-((x - 60) * (x - 60) + (y - 170) * (y - 170)) / (2 * 30.0 * 30)) -
+                 3 * std::exp(-std::pow(y - 35 - 0.12 * x, 2) / (2 * 16.0 * 16)) * (0.6 + 0.4 * x / 250);
+        };
+        for (int j = 0; j <= 20; j++)
+          for (int i = 0; i <= 25; i++) {
+            pb::EPt q;
+            q.n = "P" + std::to_string(ep.ea.pts.size() + 1);
+            q.x = i * 10.0;
+            q.y = j * 10.0;
+            q.z = std::round(zt(q.x, q.y) * 1000) / 1000;
+            ep.ea.pts.push_back(q);
+          }
+        ep.ea.show = 1 | 2 | 16;
+        ep.ensure(tx::EW_L_PAD, 6);
+        auto pad = [&](double x0, double y0, double x1, double y1, double z, const char* nm) {
+          pb::CadEnt c;
+          c.type = pb::CE_PLINE;
+          c.closed = true;
+          c.layer = tx::EW_L_PAD;
+          c.bim = nm;
+          c.p = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+          c.elev = z;
+          ep.add(c);
+        };
+        pad(20, 110, 200, 185, 105.2, "A");
+        pad(60, 25, 200, 92, 102.8, "B");
+        pad(8, 10, 48, 50, 96.5, "C");
+        ribbon->cur = RT_EARTH;
+        open_cad();
+        cadv->pl = cad_plan();
+        cadv->sel.clear();
+        cadv->sc = 0;
+        refresh(false);
+        fill_cad_side();
+        message = pb::earth_summary(ep);
+        status();
+        render_to(dir + "/cad-earth.png");
+        ep.ea.show = 2 | 4 | 32;
+        cadv->fit();
+        cadv->sc *= 2.2;
+        cadv->redraw();
+        render_to(dir + "/cad-earth-pts.png");
+        message.clear();
         act(A_UNDO);
         ribbon->cur = RT_CAD;
       }
@@ -36832,6 +37429,65 @@ public:
             "api: los diagramas, dibujados en un plano nuevo (que no se calcula otra vez)");
         chk(call("POST", base + "/analyze", "{\"draw\":[\"Q\"]}").status == 400 && J(call("GET", "/api/v1/plans/" + std::to_string(np) + "/analyze"))["ok"].b == false,
             "api: un diagrama que no hay, 400; un plano sin barras lo dice");
+      }
+      {   // el movimiento de tierras: un terreno llano a la cota 100 (20 × 20 m, un punto cada 5 m)
+        size_t ne = B().plans.size();
+        std::string ie = std::to_string(ne), base = "/api/v1/plans/" + ie;
+        chk(call("POST", base + "/draw", "{\"name\":\"Tierras\",\"json\":{\"ops\":[]}}").status == 200 && B().plans.size() == ne + 1, "tierras: un plano nuevo");
+        std::string pts;
+        for (int j = 0; j <= 4; j++)
+          for (int i = 0; i <= 4; i++) pts += std::string(pts.empty() ? "" : ",") + "[" + std::to_string(i * 5) + "," + std::to_string(j * 5) + ",100]";
+        auto e1 = call("PUT", base + "/earth", "{\"points\":[" + pts + "],\"level\":99,\"swell\":1.25}");
+        auto e1j = J(e1);
+        chk(e1.status == 200 && e1j["points"].n == 25 && e1j["summary"]["ok"].b && std::abs(e1j["summary"]["cut"].n - 400) < 4 && e1j["summary"]["fill"].n < 0.5 &&
+                std::abs(e1j["summary"]["haul"].n - 500) < 5 && e1j["summary"]["triangles"].n == 32,
+            "tierras: rasante 1 m por debajo: 400 m³ de desmonte, 500 esponjados");
+        chk(J(call("GET", base + "/earth?points=1", "", tro))["point_list"].a.size() == 25, "tierras: los puntos, con solo lectura");
+        chk(call("PUT", base + "/earth", "{\"points\":[[1,2]]}").status == 400 && call("PUT", base + "/earth", "{\"swell\":0}").status == 400 &&
+                call("PUT", base + "/earth", "{\"pads\":[{\"name\":\"X\",\"points\":[[0,0],[1,0],[1,1]],\"level\":1,\"layer\":\"Muros\"}]}").status == 400 &&
+                call("PUT", base + "/earth", "{\"level\":98}", tro).status == 403 && B().plans[ne].ea.pts.size() == 25,
+            "tierras: un punto, un esponjamiento o una plataforma malos, 400; solo lectura, 403");
+        auto e2 = call("PUT", base + "/earth", "{\"level\":null,\"pads\":[{\"name\":\"P1\",\"points\":[[5,5],[15,5],[15,15],[5,15]],\"level\":101}],\"fill_slope\":1.5}");
+        auto e2j = J(e2);
+        double fl = e2j["summary"]["fill"].n;
+        chk(e2.status == 200 && e2j["level"].t == pb::Json::NUL && e2j["pads"].a.size() == 1 && std::abs(e2j["pads"].a[0]["area"].n - 100) < 0.01 &&
+                fl > 125 && fl < 140 && e2j["summary"]["cut"].n < 0.5 && std::abs(e2j["pads"].a[0]["fill"].n - fl) < 0.5,
+            "tierras: una plataforma 1 m por encima, con sus taludes 1,5:1");
+        std::string tx2 = pb::cad_to_text(B().plans[ne]);
+        pb::CadPlan rt;
+        chk(pb::cad_from_text(tx2, rt) && rt.ea.pts.size() == 25 && !rt.ea.has_lvl() && std::abs(rt.ea.tf - 1.5) < 1e-9 && std::abs(rt.ea.sw - 1.25) < 1e-9 &&
+                std::abs(pb::cad_measure(rt, {}, pb::CQ_FILL) - fl) < 0.01,
+            "tierras: se guardan con el plano y dan lo mismo");
+        auto sx = call("POST", base + "/earth/section", "{\"sections\":[{\"name\":\"A\",\"path\":[[0,10],[20,10]]},{\"name\":\"B\",\"path\":[[10,0],[10,20]]}],\"into\":\"new\",\"columns\":2}");
+        auto sxj = J(sx);
+        chk(sx.status == 200 && (int)sxj["drawn_into"].n == (int)ne + 1 && sxj["sections"].a.size() == 2 && std::abs(sxj["sections"].a[0]["fill_area"].n - 11.5) < 0.6 &&
+                B().plans[ne + 1].layer(pb::fmt(tx::EW_L_SECTION, {"A"})) && B().plans[ne + 1].ea.empty(),
+            "tierras: dos perfiles, lado a lado, en un plano nuevo");
+        chk(call("POST", base + "/earth/section", "{\"path\":[[100,100],[120,100]]}").status == 400 &&
+                call("POST", "/api/v1/plans/" + std::to_string(np) + "/earth/section", "{\"path\":[[0,0],[1,0]]}").status == 409,
+            "tierras: un perfil fuera del terreno, 400; un plano sin terreno, 409");
+        auto ei = call("POST", base + "/earth/items", "{\"name\":\"Explanación\"}");
+        std::string ech = api_code(J(ei)["code"].str());
+        auto fill_qty = [&] {
+          if (const pb::Concept* c = B().get(ech))
+            for (auto& k : c->kids)
+              if (const pb::Concept* x = B().get(k.code))
+                if (x->name == tx::EW_I_FILL) return k.qty;
+          return -1.0;
+        };
+        const pb::Concept* ec = B().get(ech);
+        bool fill_ok = std::abs(fill_qty() - fl) < 0.01;
+        chk(ei.status == 201 && ec && ec->name == "Explanación" && ec->kids.size() == 4 && fill_ok, "tierras: las partidas, medidas desde el terreno (con préstamo)");
+        call("PUT", base + "/earth", "{\"pads\":[{\"name\":\"P1\",\"points\":[[5,5],[15,5],[15,15],[5,15]],\"level\":102}]}");
+        chk(fill_qty() > fl * 1.8, "tierras: si cambia la plataforma, la medición se pone al día");
+        chk(call("POST", "/api/v1/undo").status == 200 && call("POST", "/api/v1/undo").status == 200 && !B().get(ech), "tierras: deshacer las partidas");
+        auto r4 = J(call("POST", "/mcp", "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/call\",\"params\":{\"name\":\"get_earth\",\"arguments\":{\"index\":" + ie + "}}}", tro));
+        chk(!r4["result"]["isError"].b && r4["result"]["content"].a[0]["text"].str().find("\"fill\"") != std::string::npos, "tierras: por MCP");
+        auto shot = call("POST", "/api/v1/screenshot", "{\"view\":\"earth\",\"plan\":" + ie + ",\"file\":" + pb::jstr(tmp + "/earth.png") + "}", tro);
+        chk(shot.status == 200 && pb::file_exists(tmp + "/earth.png"), "tierras: la captura de la pestaña Tierras");
+        std::remove((tmp + "/earth.png").c_str());
+        ribbon->cur = 1;
+        set_mode(M_BUDGET);
       }
       if (cur_book >= 0) leave_to_budget();
       if (cur != sample_doc) switch_doc(sample_doc);

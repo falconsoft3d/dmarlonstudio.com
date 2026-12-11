@@ -92,6 +92,18 @@ const es: Record<string, DemoFeature[]> = {
           alt: "El pórtico de una nave con cercha Pratt calculado: axiles en rojo y azul",
         },
         {
+          title: "Movimiento de tierras",
+          text: "La pestaña Tierras calcula el movimiento de tierras de una parcela (el módulo de ERPSqlite): los puntos del levantamiento se triangulan y, con una rasante o unas plataformas a su cota, da el desmonte y el terraplén con sus taludes, lo que sobra esponjado y la superficie afectada. Dibuja los perfiles con su guitarra y crea las partidas, medidas desde el terreno.",
+          points: [
+            "Puntos a mano, importados de CSV o XYZ, o pegados",
+            "Plataformas con su cota y taludes de desmonte y de terraplén",
+            "Zonas por profundidades, curvas de nivel del terreno y del proyecto",
+            "Por la API: puntos, plataformas, volúmenes por plataforma, perfiles y partidas",
+          ],
+          image: "cad-earth",
+          alt: "Una parcela con dos plataformas y una balsa: el desmonte en naranjas y el terraplén en verdes",
+        },
+        {
           title: "La medición sale del plano",
           text: "Lo que mide un objeto depende de la unidad de la partida: metros de longitud, metros cuadrados de área (o de una cara de muro, sin sus puertas y ventanas), metros cúbicos de volumen (también sin los huecos) o unidades. Una partida de puertas o de ventanas cuenta los huecos de los muros elegidos.",
           points: [
@@ -290,6 +302,18 @@ const en: Record<string, DemoFeature[]> = {
           ],
           image: "cad-struct",
           alt: "A shed frame with a Pratt truss, analysed: axial forces in red and blue",
+        },
+        {
+          title: "Earthworks",
+          text: "The Earthworks tab calculates the earthworks of a site (ERPSqlite's module): the survey points are triangulated and, with a grade or pads at their level, it gives the cut and fill with their slopes, the swollen surplus and the affected area. It draws the sections with their table and creates the items, measured from the terrain.",
+          points: [
+            "Points by hand, imported from CSV or XYZ, or pasted",
+            "Pads at their level, with cut and fill slopes",
+            "Zones by depth, ground and design contours",
+            "Through the API: points, pads, volumes per pad, sections and items",
+          ],
+          image: "cad-earth",
+          alt: "A site with two pads and a pond: cut in oranges and fill in greens",
         },
         {
           title: "The measurement comes from the plan",

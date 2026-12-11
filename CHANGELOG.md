@@ -3,6 +3,10 @@
 Las versiones se llevan en el archivo `VERSION` y se cambian en todas partes
 con `node scripts/version.mjs <versión|patch|minor|major>`.
 
+## 1.0.205 — 2026-12-11
+
+- **bim30.com**: en la página de cada obra de ejemplo, un clic en una lámina, en un diagrama o en la vista 3D la abre en grande en una ventana modal; se pasa de una a otra con las flechas (en pantalla o del teclado) o deslizando el dedo, con su número y su nombre, zoom a tamaño real, descarga y Esc para cerrar.
+
 ## 1.0.204 — 2026-12-11
 
 - **Presupuestos de obra (C++): la base de precios, a mano en el presupuesto.** En el borde derecho hay ahora una franja **Base de precios**: con el visor BIM plegado va debajo de la suya, y con el visor abierto, a su derecha. Un clic pone al lado del presupuesto la base que se importó o se abrió en la pestaña **Base de precios** (su árbol, el buscador y la ficha), lista para arrastrar sus partidas a los capítulos. El botón **Base al lado** está también en la pestaña **Inicio**.

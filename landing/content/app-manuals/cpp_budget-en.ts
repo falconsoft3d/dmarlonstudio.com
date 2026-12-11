@@ -621,6 +621,51 @@ export const budgetEn: Manual = {
           ],
         },
         {
+          id: "plan-gis",
+          title: "GIS: the plan on a map, with data on each object",
+          blocks: [
+            {
+              type: "p",
+              text: "The **GIS** tab puts the plan on the Earth. **Locate** gives the plan's origin (0, 0) a **latitude** and a **longitude** (and a rotation if needed): from then on every point of the plan has its geographic coordinates and a **base map** shows under the drawing. Each object can carry **data**, **key = value** pairs (`element = lamp; power = 150; action = replace`), used to colour, label, measure and export.",
+            },
+            {
+              type: "img",
+              src: shot("cad-gis"),
+              alt: "A square on OpenStreetMap with its lamps, trees, benches and bins coloured by element",
+              caption: "Plaza de Olavide (Madrid) on OpenStreetMap: the points are coloured by element, with a legend and a north arrow. The panel gives the chosen point's latitude, longitude and data.",
+            },
+            {
+              type: "table",
+              head: ["Button", "What it does"],
+              rows: [
+                ["**Locate**", "The latitude and longitude of the plan's origin, and its rotation in degrees (the plan's north against true north). Empty, the plan is no longer located."],
+                ["**Base map**", "None, **OpenStreetMap**, **satellite**, **topographic** (OpenTopoMap) or the address of a tile server with `{z}`, `{x}` and `{y}` (also `file://` for tiles on disk)."],
+                ["**Opacity**", "How much of the map shows, from 0 to 100 %: lower, the drawing stands out more."],
+                ["**Point with data**", "A point where you click; the app then asks for its data."],
+                ["**Data**", "The data of the selection, on one line `key = value; key = value`. A key with no value is removed."],
+                ["**Color by a field**", "Points and closed areas take the colour of one field: numbers in **5 equal intervals** from light to dark; texts with one colour per value (the 9 most frequent; the rest in grey). The legend sits at the top left."],
+                ["**Labels**", "Each object has the value of one field written beside it (its code, for example)."],
+                ["**Import GeoJSON or CSV**", "Points, lines and polygons from a GeoJSON, or points from a CSV with latitude and longitude columns (separated by commas, semicolons or tabs), with all their properties as data, on the **GIS** layer. If the plan was not located, it is located at the south-west corner of what was imported."],
+                ["**Export GeoJSON**", "The selection (or the whole plan) in latitude and longitude, with its data as properties: it opens in QGIS, geojson.io or any mapping program."],
+              ],
+            },
+            {
+              type: "ul",
+              items: [
+                "**Tiles** are downloaded in the background and kept in the user's cache, so the map shows even without a network later. With the `DMS_GIS_OFFLINE` variable the app downloads nothing; with `DMS_GIS_CACHE`, it keeps the tiles in another folder.",
+                "**Measuring by data**: in the API, a measurement from the plan accepts a `data` filter (`{\"action\": \"replace\"}`): the item measures only the objects with that data. So one item counts the lamps being replaced and another the new ones, from the same plan.",
+                "**Sheets** carry the map at 90 dpi over the whole drawing area, the fills and points with their colour, the labels, the **legend**, the **north arrow** (rotated if the plan is) and the map's **attribution**. In the PDF the map is compressed and, if several sheets share it, it is stored only once.",
+                "**Plan measurements are true**: the app uses a local projection (Mercator scaled at the origin's latitude), so the plan's distances and areas are the real ones on the ground, within millimetres across a neighbourhood and a few centimetres over several kilometres.",
+                "Through the **API**, `GET /plans/{n}/gis` gives the location, the map, the data keys and the legend; `PUT /plans/{n}/gis` changes them (`lat`, `lon`, `rotation`, `base`, `opacity`, `color_by`, `label_by`); `POST /plans/{n}/gis/points` adds points (`points` with `lat`, `lon` and `data`), a `geojson` or a `csv`; `GET /plans/{n}/gis/geojson` exports, and `POST /export` accepts `geojson`. For an AI, the `get_gis`, `set_gis` and `add_gis_points` MCP tools.",
+              ],
+            },
+            {
+              type: "note",
+              text: "OpenStreetMap and OpenTopoMap maps have their own terms of use: the app requests them a few at a time, keeps what it downloads and shows their attribution on screen and on the sheets. On bim30.com there is an example built entirely through the API: the renewal of the street lighting and trees of a Madrid neighbourhood, with its OpenStreetMap streets, eight sheets on the map and the budget measured by data.",
+            },
+          ],
+        },
+        {
           id: "plan-3d",
           title: "The 3D view",
           blocks: [

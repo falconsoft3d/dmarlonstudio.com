@@ -102,6 +102,21 @@ struct CadEnt {
   std::vector<CPt> ml;             // malla: las aristas que se ven en su dibujo, de dos en dos (p es su envolvente)
   std::vector<unsigned char> me;   // malla: las aristas que se marcan en 3D (un bit por arista de cada triángulo)
   int view = 0;                    // malla: 0 en planta (y en la vista 3D), 1 alzado, 2 de lado, 3 isométrica
+  std::vector<std::pair<std::string, std::string>> data;   // SIG: los datos del objeto (tipo, estado, altura…), en orden
+  std::string get(const std::string& k) const {
+    for (auto& d : data)
+      if (d.first == k) return d.second;
+    return "";
+  }
+  void set(const std::string& k, const std::string& v) {   // vacío: lo quita
+    for (size_t i = 0; i < data.size(); i++)
+      if (data[i].first == k) {
+        if (v.empty()) data.erase(data.begin() + (long)i);
+        else data[i].second = v;
+        return;
+      }
+    if (!v.empty()) data.push_back({k, v});
+  }
 };
 struct CadLayer {
   std::string name;
@@ -150,6 +165,17 @@ struct CadEarth {
   bool empty() const { return pts.empty(); }
   bool has_lvl() const { return !std::isnan(lvl); }
 };
+// ---- el SIG del plano (como el de ERPSqlite: lib/cad/gis.dart): dónde está en la Tierra (la latitud y la
+// longitud de su origen 0,0 y cuánto está girado el norte), el mapa de fondo, su opacidad y el dato que
+// colorea y el que rotula los objetos (sus datos, en CadEnt::data).
+struct CadGis {
+  double lat = std::numeric_limits<double>::quiet_NaN(), lon = std::numeric_limits<double>::quiet_NaN();
+  double rot = 0;            // grados que el norte está girado respecto al eje +Y (antihorario)
+  std::string base = "osm";  // none, osm (calles), sat (satélite), topo (topográfico) o una plantilla con {z}, {x} e {y}
+  double op = 0.75;          // la opacidad del mapa
+  std::string field, label;  // el dato que da el color (mapa de colores) y el que se escribe al lado
+  bool located() const { return std::isfinite(lat) && std::isfinite(lon); }
+};
 struct CadPlan {
   std::string name;
   int units = 0;   // 0 metros, 1 centímetros, 2 milímetros
@@ -159,6 +185,7 @@ struct CadPlan {
   int next = 1;
   CadStruct st;            // apoyos, rótulas y cargas del cálculo de estructuras
   CadEarth ea;             // el movimiento de tierras: puntos del terreno, rasante y taludes
+  CadGis gis;              // el SIG: dónde está en la Tierra, el mapa de fondo y los colores por un dato
   double wx0 = 0, wy0 = 0, wx1 = 0, wy1 = 0;   // la ventana de las láminas (un tramo del plano); sin ella, todo
   bool has_win() const { return wx1 > wx0 && wy1 > wy0; }
   double unit_m() const { return units == 2 ? 0.001 : units == 1 ? 0.01 : 1; }
@@ -1274,7 +1301,17 @@ inline std::string cad_to_text(const CadPlan& pl) {
       for (size_t i = 0; i < x.ml.size(); i++) o += (i ? " " : "") + plain(x.ml[i].x, 7) + "," + plain(x.ml[i].y, 7);
       o += "\n";
     }
+    if (!x.data.empty()) {   // los datos del SIG: clave y valor
+      o += "XD\t" + std::to_string(x.id);
+      for (auto& d : x.data) o += "\t" + cad_esc(d.first) + "\t" + cad_esc(d.second);
+      o += "\n";
+    }
   }
+  // el SIG: dónde está, el mapa, su opacidad y los datos del color y del rótulo
+  const CadGis& gi = pl.gis;
+  if (gi.located() || gi.base != "osm" || !gi.field.empty() || !gi.label.empty())
+    o += "GI\t" + (gi.located() ? plain(gi.lat, 9) : std::string()) + "\t" + (gi.located() ? plain(gi.lon, 9) : std::string()) + "\t" + plain(gi.rot, 9) + "\t" +
+         cad_esc(gi.base) + "\t" + plain(gi.op, 4) + "\t" + cad_esc(gi.field) + "\t" + cad_esc(gi.label) + "\n";
   // el cálculo de estructuras (las versiones de antes se saltan estas líneas)
   auto P = [](CPt q) { return plain(q.x, 9) + "," + plain(q.y, 9); };
   const CadStruct& st = pl.st;
@@ -1373,6 +1410,22 @@ inline bool cad_from_text(const std::string& s, CadPlan& pl) {
         x->m.resize(x->m.size() / 3 * 3);
         x->me = mesh_feature_bits(x->m);
       }
+    } else if (f[0] == "XD" && f.size() >= 2) {   // los datos del SIG de un objeto
+      int id = (int)d(1);
+      for (auto it = pl.e.rbegin(); it != pl.e.rend(); ++it)
+        if (it->id == id) {
+          for (size_t k = 2; k + 1 < f.size(); k += 2) it->data.push_back({cad_unesc(f[k]), cad_unesc(f[k + 1])});
+          break;
+        }
+    } else if (f[0] == "GI" && f.size() >= 6) {   // el SIG
+      double v;
+      if (num(f[1], v)) pl.gis.lat = v;
+      if (num(f[2], v)) pl.gis.lon = v;
+      pl.gis.rot = d(3);
+      pl.gis.base = cad_unesc(f[4]);
+      pl.gis.op = std::max(0.0, std::min(1.0, d(5)));
+      if (f.size() > 6) pl.gis.field = cad_unesc(f[6]);
+      if (f.size() > 7) pl.gis.label = cad_unesc(f[7]);
     } else if (f[0] == "TP" && f.size() >= 5) {
       EPt q;
       q.n = cad_unesc(f[1]);
@@ -2101,6 +2154,21 @@ inline const char* cad_type_key(int t) {
   return k[std::max(0, std::min(CE_COUNT - 1, t))];
 }
 // Un objeto del formato JSON (radians: los ángulos del archivo de ERPSqlite).
+// Un dato del SIG desde JSON: el texto, o el número o el sí/no escritos como texto.
+inline std::string gis_jval(const Json& v) {
+  if (v.t == Json::STR) return v.s;
+  if (v.t == Json::NUM) return plain(v.n, 9);
+  if (v.t == Json::BOOL) return v.b ? "true" : "false";
+  return "";
+}
+// Los datos del SIG de un objeto («d»: {"tipo": "farola", "altura": 4}); vacío o null quita la clave.
+inline void gis_read_data(const Json& d, CadEnt& x) {
+  if (d.t != Json::OBJ) return;
+  for (auto& kv : d.o) {
+    std::string k = trim(kv.first);
+    if (!k.empty()) x.set(k, trim(gis_jval(kv.second)));
+  }
+}
 inline bool cad_from_json(const Json& j, CadPlan& pl, CadEnt& x, bool radians) {
   std::string t = js(j, "t", "type");
   int type = -1;
@@ -2183,6 +2251,7 @@ inline bool cad_from_json(const Json& j, CadPlan& pl, CadEnt& x, bool radians) {
   }
   if (type == CE_TEXT && x.th <= 0) x.th = 0.3 / pl.unit_m();
   if (type == CE_DIM && x.th <= 0) x.th = 0.25 / pl.unit_m();
+  gis_read_data(j["d"].t == Json::OBJ ? j["d"] : j["data"], x);
   return true;
 }
 inline Json cad_to_json_ent(const CadEnt& x, bool mesh_full = true) {
@@ -2240,7 +2309,59 @@ inline Json cad_to_json_ent(const CadEnt& x, bool mesh_full = true) {
     if (!ops.a.empty()) xd.set("ops", ops);
     o.set("xd", xd);
   }
+  if (!x.data.empty()) {
+    Json d = Json::object();
+    for (auto& kv : x.data) d.set(kv.first, Json::text(kv.second));
+    o.set("d", d);
+  }
   return o;
+}
+// El SIG del plano en JSON (para la API y el formato del plano).
+inline Json gis_to_json(const CadGis& g) {
+  Json o = Json::object();
+  if (g.located()) {
+    o.set("lat", Json::number(std::round(g.lat * 1e9) / 1e9));
+    o.set("lon", Json::number(std::round(g.lon * 1e9) / 1e9));
+  }
+  if (g.rot != 0) o.set("rot", Json::number(g.rot));
+  o.set("base", Json::text(g.base));
+  o.set("opacity", Json::number(std::round(g.op * 1000) / 1000));
+  if (!g.field.empty()) o.set("color_by", Json::text(g.field));
+  if (!g.label.empty()) o.set("label_by", Json::text(g.label));
+  return o;
+}
+// Cambia lo que lleva el JSON: lat, lon (null las quita: sin ubicar), rot, base, opacity, color_by, label_by.
+// Devuelve false (y por qué) si algo no vale.
+inline bool gis_from_json(const Json& j, CadGis& g, std::string& err) {
+  auto has = [&](const char* k) {
+    for (auto& kv : j.o)
+      if (kv.first == k) return true;
+    return false;
+  };
+  if (has("lat") || has("lon")) {
+    if (j["lat"].t == Json::NUL && j["lon"].t == Json::NUL) g.lat = g.lon = std::numeric_limits<double>::quiet_NaN();
+    else {
+      double la, lo;
+      if (!jnum(j["lat"], la) || !jnum(j["lon"], lo) || la < -85 || la > 85 || lo < -180 || lo > 180) { err = "\"lat\" (-85 to 85) and \"lon\" (-180 to 180) go together, in degrees."; return false; }
+      g.lat = la;
+      g.lon = lo;
+    }
+  }
+  double v;
+  if (jnum(j["rot"], v)) g.rot = std::remainder(v, 360.0);
+  if (has("base")) {
+    std::string b = trim(j["base"].str());
+    if (b.empty() || b == "no") b = "none";
+    if (b != "none" && b != "osm" && b != "sat" && b != "topo" && !(b.find("{z}") != std::string::npos && b.find("{x}") != std::string::npos && b.find("{y}") != std::string::npos)) {
+      err = "\"base\" is none, osm (streets), sat (satellite), topo (topographic) or a tile URL template with {z}, {x} and {y}.";
+      return false;
+    }
+    g.base = b;
+  }
+  if (jnum(j["opacity"], v) || jnum(j["op"], v)) g.op = std::max(0.0, std::min(1.0, v));
+  if (has("color_by")) g.field = trim(j["color_by"].str());
+  if (has("label_by")) g.label = trim(j["label_by"].str());
+  return true;
 }
 // El plano entero en JSON: sus capas y una operación «add» con los objetos (se vuelve a
 // leer con cad_json_apply, aquí o en el CAD de ERPSqlite).
@@ -2264,6 +2385,11 @@ inline std::string cad_to_json(const CadPlan& pl, bool mesh_full = true) {
   for (auto& x : pl.e) ents.a.push_back(cad_to_json_ent(x, mesh_full));
   add.set("entities", ents);
   ops.a.push_back(add);
+  if (pl.gis.located() || pl.gis.base != "osm" || !pl.gis.field.empty() || !pl.gis.label.empty()) {   // el SIG
+    Json g = gis_to_json(pl.gis);
+    g.set("op", Json::text("gis"));
+    ops.a.push_back(g);
+  }
   root.set("ops", ops);
   return json_text(root);
 }
@@ -2342,6 +2468,9 @@ inline int cad_json_apply(CadPlan& pl, const std::string& text, std::set<int>& s
       if (ok && v[2] > v[0] && v[3] > v[1]) { pl.wx0 = v[0]; pl.wy0 = v[1]; pl.wx1 = v[2]; pl.wy1 = v[3]; }
       else pl.wx0 = pl.wy0 = pl.wx1 = pl.wy1 = 0;
       changes++;
+    } else if (k == "gis") {   // el SIG: dónde está el plano, el mapa y los colores
+      std::string err;
+      if (gis_from_json(op, pl.gis, err)) changes++;
     } else if (k == "current_layer") {
       std::string n = trim(op["name"].str());
       if (!n.empty()) { pl.ensure(n); pl.cur = n; }
@@ -2395,6 +2524,7 @@ inline int cad_json_apply(CadPlan& pl, const std::string& text, std::set<int>& s
         if (jnum(op["z"], v)) x->elev = v;
         if (op["mt"].t == Json::STR) x->mat = cad_mat_index(op["mt"].s) >= 0 ? op["mt"].s : "";
         if (jnum(op["pt"], v)) x->pitch = std::max(-75.0, std::min(75.0, v));
+        gis_read_data(op["d"].t == Json::OBJ ? op["d"] : op["data"], *x);
         changes++;
       }
     }
@@ -2688,6 +2818,7 @@ inline bool cad_render_parse(const std::string& provider, const std::string& bod
   return false;
 }
 
+// ---- gis-model-hook
 // ---- el plano en pantalla: ver, dibujar y editar (o solo ver, en el panel BIM)
 enum CadTool { CT_SELECT, CT_LINE, CT_PLINE, CT_RECT, CT_CIRCLE, CT_ARC, CT_TEXT, CT_DIM, CT_POINT, CT_MOVE, CT_COPY, CT_ROTATE,
                CT_SCALE, CT_MIRROR, CT_OFFSET, CT_DIST, CT_AREA, CT_WALL, CT_DOOR, CT_WINDOW, CT_ROOM,
@@ -2781,6 +2912,7 @@ public:
     else if (step == 0 && tool == CT_SUPPORT) prompt = fmt(tx::CAD_P_SUPPORT, {st_sup_name(st_sup)});
     else if (step == 0 && tool == CT_PLOAD) prompt = fmt(tx::CAD_P_PLOAD, {st_load_text(st_v, st_v, st_dir, false)});
     else if (step == 0 && tool == CT_DLOAD) prompt = fmt(tx::CAD_P_DLOAD1, {st_load_text(st_q1, st_q2, st_dir, true)});
+    else if (step == 0 && tool == CT_POINT && gis_point_next) prompt = tx::CAD_P_GISPOINT;
     else if (step == 0) prompt = first[tool];
     else switch (tool) {
       case CT_LINE: prompt = tx::CAD_P_LINE2; break;
@@ -2815,6 +2947,7 @@ public:
     tool = t;
     pts.clear();
     height_next = false;
+    gis_point_next = false;
     if (t != CT_SELECT) op_idx = -1;
     step = cad_needs_sel(t) && sel.empty() ? -1 : 0;
     set_prompt();
@@ -2827,6 +2960,7 @@ public:
     if (tool == CT_SELECT && step == 0) { if (!sel.empty()) { sel.clear(); selected(); } }
     tool = CT_SELECT;
     step = 0;
+    gis_point_next = false;
     set_prompt();
     redraw();
   }
@@ -3052,6 +3186,7 @@ public:
   // ---- el cálculo de estructuras (como el de ERPSqlite): los apoyos, las rótulas y las cargas se
   // ponen con un clic en los nudos; Calcular enseña el diagrama elegido y se pone al día al cambiar el plano
 // ---- earth-view-hook
+// ---- gis-view-hook
   std::string st_sup = "pin", st_dir = "down";
   double st_v = 10, st_q1 = 5, st_q2 = 5;
   bool st_on = false;                     // calculado: los resultados se ven
@@ -3262,7 +3397,11 @@ public:
         CadEnt x;
         x.type = CE_POINT;
         x.p = {p};
-        add(x);
+        int id = add(x);
+        if (gis_point_next && id) {   // un punto del SIG: dónde está y sus datos
+          say(fmt(tx::GIS_M_POINT, {gis_ll_text(p).empty() ? plain(p.x, 3) + ", " + plain(p.y, 3) : gis_ll_text(p)}));
+          if (on_gis_point) on_gis_point(id);
+        }
         break;
       }
       case CT_MOVE: case CT_COPY:
@@ -3545,6 +3684,7 @@ public:
     }
     if (st_command(u)) return true;
     if (ew_command(u)) return true;
+    if (gis_command(u)) return true;
     if (u == "F" || u == "FLIP" || u == "VOLTEAR") { if (!flip_opening()) say(tx::CAD_M_NOOPEN); return true; }
     if ((u == "H" || u == "ALTURA" || u == "HEIGHT") && (tool == CT_WALL || tool == CT_ROOM)) { height_next = true; say(tx::CAD_M_ASK_H); return true; }
     if (u == "E" || u == "B" || u == "ERASE" || u == "BORRA" || u == "BORRAR" || u == "SUPR") { erase_sel(); return true; }
@@ -3848,8 +3988,10 @@ public:
     fl_push_clip(x(), y(), w(), h());
     fl_color(bg());
     fl_rectf(x(), y(), w(), h());
+    draw_gis_map();   // el mapa de fondo del SIG, debajo de todo
     draw_grid();
     draw_earth();   // el terreno: desmonte y terraplén, curvas de nivel y puntos (debajo de todo)
+    draw_gis_fills();   // las áreas coloreadas por un dato
     if (pl) {
       const Fl_Color glow = 0x06b6d400;
       bool any_hi = !hi.empty();
@@ -3882,6 +4024,7 @@ public:
         draw_ent(x);
       }
       fl_line_style(0);
+      draw_gis_marks();   // los puntos del SIG con su color, los rótulos, la leyenda, el norte y la atribución
       draw_struct();   // los apoyos, las cargas y los diagramas del cálculo de estructuras
       // el hueco elegido: un recuadro sobre el muro
       if (!ro && op_idx >= 0 && sel.count(op_wall))

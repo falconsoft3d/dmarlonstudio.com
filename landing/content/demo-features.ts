@@ -128,6 +128,18 @@ const es: Record<string, DemoFeature[]> = {
           alt: "Una pieza en STL en planta, alzado, lateral e isométrica, con el panel de la malla",
         },
         {
+          title: "SIG: el plano sobre el mapa",
+          text: "Ubique el plano con una latitud y una longitud y la pestaña SIG pone debajo un mapa de fondo: OpenStreetMap, satélite, topográfico o el servidor de teselas que usted diga, con su opacidad. Cada objeto lleva sus datos (clave = valor): una farola, su potencia y lo que se hace con ella; un árbol, su especie. Los puntos y las áreas se colorean por un dato, con leyenda, y se rotulan por otro.",
+          points: [
+            "Importa GeoJSON y CSV con latitud y longitud; exporta GeoJSON",
+            "Una partida mide solo los objetos con un dato: las farolas que se sustituyen, por ejemplo",
+            "Las láminas en PDF llevan el mapa, la leyenda, el norte y la atribución",
+            "Por la API y las herramientas MCP get_gis, set_gis y add_gis_points: el alumbrado de un barrio en bim30.com",
+          ],
+          image: "cad-gis",
+          alt: "Una plaza sobre OpenStreetMap con sus farolas, árboles, bancos y papeleras coloreados por elemento",
+        },
+        {
           title: "La medición sale del plano",
           text: "Lo que mide un objeto depende de la unidad de la partida: metros de longitud, metros cuadrados de área (o de una cara de muro, sin sus puertas y ventanas), metros cúbicos de volumen (también sin los huecos) o unidades. Una partida de puertas o de ventanas cuenta los huecos de los muros elegidos.",
           points: [
@@ -362,6 +374,18 @@ const en: Record<string, DemoFeature[]> = {
           ],
           image: "cad-stl",
           alt: "An STL part in top, front, side and isometric views, with the mesh panel",
+        },
+        {
+          title: "GIS: the plan on the map",
+          text: "Locate the plan with a latitude and a longitude and the GIS tab puts a base map underneath: OpenStreetMap, satellite, topographic or the tile server you choose, with its opacity. Each object carries its data (key = value): a street lamp, its power and what is done with it; a tree, its species. Points and areas are coloured by one field, with a legend, and labelled by another.",
+          points: [
+            "It imports GeoJSON and CSV with latitude and longitude; it exports GeoJSON",
+            "An item measures only the objects with a given value: the lamps being replaced, for example",
+            "PDF sheets carry the map, the legend, the north arrow and the attribution",
+            "Through the API and the get_gis, set_gis and add_gis_points MCP tools: a neighbourhood's street lighting on bim30.com",
+          ],
+          image: "cad-gis",
+          alt: "A square on OpenStreetMap with its lamps, trees, benches and bins coloured by element",
         },
         {
           title: "The measurement comes from the plan",

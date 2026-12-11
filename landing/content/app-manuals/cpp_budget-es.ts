@@ -621,6 +621,51 @@ export const budgetEs: Manual = {
           ],
         },
         {
+          id: "plano-sig",
+          title: "SIG: el plano sobre un mapa, con datos en cada objeto",
+          blocks: [
+            {
+              type: "p",
+              text: "La pestaña **SIG** pone el plano sobre la Tierra. **Ubicar** le da al origen del plano (0, 0) una **latitud** y una **longitud** (y, si hace falta, un giro): desde ese momento cada punto del plano tiene sus coordenadas geográficas y debajo del dibujo se ve un **mapa de fondo**. Cada objeto puede llevar **datos**, pares **clave = valor** (`elemento = farola; potencia = 150; actuacion = sustituir`), que sirven para colorear, rotular, medir y exportar.",
+            },
+            {
+              type: "img",
+              src: shot("cad-gis"),
+              alt: "Una plaza sobre OpenStreetMap con sus farolas, árboles, bancos y papeleras de un color por elemento",
+              caption: "La plaza de Olavide (Madrid) sobre OpenStreetMap: los puntos se colorean por su elemento, con leyenda y norte. El panel da la latitud y la longitud del punto elegido y sus datos.",
+            },
+            {
+              type: "table",
+              head: ["Botón", "Qué hace"],
+              rows: [
+                ["**Ubicar**", "La latitud y la longitud del origen del plano, y su giro en grados (el norte del plano respecto al norte verdadero). Vacío, el plano deja de estar ubicado."],
+                ["**Mapa de fondo**", "Ninguno, **OpenStreetMap**, **satélite**, **topográfico** (OpenTopoMap) o la dirección de un servidor de teselas con `{z}`, `{x}` e `{y}` (también `file://` para teselas en el disco)."],
+                ["**Opacidad**", "Lo que se ve el mapa, de 0 a 100 %: más baja, el dibujo destaca más."],
+                ["**Punto con datos**", "Un punto donde se pinche; la app pide sus datos a continuación."],
+                ["**Datos**", "Los datos de lo elegido, en una línea `clave = valor; clave = valor`. Una clave sin valor se borra."],
+                ["**Colorear por un dato**", "Los puntos y las áreas cerradas toman el color de un dato: si son números, en **5 intervalos iguales** de claro a oscuro; si son textos, un color por valor (los 9 más frecuentes; los demás, en gris). La leyenda sale arriba a la izquierda."],
+                ["**Rótulos**", "Cada objeto lleva escrito el valor de un dato al lado (su código, por ejemplo)."],
+                ["**Importar GeoJSON o CSV**", "Puntos, líneas y polígonos de un GeoJSON, o puntos de un CSV con columnas de latitud y longitud (separado por comas, punto y coma o tabuladores), con todas sus propiedades como datos, en la capa **SIG**. Si el plano no estaba ubicado, se ubica en la esquina suroeste de lo importado."],
+                ["**Exportar GeoJSON**", "Lo elegido (o todo el plano) en latitud y longitud, con sus datos como propiedades: se abre en QGIS, en geojson.io o en cualquier programa de mapas."],
+              ],
+            },
+            {
+              type: "ul",
+              items: [
+                "**Las teselas** se descargan en segundo plano y se guardan en la caché del usuario, así que el mapa se ve aunque luego no haya red. Con la variable `DMS_GIS_OFFLINE` la app no descarga nada; con `DMS_GIS_CACHE`, guarda las teselas en otra carpeta.",
+                "**La medición por datos**: en la API, una medición desde el plano acepta un filtro `data` (`{\"actuacion\": \"sustituir\"}`): la partida mide solo los objetos con esos datos. Así, una partida cuenta las farolas que se sustituyen y otra las nuevas, del mismo plano.",
+                "**Las láminas** llevan el mapa a 90 ppp en toda la zona del dibujo, los rellenos y los puntos con su color, los rótulos, la **leyenda**, el **norte** (girado si el plano lo está) y la **atribución** del mapa. En el PDF, el mapa va comprimido y, si varias láminas tienen el mismo, se guarda una sola vez.",
+                "**La medida es la del plano**: la app usa una proyección local (Mercator con su escala en la latitud del origen), así que las distancias y las áreas del plano son las de verdad en el terreno, con un error de milímetros en un barrio y de pocos centímetros en varios kilómetros.",
+                "Por la **API**, `GET /plans/{n}/gis` da la ubicación, el mapa, las claves de los datos y la leyenda; `PUT /plans/{n}/gis` los cambia (`lat`, `lon`, `rotation`, `base`, `opacity`, `color_by`, `label_by`); `POST /plans/{n}/gis/points` añade puntos (`points` con `lat`, `lon` y `data`), un `geojson` o un `csv`; `GET /plans/{n}/gis/geojson` exporta, y `POST /export` acepta `geojson`. Para una IA, las herramientas MCP `get_gis`, `set_gis` y `add_gis_points`.",
+              ],
+            },
+            {
+              type: "note",
+              text: "Los mapas de OpenStreetMap y OpenTopoMap tienen sus propias condiciones de uso: la app los pide de pocos en pocos, guarda lo descargado y pone su atribución en la pantalla y en las láminas. En bim30.com hay un ejemplo hecho entero por la API: la renovación del alumbrado y el arbolado de un barrio de Madrid, con sus calles de OpenStreetMap, ocho láminas sobre el mapa y el presupuesto medido por datos.",
+            },
+          ],
+        },
+        {
           id: "plano-3d",
           title: "La vista 3D",
           blocks: [

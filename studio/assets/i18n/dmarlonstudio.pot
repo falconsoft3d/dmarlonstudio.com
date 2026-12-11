@@ -4771,6 +4771,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Calles"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Cambiado"
 msgstr ""
 
@@ -5129,6 +5134,18 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Color de lo nuevo: {0}."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Colorear\n"
+"por un dato"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Colores por «{0}»"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5512,6 +5529,21 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Dato que da el color a los objetos (vacío: ninguno). Datos del plano: {0}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Dato que se escribe junto a los objetos (vacío: ninguno). Datos del plano: {0}"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Datos"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid ""
 "Datos de\n"
 "la obra"
@@ -5535,6 +5567,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Datos de la obra…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Datos de lo elegido: «clave = valor» separados por «;» (un valor vacío quita la clave):"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Datos de {0} objetos cambiados"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -5952,6 +5994,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "El plano no está ubicado: use Ubicar (la latitud y la longitud de su origen)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "El presupuesto se divide en los capítulos siguientes, con su importe de ejecución material y su peso en el total."
 msgstr ""
 
@@ -6013,6 +6060,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Elementos vinculados"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Elija antes los objetos"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6564,6 +6616,13 @@ msgstr ""
 msgctxt "obra"
 msgid ""
 "Exportar\n"
+"GeoJSON"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Exportar\n"
 "STL"
 msgstr ""
 
@@ -6577,6 +6636,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Exportar BC3…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Exportar GeoJSON"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -6786,6 +6850,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Gastos generales y beneficio ({0} %)"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "GeoJSON o CSV|*.geojson;*.GEOJSON;*.json;*.JSON;*.csv;*.CSV;*.txt;*.TXT"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "GeoJSON|*.geojson"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7138,6 +7212,13 @@ msgstr ""
 msgctxt "obra"
 msgid ""
 "Importar\n"
+"GeoJSON o CSV"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Importar\n"
 "STL"
 msgstr ""
 
@@ -7158,6 +7239,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Importar BC3 o Excel…"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importar GeoJSON o CSV"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -7484,6 +7570,16 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Latitud y longitud del origen (0,0) del plano, en grados, y el giro del norte (opcional); por ejemplo «40,4168 -3,7038» o «40.4168, -3.7038, 15»:"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Latitud, longitud"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Leyendo…"
 msgstr ""
 
@@ -7709,6 +7805,23 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Manual. Déjela vacía para volver a calcularla por rendimiento."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Mapa\n"
+"de fondo"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Mapa de fondo: calles, satélite, topográfico o ninguno (o una dirección de teselas con {z}, {x} e {y}):"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Mapa de fondo: {0}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -8065,6 +8178,16 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "No hay números encima para sumar: elija las celdas."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No hay objetos que exportar"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No hay puntos ni formas que leer (un GeoJSON, o un CSV con columnas de latitud y longitud)"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -8454,6 +8577,21 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Opacidad"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Opacidad del mapa de fondo, de 0 (no se ve) a 1:"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Opacidad del mapa: {0} %"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Orden (L línea, PL polilínea, MU muro, PU puerta, VE ventana, M mover, E borrar…):"
 msgstr ""
 
@@ -8737,6 +8875,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Plano nuevo: «{0}»."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Plano ubicado: su origen en {0}, {1}; mapa de fondo: {2}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -9230,7 +9373,19 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid ""
+"Punto\n"
+"con datos"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Punto base:"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Punto con datos: precise la posición (Esc para terminar):"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -9241,6 +9396,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Punto del terreno: precise su sitio (Esc para terminar):"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Punto en {0}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -9639,6 +9799,26 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Rótulos"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Rótulos: «{0}»"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "SIG"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "SIG del plano «{0}» cambiado"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "SPI (PLAZO)"
 msgstr ""
 
@@ -9660,6 +9840,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Salón"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Satélite"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -9773,6 +9958,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Sin colores por un dato"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Sin elementos IFC vinculados"
 msgstr ""
 
@@ -9789,6 +9979,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Sin líneas de medición: la cantidad se escribe en la tabla de arriba. Pulse «Añadir línea» (pestaña Mediciones) para medirla."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sin mapa"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -9819,6 +10014,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "Sin rasante: los puntos sin cota de proyecto se quedan como están."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Sin rótulos"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -9982,6 +10182,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Teselas propias"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Texto"
 msgstr ""
 
@@ -10079,6 +10284,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Topográfico"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Total"
 msgstr ""
 
@@ -10145,6 +10355,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "URL, o el programa"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Ubicar"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -10667,6 +10882,11 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "otros"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "pide autorización: compruebe el token."
 msgstr ""
 
@@ -10957,7 +11177,17 @@ msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "{0} objetos del SIG en el plano «{1}»"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "{0} objetos dibujados o cambiados desde el JSON."
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0} objetos importados con sus datos en la capa {1}"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart
@@ -11053,6 +11283,11 @@ msgstr ""
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
 msgid "{0}: {1} m de perfil, desmonte {2} m² y terraplén {3} m²"
+msgstr ""
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "{0}: {1} objetos en GeoJSON"
 msgstr ""
 
 #: lib/code/tk_showcase_cpp_budget.dart

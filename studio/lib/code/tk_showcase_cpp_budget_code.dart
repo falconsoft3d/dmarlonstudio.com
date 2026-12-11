@@ -26,6 +26,7 @@ const _budgetIncludes = r'''#ifdef _WIN32
 #include <memory>
 #include <mutex>
 #include <set>
+#include <queue>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -4579,19 +4580,181 @@ struct SheetInfo {
   std::set<int> hl;    // los objetos resaltados (los que miden una partida), en naranja y encima
 };
 struct SheetPrim {
-  int kind = 0;   // 0 trazo abierto, 1 relleno, 2 texto, 3 trazo cerrado, 4 recortar a p[0]-p[1] (lo de después), 5 dejar de recortar
+  int kind = 0;   // 0 trazo abierto, 1 relleno, 2 texto, 3 trazo cerrado, 4 recortar a p[0]-p[1] (lo de después), 5 dejar de recortar, 6 imagen en p[0]-p[1]
   std::vector<CPt> p;   // en puntos (1/72"), con el origen abajo a la izquierda
   unsigned rgb = 0;
   double lw = 0.3;
   std::string text;
   double size = 8, rot = 0;
   bool bold = false;
+  int iw = 0, ih = 0;                                        // la imagen: su ancho y su alto en píxeles
+  std::shared_ptr<const std::vector<unsigned char>> px;     // y sus píxeles RGB, de arriba abajo
 };
 struct Sheet {
   double W = 1190.55, H = 841.89;   // A3 apaisado
   int scale = 100;
   std::vector<SheetPrim> v;
 };
+// Las longitudes de un código de Huffman para estas frecuencias, de no más de maxlen bits: si se pasa,
+// se allanan las frecuencias (la mitad) y se vuelve a hacer. Con un solo símbolo usado, dos de 1 bit.
+inline std::vector<int> huff_lengths(std::vector<uint32_t> f, int maxlen) {
+  size_t n = f.size();
+  std::vector<int> len(n, 0);
+  for (;;) {
+    std::priority_queue<std::pair<uint64_t, int>, std::vector<std::pair<uint64_t, int>>, std::greater<std::pair<uint64_t, int>>> pq;
+    std::vector<int> par(2 * n + 1, -1);
+    int one = -1;
+    for (size_t i = 0; i < n; i++)
+      if (f[i]) { pq.push({f[i], (int)i}); one = (int)i; }
+    if (pq.empty()) return len;
+    if (pq.size() == 1) { len[(size_t)one] = 1; len[one == 0 ? 1 : 0] = 1; return len; }
+    int next = (int)n;
+    while (pq.size() > 1) {
+      auto a = pq.top(); pq.pop();
+      auto b = pq.top(); pq.pop();
+      par[(size_t)a.second] = next;
+      par[(size_t)b.second] = next;
+      pq.push({a.first + b.first, next++});
+    }
+    int mx = 0;
+    for (size_t i = 0; i < n; i++) {
+      len[i] = 0;
+      if (!f[i]) continue;
+      for (int j = (int)i; par[(size_t)j] >= 0; j = par[(size_t)j]) len[i]++;
+      mx = std::max(mx, len[i]);
+    }
+    if (mx <= maxlen) return len;
+    for (auto& x : f) if (x) x = (x + 1) / 2;
+  }
+}
+// Los códigos canónicos (RFC 1951, 3.2.2) de esas longitudes, ya del revés para escribirlos bit a bit.
+inline std::vector<uint32_t> huff_codes(const std::vector<int>& len) {
+  int mx = 0;
+  for (int l : len) mx = std::max(mx, l);
+  std::vector<uint32_t> cnt((size_t)mx + 2, 0), next((size_t)mx + 2, 0), code(len.size(), 0);
+  for (int l : len) if (l) cnt[(size_t)l]++;
+  uint32_t c = 0;
+  for (int b = 1; b <= mx; b++) { c = (c + cnt[(size_t)b - 1]) << 1; next[(size_t)b] = c; }
+  for (size_t i = 0; i < len.size(); i++) {
+    if (!len[i]) continue;
+    uint32_t v = next[(size_t)len[i]]++, r = 0;
+    for (int k = 0; k < len[i]; k++) { r = r << 1 | (v & 1); v >>= 1; }
+    code[i] = r;
+  }
+  return code;
+}
+// zlib (RFC 1950 y 1951) con LZ77 y códigos de Huffman hechos para cada bloque: para las imágenes
+// de los PDF (FlateDecode), sin bibliotecas.
+inline std::string zlib_deflate(const unsigned char* d, size_t n) {
+  std::string out = "\x78\x9C";
+  uint32_t bits = 0;
+  int nb = 0;
+  auto put = [&](uint32_t v, int k) {
+    bits |= v << nb;
+    nb += k;
+    while (nb >= 8) { out += (char)(bits & 255); bits >>= 8; nb -= 8; }
+  };
+  static const int lbase[29] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+  static const int lext[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+  static const int dbase[30] = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+  static const int dext[30] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
+  static const int clorder[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
+  struct Sym { uint16_t lc; int16_t dc; uint16_t le, de; };   // un literal o una longitud (lc) con su distancia (dc)
+  std::vector<Sym> syms;
+  // un bloque con sus propios códigos: las frecuencias, las longitudes y estas, a su vez, con su código
+  auto flush = [&](bool last) {
+    std::vector<uint32_t> fl(286, 0), fd(30, 0);
+    for (auto& y : syms) { fl[y.lc]++; if (y.dc >= 0) fd[(size_t)y.dc]++; }
+    fl[256]++;
+    auto ll = huff_lengths(fl, 15), dl = huff_lengths(fd, 15);
+    int hlit = 286, hdist = 30;
+    while (hlit > 257 && !ll[(size_t)hlit - 1]) hlit--;
+    while (hdist > 1 && !dl[(size_t)hdist - 1]) hdist--;
+    std::vector<int> all(ll.begin(), ll.begin() + hlit);
+    all.insert(all.end(), dl.begin(), dl.begin() + hdist);
+    std::vector<std::pair<int, int>> rle;   // el código de longitud (0..18) y sus bits de más
+    for (size_t i = 0; i < all.size();) {
+      size_t j = i;
+      while (j < all.size() && all[j] == all[i]) j++;
+      size_t run = j - i;
+      if (all[i] == 0) {
+        while (run >= 11) { size_t r = std::min<size_t>(run, 138); rle.push_back({18, (int)r - 11}); run -= r; }
+        if (run >= 3) { rle.push_back({17, (int)run - 3}); run = 0; }
+        while (run--) rle.push_back({0, 0});
+      } else {
+        rle.push_back({all[i], 0});
+        run--;
+        while (run >= 3) { size_t r = std::min<size_t>(run, 6); rle.push_back({16, (int)r - 3}); run -= r; }
+        while (run--) rle.push_back({all[i], 0});
+      }
+      i = j;
+    }
+    std::vector<uint32_t> fc(19, 0);
+    for (auto& r : rle) fc[(size_t)r.first]++;
+    auto cl = huff_lengths(fc, 7);
+    int hclen = 19;
+    while (hclen > 4 && !cl[(size_t)clorder[hclen - 1]]) hclen--;
+    auto lc = huff_codes(ll), dc = huff_codes(dl), cc = huff_codes(cl);
+    put(last ? 1 : 0, 1);
+    put(2, 2);   // con códigos dinámicos
+    put((uint32_t)(hlit - 257), 5);
+    put((uint32_t)(hdist - 1), 5);
+    put((uint32_t)(hclen - 4), 4);
+    for (int i = 0; i < hclen; i++) put((uint32_t)cl[(size_t)clorder[i]], 3);
+    for (auto& r : rle) {
+      put(cc[(size_t)r.first], cl[(size_t)r.first]);
+      if (r.first == 16) put((uint32_t)r.second, 2);
+      else if (r.first == 17) put((uint32_t)r.second, 3);
+      else if (r.first == 18) put((uint32_t)r.second, 7);
+    }
+    for (auto& y : syms) {
+      put(lc[y.lc], ll[y.lc]);
+      if (y.dc < 0) continue;
+      int c = y.lc - 257;
+      if (lext[c]) put(y.le, lext[c]);
+      put(dc[(size_t)y.dc], dl[(size_t)y.dc]);
+      if (dext[y.dc]) put(y.de, dext[y.dc]);
+    }
+    put(lc[256], ll[256]);
+    syms.clear();
+  };
+  const int HS = 1 << 15;
+  std::vector<int> head(HS, -1), prev(std::max<size_t>(n, 1), -1);
+  auto hash = [&](size_t i) { return ((int)d[i] << 10 ^ (int)d[i + 1] << 5 ^ (int)d[i + 2]) & (HS - 1); };
+  auto insert = [&](size_t i) { int h = hash(i); prev[i] = head[h]; head[h] = (int)i; };
+  size_t i = 0;
+  while (i < n) {
+    int best = 0, bd = 0;
+    if (i + 2 < n) {
+      int chain = 32;
+      for (int q = head[hash(i)]; q >= 0 && i - (size_t)q <= 32768 && chain-- > 0; q = prev[(size_t)q]) {
+        int L = 0, mx = (int)std::min<size_t>(258, n - i);
+        while (L < mx && d[(size_t)q + (size_t)L] == d[i + (size_t)L]) L++;
+        if (L > best) { best = L; bd = (int)(i - (size_t)q); if (L == mx) break; }
+      }
+      insert(i);
+    }
+    if (best >= 3) {
+      int c = 0;
+      while (c < 28 && lbase[c + 1] <= best) c++;
+      int dcd = 0;
+      while (dcd < 29 && dbase[dcd + 1] <= bd) dcd++;
+      syms.push_back({(uint16_t)(257 + c), (int16_t)dcd, (uint16_t)(best - lbase[c]), (uint16_t)(bd - dbase[dcd])});
+      for (size_t k = i + 1; k < i + (size_t)best && k + 2 < n; k++) insert(k);
+      i += (size_t)best;
+    } else syms.push_back({d[i++], -1, 0, 0});
+    if (syms.size() >= 65536) flush(false);
+  }
+  flush(true);
+  if (nb) put(0, 8 - nb);
+  uint32_t a = 1, b = 0;
+  for (size_t k = 0; k < n; k++) { a = (a + d[k]) % 65521; b = (b + a) % 65521; }
+  for (int sh : {24, 16, 8, 0}) out += (char)((b << 16 | a) >> sh & 255);
+  return out;
+}
+// Lo del SIG en una lámina (lo pone su parte, que va después): 0, el mapa, debajo de todo; 3, los rellenos
+// por un dato, debajo del dibujo; 1, los puntos y sus rótulos, encima; 2, la leyenda y la atribución del mapa.
+inline void sheet_gis(const CadPlan& pl, Sheet& s, int phase, double ax, double ay, double aw, double ah, double ox, double oy, double k, const std::set<int>& hl);
 // Los colores de las capas, para papel blanco: el blanco y el amarillo no se verían.
 inline unsigned sheet_rgb(int aci) {
   switch (aci) {
@@ -4657,7 +4820,9 @@ inline Sheet sheet_make(const CadPlan& pl, const SheetInfo& in) {
     for (auto& p : v) o.push_back(T(p));
     return o;
   };
+  sheet_gis(pl, s, 0, ax, ay, aw, ah, ox, oy, k, in.hl);   // el mapa, debajo de todo y en toda la zona del dibujo
   if (pl.has_win()) { CPt a = T({pl.wx0, pl.wy0}), c = T({pl.wx1, pl.wy1}); add(4, {a, c}, 0, 0); }
+  sheet_gis(pl, s, 3, ax, ay, aw, ah, ox, oy, k, in.hl);   // las áreas rellenas por un dato
   // el terreno, debajo de todo: el desmonte y el terraplén por profundidades, las curvas de nivel y los puntos
   bool earth_zones = false;
   if (!pl.ea.empty()) {
@@ -4725,6 +4890,7 @@ inline Sheet sheet_make(const CadPlan& pl, const SheetInfo& in) {
     if (p.size() < 2) continue;
     add(loop ? 3 : 0, TT(p), c, hi ? 1.6 : x.layer == "0" ? 0.35 : 0.3);
   }
+  sheet_gis(pl, s, 1, ax, ay, aw, ah, ox, oy, k, in.hl);   // los puntos del SIG con su color y sus rótulos
   if (pl.has_win()) add(5, {}, 0, 0);
   // el marco
   rect(M, M, s.W - M, s.H - M, 0x000000, 1.2);
@@ -4788,13 +4954,16 @@ inline Sheet sheet_make(const CadPlan& pl, const SheetInfo& in) {
         text(fmt(tx::EW_LEG_SLOPES, {ew_short(C->tc), ew_short(C->tf), ew_short(C->sw), ew_num(C->haul(), 0)}), lx, ly - 61, 5.8, false, 0x4B5563);
       }
     }
+  sheet_gis(pl, s, 2, ax, ay, aw, ah, ox, oy, k, in.hl);   // la leyenda del mapa de colores, el norte y la atribución
   return s;
 }
 // Las láminas en un PDF (una por página).
 inline std::string sheet_pdf(const std::vector<Sheet>& sheets) {
   auto f = [](double v) { return plain(v, 2); };
   auto col = [&](unsigned rgb) { return f((rgb >> 16 & 255) / 255.0) + " " + f((rgb >> 8 & 255) / 255.0) + " " + f((rgb & 255) / 255.0); };
-  std::vector<std::string> obj;
+  std::vector<std::string> obj, pending_imgs;
+  std::vector<uint64_t> img_keys;
+  std::vector<std::shared_ptr<const std::vector<unsigned char>>> img_src;
   int n = (int)sheets.size();
   std::string kids;
   for (int p = 0; p < n; p++) kids += std::to_string(5 + 2 * p) + " 0 R ";
@@ -4804,7 +4973,31 @@ inline std::string sheet_pdf(const std::vector<Sheet>& sheets) {
   obj.push_back("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
   for (auto& s : sheets) {
     std::string o = "1 J 1 j\n";
+    std::string xobj;   // las imágenes de la página (el mapa): un objeto cada una, al final y sin repetirlas
+    std::set<size_t> used;
     for (auto& q : s.v) {
+      if (q.kind == 6) {
+        if (q.p.size() < 2 || !q.px || q.iw <= 0 || q.ih <= 0 || q.px->size() < (size_t)q.iw * q.ih * 3) continue;
+        // la misma imagen en otra lámina (el mismo mapa en la misma ventana): el mismo objeto
+        size_t bytes = (size_t)q.iw * q.ih * 3;
+        uint64_t h = 1469598103934665603ull ^ (uint64_t)q.iw << 32 ^ (uint64_t)q.ih;
+        for (size_t k2 = 0; k2 < bytes; k2++) h = (h ^ (*q.px)[k2]) * 1099511628211ull;
+        size_t gi = img_keys.size();
+        for (size_t k2 = 0; k2 < img_keys.size(); k2++)
+          if (img_keys[k2] == h && img_src[k2]->size() == q.px->size() && *img_src[k2] == *q.px) { gi = k2; break; }
+        if (gi == img_keys.size()) {
+          // sin predictor: con los píxeles del mapa tal cual (pocos colores) comprime mejor que con el de PNG
+          std::string z = zlib_deflate(q.px->data(), bytes);
+          img_keys.push_back(h);
+          img_src.push_back(q.px);
+          pending_imgs.push_back("<< /Type /XObject /Subtype /Image /Width " + std::to_string(q.iw) + " /Height " + std::to_string(q.ih) +
+                                 " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length " + std::to_string(z.size()) + " >>\nstream\n" + z + "\nendstream");
+        }
+        std::string name = "Im" + std::to_string(gi + 1);
+        if (used.insert(gi).second) xobj += " /" + name + " " + std::to_string(5 + 2 * n + (int)gi) + " 0 R";
+        o += "q " + f(q.p[1].x - q.p[0].x) + " 0 0 " + f(q.p[1].y - q.p[0].y) + " " + f(q.p[0].x) + " " + f(q.p[0].y) + " cm /" + name + " Do Q\n";
+        continue;
+      }
       if (q.kind == 2) {
         double a = q.rot * CAD_PI / 180, c = std::cos(a), sn = std::sin(a);
         o += col(q.rgb) + " rg BT /" + (q.bold ? "F2 " : "F1 ") + f(q.size) + " Tf " + plain(c, 4) + " " + plain(sn, 4) + " " + plain(-sn, 4) + " " + plain(c, 4) + " " +
@@ -4819,10 +5012,12 @@ inline std::string sheet_pdf(const std::vector<Sheet>& sheets) {
       if (q.kind == 1) o += col(q.rgb) + " rg " + path + " h f\n";
       else o += col(q.rgb) + " RG " + f(q.lw) + " w " + path + (q.kind == 3 ? " h S\n" : " S\n");
     }
-    obj.push_back("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + f(s.W) + " " + f(s.H) + "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " +
-                  std::to_string(obj.size() + 2) + " 0 R >>");
+    // la página y su contenido van seguidos (5 + 2·p); las imágenes, después de todas las páginas
+    obj.push_back("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + f(s.W) + " " + f(s.H) + "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>" +
+                  (xobj.empty() ? std::string() : " /XObject <<" + xobj + " >>") + " >> /Contents " + std::to_string(obj.size() + 2) + " 0 R >>");
     obj.push_back("<< /Length " + std::to_string(o.size()) + " >>\nstream\n" + o + "endstream");
   }
+  for (auto& im : pending_imgs) obj.push_back(std::move(im));
   std::string out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
   std::vector<size_t> at;
   for (size_t i = 0; i < obj.size(); i++) {
@@ -4858,6 +5053,23 @@ inline bool sheet_png(const Sheet& s, const std::string& file, double dpi = 150)
       continue;
     }
     if (q.kind == 5) { if (clips) { fl_pop_clip(); clips--; } continue; }
+    if (q.kind == 6) {   // una imagen (el mapa): a la resolución de la lámina, píxel a píxel
+      if (q.p.size() < 2 || !q.px || q.iw <= 0 || q.ih <= 0) continue;
+      int x0 = (int)std::lround(X(q.p[0].x)), y0 = (int)std::lround(Y(q.p[1].y)), x1 = (int)std::lround(X(q.p[1].x)), y1 = (int)std::lround(Y(q.p[0].y));
+      int dw = x1 - x0, dh = y1 - y0;
+      if (dw <= 0 || dh <= 0) continue;
+      std::vector<unsigned char> o((size_t)dw * dh * 3);
+      const unsigned char* src = q.px->data();
+      for (int yy = 0; yy < dh; yy++) {
+        int sy = std::min(q.ih - 1, (int)((yy + 0.5) * q.ih / dh));
+        for (int xx = 0; xx < dw; xx++) {
+          int sx = std::min(q.iw - 1, (int)((xx + 0.5) * q.iw / dw));
+          std::memcpy(&o[((size_t)yy * dw + xx) * 3], &src[((size_t)sy * q.iw + sx) * 3], 3);
+        }
+      }
+      fl_draw_image(o.data(), x0, y0, dw, dh, 3);
+      continue;
+    }
     fl_color((Fl_Color)((q.rgb >> 16 & 255) << 24 | (q.rgb >> 8 & 255) << 16 | (q.rgb & 255) << 8));
     if (q.kind == 2) {
       int px = std::max(1, (int)std::lround(q.size * z));
@@ -14132,7 +14344,8 @@ enum Icon {
   I_IMAGE, I_ROT_L, I_ROT_R, I_FLIP_H, I_FLIP_V, I_CROP, I_RESIZE, I_ZOOM_IN, I_ZOOM_OUT, I_FIT, I_PDF, I_WORD, I_BOLD, I_ITALIC, I_UNDERLINE, I_PARA, I_H1, I_H2, I_AL_L, I_AL_C, I_AL_R, I_AL_J, I_BULLETS, I_NUMBERS, I_TABLE, I_PPT, I_PRESENT, I_FOLDER, I_FILE, I_MARKER, I_STICKY, I_FRAME, I_COLORS,
   I_CAD, I_LINE, I_PLINE, I_RECT, I_CIRCLE, I_ARC, I_TEXT, I_DIM, I_MOVE, I_ROTATE, I_MIRROR, I_OFFSET, I_DIST, I_AREA, I_JSON, I_WALL, I_DOOR, I_WINDOW, I_ROOM, I_FLIP, I_VIEW3D, I_SECTION, I_BRICKS, I_RENDER,
   I_ST_BAR, I_ST_FIXED, I_ST_PIN, I_ST_ROLL, I_ST_HINGE, I_ST_LOAD, I_ST_DLOAD, I_ST_CALC, I_ST_N, I_ST_V, I_ST_M, I_ST_DEF, I_ST_REAC,
-  I_EW_POINT, I_EW_LEVEL, I_EW_PAD, I_EW_SLOPE, I_EW_CALC, I_EW_CUTFILL, I_EW_CONTOUR, I_EW_PROFILE, I_COUNT
+  I_EW_POINT, I_EW_LEVEL, I_EW_PAD, I_EW_SLOPE, I_EW_CALC, I_EW_CUTFILL, I_EW_CONTOUR, I_EW_PROFILE,
+  I_GIS_GLOBE, I_GIS_MAP, I_GIS_PIN, I_GIS_COLOR, I_GIS_DATA, I_COUNT
 };
 inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
   if (!c2) c2 = c;
@@ -14601,6 +14814,35 @@ inline void icon(int id, int x0, int y0, int s, Fl_Color c, Fl_Color c2 = 0) {
       pen(c, 1.5); fl_arc(X(3), Y(5), S(18), S(14), 0, 360);
       pen(c2, 1.5); fl_arc(X(7), Y(8), S(10), S(8), 0, 360);
       fl_color(c); fl_pie(X(10.5), Y(10.5), S(3), S(3), 0, 360);
+      break;
+    // ---- el SIG
+    case I_GIS_GLOBE:   // la Tierra con sus meridianos y paralelos
+      pen(c, 1.7); CIRC(12, 12, 9);
+      pen(c2, 1.3); L(3, 12, 21, 12); fl_arc(X(7.5), Y(3), S(9), S(18), 0, 360); L(5, 7, 19, 7); L(5, 17, 19, 17);
+      break;
+    case I_GIS_MAP:   // un mapa plegado en tres
+      fl_color(mix(c2, FL_WHITE, 0.6f));
+      fl_begin_polygon(); fl_vertex(X(9), Y(4)); fl_vertex(X(15), Y(6)); fl_vertex(X(15), Y(20)); fl_vertex(X(9), Y(18)); fl_end_polygon();
+      pen(c, 1.6);
+      fl_begin_loop(); fl_vertex(X(3), Y(6)); fl_vertex(X(9), Y(4)); fl_vertex(X(15), Y(6)); fl_vertex(X(21), Y(4)); fl_vertex(X(21), Y(18));
+      fl_vertex(X(15), Y(20)); fl_vertex(X(9), Y(18)); fl_vertex(X(3), Y(20)); fl_end_loop();
+      L(9, 4, 9, 18); L(15, 6, 15, 20);
+      break;
+    case I_GIS_PIN:   // una chincheta de mapa
+      fl_color(c);
+      fl_begin_polygon(); fl_vertex(X(6.2), Y(10.5)); fl_vertex(X(12), Y(22)); fl_vertex(X(17.8), Y(10.5)); fl_end_polygon();
+      DISC(12, 9, 6.2);
+      fl_color(FL_WHITE); DISC(12, 9, 2.4);
+      break;
+    case I_GIS_COLOR:   // el mapa de colores: tres manchas de su paleta
+      fl_color(0xF57C3E00); DISC(8, 9, 4.5);
+      fl_color(0x2E7DD700); DISC(16, 9, 4.5);
+      fl_color(0x2F9E4400); DISC(12, 16, 4.5);
+      pen(c, 1.2); CIRC(8, 9, 4.5); CIRC(16, 9, 4.5); CIRC(12, 16, 4.5);
+      break;
+    case I_GIS_DATA:   // una ficha de datos: clave y valor
+      pen(c, 1.6); R(3, 4, 18, 16, 2);
+      pen(c2, 1.4); L(3, 9, 21, 9); L(10, 9, 10, 20); L(3, 14.5, 21, 14.5);
       break;
     case I_EW_PROFILE:   // un perfil: el terreno sobre la guitarra
       pen(c2, 1.3); L(3, 16, 21, 16); L(3, 20, 21, 20); L(3, 4, 3, 20);
@@ -23548,13 +23790,14 @@ enum Action {
   A_CAD_WALL, A_CAD_DOOR, A_CAD_WINDOW, A_CAD_ROOM, A_CAD_FLIP, A_CAD_3D, A_CAD_CUT, A_CAD_MAT, A_CAD_RENDER,
   A_ST_BAR, A_ST_FIXED, A_ST_PIN, A_ST_ROLL, A_ST_HINGE, A_ST_LOAD, A_ST_DLOAD, A_ST_DEL, A_ST_E, A_ST_CALC, A_ST_N, A_ST_V, A_ST_M, A_ST_DEF, A_ST_REAC,
   A_PDB_OPEN, A_PDB_SAMPLE, A_PDB_DOC, A_PDB_CLOSE, A_PDB_COPY, A_PDB_SIDE, A_API, A_CAD_SHEETS,
-  A_CAD_STL_IN, A_CAD_STL_OUT, A_EW_POINT, A_EW_IMPORT, A_EW_SAMPLE, A_EW_LEVEL, A_EW_PAD, A_EW_SLOPES, A_EW_SWELL, A_EW_CALC, A_EW_ZONES, A_EW_CONTOURS, A_EW_POINTS, A_EW_PROFILE, A_EW_ITEMS
+  A_CAD_STL_IN, A_CAD_STL_OUT, A_EW_POINT, A_EW_IMPORT, A_EW_SAMPLE, A_EW_LEVEL, A_EW_PAD, A_EW_SLOPES, A_EW_SWELL, A_EW_CALC, A_EW_ZONES, A_EW_CONTOURS, A_EW_POINTS, A_EW_PROFILE, A_EW_ITEMS,
+  A_GIS_LOCATE, A_GIS_BASE, A_GIS_OPACITY, A_GIS_POINT, A_GIS_DATA, A_GIS_IMPORT, A_GIS_EXPORT, A_GIS_COLOR, A_GIS_LABEL
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI, M_CAD };
 // Las pestañas de la cinta del plano (CAD), de la base de precios, de los documentos y de Vista.
-const int RT_CAD = 8, RT_ARCH = 9, RT_STRUCT = 10, RT_EARTH = 11, RT_PDB = 12, RT_DOCS = 13, RT_VIEW = 14;
-// Las pestañas del plano: Plano, Arquitectura, Estructura y Tierras.
-inline bool rt_plan(int t) { return t == RT_CAD || t == RT_ARCH || t == RT_STRUCT || t == RT_EARTH; }
+const int RT_CAD = 8, RT_ARCH = 9, RT_STRUCT = 10, RT_EARTH = 11, RT_GIS = 12, RT_PDB = 13, RT_DOCS = 14, RT_VIEW = 15;
+// Las pestañas del plano: Plano, Arquitectura, Estructura, Tierras y SIG.
+inline bool rt_plan(int t) { return t == RT_CAD || t == RT_ARCH || t == RT_STRUCT || t == RT_EARTH || t == RT_GIS; }
 
 class Form1 : public FormDesign {
 public:
@@ -24279,6 +24522,20 @@ public:
     };
     cadv->on_undo = [] { if (self()) self()->act(A_UNDO); };
     cadv->on_profile = [](const std::vector<pb::CPt>& p) { if (self()) self()->ew_profile_new(p); };
+    cadv->on_gis_point = [](int id) {   // el punto del SIG: sus datos (como los del anterior, para seguir)
+      if (!self() || !self()->live) return;
+      pb::CadPlan* pl = self()->cad_plan();
+      pb::CadEnt* x = pl ? pl->find(id) : nullptr;
+      if (!x) return;
+      std::string v = self()->gis_last_data;
+      dms_center_ask();
+      const char* r = fl_input("%s", v.c_str(), tx::GIS_ASK_DATA);
+      if (!r || !*r) return;
+      self()->gis_last_data = r;
+      pb::gis_parse_data(r, *x);
+      self()->fill_cad_side();
+      self()->cadv->redraw();
+    };
     cadv->on_type = [](const std::string& t) {
       if (!self()) return;
       self()->cadcmd->take_focus();
@@ -24525,6 +24782,12 @@ public:
            {pb::I_EW_POINT, A_EW_POINTS, tx::B_EW_POINTS, violet}},
           {{pb::I_EW_PROFILE, A_EW_PROFILE, tx::B_EW_PROFILE, blue}, {pb::I_LINK, A_EW_ITEMS, tx::B_EW_ITEMS, green}},
           {{pb::I_VIEW3D, A_CAD_3D, tx::B_CAD_3D, blue}, {pb::I_PDF, A_CAD_SHEETS, tx::B_CAD_SHEETS, red}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
+        {tx::R_GIS,
+         {{{pb::I_GIS_GLOBE, A_GIS_LOCATE, tx::B_GIS_LOCATE, blue}, {pb::I_GIS_MAP, A_GIS_BASE, tx::B_GIS_BASE, green}, {pb::I_SETTINGS, A_GIS_OPACITY, tx::B_GIS_OPACITY, gray}},
+          {{pb::I_GIS_PIN, A_GIS_POINT, tx::B_GIS_POINT, red}, {pb::I_GIS_DATA, A_GIS_DATA, tx::B_GIS_DATA, violet}, {pb::I_LINK, A_CAD_LINK, tx::B_CAD_LINK, green}},
+          {{pb::I_GIS_COLOR, A_GIS_COLOR, tx::B_GIS_COLOR, orange}, {pb::I_TEXT, A_GIS_LABEL, tx::B_GIS_LABEL, gray}},
+          {{pb::I_IMPORT, A_GIS_IMPORT, tx::B_GIS_IMPORT, gold}, {pb::I_EXPORT, A_GIS_EXPORT, tx::B_GIS_EXPORT, teal}},
+          {{pb::I_PDF, A_CAD_SHEETS, tx::B_CAD_SHEETS, red}, {pb::I_FIT, A_CAD_FIT, tx::B_CAD_FIT, gray}}}},
         {tx::R_PDB,
          {{{pb::I_OPEN, A_PDB_OPEN, tx::B_PDB_OPEN, gold}, {pb::I_BUDGET, A_PDB_DOC, tx::B_PDB_DOC, blue}, {pb::I_SAMPLE, A_PDB_SAMPLE, tx::B_PDB_SAMPLE, orange}},
           {{pb::I_COPY, A_PDB_COPY, tx::B_PDB_COPY, green}, {pb::I_PANEL, A_PDB_SIDE, tx::B_PDB_SIDE, teal}},
@@ -26925,6 +27188,53 @@ public:
     after(pb::fmt(tx::EW_MSG_IMPORTED, {std::to_string(pts.size()), pl->name}) + "  \xc2\xb7  " + pb::earth_summary(*pl));
     return true;
   }
+  // ---- el SIG del plano
+  std::string gis_last_data;   // los datos del último punto con datos (los del siguiente, para empezar)
+  void gis_cmd(const std::string& v) {
+    if (!has_doc()) return;
+    ribbon->cur = RT_GIS;
+    open_cad();
+    cad_command(v);
+    if (live) cadv->take_focus();
+  }
+  // Un GeoJSON o un CSV con latitud y longitud: los objetos con sus datos, en la capa SIG.
+  bool gis_import(const std::string& path, std::string layer = "") {
+    std::string raw;
+    if (!pb::read_file(path, raw)) { fail(pb::fmt(tx::ERR_READ, {path})); return false; }
+    if (!has_doc()) new_doc();
+    if (!cad_plan()) new_plan();
+    if (layer.empty()) layer = tx::GIS_L_POINTS;
+    pb::CadPlan copy = *cad_plan();
+    std::vector<int> made;
+    int n = pb::gis_import_text(copy, raw, layer, 1, &made);
+    if (n <= 0) { fail(tx::GIS_M_BAD); return false; }
+    before();
+    *cad_plan() = std::move(copy);
+    cadv->sel = std::set<int>(made.begin(), made.end());
+    cadv->sc = 0;
+    sync_cad_lines();
+    ribbon->cur = RT_GIS;
+    open_cad();
+    after(pb::fmt(tx::GIS_M_IMPORTED, {std::to_string(n), layer}));
+    return true;
+  }
+  // GeoJSON de lo elegido (o del plano entero), en latitud y longitud.
+  bool gis_export(std::string p, const std::vector<int>& ids0 = {}, int* count = nullptr, bool use_sel = true) {
+    const pb::CadPlan* pl = cad_plan();
+    if (!pl) return false;
+    if (!pl->gis.located()) { fail(tx::GIS_M_UNLOCATED); return false; }
+    if (pb::ext_of(p).empty()) p += ".geojson";
+    std::vector<int> ids = ids0;
+    if (ids.empty() && use_sel && mode == M_CAD && !cadv->sel.empty()) ids.assign(cadv->sel.begin(), cadv->sel.end());
+    int n = 0;
+    std::string js = pb::gis_geojson(*pl, ids, &n);
+    if (count) *count = n;
+    if (n == 0) { fail(tx::GIS_M_NOTHING); return false; }
+    if (!pb::write_file(p, js)) { fail(pb::fmt(tx::ERR_WRITE, {p})); return false; }
+    message = pb::fmt(tx::GIS_M_EXPORTED, {pb::base_name(p), std::to_string(n)});
+    status();
+    return true;
+  }
   // Ver u ocultar una parte del mapa: 1 desmonte y terraplén, 2 curvas de nivel, 4 puntos (con sus nombres).
   void ew_toggle(int bit) {
     pb::CadPlan* pl = cad_plan();
@@ -27045,6 +27355,7 @@ public:
             if (!x->bim.empty()) info.push_back({tx::CAD_K_BIM, x->bim});
             if (x->height != 0) info.push_back({tx::CAD_K_HEIGHT, pb::number(x->height * pl->unit_m(), 2) + " m"});
             if (!x->mat.empty()) info.push_back({tx::CAD_K_MAT, cad_mat_name(x->mat)});
+            if (x->type == pb::CE_POINT && !x->p.empty() && pl->gis.located()) info.push_back({tx::CAD_K_LATLON, cadv->gis_ll_text(x->p[0])});
             if (x->type == pb::CE_MESH) {   // la malla: su vista, sus triángulos, lo que ocupa y su volumen
               double u = pl->unit_m();
               pb::V3 lo, hi;
@@ -27079,6 +27390,11 @@ public:
         double len = pb::cad_measure(*pl, ids, pb::CQ_LEN), area = pb::cad_measure(*pl, ids, pb::CQ_AREA);
         if (len > 0) info.push_back({tx::CAD_K_LENGTH, pb::number(len, 2) + " m"});
         if (area > 0) info.push_back({tx::CAD_K_AREA, pb::number(area, 2) + " m\xc2\xb2"});
+        if (ids.size() == 1)
+          if (const pb::CadEnt* x = pl->find(ids[0]); x && !x->data.empty()) {   // los datos del SIG
+            info.push_back({"", tx::CAD_S_DATA});
+            for (auto& d : x->data) info.push_back({d.first, d.second});
+          }
       }
       std::string it = sel_item();
       if (!it.empty()) {
@@ -31270,6 +31586,129 @@ public:
     q.size();
     return api_fail(out, 405, "method_not_allowed", "GET or POST /plans/{n}/stl, POST /plans/{n}/stl/export.");
   }
+  // ---- el SIG del plano por la API
+  static pb::Json api_gis(const pb::CadPlan& pl) {
+    pb::Json o = pb::gis_to_json(pl.gis);
+    o.set("located", pb::Json::boolean(pl.gis.located()));
+    o.set("base_name", jS(pb::gis_base_name(pl.gis.base)));
+    if (pl.gis.located()) o.set("attribution", jS(pb::gis_attrib(pl.gis.base)));
+    int n = 0, pts = 0;
+    for (auto& x : pl.e)
+      if (!x.data.empty()) { n++; if (x.type == pb::CE_POINT) pts++; }
+    o.set("objects_with_data", jN(n));
+    o.set("points_with_data", jN(pts));
+    pb::Json keys = pb::Json::array();
+    for (auto& k : pb::gis_keys(pl)) keys.push(jS(k));
+    o.set("keys", keys);
+    if (!pl.gis.field.empty()) {   // el mapa de colores: sus clases y cuántos hay en cada una
+      bool other = false;
+      pb::GisClasses cls = pb::gis_plan_classes(pl, pl.gis.field, &other);
+      pb::Json leg = pb::Json::array();
+      for (auto& l : cls.legend(other)) {
+        int cnt = 0;
+        for (auto& x : pl.e) {
+          unsigned c;
+          if (pl.shown(x) && cls.color(x.get(pl.gis.field), c) && c == l.first) cnt++;
+        }
+        char hex[8];
+        std::snprintf(hex, sizeof hex, "#%06X", l.first & 0xFFFFFF);
+        pb::Json j = pb::Json::object();
+        j.set("label", jS(l.second));
+        j.set("color", jS(hex));
+        j.set("count", jN(cnt));
+        leg.push(j);
+      }
+      o.set("numeric", pb::Json::boolean(cls.numeric));
+      o.set("legend", leg);
+    }
+    return o;
+  }
+  int api_gis_route(const std::string& method, const std::string& what, int i, const pb::Json& in, std::map<std::string, std::string>& q, pb::Json& out) {
+    if (i >= (int)B().plans.size()) return api_fail(out, 404, "not_found", "No plan with that index.");
+    bool get = method == "GET";
+    if (what.empty() && get) { out = api_gis(B().plans[(size_t)i]); return 200; }
+    if (what.empty() && (method == "PUT" || method == "PATCH")) {   // cambia solo las claves que lleva
+      pb::CadPlan pl = B().plans[(size_t)i];
+      std::string err;
+      if (in.t != pb::Json::OBJ || !pb::gis_from_json(in, pl.gis, err)) return api_fail(out, 400, "bad_gis", err.empty() ? "Send an object: lat, lon, rot, base, opacity, color_by, label_by." : err);
+      D().cplan = i;
+      before();
+      B().plans[(size_t)i] = pl;
+      sync_cad_lines();
+      after(pb::fmt(tx::API_MSG_GIS, {pl.name}));
+      if (cadv) cadv->gis_sig.clear();
+      out = api_gis(B().plans[(size_t)i]);
+      return 200;
+    }
+    if (what == "geojson" && get) {   // los objetos con sus datos en latitud y longitud
+      const pb::CadPlan& pl = B().plans[(size_t)i];
+      if (!pl.gis.located()) return api_fail(out, 409, "not_located", "The plan is not located: PUT /plans/{n}/gis with lat and lon first.");
+      std::vector<int> ids;
+      if (q.count("ids"))
+        for (auto& t : pb::split(q["ids"], ',')) { double v; if (pb::num(t, v)) ids.push_back((int)v); }
+      if (q.count("layer"))
+        for (auto& x : pl.e)
+          if (pb::fold(x.layer) == pb::fold(q["layer"])) ids.push_back(x.id);
+      if ((q.count("ids") || q.count("layer")) && ids.empty()) return api_fail(out, 404, "not_found", "No objects with those ids or on that layer.");
+      bool ok = false;
+      out = pb::parse_json(pb::gis_geojson(pl, ids), &ok);
+      return 200;
+    }
+    if (what == "points" && method == "POST") {   // puntos (o formas) con sus datos, en latitud y longitud
+      pb::CadPlan pl = B().plans[(size_t)i];
+      std::string layer = pb::trim(in["layer"].str());
+      if (layer.empty()) layer = tx::GIS_L_POINTS;
+      int color = in["color"].t == pb::Json::NUM ? std::max(1, std::min(255, (int)in["color"].n)) : 1;
+      if (in["replace"].b)   // los de esa capa se quitan antes
+        pl.e.erase(std::remove_if(pl.e.begin(), pl.e.end(), [&](const pb::CadEnt& x) { return pb::fold(x.layer) == pb::fold(layer); }), pl.e.end());
+      std::vector<int> made;
+      int n = 0;
+      const char* bad = "Send \"points\": [{\"lat\", \"lon\", \"data\": {...}, \"tag\"}], or \"geojson\" (an object or its text), or \"csv\" (with lat and lon columns); and optionally \"layer\", \"color\", \"replace\".";
+      if (in["points"].t == pb::Json::ARR) {   // al GeoJSON: el mismo camino (ubica el plano si no lo estaba)
+        pb::Json fc = pb::Json::object(), feats = pb::Json::array();
+        fc.set("type", jS("FeatureCollection"));
+        for (auto& p : in["points"].a) {
+          double la, lo;
+          bool ok = p.t == pb::Json::OBJ ? pb::jnum(p["lat"], la) && pb::jnum(p["lon"], lo) : p.t == pb::Json::ARR && p.a.size() >= 2 && pb::jnum(p.a[0], la) && pb::jnum(p.a[1], lo);
+          if (!ok || la < -85 || la > 85 || lo < -180 || lo > 180) return api_fail(out, 400, "bad_point", bad);
+          pb::Json f = pb::Json::object(), g = pb::Json::object(), c = pb::Json::array();
+          f.set("type", jS("Feature"));
+          g.set("type", jS("Point"));
+          c.push(jN(lo));
+          c.push(jN(la));
+          g.set("coordinates", c);
+          f.set("geometry", g);
+          pb::Json props = p["data"].t == pb::Json::OBJ ? p["data"] : pb::Json::object();
+          if (!p["tag"].str().empty()) props.set("__tag", jS(p["tag"].str()));
+          f.set("properties", props);
+          feats.push(f);
+        }
+        fc.set("features", feats);
+        n = pb::gis_import_geojson(pl, fc, layer, color, &made);
+      } else if (in["geojson"].t == pb::Json::OBJ) n = pb::gis_import_geojson(pl, in["geojson"], layer, color, &made);
+      else if (in["geojson"].t == pb::Json::STR || in["csv"].t == pb::Json::STR) n = pb::gis_import_text(pl, in["geojson"].t == pb::Json::STR ? in["geojson"].s : in["csv"].s, layer, color, &made);
+      else return api_fail(out, 400, "missing", bad);
+      if (n < 0) return api_fail(out, 400, "bad_geodata", bad);
+      for (int id : made)   // la etiqueta BIM de los puntos (para medirlos en una partida)
+        if (pb::CadEnt* x = pl.find(id)) {
+          std::string t = x->get("__tag");
+          if (!t.empty()) { x->bim = t; x->set("__tag", ""); }
+        }
+      D().cplan = i;
+      before();
+      B().plans[(size_t)i] = pl;
+      sync_cad_lines();
+      after(pb::fmt(tx::API_MSG_GIS_POINTS, {std::to_string(n), pl.name}));
+      if (cadv) cadv->gis_sig.clear();
+      out = api_gis(B().plans[(size_t)i]);
+      pb::Json ids = pb::Json::array();
+      for (int id : made) ids.push(jN(id));
+      out.set("added", jN(n));
+      out.set("ids", ids);
+      return 201;
+    }
+    return api_fail(out, 405, "method_not_allowed", "GET or PUT /plans/{n}/gis, POST /plans/{n}/gis/points, GET /plans/{n}/gis/geojson.");
+  }
   int api_earth_route(const std::string& method, const std::string& what, int i, const pb::Json& in, std::map<std::string, std::string>& q, pb::Json& out) {
     if (i >= (int)B().plans.size()) return api_fail(out, 404, "not_found", "No plan with that index.");
     bool get = method == "GET";
@@ -31603,7 +32042,7 @@ public:
       for (const char* e : {"GET /projects", "POST /projects", "POST /projects/{id}/select", "GET /project", "GET /tree?depth=3", "GET /items?q=&limit=50",
                             "GET /items/{code}", "POST /items", "PATCH /items/{code}", "DELETE /items/{code}?chapter=", "POST /items/{code}/resources",
                             "POST /items/{code}/measurements", "POST /chapters", "GET /resources?kind=&q=", "PATCH /resources/{code}", "GET /plans",
-                            "GET /plans/{index}", "POST /plans/{index}/draw", "GET /plans/{index}/structure", "PUT /plans/{index}/structure", "GET /plans/{index}/analyze", "POST /plans/{index}/analyze", "GET /plans/{index}/earth", "PUT /plans/{index}/earth", "POST /plans/{index}/earth/section", "GET /plans/{index}/earth/road", "POST /plans/{index}/earth/items", "GET /plans/{index}/stl", "POST /plans/{index}/stl", "POST /plans/{index}/stl/export", "GET /price-databases?q=", "POST /price-databases/copy", "GET /schedule", "PATCH /schedule",
+                            "GET /plans/{index}", "POST /plans/{index}/draw", "GET /plans/{index}/structure", "PUT /plans/{index}/structure", "GET /plans/{index}/analyze", "POST /plans/{index}/analyze", "GET /plans/{index}/earth", "PUT /plans/{index}/earth", "POST /plans/{index}/earth/section", "GET /plans/{index}/earth/road", "POST /plans/{index}/earth/items", "GET /plans/{index}/stl", "POST /plans/{index}/stl", "POST /plans/{index}/stl/export", "GET /plans/{index}/gis", "PUT /plans/{index}/gis", "POST /plans/{index}/gis/points", "GET /plans/{index}/gis/geojson", "GET /price-databases?q=", "POST /price-databases/copy", "GET /schedule", "PATCH /schedule",
                             "PATCH /schedule/{code}", "POST /export", "POST /documents", "POST /render", "GET /render", "POST /screenshot", "POST /save", "POST /undo"})
         eps.push(jS(e));
       out.set("endpoints", eps);
@@ -31881,12 +32320,18 @@ public:
             for (auto& x : in["ids"].a) ids.push_back((int)api_num(x, -1));
           else {
             std::string lay = in["layer"].str(), bim = in["bim"].str();
-            if (lay.empty() && bim.empty() && ek < 0) return api_fail(out, 400, "missing", "Send \"ids\", \"layer\" or \"bim\" to pick the plan objects.");
-            if (!lay.empty() || !bim.empty())
-              for (auto& e : pl.e)
-                if ((lay.empty() || e.layer == lay) && (bim.empty() || e.bim == bim)) ids.push_back(e.id);
+            const pb::Json& dat = in["data"];   // los del SIG con esos datos: {"estado": "sustituir"}
+            bool by_data = dat.t == pb::Json::OBJ && !dat.o.empty();
+            if (lay.empty() && bim.empty() && !by_data && ek < 0) return api_fail(out, 400, "missing", "Send \"ids\", \"layer\", \"bim\" or \"data\" to pick the plan objects.");
+            if (!lay.empty() || !bim.empty() || by_data)
+              for (auto& e : pl.e) {
+                if (!((lay.empty() || e.layer == lay) && (bim.empty() || e.bim == bim))) continue;
+                bool ok = true;
+                for (auto& kv : dat.o) ok = ok && pb::fold(e.get(kv.first)) == pb::fold(pb::gis_jval(kv.second));
+                if (ok) ids.push_back(e.id);
+              }
           }
-          size_t asked = ids.size() + (in["layer"].str().empty() && in["bim"].str().empty() ? 0 : 1);
+          size_t asked = ids.size() + (in["layer"].str().empty() && in["bim"].str().empty() && !(in["data"].t == pb::Json::OBJ && !in["data"].o.empty()) ? 0 : 1);
           ids.erase(std::remove_if(ids.begin(), ids.end(), [&](int id) { return !pl.find(id); }), ids.end());
           if (ids.empty() && (ek < 0 || asked > 0)) return api_fail(out, 400, "no_objects", "No plan objects match.");
           const pb::Concept* xc = B().get(code);
@@ -31989,6 +32434,7 @@ public:
       if ((seg.size() == 3 || seg.size() == 4) && seg[2] == "stl") return api_stl_route(method, seg.size() == 4 ? seg[3] : "", i, in, q, out);
       if (seg.size() == 3 && (seg[2] == "structure" || seg[2] == "analyze")) return api_structure_route(method, seg[2], i, in, out);
       if ((seg.size() == 3 || seg.size() == 4) && seg[2] == "earth") return api_earth_route(method, seg.size() == 4 ? seg[3] : "", i, in, q, out);
+      if ((seg.size() == 3 || seg.size() == 4) && seg[2] == "gis") return api_gis_route(method, seg.size() == 4 ? seg[3] : "", i, in, q, out);
       if (draw) {
         std::string js = in["json"].t == pb::Json::STR ? in["json"].s : in["json"].t != pb::Json::NUL ? pb::json_text(in["json"]) : pb::json_text(in);
         if (i == (int)B().plans.size()) new_plan();
@@ -32076,9 +32522,9 @@ public:
       std::string f = pb::fold(in["format"].str());
       static const std::map<std::string, std::string> ext = {{"pdf", "pdf"}, {"report-xlsx", "xlsx"}, {"apu-pdf", "pdf"}, {"apu-xlsx", "xlsx"}, {"xlsx", "xlsx"},
                                                             {"bc3", "bc3"}, {"docx", "docx"}, {"pptx", "pptx"}, {"schedule-xml", "xml"}, {"dxf", "dxf"},
-                                                            {"plans-pdf", "pdf"}, {"plan-png", "png"}, {"stl", "stl"}};
+                                                            {"plans-pdf", "pdf"}, {"plan-png", "png"}, {"stl", "stl"}, {"geojson", "geojson"}};
       auto e = ext.find(f);
-      if (e == ext.end()) return api_fail(out, 400, "bad_format", "\"format\": pdf, report-xlsx, apu-pdf, apu-xlsx, xlsx, bc3, docx, pptx, schedule-xml, dxf, stl, plans-pdf or plan-png.");
+      if (e == ext.end()) return api_fail(out, 400, "bad_format", "\"format\": pdf, report-xlsx, apu-pdf, apu-xlsx, xlsx, bc3, docx, pptx, schedule-xml, dxf, stl, geojson, plans-pdf or plan-png.");
       std::string p = api_out_path(in, e->second);
       if (p.empty()) return api_fail(out, 400, "missing", "Send \"path\" (the project was never saved, so there is no folder to use).");
       bool ok = false;
@@ -32109,6 +32555,18 @@ public:
           if (hl.empty()) return api_fail(out, 409, "not_linked", "That item has no measurement linked to this plan.");
         }
         ok = export_sheet_png(i, p, (int)api_num(in["scale"], 0), std::max(50.0, std::min(300.0, api_num(in["dpi"], 150))), in["number"].str(), hl);
+      }
+      else if (f == "geojson") {
+        if (in["plan"].t != pb::Json::NUL) {
+          int i = (int)api_num(in["plan"], -1);
+          if (i < 0 || i >= (int)B().plans.size()) return api_fail(out, 404, "not_found", "No plan with that index.");
+          D().cplan = i;
+        }
+        if (!cad_plan()) return api_fail(out, 409, "no_plan", "The project has no plan.");
+        if (!cad_plan()->gis.located()) return api_fail(out, 409, "not_located", "The plan is not located: PUT /plans/{n}/gis with lat and lon first.");
+        std::vector<int> ids;
+        for (auto& v : in["ids"].a) ids.push_back((int)api_num(v, 0));
+        ok = gis_export(p, ids, nullptr, false);
       }
       else if (f == "dxf" || f == "stl") {
         if (in["plan"].t != pb::Json::NUL) {
@@ -32212,8 +32670,8 @@ public:
       std::string file = in["file"].str(), view = pb::fold(in["view"].str().empty() ? std::string("budget") : in["view"].str());
       if (file.empty()) file = pb::cad_tmp() + "/bim30-screenshot.png";
       if (pb::fold(pb::ext_of(file)) != "png") file += ".png";
-      static const std::set<std::string> views = {"budget", "item", "gantt", "resources", "scurve", "summary", "bank", "cert", "ai", "plan", "3d", "structure", "earth"};
-      if (!views.count(view)) return api_fail(out, 400, "bad_view", "view is budget, item, gantt, resources, scurve, summary, bank, cert, ai, plan, 3d or structure.");
+      static const std::set<std::string> views = {"budget", "item", "gantt", "resources", "scurve", "summary", "bank", "cert", "ai", "plan", "3d", "structure", "earth", "gis"};
+      if (!views.count(view)) return api_fail(out, 400, "bad_view", "view is budget, item, gantt, resources, scurve, summary, bank, cert, ai, plan, 3d, structure, earth or gis.");
       if (cur_book >= 0) leave_to_budget();
       // la partida pedida: su capítulo, de la raíz a él
       std::string want = in["item"].str();
@@ -32285,7 +32743,7 @@ public:
         }
         if (!cad_plan()) return api_fail(out, 409, "no_plan", "The project has no plan.");
         std::string tab_ = pb::fold(in["tab"].str());
-        ribbon->cur = view == "structure" ? RT_STRUCT : view == "earth" || tab_ == "earth" ? RT_EARTH : tab_ == "architecture" ? RT_ARCH : RT_CAD;
+        ribbon->cur = view == "structure" ? RT_STRUCT : view == "earth" || tab_ == "earth" ? RT_EARTH : view == "gis" || tab_ == "gis" ? RT_GIS : tab_ == "architecture" ? RT_ARCH : RT_CAD;
         open_cad();
         cadv->pl = cad_plan();
         cadv->sel.clear();
@@ -32611,6 +33069,12 @@ public:
          R"J({"type":"object","properties":{"index":{"type":"integer"},"parent":{"type":"string","description":"Parent chapter code (default the root)"},"name":{"type":"string","description":"Chapter name"}},"required":["index"]})J", true},
         {"import_stl", "Import an STL file (a part for 3D printing, a machine, furniture...) into a CAD plan as meshes: one per view (top: on the plan and in the 3D view; front, side, iso: drawings with hidden edges removed, side by side for the sheets). Returns each mesh's triangles, size, surface and volume. Use index = number of plans to start a new plan (in mm).",
          R"J({"type":"object","properties":{"index":{"type":"integer"},"path":{"type":"string","description":"The .stl file"},"data":{"type":"string","description":"Or the file in base64"},"text":{"type":"string","description":"Or an ASCII STL"},"units":{"type":"string","enum":["mm","cm","m","in","ft"],"description":"The STL's units (mm)"},"views":{"type":"array","items":{"type":"string","enum":["top","front","side","iso"]}},"at":{"type":"array","items":{"type":"number"},"description":"[x, y] in plan units: lower-left corner of the first view"},"z":{"type":"number","description":"Level of the top view's base in m"},"gap":{"type":"number","description":"Space between views in plan units"},"keep_position":{"type":"boolean","description":"Keep the file's coordinates"},"merge":{"type":"boolean","description":"All solids in one mesh (true)"},"layer":{"type":"string"},"name":{"type":"string","description":"BIM name of the meshes"},"material":{"type":"string"},"color":{"type":"integer","description":"ACI color 1-255"},"plan_name":{"type":"string"},"plan_units":{"type":"string","enum":["mm","cm","m"],"description":"Units of a new plan (mm)"}},"required":["index"]})J", true},
+        {"get_gis", "The GIS of a CAD plan: where it is on Earth (latitude and longitude of its origin 0,0 and the north rotation), the base map (streets, satellite, topographic), its opacity, the data keys of its objects and the colour classes of the key that colours them, with how many objects in each.",
+         R"J({"type":"object","properties":{"index":{"type":"integer"}},"required":["index"]})J", false},
+        {"set_gis", "Locate a CAD plan on Earth and set its base map and colours (each key given replaces that value): lat and lon of the plan's origin 0,0 (null unlocates it), rot (degrees the north is turned from +Y, counterclockwise), base (none, osm, sat, topo or a tile URL with {z}, {x}, {y}), opacity 0-1, color_by (a data key: numbers in 5 equal classes, text one colour per value) and label_by.",
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"lat":{"type":"number"},"lon":{"type":"number"},"rot":{"type":"number"},"base":{"type":"string"},"opacity":{"type":"number"},"color_by":{"type":"string"},"label_by":{"type":"string"}},"required":["index"]})J", true},
+        {"add_gis_points", "Add points with data (key and value: type, state, height...) to a CAD plan by latitude and longitude, or a GeoJSON (points, lines, polygons with their properties) or a CSV with lat and lon columns. An unlocated plan is located at their south-west corner. A tag (BIM name) lets an item count them.",
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"points":{"type":"array","items":{"type":"object","properties":{"lat":{"type":"number"},"lon":{"type":"number"},"data":{"type":"object"},"tag":{"type":"string"}},"required":["lat","lon"]}},"geojson":{"description":"A GeoJSON object or its text"},"csv":{"type":"string"},"layer":{"type":"string"},"color":{"type":"integer","description":"ACI colour of a new layer"},"replace":{"type":"boolean","description":"Remove the layer's objects first"}},"required":["index"]})J", true},
         {"export_stl", "Write an STL file (binary, or ASCII) of a CAD plan's 3D model or of some objects: walls, extrusions, roofs, terrain and meshes, in mm by default (for 3D printing).",
          R"J({"type":"object","properties":{"index":{"type":"integer"},"path":{"type":"string"},"ids":{"type":"array","items":{"type":"integer"}},"layer":{"type":"string"},"bim":{"type":"string"},"units":{"type":"string","enum":["mm","cm","m","in","ft"]},"ascii":{"type":"boolean"}},"required":["index","path"]})J", true},
         {"search_price_databases", "Search the open price databases (BC3 or projects) by code or description.",
@@ -32624,18 +33088,18 @@ public:
         {"update_task", "Change an item's task in the schedule: duration in working days (or auto to compute it from the labor yield), predecessors and progress.",
          R"J({"type":"object","properties":{"code":{"type":"string"},"duration":{"description":"Working days, or the text auto"},"predecessors":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"type":{"type":"string","enum":["FS","SS","FF","SF"]},"lag":{"type":"number","description":"Days"}},"required":["code"]}},"progress":{"type":"number","description":"0-100 %"},"crew":{"type":"number"}},"required":["code"]})J", true},
         {"export", "Export the project: pdf (budget report), report-xlsx, apu-pdf, apu-xlsx, xlsx (BIM30 Excel), bc3, docx (budget in Word), pptx (budget slides), schedule-xml or dxf (a plan). Without path it goes next to the project file.",
-         R"J({"type":"object","properties":{"format":{"type":"string","enum":["pdf","report-xlsx","apu-pdf","apu-xlsx","xlsx","bc3","docx","pptx","schedule-xml","dxf","stl","plans-pdf","plan-png"]},"path":{"type":"string"},"suffix":{"type":"string","description":"Added to the project's file name when there is no path"},"plan":{"type":"integer","description":"For dxf, stl and plan-png: the plan index"},"plans":{"type":"array","items":{"type":"integer"},"description":"For plans-pdf: which plans, in order (default all)"},"scale":{"type":"integer","description":"For plans-pdf and plan-png: 100 means 1:100 (default: the largest that fits A3)"},"dpi":{"type":"number"},"item":{"type":"string","description":"For plan-png: highlight in orange the plan objects that measure this item"}},"required":["format"]})J", true},
+         R"J({"type":"object","properties":{"format":{"type":"string","enum":["pdf","report-xlsx","apu-pdf","apu-xlsx","xlsx","bc3","docx","pptx","schedule-xml","dxf","stl","geojson","plans-pdf","plan-png"]},"path":{"type":"string"},"suffix":{"type":"string","description":"Added to the project's file name when there is no path"},"plan":{"type":"integer","description":"For dxf, stl and plan-png: the plan index"},"plans":{"type":"array","items":{"type":"integer"},"description":"For plans-pdf: which plans, in order (default all)"},"scale":{"type":"integer","description":"For plans-pdf and plan-png: 100 means 1:100 (default: the largest that fits A3)"},"dpi":{"type":"number"},"item":{"type":"string","description":"For plan-png: highlight in orange the plan objects that measure this item"}},"required":["format"]})J", true},
         {"create_word_document", "Write a Word document (.docx) from Markdown (# headings, paragraphs, **bold**, - lists and | tables |), for example the project report, and open it in BIM30.",
          R"J({"type":"object","properties":{"markdown":{"type":"string"},"path":{"type":"string"},"suffix":{"type":"string"},"open":{"type":"boolean"}},"required":["markdown"]})J", true},
         {"create_excel_document", "Write an Excel workbook (.xlsx) with one sheet: a title, column headers and rows (numbers stay numbers), and open it in BIM30.",
          R"J({"type":"object","properties":{"title":{"type":"string"},"subtitle":{"type":"string"},"sheet":{"type":"string"},"columns":{"type":"array","items":{"type":"string"}},"rows":{"type":"array","items":{"type":"array"}},"path":{"type":"string"},"suffix":{"type":"string"},"open":{"type":"boolean"}},"required":["columns","rows"]})J", true},
         {"measure_from_plan", "Add a measurement line to an item, measured on a CAD plan (lengths, areas, wall faces, volumes, counts, doors or windows of the chosen objects); it updates when the plan changes.",
-         R"J({"type":"object","properties":{"item":{"type":"string"},"chapter":{"type":"string"},"plan":{"type":"integer"},"layer":{"type":"string","description":"All objects on this layer"},"bim":{"type":"string","description":"All objects with this BIM name"},"ids":{"type":"array","items":{"type":"integer"}},"measure":{"type":"string","enum":["count","length","area","side","volume","doors","windows"]},"factor":{"type":"number","description":"Multiply by this (for example a height)"},"comment":{"type":"string"}},"required":["item","plan","measure"]})J", true},
+         R"J({"type":"object","properties":{"item":{"type":"string"},"chapter":{"type":"string"},"plan":{"type":"integer"},"layer":{"type":"string","description":"All objects on this layer"},"bim":{"type":"string","description":"All objects with this BIM name"},"data":{"type":"object","description":"Only the GIS objects with these data values, e.g. {\"state\": \"replace\"}"},"ids":{"type":"array","items":{"type":"integer"}},"measure":{"type":"string","enum":["count","length","area","side","volume","doors","windows"]},"factor":{"type":"number","description":"Multiply by this (for example a height)"},"comment":{"type":"string"}},"required":["item","plan","measure"]})J", true},
         {"render", "Start a photorealistic AI render of a plan's 3D view (OpenAI or Google Gemini, with the user's key). It takes about a minute: then call get_render.",
          R"J({"type":"object","properties":{"plan":{"type":"integer"},"provider":{"type":"string","enum":["openai","gemini"]},"mood":{"type":"string","enum":["sunny","golden","overcast","night"]},"garden":{"type":"boolean"},"car":{"type":"boolean"},"people":{"type":"boolean"},"extra":{"type":"string","description":"More instructions for the image"},"yaw":{"type":"number","description":"Camera angle around the building, degrees"},"pitch":{"type":"number","description":"Camera height angle, degrees"},"zoom":{"type":"number"}}})J", true},
         {"get_render", "Whether the render is still running, and the image file when it is done.", R"J({"type":"object","properties":{}})J", false},
-        {"screenshot", "See the app: a screenshot of BIM30's window in a view (the budget at an item, inside an item, the Gantt, resources, S-curve, summary, price bank, certification, AI, a plan, its 3D view or its structure diagrams). The app stays in that view.",
-         R"J({"type":"object","properties":{"view":{"type":"string","enum":["budget","item","gantt","resources","scurve","summary","bank","cert","ai","plan","3d","structure","earth"]},"item":{"type":"string","description":"Item or chapter code to select"},"plan":{"type":"integer"},"layer":{"type":"string","description":"Select the plan objects on this layer"},"bim":{"type":"string","description":"Select the plan objects with this BIM name"},"tab":{"type":"string","enum":["plan","architecture","earth"]},"diagram":{"type":"string","enum":["n","v","m","def","reactions"]},"yaw":{"type":"number"},"pitch":{"type":"number"},"zoom":{"type":"number"},"bottom":{"type":"integer","description":"Budget: lower panel tab (0 measurements, 1 breakdown, 2 properties, 3 text, 4 pictures and links)"},"right":{"type":"integer","description":"Budget: right panel tab (0 viewer, 1 costs)"},"dark":{"type":"boolean"},"file":{"type":"string","description":"Where to write the PNG (default a temporary file)"}}})J", false},
+        {"screenshot", "See the app: a screenshot of BIM30's window in a view (the budget at an item, inside an item, the Gantt, resources, S-curve, summary, price bank, certification, AI, a plan, its 3D view, its structure diagrams, its earthworks or its GIS map). The app stays in that view.",
+         R"J({"type":"object","properties":{"view":{"type":"string","enum":["budget","item","gantt","resources","scurve","summary","bank","cert","ai","plan","3d","structure","earth","gis"]},"item":{"type":"string","description":"Item or chapter code to select"},"plan":{"type":"integer"},"layer":{"type":"string","description":"Select the plan objects on this layer"},"bim":{"type":"string","description":"Select the plan objects with this BIM name"},"tab":{"type":"string","enum":["plan","architecture","earth","gis"]},"diagram":{"type":"string","enum":["n","v","m","def","reactions"]},"yaw":{"type":"number"},"pitch":{"type":"number"},"zoom":{"type":"number"},"bottom":{"type":"integer","description":"Budget: lower panel tab (0 measurements, 1 breakdown, 2 properties, 3 text, 4 pictures and links)"},"right":{"type":"integer","description":"Budget: right panel tab (0 viewer, 1 costs)"},"dark":{"type":"boolean"},"file":{"type":"string","description":"Where to write the PNG (default a temporary file)"}}})J", false},
         {"save_project", "Save the current project (.b30).", R"J({"type":"object","properties":{"path":{"type":"string","description":"Only for a project never saved"}}})J", true},
         {"undo", "Undo the last change.", R"J({"type":"object","properties":{}})J", true},
     };
@@ -32687,6 +33151,9 @@ public:
     if (n == "earth_items") return api_route("POST", {"plans", S("index"), "earth", "items"}, q, a, ro, out);
     if (n == "import_stl") return api_route("POST", {"plans", S("index"), "stl"}, q, a, ro, out);
     if (n == "export_stl") return api_route("POST", {"plans", S("index"), "stl", "export"}, q, a, ro, out);
+    if (n == "get_gis") return api_route("GET", {"plans", S("index"), "gis"}, q, a, ro, out);
+    if (n == "set_gis") return api_route("PUT", {"plans", S("index"), "gis"}, q, a, ro, out);
+    if (n == "add_gis_points") return api_route("POST", {"plans", S("index"), "gis", "points"}, q, a, ro, out);
     if (n == "set_structure") return api_route("PUT", {"plans", S("index"), "structure"}, q, a, ro, out);
     if (n == "analyze_structure") return api_route(a["draw"].t == pb::Json::NUL ? "GET" : "POST", {"plans", S("index"), "analyze"}, q, a, ro, out);
     if (n == "search_price_databases") return api_route("GET", {"price-databases"}, q, a, ro, out);
@@ -32827,14 +33294,19 @@ public:
     o += "| GET | /api/v1/plans/{index}/stl | | The plan's meshes: view, triangles, size, surface and volume |\n";
     o += "| POST | /api/v1/plans/{index}/stl | `{\"path\":\"/parts/arm.stl\",\"units\":\"mm\",\"views\":[\"top\",\"front\",\"side\"],\"at\":[0,0],\"layer\":\"PARTS\",\"name\":\"Arm\",\"material\":\"metal\"}` | Import an STL (`path`, `data` in base64 or `text`) as meshes, one per view (index = count: new plan in mm) |\n";
     o += "| POST | /api/v1/plans/{index}/stl/export | `{\"path\":\"/out/robot.stl\",\"layer\":\"PARTS\",\"units\":\"mm\",\"ascii\":false}` | Write an STL of everything in 3D or of some objects (`ids`, `layer`, `bim`) |\n";
+    o += "| GET | /api/v1/plans/{index}/gis | | GIS: where the plan is (lat, lon of its origin, north rotation), base map, opacity, data keys and the colour classes |\n";
+    o += "| PUT | /api/v1/plans/{index}/gis | `{\"lat\":40.4168,\"lon\":-3.7038,\"rot\":0,\"base\":\"osm\",\"opacity\":0.75,\"color_by\":\"type\",\"label_by\":\"name\"}` | Locate the plan, the base map (none, osm, sat, topo or a `{z}/{x}/{y}` URL) and colour or label objects by a data key |\n";
+    o += "| POST | /api/v1/plans/{index}/gis/points | `{\"points\":[{\"lat\":40.41,\"lon\":-3.70,\"data\":{\"type\":\"lamp\",\"height\":4},\"tag\":\"Lamp\"}],\"layer\":\"LAMPS\",\"color\":2}` | Add points with data (or `geojson`, or `csv` with lat and lon columns); an unlocated plan is located at their south-west corner |\n";
+    o += "| GET | /api/v1/plans/{index}/gis/geojson | `?layer=LAMPS` or `?ids=4,5` | The objects with their data as GeoJSON (WGS84) |\n";
     o += "| GET | /api/v1/price-databases | `?q=footing` | Open price databases and matches |\n";
     o += "| POST | /api/v1/price-databases/copy | `{\"db\":0,\"code\":\"02.001\",\"to\":\"03\"}` | Copy into the project |\n";
     o += "| GET | /api/v1/schedule | | Gantt: start, finish, durations, links, critical path |\n";
     o += "| PATCH | /api/v1/schedule | `{\"start\":\"2027-03-01\",\"week\":\"1111100\",\"hours_per_day\":8,\"crew\":2,\"holidays\":[...]}` | Schedule settings |\n";
     o += "| PATCH | /api/v1/schedule/{code} | `{\"duration\":5 or \"auto\",\"predecessors\":[{\"code\":\"01.001\",\"type\":\"FS\",\"lag\":0}],\"progress\":0}` | An item's task |\n";
-    o += "| POST | /api/v1/export | `{\"format\":\"pdf|report-xlsx|apu-pdf|apu-xlsx|xlsx|bc3|docx|pptx|schedule-xml|dxf|stl|plans-pdf|plan-png\",\"path\"}` | Export (no path: next to the .b30); `plans-pdf` takes `plans` and `scale`, `plan-png` takes `plan`, `scale`, `dpi` |\n";
+    o += "| POST | /api/v1/export | `{\"format\":\"pdf|report-xlsx|apu-pdf|apu-xlsx|xlsx|bc3|docx|pptx|schedule-xml|dxf|stl|geojson|plans-pdf|plan-png\",\"path\"}` | Export (no path: next to the .b30); `plans-pdf` takes `plans` and `scale`, `plan-png` takes `plan`, `scale`, `dpi` |\n";
     o += "| POST | /api/v1/documents | `{\"format\":\"docx\",\"markdown\",\"path\"}` or `{\"format\":\"xlsx\",\"title\",\"columns\",\"rows\",\"path\"}` | Write a Word or Excel document and open it in BIM30 |\n";
     o += "| POST | /api/v1/items/{code}/measurements | `{\"plan\":0,\"layer\":\"Walls\",\"measure\":\"side\",\"chapter\"}` | Measure on a plan (linked: it updates with the plan) |\n";
+    o += "| POST | /api/v1/items/{code}/measurements | `{\"plan\":3,\"layer\":\"LAMPS\",\"data\":{\"state\":\"replace\"},\"measure\":\"count\"}` | Count the GIS objects with some data values |\n";
     o += "| POST | /api/v1/render | `{\"plan\":0,\"provider\":\"openai\",\"mood\":\"sunny\",\"yaw\":-135,\"pitch\":20}` | AI render of the 3D view (about a minute) |\n";
     o += "| GET | /api/v1/render | | `busy`, and the image `file` when done |\n";
     o += "| POST | /api/v1/screenshot | `{\"view\":\"plan\",\"plan\":0,\"bim\":\"Motor\",\"file\":\"/tmp/a.png\"}` | A PNG of the app window in a view: budget, item, gantt, resources, scurve, summary, bank, cert, ai, plan, 3d or structure (with `item`, `plan`, `layer`, `bim`, `diagram`, `yaw`, `pitch`, `zoom`, `bottom`, `right`, `dark`); the MCP tool returns the image |\n";
@@ -33479,6 +33951,9 @@ public:
       case A_ST_CALC: case A_ST_N: case A_ST_V: case A_ST_M: case A_ST_DEF: case A_ST_REAC: return cad_plan() != nullptr;
       case A_EW_CALC: case A_EW_ZONES: case A_EW_CONTOURS: case A_EW_POINTS: case A_EW_PROFILE: case A_EW_ITEMS: case A_EW_LEVEL: case A_EW_SLOPES: case A_EW_SWELL:
         return cad_plan() != nullptr && !cad_plan()->ea.empty();
+      case A_GIS_EXPORT: return cad_plan() != nullptr && cad_plan()->gis.located() && !cad_plan()->e.empty();
+      case A_GIS_COLOR: case A_GIS_LABEL: return cad_plan() != nullptr;
+      case A_GIS_DATA: return mode == M_CAD && cad_plan() && !cadv->sel.empty();
       case A_CAD_ERASE: return mode == M_CAD && !cadv->sel.empty();
       case A_CAD_FLIP: return mode == M_CAD && cadv->op_idx >= 0 && cadv->sel.count(cadv->op_wall) > 0;
       case A_CAD_LINK: return mode == M_CAD && cad_plan() && !cadv->sel.empty() && !sel_item().empty();
@@ -33516,6 +33991,9 @@ public:
         return mode == M_CAD && cadv->tool == pb::CT_SUPPORT && cadv->st_sup == (a == A_ST_FIXED ? "fixed" : a == A_ST_PIN ? "pin" : "rollx");
       case A_ST_HINGE: return mode == M_CAD && cadv->tool == pb::CT_HINGE;
       case A_EW_POINT: return mode == M_CAD && cadv->tool == pb::CT_EPOINT;
+      case A_GIS_POINT: return mode == M_CAD && cadv->tool == pb::CT_POINT && cadv->gis_point_next;
+      case A_GIS_COLOR: return cad_plan() && !cad_plan()->gis.field.empty();
+      case A_GIS_LABEL: return cad_plan() && !cad_plan()->gis.label.empty();
       case A_EW_ZONES: case A_EW_CONTOURS: case A_EW_POINTS: return cad_plan() && !cad_plan()->ea.empty() && (cad_plan()->ea.show & (a == A_EW_ZONES ? 1 : a == A_EW_CONTOURS ? 2 : 4));
       case A_ST_LOAD: return mode == M_CAD && cadv->tool == pb::CT_PLOAD;
       case A_ST_DLOAD: return mode == M_CAD && cadv->tool == pb::CT_DLOAD;
@@ -33669,6 +34147,54 @@ public:
         break;
       }
       case A_EW_POINT: ew_cmd("TPUNTO"); break;
+      case A_GIS_POINT: gis_cmd("GISPUNTO"); break;
+      case A_GIS_LOCATE: case A_GIS_BASE: case A_GIS_OPACITY: case A_GIS_DATA: case A_GIS_COLOR: case A_GIS_LABEL: {   // piden un valor
+        const pb::CadPlan* pl = cad_plan();
+        std::string v;
+        std::string label;
+        if (a == A_GIS_LOCATE) {
+          label = tx::GIS_ASK_LOCATE;
+          if (pl && pl->gis.located()) v = pb::plain(pl->gis.lat, 7) + ", " + pb::plain(pl->gis.lon, 7) + (pl->gis.rot != 0 ? ", " + pb::plain(pl->gis.rot, 3) : std::string());
+        } else if (a == A_GIS_BASE) {
+          label = tx::GIS_ASK_BASE;
+          if (pl) v = pl->gis.base.find("{z}") != std::string::npos ? pl->gis.base : pb::gis_base_name(pl->gis.base);
+        } else if (a == A_GIS_OPACITY) {
+          label = tx::GIS_ASK_OPACITY;
+          if (pl) v = pb::number(pl->gis.op, 2, false);
+        } else if (a == A_GIS_DATA) {
+          label = tx::GIS_ASK_DATA;
+          if (pl && cadv->sel.size() == 1)
+            if (const pb::CadEnt* x = pl->find(*cadv->sel.begin())) v = pb::gis_data_text(*x);
+        } else {
+          std::string keys;
+          if (pl)
+            for (auto& k : pb::gis_keys(*pl)) keys += (keys.empty() ? "" : ", ") + k;
+          label = pb::fmt(a == A_GIS_COLOR ? tx::GIS_ASK_COLOR : tx::GIS_ASK_LABEL, {keys.empty() ? std::string("\xe2\x80\x94") : keys});
+          if (pl) v = a == A_GIS_COLOR ? pl->gis.field : pl->gis.label;
+        }
+        if (!live) break;
+        dms_center_ask();
+        const char* r = fl_input("%s", v.c_str(), label.c_str());
+        if (!r) break;
+        v = r;
+        if (v.empty() && (a == A_GIS_LOCATE || a == A_GIS_BASE || a == A_GIS_OPACITY)) break;
+        gis_cmd(std::string(a == A_GIS_LOCATE ? "SIG " : a == A_GIS_BASE ? "MAPA " : a == A_GIS_OPACITY ? "OPACIDAD " : a == A_GIS_DATA ? "SIGDATO " : a == A_GIS_COLOR ? "SIGCOLOR " : "SIGROTULO ") + v);
+        break;
+      }
+      case A_GIS_IMPORT: {
+        DlgOpen.title(tx::DLG_GIS_OPEN);
+        DlgOpen.filter(tx::FILTER_GIS);
+        std::string p = DlgOpen.execute();
+        if (!p.empty()) gis_import(p);
+        break;
+      }
+      case A_GIS_EXPORT: {
+        DlgSave.title(tx::DLG_GIS_SAVE);
+        DlgSave.filter(tx::FILTER_GEOJSON);
+        std::string p = DlgSave.execute();
+        if (!p.empty()) gis_export(p);
+        break;
+      }
       case A_EW_SAMPLE: ew_cmd("TEJEMPLO"); break;
       case A_EW_CALC: ew_cmd("TIERRAS"); break;
       case A_EW_PROFILE: ew_cmd("PERFIL"); break;
@@ -35192,6 +35718,54 @@ public:
           message.clear();
           act(A_UNDO);   // la importación
         }
+        act(A_UNDO);     // el plano nuevo
+      }
+      // SIG: una plaza ubicada sobre OpenStreetMap, con sus farolas, árboles, bancos y papeleras de un color por elemento
+      {
+        new_plan();
+        before();
+        bool en = std::string(tx::LANG_CODE) == "en";
+        pb::CadPlan& gp = *cad_plan();
+        gp.name = en ? "GIS" : "SIG";
+        gp.gis.lat = 40.43287;
+        gp.gis.lon = -3.70122;
+        gp.gis.base = "osm";
+        gp.gis.op = 0.6;
+        gp.gis.field = en ? "element" : "elemento";
+        pb::GisGeo geo(gp);
+        std::string csv = en ? "lat,lon,element,power,action\n" : "lat,lon,elemento,potencia,actuacion\n";
+        auto row = [&](double x, double y, const char* el, const std::string& w, const char* ac) {
+          double la, lo;
+          geo.to_ll({x, y}, la, lo);
+          csv += pb::plain(la, 7) + "," + pb::plain(lo, 7) + "," + el + "," + w + "," + ac + "\n";
+        };
+        const double PI2 = 2 * 3.14159265358979;
+        for (int k = 0; k < 12; k++)   // la calle que rodea la plaza
+          row(50 * std::cos(PI2 * k / 12), 50 * std::sin(PI2 * k / 12), en ? "lamp" : "farola", k % 3 ? "150" : "250", en ? (k % 3 ? "replace" : "keep") : (k % 3 ? "sustituir" : "conservar"));
+        for (int k = 0; k < 16; k++)
+          row(20 * std::cos(PI2 * (k + 0.5) / 16), 20 * std::sin(PI2 * (k + 0.5) / 16), en ? "tree" : "árbol", "", en ? "prune" : "podar");
+        for (int k = 0; k < 8; k++)
+          row(14 * std::cos(PI2 * k / 8), 14 * std::sin(PI2 * k / 8), en ? "bench" : "banco", "", en ? "new" : "nuevo");
+        for (int k = 0; k < 4; k++)
+          row(8 * std::cos(PI2 * (k + 0.5) / 4), 8 * std::sin(PI2 * (k + 0.5) / 4), en ? "bin" : "papelera", "", en ? "new" : "nuevo");
+        for (int k = 0; k < 6; k++)
+          row(26 * std::cos(PI2 * (k + 0.25) / 6), 26 * std::sin(PI2 * (k + 0.25) / 6), en ? "lamp" : "farola", "30", en ? "new" : "nueva");
+        std::vector<int> made;
+        int n = pb::gis_import_csv(gp, csv, tx::GIS_L_POINTS, 1, &made);
+        ribbon->cur = RT_GIS;
+        open_cad();
+        cadv->pl = cad_plan();
+        cadv->sel.clear();
+        if (!made.empty()) cadv->sel = {made[0]};
+        cadv->sc = 0;
+        sync_cad_lines();
+        after(pb::fmt(tx::GIS_M_IMPORTED, {std::to_string(n), tx::GIS_L_POINTS}));
+        refresh(false);
+        fill_cad_side();
+        status();
+        render_to(dir + "/cad-gis.png");
+        message.clear();
+        act(A_UNDO);     // los puntos
         act(A_UNDO);     // el plano nuevo
       }
       ribbon->cur = 1;
@@ -38158,6 +38732,156 @@ public:
                 call("POST", "/api/v1/plans/" + std::to_string(np0) + "/stl", "{}").status == 400 &&
                 call("POST", "/api/v1/plans/" + std::to_string(np0) + "/stl/export", "{\"path\":" + pb::jstr(so) + ",\"layer\":\"NADA\"}").status == 404,
             "stl: sin triángulos o sin archivo, 400; sin objetos, 404");
+      }
+      {   // SIG: la proyección, los colores por un dato, deflate, guardar, GeoJSON y CSV, las teselas, la API y el mapa en las láminas
+        auto env = [](const char* k, const std::string& v) {
+#ifdef _WIN32
+          _putenv_s(k, v.c_str());
+#else
+          if (v.empty()) unsetenv(k); else setenv(k, v.c_str(), 1);
+#endif
+        };
+        env("DMS_GIS_CACHE", tmp + "/tiles");
+        env("DMS_GIS_OFFLINE", "1");
+        pb::CadPlan gp;
+        gp.gis.lat = 40.4168;
+        gp.gis.lon = -3.7038;
+        gp.gis.rot = 30;
+        pb::GisGeo gg(gp);
+        double la, lo, la2, lo2;
+        gg.to_ll({120, -45}, la, lo);
+        pb::CPt back = gg.from_ll(la, lo);
+        gg.to_ll({0, 0}, la2, lo2);
+        chk(std::abs(back.x - 120) < 1e-6 && std::abs(back.y + 45) < 1e-6 && std::abs(la2 - 40.4168) < 1e-9 && std::abs(lo2 + 3.7038) < 1e-9, "sig: del plano a latitud y longitud y vuelta");
+        pb::CadPlan g0;
+        g0.gis.lat = 40;
+        g0.gis.lon = -3;
+        pb::GisGeo(g0).to_ll({0, 1000}, la, lo);
+        chk(std::abs((la - 40) * 111319.49 - 1000) < 2 && std::abs(lo + 3) < 1e-9, "sig: un kilómetro al norte en el plano es un kilómetro en la Tierra");
+        unsigned c1 = 0, c6 = 0;
+        auto cn = pb::gis_classes({"1", "2", "3", "4", "6", ""});
+        chk(cn.numeric && cn.color("1", c1) && c1 == 0xFFE08A && cn.color("6", c6) && c6 == 0x99171C && !cn.color("", c1), "sig: los números, en 5 intervalos iguales");
+        bool oth = false;
+        auto cc = pb::gis_classes({"farola", "farola", "banco", "arbol", "farola", "banco", "a", "b", "c", "d", "e", "f", "g"}, &oth);
+        chk(!cc.numeric && cc.cats.size() == 9 && cc.cats[0] == "farola" && cc.cats[1] == "banco" && oth && cc.color("zz", c1) && c1 == 0x9E9E9E,
+            "sig: las categorías, por frecuencia, y las demás en gris");
+        std::string raw, rnd;
+        for (int i = 0; i < 70000; i++) raw += (char)((i * 7 + (i / 300) * 13) & 255);
+        raw += std::string(5000, 'x') + "hola hola hola hola";
+        uint32_t sd = 1;
+        for (int i = 0; i < 40000; i++) { sd = sd * 1103515245u + 12345u; rnd += (char)(sd >> 24); }
+        std::string zr = pb::zlib_deflate((const unsigned char*)raw.data(), raw.size());
+        chk(pb::pdf_inflate(zr) == raw && zr.size() < raw.size() / 4 && pb::pdf_inflate(pb::zlib_deflate((const unsigned char*)rnd.data(), rnd.size())) == rnd,
+            "sig: comprimir (deflate) y descomprimir da lo mismo");
+        pb::CadPlan tp;
+        tp.gis = gp.gis;
+        tp.gis.base = "sat";
+        tp.gis.op = 0.5;
+        tp.gis.field = "tipo";
+        tp.gis.label = "nombre";
+        pb::CadEnt pe;
+        pe.type = pb::CE_POINT;
+        pe.p = {{3, 4}};
+        pe.set("tipo", "farola");
+        pe.set("nombre", "F\t1");
+        pe.set("altura", "4,5");
+        int pid = tp.add(pe);
+        pb::CadPlan rp;
+        chk(pb::cad_from_text(pb::cad_to_text(tp), rp) && rp.gis.located() && std::abs(rp.gis.lat - 40.4168) < 1e-9 && rp.gis.rot == 30 && rp.gis.base == "sat" &&
+                rp.gis.op == 0.5 && rp.gis.field == "tipo" && rp.gis.label == "nombre" && rp.find(pid) && rp.find(pid)->get("nombre") == "F\t1" && rp.find(pid)->data.size() == 3,
+            "sig: guardar y leer el plano con su ubicación y los datos");
+        std::set<int> jsel;
+        std::string jm;
+        pb::CadPlan jp;
+        chk(pb::cad_json_apply(jp, pb::cad_to_json(tp), jsel, jm) > 0 && jp.gis.base == "sat" && std::abs(jp.gis.lon + 3.7038) < 1e-9 && jp.e.size() == 1 &&
+                jp.e[0].get("altura") == "4,5",
+            "sig: el plano en JSON lleva el SIG y los datos");
+        int gn = 0;
+        bool okj = false;
+        pb::Json gjj = pb::parse_json(pb::gis_geojson(tp, {}, &gn), &okj);
+        pb::CadPlan ip;
+        int ni = pb::gis_import_geojson(ip, gjj, "SIG", 1);
+        double la3 = 0, lo3 = 0, la4 = 1, lo4 = 1;
+        pb::GisGeo(tp).to_ll({3, 4}, la3, lo3);
+        if (!ip.e.empty() && !ip.e[0].p.empty()) pb::GisGeo(ip).to_ll(ip.e[0].p[0], la4, lo4);
+        chk(okj && gn == 1 && ni == 1 && ip.gis.located() && std::abs(la4 - la3) < 1e-6 && std::abs(lo4 - lo3) < 1e-6 && ip.e[0].get("tipo") == "farola" &&
+                ip.e[0].get("altura") == "4,5" && gjj["features"].a[0]["properties"]["layer"].str() == "0",
+            "sig: GeoJSON de ida y vuelta");
+        pb::CadPlan cp;
+        cp.gis.lat = 40.4168;
+        cp.gis.lon = -3.7038;
+        int nc = pb::gis_import_csv(cp, "nombre;lat;lon;tipo\nA;40,4170;-3,7040;farola\n\"B; dos\";40,4175;-3,7030;banco\nmal;x;y;z\n", "SIG", 1);
+        chk(nc == 2 && cp.e.size() == 2 && cp.e[1].get("nombre") == "B; dos" && cp.e[0].get("tipo") == "farola" && cp.e[0].p[0].y > 21.5 && cp.e[0].p[0].y < 23 &&
+                cp.e[0].p[0].x < -16.5 && cp.e[0].p[0].x > -17.5,
+            "sig: CSV con latitud y longitud (y comas decimales)");
+        // las teselas: de una carpeta (file://) al disco, y el mapa compuesto con su opacidad
+        fl_make_path((tmp + "/srv").c_str());
+        std::string tpl = "file://" + tmp + "/srv/{z}-{x}-{y}.png";
+        pb::CadPlan mp;
+        mp.gis.lat = 40.4168;
+        mp.gis.lon = -3.7038;
+        mp.gis.base = tpl;
+        mp.gis.op = 0.5;
+        pb::GisAff A;
+        A.a0 = -32;
+        A.a1 = 1;
+        A.b0 = 32;
+        A.b2 = -1;
+        int z = pb::gis_zoom(mp, A);
+        auto need = pb::gis_needed(mp, 64, 64, A, z);
+        std::vector<unsigned char> red(256 * 256 * 3);
+        for (size_t i = 0; i < red.size(); i += 3) { red[i] = 255; red[i + 1] = 0; red[i + 2] = 0; }
+        for (auto& t : need) fl_write_png((tmp + "/srv/" + std::to_string(t.z) + "-" + std::to_string(t.x) + "-" + std::to_string(t.y) + ".png").c_str(), (const char*)red.data(), 256, 256, 3);
+        int got = pb::gis_fetch(tpl, need);
+        std::vector<unsigned char> img;
+        int miss = -1;
+        pb::gis_compose(mp, 64, 64, A, z, 0xFFFFFF, img, &miss);
+        chk(z >= 15 && z <= 19 && !need.empty() && got == (int)need.size() && miss == 0 && img.size() == 64 * 64 * 3 && img[(32 * 64 + 32) * 3] == 255 &&
+                std::abs((int)img[(32 * 64 + 32) * 3 + 1] - 128) <= 1,
+            "sig: las teselas, al disco y al mapa con su opacidad");
+        // por la API: dibujar con datos, ubicar, puntos con datos, GeoJSON, el mapa en la lámina y la captura
+        int ng = (int)B().plans.size();
+        std::string sg = std::to_string(ng), gb = "/api/v1/plans/" + sg + "/gis";
+        call("POST", "/api/v1/plans/" + sg + "/draw",
+             "{\"name\":\"SIG\",\"json\":{\"ops\":[{\"op\":\"add\",\"entities\":[{\"t\":\"pline\",\"p\":[[0,0],[40,0],[40,30],[0,30]],\"cl\":true,\"l\":\"PARCELA\",\"d\":{\"uso\":\"parque\"}}]}]}}");
+        auto g1 = call("PUT", gb, "{\"lat\":40.4168,\"lon\":-3.7038,\"base\":" + pb::jstr(tpl) + ",\"opacity\":0.5,\"color_by\":\"tipo\",\"label_by\":\"nombre\"}");
+        chk(g1.status == 200 && J(g1)["located"].b && (int)B().plans.size() == ng + 1 && B().plans[(size_t)ng].gis.base == tpl && B().plans[(size_t)ng].e[0].get("uso") == "parque",
+            "sig: ubicar el plano por la API (y los datos al dibujar)");
+        auto g2 = call("POST", gb + "/points",
+                       "{\"layer\":\"FAROLAS\",\"color\":2,\"points\":[{\"lat\":40.4169,\"lon\":-3.7037,\"data\":{\"tipo\":\"farola\",\"nombre\":\"F1\",\"altura\":4},\"tag\":\"Farola\"},"
+                       "{\"lat\":40.41695,\"lon\":-3.70365,\"data\":{\"tipo\":\"banco\",\"nombre\":\"B1\"}}]}");
+        auto g2j = J(g2);
+        const pb::CadPlan& apl = B().plans[(size_t)ng];
+        chk(g2.status == 201 && g2j["added"].n == 2 && g2j["legend"].a.size() == 2 && apl.e.size() == 3 && apl.e[1].bim == "Farola" && apl.e[1].get("altura") == "4" &&
+                apl.e[1].get("__tag").empty() && apl.e[1].layer == "FAROLAS",
+            "sig: puntos con datos por la API, con su color por un dato");
+        auto gmr = call("POST", "/api/v1/items/02.001/measurements", "{\"plan\":" + sg + ",\"layer\":\"FAROLAS\",\"data\":{\"tipo\":\"Farola\"},\"measure\":\"count\"}");
+        bool one = false;
+        for (auto& pp : api_parents("02.001"))
+          if (const pb::Measure* me = B().measure(pp, "02.001"))
+            if (!me->lines.empty() && me->lines.back().cplan == "SIG") one = me->lines.back().cids.size() == 1 && me->lines.back().cids[0] == apl.e[1].id;
+        chk(gmr.status == 201 && one, "sig: una medición cuenta los objetos con un dato (farolas)");
+        call("POST", "/api/v1/undo", "{}");
+        auto g3 = J(call("GET", gb + "/geojson?layer=FAROLAS"));
+        chk(g3["type"].str() == "FeatureCollection" && g3["features"].a.size() == 2 && g3["features"].a[0]["properties"]["altura"].t == pb::Json::NUM &&
+                std::abs(g3["features"].a[0]["geometry"]["coordinates"].a[1].n - 40.4169) < 1e-6,
+            "sig: GeoJSON por la API");
+        chk(call("PUT", gb, "{\"lat\":95,\"lon\":0}").status == 400 && call("PUT", gb, "{\"base\":\"google\"}").status == 400 &&
+                call("POST", gb + "/points", "{\"points\":[{\"lat\":\"a\"}]}").status == 400 && call("DELETE", gb).status == 405,
+            "sig: lo que no vale, 400");
+        auto gm = J(call("POST", "/mcp", "{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"tools/call\",\"params\":{\"name\":\"get_gis\",\"arguments\":{\"index\":" + sg + "}}}"));
+        chk(!gm["result"]["isError"].b && gm["result"]["content"].a[0]["text"].str().find("\"keys\"") != std::string::npos, "sig: por MCP");
+        auto gx = call("POST", "/api/v1/export", "{\"format\":\"plans-pdf\",\"plans\":[" + sg + "],\"path\":" + pb::jstr(tmp + "/sig/planos.pdf") + "}");
+        std::string gpr;
+        chk(gx.status == 201 && pb::read_file(J(gx)["file"].str(), gpr) && gpr.find("/Subtype /Image") != std::string::npos && gpr.find("/Im1 Do") != std::string::npos,
+            "sig: el mapa en la lámina en PDF");
+        auto ge = call("POST", "/api/v1/export", "{\"format\":\"geojson\",\"plan\":" + sg + ",\"path\":" + pb::jstr(tmp + "/sig/puntos.geojson") + "}");
+        std::string ger;
+        chk(ge.status == 201 && pb::read_file(J(ge)["file"].str(), ger) && ger.find("FeatureCollection") != std::string::npos && ger.find("parque") != std::string::npos,
+            "sig: exportar GeoJSON");
+        auto gs = call("POST", "/api/v1/screenshot", "{\"view\":\"gis\",\"plan\":" + sg + ",\"file\":" + pb::jstr(tmp + "/sig/vista.png") + "}");
+        chk(gs.status == 200 && ribbon->cur == RT_GIS && pb::file_exists(tmp + "/sig/vista.png"), "sig: la captura de la pestaña SIG");
+        env("DMS_GIS_OFFLINE", "");
       }
       if (cur_book >= 0) leave_to_budget();
       if (cur != sample_doc) switch_doc(sample_doc);

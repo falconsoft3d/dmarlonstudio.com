@@ -282,8 +282,10 @@ def main(args):
         path = os.path.join(I18N, f)
         old = parse_po(open(path, encoding='utf-8').read())
         erp_path = ERP_PO.format(lang=lang)
-        erp = parse_po(open(erp_path, encoding='utf-8').read()) \
-            if os.path.exists(erp_path) else {}
+        try:   # puede no estar, o no dejarse leer (permisos de macOS)
+            erp = parse_po(open(erp_path, encoding='utf-8').read())
+        except OSError:
+            erp = {}
         entries = []
         reused = 0
         for c, m in ids:

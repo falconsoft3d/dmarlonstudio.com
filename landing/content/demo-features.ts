@@ -116,6 +116,18 @@ const es: Record<string, DemoFeature[]> = {
           alt: "Una carretera sobre las curvas de nivel: la plataforma en gris, los taludes por alturas y los PK",
         },
         {
+          title: "Piezas en STL",
+          text: "Importa modelos 3D en STL, el formato de los programas de CAD y de las impresoras 3D. La pieza entra como una malla: en planta se ve en 3D y se mide (volumen y superficie), y en alzado, lateral e isométrica la app la dibuja con las aristas ocultas quitadas, lista para las láminas. Exporta a STL lo elegido o el plano entero, con los muros y los forjados.",
+          points: [
+            "STL en texto o binario, en mm, cm, m, pulgadas o pies",
+            "Láminas a 1:1, 1:2 y 1:5 en los planos en milímetros",
+            "Una partida mide el volumen de la pieza: el filamento de una impresión, por ejemplo",
+            "Por la API y las herramientas MCP import_stl y export_stl: un brazo robótico en bim30.com",
+          ],
+          image: "cad-stl",
+          alt: "Una pieza en STL en planta, alzado, lateral e isométrica, con el panel de la malla",
+        },
+        {
           title: "La medición sale del plano",
           text: "Lo que mide un objeto depende de la unidad de la partida: metros de longitud, metros cuadrados de área (o de una cara de muro, sin sus puertas y ventanas), metros cúbicos de volumen (también sin los huecos) o unidades. Una partida de puertas o de ventanas cuenta los huecos de los muros elegidos.",
           points: [
@@ -338,6 +350,18 @@ const en: Record<string, DemoFeature[]> = {
           ],
           image: "cad-road",
           alt: "A road over the contours: the formation in grey, the slopes by height and the chainages",
+        },
+        {
+          title: "STL parts",
+          text: "It imports 3D models in STL, the format of CAD programs and 3D printers. The part comes in as a mesh: in top view it shows in 3D and is measured (volume and surface), and in front, side and isometric views the app draws it with hidden edges removed, ready for the sheets. It exports the selection or the whole plan to STL, walls and slabs included.",
+          points: [
+            "Text or binary STL, in mm, cm, m, inches or feet",
+            "Sheets at 1:1, 1:2 and 1:5 on plans in millimetres",
+            "An item measures the part's volume: the filament of a print, for example",
+            "Through the API and the import_stl and export_stl MCP tools: a robot arm on bim30.com",
+          ],
+          image: "cad-stl",
+          alt: "An STL part in top, front, side and isometric views, with the mesh panel",
         },
         {
           title: "The measurement comes from the plan",

@@ -59,6 +59,7 @@ part 'tk_showcase_cpp_budget_code.dart';
 part 'tk_showcase_cpp_budget_cad.dart';
 part 'tk_showcase_cpp_budget_struct.dart';
 part 'tk_showcase_cpp_budget_earth.dart';
+part 'tk_showcase_cpp_budget_mesh.dart';
 part 'tk_showcase_cpp_clocks.dart';
 part 'tk_showcase_cpp_clocks_code.dart';
 part 'tk_showcase_cpp_recorder.dart';

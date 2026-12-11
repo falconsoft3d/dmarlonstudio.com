@@ -580,6 +580,47 @@ export const budgetEs: Manual = {
           ],
         },
         {
+          id: "plano-stl",
+          title: "Piezas en STL: importar, dibujar sus vistas y exportar",
+          blocks: [
+            {
+              type: "p",
+              text: "**Importar STL** (en la pestaña **Plano**) trae un modelo 3D en **STL**, en texto o binario, el formato que sale de cualquier programa de CAD y que leen las impresoras 3D. La pieza entra como una **malla**: un objeto del plano con sus triángulos. En **planta** es la pieza misma: se ve en la **vista 3D** a su cota y se mide (volumen y superficie). El **alzado**, el **lateral** y la **isométrica** la dibujan con las **aristas ocultas quitadas**, como líneas, para las láminas. **Exportar STL** hace lo contrario: escribe lo elegido (o todo el plano) en STL binario, en milímetros.",
+            },
+            {
+              type: "img",
+              src: shot("cad-stl"),
+              alt: "Una pieza en STL en cuatro vistas: planta, alzado, lateral e isométrica, con el panel de la malla",
+              caption: "Un soporte importado en planta, alzado, lateral e isométrica, en un plano en milímetros. El panel da la vista, los triángulos, el tamaño y el volumen de la malla elegida.",
+            },
+            {
+              type: "table",
+              head: ["Dato", "Qué es"],
+              rows: [
+                ["**Vista**", "Planta (y 3D), alzado, lateral o isométrica. Solo la planta va a la vista 3D; las otras vistas son dibujo, aunque guardan la pieza y también miden."],
+                ["**Triángulos**", "Los de la malla, tal como vienen en el STL (hasta 2 millones)."],
+                ["**Tamaño**", "Largo × ancho × alto de la pieza, en las unidades del plano."],
+                ["**Volumen**", "El de la pieza si la malla está cerrada; si tiene agujeros, la app dice **abierta (sin volumen)**."],
+              ],
+            },
+            {
+              type: "ul",
+              items: [
+                "**Unidades**: un STL no las dice; la app lo lee en **milímetros**, salvo que se pida centímetros, metros, pulgadas o pies. **Archivo → Abrir** un `.stl` hace un plano nuevo en milímetros con la pieza en planta; **Importar STL** la pone a la derecha de lo que ya hay.",
+                "**Editar**: mover, girar, escalar y hacer simetría valen con las mallas (la simetría da la vuelta a los triángulos para que sigan mirando hacia fuera).",
+                "**Medir**: una partida vinculada a una malla mide su **volumen** (m³) o su **superficie** (m²), y con un factor, lo que se quiera: los kilos de filamento de una pieza impresa, por ejemplo.",
+                "**Láminas**: en los planos en milímetros, las escalas empiezan en 1:1, 1:2 y 1:5, el cajetín dice **Milímetros** y la barra de escala va en mm.",
+                "**DXF**: la malla en planta sale como caras `3DFACE` y las otras vistas, como líneas. **Exportar STL** escribe también los muros, los forjados y los demás objetos con altura, como los ve la vista 3D.",
+                "Por la **API**, `GET /plans/{n}/stl` lista las mallas (vista, triángulos, tamaño, superficie y volumen); `POST /plans/{n}/stl` importa un STL (`path`, `data` en base64 o `text`) con sus `views` (`top`, `front`, `side`, `iso`), `units`, `at`, `gap`, `keep_position`, `layer`, `name` y `color`, y con un índice nuevo y `plan_name` hace el plano; `POST /plans/{n}/stl/export` lo escribe, y `POST /export` acepta `stl`. Para una IA, las herramientas MCP `import_stl` y `export_stl`.",
+              ],
+            },
+            {
+              type: "note",
+              text: "Las aristas que se ven salen de los bordes, del contorno de la pieza y de los pliegues de más de 25°; las caras curvas hechas de muchos triángulos se dibujan lisas. En bim30.com hay un brazo robótico para imprimir en 3D hecho entero por la API: sus piezas en STL, nueve láminas, el presupuesto con el filamento medido desde el modelo y la programación.",
+            },
+          ],
+        },
+        {
           id: "plano-3d",
           title: "La vista 3D",
           blocks: [

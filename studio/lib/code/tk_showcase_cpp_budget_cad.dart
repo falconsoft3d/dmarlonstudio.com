@@ -67,7 +67,11 @@ inline bool line_cross(CPt a, CPt b, CPt c, CPt d, CPt& out) {
   return true;
 }
 
-enum CadType { CE_LINE, CE_PLINE, CE_CIRCLE, CE_ARC, CE_TEXT, CE_DIM, CE_POINT, CE_WALL, CE_COUNT };
+enum CadType { CE_LINE, CE_PLINE, CE_CIRCLE, CE_ARC, CE_TEXT, CE_DIM, CE_POINT, CE_WALL, CE_MESH, CE_COUNT };
+// Un vértice de una malla (en unidades del plano; en planta, z sobre la cota del objeto).
+struct CP3 {
+  double x = 0, y = 0, z = 0;
+};
 // Un hueco de un muro: a [at] del inicio del eje, ancho, alto y antepecho; la hoja gira por el
 // inicio (o el final, hinge_end) y abre a la izquierda del eje (side 1) o a la derecha (-1).
 struct CadOpening {
@@ -94,6 +98,10 @@ struct CadEnt {
   std::vector<CadOpening> ops;     // muro: sus puertas y ventanas
   std::string mat;                 // el material (brick, block, concrete…; vacío: el color de su capa)
   double pitch = 0;                // tejado: la pendiente en grados; una polilínea cerrada con pendiente es un tejado a cuatro aguas (negativa: a dos aguas)
+  std::vector<CP3> m;              // malla: sus triángulos, de tres en tres vértices (de un STL)
+  std::vector<CPt> ml;             // malla: las aristas que se ven en su dibujo, de dos en dos (p es su envolvente)
+  std::vector<unsigned char> me;   // malla: las aristas que se marcan en 3D (un bit por arista de cada triángulo)
+  int view = 0;                    // malla: 0 en planta (y en la vista 3D), 1 alzado, 2 de lado, 3 isométrica
 };
 struct CadLayer {
   std::string name;
@@ -507,6 +515,7 @@ inline std::vector<CPt> cad_path(const CadEnt& x, bool& loop, int segs = 72) {
     case CE_LINE: return x.p;
     case CE_PLINE: loop = x.closed && x.p.size() > 2; return x.p;
     case CE_WALL: loop = true; return wall_outline(x);
+    case CE_MESH: loop = x.p.size() > 2; return x.p;
     case CE_CIRCLE:
       if (x.p.empty()) return o;
       loop = true;
@@ -596,6 +605,12 @@ inline double cad_hit(const CadEnt& x, CPt q) {
     return 1e300;
   }
   if (x.type == CE_POINT) return x.p.empty() ? 1e300 : cdist(q, x.p[0]);
+  if (x.type == CE_MESH && x.p.size() > 2) {   // una malla: dentro de su envolvente también vale
+    bool in = false;
+    for (size_t i = 0, j = x.p.size() - 1; i < x.p.size(); j = i++)
+      if ((x.p[i].y > q.y) != (x.p[j].y > q.y) && q.x < (x.p[j].x - x.p[i].x) * (q.y - x.p[i].y) / (x.p[j].y - x.p[i].y) + x.p[i].x) in = !in;
+    if (in) return 0;
+  }
   if (x.type == CE_WALL) {   // dentro del espesor también vale
     double along, dist;
     int side;
@@ -634,11 +649,17 @@ inline bool cad_in_box(const CadEnt& x, const CBox& r, bool cross) {
 }
 
 // ---- cambiar objetos: mover, girar, escalar, simetría y desfase
+inline void mesh_move(CadEnt& x, CPt d);
+inline void mesh_rotate(CadEnt& x, CPt c, double a);
+inline void mesh_scale(CadEnt& x, CPt c, double k);
+inline void mesh_mirror(CadEnt& x, CPt a, CPt b);
 inline void cad_move(CadEnt& x, CPt d) {
   for (auto& q : x.p) q = q + d;
+  if (x.type == CE_MESH) mesh_move(x, d);
 }
 inline void cad_rotate(CadEnt& x, CPt c, double a) {
   for (auto& q : x.p) q = rot_pt(q, c, a);
+  if (x.type == CE_MESH) mesh_rotate(x, c, a);
   if (x.type == CE_ARC) { x.a0 = norm_deg(x.a0 + a); x.a1 = norm_deg(x.a1 + a); }
   if (x.type == CE_TEXT) x.rot = norm_deg(x.rot + a);
 }
@@ -648,6 +669,7 @@ inline void cad_scale(CadEnt& x, CPt c, double k) {
   x.th *= k;
   x.wt *= k;   // el muro: su espesor y dónde van sus huecos y su ancho (no sus alturas)
   for (auto& o : x.ops) { o.at *= k; o.w *= k; }
+  if (x.type == CE_MESH) mesh_scale(x, c, k);
 }
 inline void cad_mirror(CadEnt& x, CPt a, CPt b) {
   for (auto& q : x.p) q = mirror_pt(q, a, b);
@@ -659,6 +681,7 @@ inline void cad_mirror(CadEnt& x, CPt a, CPt b) {
   }
   // el texto se sigue leyendo al derecho: solo cambia de sitio
   for (auto& o : x.ops) o.side = -o.side;   // los huecos abren al otro lado
+  if (x.type == CE_MESH) mesh_mirror(x, a, b);
 }
 // Una copia desplazada [d] hacia el lado de [side] (líneas, polilíneas, círculos y arcos).
 inline bool cad_offset(const CadEnt& x, double d, CPt side, CadEnt& out) {
@@ -736,6 +759,9 @@ inline void cad_snaps(const CadEnt& x, std::vector<std::pair<CPt, int>>& out) {
     case CE_TEXT: case CE_POINT:
       if (!x.p.empty()) out.push_back({x.p[0], SN_END});
       break;
+    case CE_MESH:
+      for (auto& q : x.p) out.push_back({q, SN_END});
+      break;
     case CE_DIM:
       for (size_t i = 0; i < x.p.size() && i < 2; i++) out.push_back({x.p[i], SN_END});
       break;
@@ -751,7 +777,7 @@ inline void cad_snaps(const CadEnt& x, std::vector<std::pair<CPt, int>>& out) {
   }
 }
 inline void cad_segments(const CadEnt& x, std::vector<std::pair<CPt, CPt>>& out) {
-  if (x.type == CE_TEXT || x.type == CE_POINT || x.type == CE_DIM) return;
+  if (x.type == CE_TEXT || x.type == CE_POINT || x.type == CE_DIM || x.type == CE_MESH) return;
   bool loop;
   auto pts = cad_path(x, loop, 48);
   for (size_t i = 1; i < pts.size(); i++) out.push_back({pts[i - 1], pts[i]});
@@ -1056,6 +1082,7 @@ inline std::vector<std::vector<V3>> hip_roof(const std::vector<CPt>& p, double z
   for (size_t i = 0; i < p.size(); i++) out.push_back({v3(p[i], z), v3(p[(i + 1) % p.size()], z), apex});
   return out;
 }
+// ---- mesh-model-hook
 // ---- earth-model-hook
 inline Scene3 cad_scene(const CadPlan& pl, double cut = 0) {
   Scene3 s;
@@ -1063,6 +1090,7 @@ inline Scene3 cad_scene(const CadPlan& pl, double cut = 0) {
   for (auto& x : pl.e) {
     if (!pl.shown(x) || x.type == CE_TEXT || x.type == CE_DIM || x.type == CE_POINT) continue;
     if (x.type == CE_WALL && x.height != 0) { wall_faces3(x, cut, s); continue; }
+    if (x.type == CE_MESH) { mesh_faces3(x, cut, s); continue; }
     bool loop;
     auto p = x.type == CE_WALL ? x.p : cad_path(x, loop, 48);
     if (x.type == CE_WALL) loop = x.closed && p.size() > 2;
@@ -1156,6 +1184,7 @@ inline int cad_qty_from_key(const std::string& s) {
 inline double cad_measure(const CadPlan& pl, const std::vector<int>& ids, int kind) {
   if (kind >= CQ_CUT && kind <= CQ_EAREA) return earth_measure(pl, ids, kind - CQ_CUT);   // el movimiento de tierras (sin objetos: todo el terreno)
   double u = pl.unit_m(), q = 0;
+  bool fine = false;   // las piezas (mallas) son pequeñas: su volumen en m³, con más decimales
   for (int id : ids) {
     const CadEnt* x = pl.find(id);
     if (!x) continue;
@@ -1166,6 +1195,12 @@ inline double cad_measure(const CadPlan& pl, const std::vector<int>& ids, int ki
       continue;
     }
     if (x->type == CE_TEXT || x->type == CE_DIM || x->type == CE_POINT) continue;
+    if (x->type == CE_MESH) {   // una malla: su superficie (área y caras) y su volumen
+      fine = true;
+      if (kind == CQ_AREA || kind == CQ_SIDE) q += mesh_area_u(*x) * u * u;
+      else if (kind == CQ_VOL) q += mesh_volume_u(*x) * u * u * u;
+      continue;
+    }
     // un muro: una de sus caras sin los huecos, y su volumen sin ellos
     double holes = x->type == CE_WALL ? wall_holes(*x) : 0;
     switch (kind) {
@@ -1175,7 +1210,7 @@ inline double cad_measure(const CadPlan& pl, const std::vector<int>& ids, int ki
       default: q += (cad_area(*x) * std::fabs(x->height) - holes * x->wt) * u * u * u; break;
     }
   }
-  return std::round(q * 10000) / 10000;
+  return fine ? std::round(q * 1e9) / 1e9 : std::round(q * 10000) / 10000;
 }
 inline std::string cad_ids_text(const std::vector<int>& ids) {
   std::string o;
@@ -1232,6 +1267,13 @@ inline std::string cad_to_text(const CadPlan& pl) {
     if (!x.mat.empty() || x.pitch != 0) o += "\t" + cad_esc(x.mat);   // el material
     if (x.pitch != 0) o += "\t" + plain(x.pitch, 6);                   // la pendiente del tejado
     o += "\n";
+    if (x.type == CE_MESH) {   // la malla: su vista y sus vértices; y las aristas de su dibujo
+      o += "MV\t" + std::to_string(x.id) + "\t" + std::to_string(x.view) + "\t";
+      for (size_t i = 0; i < x.m.size(); i++) o += (i ? " " : "") + plain(x.m[i].x, 7) + "," + plain(x.m[i].y, 7) + "," + plain(x.m[i].z, 7);
+      o += "\nML\t" + std::to_string(x.id) + "\t";
+      for (size_t i = 0; i < x.ml.size(); i++) o += (i ? " " : "") + plain(x.ml[i].x, 7) + "," + plain(x.ml[i].y, 7);
+      o += "\n";
+    }
   }
   // el cálculo de estructuras (las versiones de antes se saltan estas líneas)
   auto P = [](CPt q) { return plain(q.x, 9) + "," + plain(q.y, 9); };
@@ -1307,6 +1349,30 @@ inline bool cad_from_text(const std::string& s, CadPlan& pl) {
       if (!pl.ea.roads.empty()) pl.ea.roads.back().v.push_back({d(1), d(2), std::max(0.0, d(3))});
     } else if (f[0] == "W" && f.size() >= 5) {
       pl.wx0 = d(1); pl.wy0 = d(2); pl.wx1 = d(3); pl.wy1 = d(4);
+    } else if ((f[0] == "MV" || f[0] == "ML") && f.size() >= 3) {   // una malla
+      CadEnt* x = nullptr;
+      int id = (int)d(1);
+      for (auto it = pl.e.rbegin(); it != pl.e.rend() && !x; ++it)
+        if (it->id == id) x = &*it;
+      if (!x) continue;
+      const std::string& data = f.back();
+      for (auto& pt : split(data, ' ')) {
+        auto v = split(pt, ',');
+        if (f[0] == "MV" && v.size() >= 3) {
+          CP3 q;
+          num(v[0], q.x); num(v[1], q.y); num(v[2], q.z);
+          x->m.push_back(q);
+        } else if (f[0] == "ML" && v.size() >= 2) {
+          CPt q;
+          num(v[0], q.x); num(v[1], q.y);
+          x->ml.push_back(q);
+        }
+      }
+      if (f[0] == "MV") {
+        x->view = f.size() > 3 ? std::max(0, std::min(3, (int)d(2))) : 0;
+        x->m.resize(x->m.size() / 3 * 3);
+        x->me = mesh_feature_bits(x->m);
+      }
     } else if (f[0] == "TP" && f.size() >= 5) {
       EPt q;
       q.n = cad_unesc(f[1]);
@@ -1816,6 +1882,20 @@ inline std::string write_dxf(const CadPlan& pl) {
           }
         break;
       }
+      case CE_MESH:
+        if (x.view == MV_TOP) {   // en planta: sus triángulos (3DFACE), a su cota
+          for (size_t t = 0; t + 2 < x.m.size(); t += 3) {
+            g(0, "3DFACE"); g(8, dxf_out_text(x.layer));
+            if (x.color >= 1 && x.color <= 255) g(62, std::to_string(x.color));
+            for (int k = 0; k < 4; k++) {
+              const CP3& q = x.m[t + (size_t)std::min(k, 2)];
+              gd(10 + k, q.x); gd(20 + k, q.y); gd(30 + k, q.z + x.elev);
+            }
+            if (t == 0) xdata(x);
+          }
+        } else
+          for (size_t i = 0; i + 1 < x.ml.size(); i += 2) line(x, x.ml[i], x.ml[i + 1]);   // otra vista: su dibujo
+        break;
       case CE_POINT:
         if (x.p.empty()) break;
         g(0, "POINT"); common(x, x.layer); gd(10, x.p[0].x); gd(20, x.p[0].y); gd(30, x.elev);
@@ -2017,7 +2097,7 @@ inline bool jpt(const Json& j, CPt& p) {
   return false;
 }
 inline const char* cad_type_key(int t) {
-  static const char* const k[CE_COUNT] = {"line", "pline", "circle", "arc", "text", "dim", "point", "wall"};
+  static const char* const k[CE_COUNT] = {"line", "pline", "circle", "arc", "text", "dim", "point", "wall", "mesh"};
   return k[std::max(0, std::min(CE_COUNT - 1, t))];
 }
 // Un objeto del formato JSON (radians: los ángulos del archivo de ERPSqlite).
@@ -2035,7 +2115,7 @@ inline bool cad_from_json(const Json& j, CadPlan& pl, CadEnt& x, bool radians) {
     CPt p;
     if (jpt(q, p)) x.p.push_back(p);
   }
-  size_t need = type == CE_LINE || type == CE_PLINE || type == CE_WALL ? 2 : type == CE_DIM ? 3 : 1;
+  size_t need = type == CE_LINE || type == CE_PLINE || type == CE_WALL ? 2 : type == CE_DIM ? 3 : type == CE_MESH ? 0 : 1;
   if (x.p.size() < need) return false;
   if (type == CE_LINE) x.p.resize(2);
   x.layer = js(j, "l", "layer");
@@ -2057,6 +2137,28 @@ inline bool cad_from_json(const Json& j, CadPlan& pl, CadEnt& x, bool radians) {
   x.a1 = norm_deg(jd(j, "a1", nullptr, 0) * k);
   x.rot = jd(j, "rot", nullptr, 0) * k;
   if ((type == CE_CIRCLE || type == CE_ARC) && x.r <= 0) return false;
+  if (type == CE_MESH) {   // una malla: "m" con sus vértices ([x, y, z, x, y, z…] o [[x, y, z]…]), "v" su vista y "ml" su dibujo
+    std::vector<double> v;
+    for (auto& q : j["m"].a) {
+      double d;
+      if (q.t == Json::ARR) for (auto& c : q.a) { if (jnum(c, d)) v.push_back(d); }
+      else if (jnum(q, d)) v.push_back(d);
+    }
+    for (size_t i = 0; i + 2 < v.size(); i += 3) x.m.push_back({v[i], v[i + 1], v[i + 2]});
+    x.m.resize(x.m.size() / 3 * 3);
+    if (x.m.size() < 3) return false;
+    x.view = mesh_view_from(js(j, "v", "view"));
+    std::vector<double> l;
+    for (auto& q : j["ml"].a) { double d; if (jnum(q, d)) l.push_back(d); }
+    CPt at = x.p.empty() ? CPt{0, 0} : x.p[0];
+    if (l.size() >= 4 && x.p.size() >= 3) {
+      for (size_t i = 0; i + 1 < l.size(); i += 2) x.ml.push_back({l[i], l[i + 1]});
+      x.ml.resize(x.ml.size() / 2 * 2);
+      bool closed = false;
+      x.me = mesh_feature_bits(x.m, &closed);
+      x.closed = closed;
+    } else mesh_build(x, at);
+  }
   if (type == CE_WALL) {   // el muro de ERPSqlite: "xd": {"th": espesor, "ops": [huecos]}
     const Json& xd = j["xd"].t == Json::OBJ ? j["xd"] : j;
     x.wt = jd(xd, "th", "thickness", 0);
@@ -2083,7 +2185,7 @@ inline bool cad_from_json(const Json& j, CadPlan& pl, CadEnt& x, bool radians) {
   if (type == CE_DIM && x.th <= 0) x.th = 0.25 / pl.unit_m();
   return true;
 }
-inline Json cad_to_json_ent(const CadEnt& x) {
+inline Json cad_to_json_ent(const CadEnt& x, bool mesh_full = true) {
   Json o = Json::object();
   auto n = [](double v) { Json j; j.t = Json::NUM; j.n = std::round(v * 1e6) / 1e6; return j; };
   o.set("t", Json::text(cad_type_key(x.type)));
@@ -2107,6 +2209,19 @@ inline Json cad_to_json_ent(const CadEnt& x) {
   if (x.elev != 0) o.set("z", n(x.elev));
   if (!x.mat.empty()) o.set("mt", Json::text(x.mat));
   if (x.pitch != 0) o.set("pt", n(x.pitch));
+  if (x.type == CE_MESH) {
+    o.set("v", Json::text(mesh_view_key(x.view)));
+    if (mesh_full) {
+      Json m = Json::array(), l = Json::array();
+      for (auto& q : x.m) { m.a.push_back(n(q.x)); m.a.push_back(n(q.y)); m.a.push_back(n(q.z)); }
+      for (auto& q : x.ml) { l.a.push_back(n(q.x)); l.a.push_back(n(q.y)); }
+      o.set("m", m);
+      o.set("ml", l);
+    } else {   // para leerlo (la API): cuánto es, no sus vértices
+      o.set("triangles", n((double)mesh_tris(x)));
+      o.set("closed", Json::boolean(x.closed));
+    }
+  }
   if (x.type == CE_WALL) {
     Json xd = Json::object(), ops = Json::array();
     xd.set("th", n(x.wt));
@@ -2129,7 +2244,7 @@ inline Json cad_to_json_ent(const CadEnt& x) {
 }
 // El plano entero en JSON: sus capas y una operación «add» con los objetos (se vuelve a
 // leer con cad_json_apply, aquí o en el CAD de ERPSqlite).
-inline std::string cad_to_json(const CadPlan& pl) {
+inline std::string cad_to_json(const CadPlan& pl, bool mesh_full = true) {
   Json root = Json::object(), ops = Json::array();
   root.set("format", Json::text("bim30-cad"));
   root.set("name", Json::text(pl.name));
@@ -2146,7 +2261,7 @@ inline std::string cad_to_json(const CadPlan& pl) {
   }
   Json add = Json::object(), ents = Json::array();
   add.set("op", Json::text("add"));
-  for (auto& x : pl.e) ents.a.push_back(cad_to_json_ent(x));
+  for (auto& x : pl.e) ents.a.push_back(cad_to_json_ent(x, mesh_full));
   add.set("entities", ents);
   ops.a.push_back(add);
   root.set("ops", ops);
@@ -3625,6 +3740,9 @@ public:
     bool loop;
     switch (x.type) {
       case CE_WALL: draw_wall(x, fill); break;
+      case CE_MESH:   // una malla: las aristas que se ven
+        for (size_t i = 0; i + 1 < x.ml.size(); i += 2) fl_line(SX(x.ml[i].x), SY(x.ml[i].y), SX(x.ml[i + 1].x), SY(x.ml[i + 1].y));
+        break;
       case CE_TEXT: draw_text(x); break;
       case CE_DIM: draw_dim(x); break;
       case CE_POINT:
@@ -3877,7 +3995,7 @@ public:
     Scene3 s = cad_scene(*pl, cut3d ? cut_z() : 0);
     if (!s.ok()) { tg3 = {0, 0, 0}; dist3 = 50 / pl->unit_m(); return; }
     tg3 = (s.lo + s.hi) * 0.5;
-    double r = std::max(vlen(s.hi - s.lo) / 2, 1.0 / pl->unit_m());
+    double r = std::max(vlen(s.hi - s.lo) / 2, 0.02 / pl->unit_m());   // una pieza pequeña también llena la vista
     double fh = fov3 * std::min(1.0, w() / std::max(1.0, (double)h()));   // si es más alta que ancha, el ancho manda
     dist3 = r / std::sin(fh / 2) * 1.02;
   }

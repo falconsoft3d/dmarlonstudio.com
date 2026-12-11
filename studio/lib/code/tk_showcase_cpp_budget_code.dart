@@ -4609,7 +4609,7 @@ inline unsigned sheet_rgb(int aci) {
   return r << 16 | g << 8 | b;
 }
 inline int sheet_scale_for(double wm, double hm, double aw, double ah) {
-  static const int sc[] = {20, 25, 50, 75, 100, 125, 150, 200, 250, 500, 1000, 1250, 1500, 2000, 2500, 5000, 10000, 20000, 25000, 50000};
+  static const int sc[] = {1, 2, 5, 10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 500, 1000, 1250, 1500, 2000, 2500, 5000, 10000, 20000, 25000, 50000};
   for (int s : sc)
     if (wm * 1000 / s * 72 / 25.4 <= aw * 0.92 && hm * 1000 / s * 72 / 25.4 <= ah * 0.92) return s;   // con aire alrededor
   return 100000;
@@ -4680,6 +4680,10 @@ inline Sheet sheet_make(const CadPlan& pl, const SheetInfo& in) {
       for (auto& pr : wall_prims(x)) add(0, TT(pr), hi ? 0xB33F00 : 0x111111, hi ? 0.9 : 0.55);
       continue;
     }
+    if (x.type == CE_MESH) {   // una malla: las aristas que se ven
+      for (size_t i = 0; i + 1 < x.ml.size(); i += 2) add(0, {T(x.ml[i]), T(x.ml[i + 1])}, c, hi ? 0.6 : 0.25);
+      continue;
+    }
     if (x.type == CE_TEXT) {
       if (x.p.empty()) continue;
       double size = std::max(3.5, x.th * k);
@@ -4746,19 +4750,21 @@ inline Sheet sheet_make(const CadPlan& pl, const SheetInfo& in) {
   cell(tx0, ty0 + 26, tx::SHEET_SCALE, "1:" + std::to_string(s.scale));
   cell(tx0 + 150, ty0 + 26, tx::SHEET_NUMBER, in.number);
   cell(tx0 + 290, ty0 + 26, tx::SHEET_DATE, in.date);
-  cell(tx0, ty0, tx::SHEET_UNITS, tx::SHEET_METERS);
+  cell(tx0, ty0, tx::SHEET_UNITS, pl.units == 2 ? tx::SHEET_MM : pl.units == 1 ? tx::SHEET_CM : tx::SHEET_METERS);
   cell(tx0 + 150, ty0, tx::SHEET_APP, std::string(tx::APP) + " · BIM30");
   cell(tx0 + 290, ty0, tx::SHEET_NOTE, in.note.empty() ? std::string("—") : in.note);
   // la escala gráfica: 0 a 1, 2, 5, 10 o 20 m, según la escala
   double step = s.scale <= 50 ? 1 : s.scale <= 150 ? 2 : s.scale <= 500 ? 5 : s.scale <= 2500 ? 20 : s.scale <= 5000 ? 50 : s.scale <= 10000 ? 100 : s.scale <= 25000 ? 250 : 500;
+  bool bar_mm = s.scale <= 10;   // las piezas (1:1 a 1:10): la escala gráfica en milímetros
+  if (bar_mm) step = s.scale <= 1 ? 0.01 : s.scale <= 2 ? 0.02 : s.scale <= 5 ? 0.05 : 0.1;
   double seg = step * 1000.0 / s.scale * 72 / 25.4, bx = M + 18, by = M + 30;
   for (int i = 0; i < 5; i++) {
     double x0 = bx + seg * i;
     add(1, {{x0, by}, {x0 + seg, by}, {x0 + seg, by + 4}, {x0, by + 4}}, i % 2 ? 0xFFFFFF : 0x000000, 0);
     rect(x0, by, x0 + seg, by + 4, 0x000000, 0.4);
-    text(number(step * i, 0), x0 - 2, by + 8, 6, false);
+    text(number(step * i * (bar_mm ? 1000 : 1), 0), x0 - 2, by + 8, 6, false);
   }
-  text(number(step * 5, 0) + " m", bx + seg * 5 - 2, by + 8, 6, false);
+  text(number(step * 5 * (bar_mm ? 1000 : 1), 0) + (bar_mm ? " mm" : " m"), bx + seg * 5 - 2, by + 8, 6, false);
   text("1:" + std::to_string(s.scale), bx, by - 10, 7, true);
   // la leyenda del desmonte y el terraplén (entre la escala gráfica y el cajetín), con sus volúmenes
   if (earth_zones)
@@ -23542,7 +23548,7 @@ enum Action {
   A_CAD_WALL, A_CAD_DOOR, A_CAD_WINDOW, A_CAD_ROOM, A_CAD_FLIP, A_CAD_3D, A_CAD_CUT, A_CAD_MAT, A_CAD_RENDER,
   A_ST_BAR, A_ST_FIXED, A_ST_PIN, A_ST_ROLL, A_ST_HINGE, A_ST_LOAD, A_ST_DLOAD, A_ST_DEL, A_ST_E, A_ST_CALC, A_ST_N, A_ST_V, A_ST_M, A_ST_DEF, A_ST_REAC,
   A_PDB_OPEN, A_PDB_SAMPLE, A_PDB_DOC, A_PDB_CLOSE, A_PDB_COPY, A_PDB_SIDE, A_API, A_CAD_SHEETS,
-  A_EW_POINT, A_EW_IMPORT, A_EW_SAMPLE, A_EW_LEVEL, A_EW_PAD, A_EW_SLOPES, A_EW_SWELL, A_EW_CALC, A_EW_ZONES, A_EW_CONTOURS, A_EW_POINTS, A_EW_PROFILE, A_EW_ITEMS
+  A_CAD_STL_IN, A_CAD_STL_OUT, A_EW_POINT, A_EW_IMPORT, A_EW_SAMPLE, A_EW_LEVEL, A_EW_PAD, A_EW_SLOPES, A_EW_SWELL, A_EW_CALC, A_EW_ZONES, A_EW_CONTOURS, A_EW_POINTS, A_EW_PROFILE, A_EW_ITEMS
 };
 enum Mode { M_BUDGET, M_BANK, M_SUMMARY, M_COMPARE, M_GANTT, M_CERT, M_AI, M_CAD };
 // Las pestañas de la cinta del plano (CAD), de la base de precios, de los documentos y de Vista.
@@ -24484,6 +24490,7 @@ public:
         {tx::R_CAD,
          {{{pb::I_CAD, A_CAD_NEW, tx::B_CAD_NEW, blue}, {pb::I_OPEN, A_CAD_OPEN, tx::B_CAD_OPEN, gold}, {pb::I_EXPORT, A_CAD_SAVE, tx::B_CAD_SAVE, teal},
            {pb::I_PDF, A_CAD_SHEETS, tx::B_CAD_SHEETS, red}},
+          {{pb::I_IMPORT, A_CAD_STL_IN, tx::B_CAD_STL_IN, violet}, {pb::I_EXPORT, A_CAD_STL_OUT, tx::B_CAD_STL_OUT, violet}},
           {{pb::I_LINE, A_CAD_LINE, tx::B_CAD_LINE, blue}, {pb::I_PLINE, A_CAD_PLINE, tx::B_CAD_PLINE, blue}, {pb::I_RECT, A_CAD_RECT, tx::B_CAD_RECT, blue},
            {pb::I_CIRCLE, A_CAD_CIRCLE, tx::B_CAD_CIRCLE, blue}, {pb::I_ARC, A_CAD_ARC, tx::B_CAD_ARC, blue}, {pb::I_TEXT, A_CAD_TEXT, tx::B_CAD_TEXT, gray},
            {pb::I_DIM, A_CAD_DIM, tx::B_CAD_DIM, orange}},
@@ -26605,6 +26612,16 @@ public:
       if (pb::cad_json_apply(pl, raw, sel, msg) < 0) { err = tx::ERR_JSON; return false; }
       return true;
     }
+    if (e == "STL") {   // una pieza en 3D: una malla en planta, en milímetros
+      std::vector<pb::StlSolid> ss;
+      std::vector<int> ids;
+      if (!pb::stl_parse(raw, ss, err)) { err = tx::ERR_STL; return false; }
+      pl.units = 2;
+      pl.layers = {{"0", 7, true, false}};
+      pb::StlImport o;
+      o.name = pl.name;
+      return pb::cad_add_stl(pl, ss, o, ids, err);
+    }
     return pb::read_dxf(raw, pl, err);
   }
   bool open_plan(const std::string& p) {
@@ -26628,6 +26645,7 @@ public:
     const pb::CadPlan* pl = cad_plan();
     if (!pl) return false;
     std::string e = pb::upper(pb::ext_of(p));
+    if (e == "STL") return export_stl(p, {}, "mm", false);
     if (e != "DXF" && e != "JSON") {
       p += ".dxf";
       e = "DXF";
@@ -26635,6 +26653,69 @@ public:
     if (!pb::write_file(p, e == "JSON" ? pb::cad_to_json(*pl) : pb::write_dxf(*pl))) { fail(pb::fmt(tx::ERR_WRITE, {p})); return false; }
     message = pb::fmt(tx::MSG_CAD_SAVED, {pb::base_name(p)});
     status();
+    return true;
+  }
+  // Los triángulos del plano para un STL (en las unidades pedidas): lo que se ve en 3D o, con ids,
+  // solo esos objetos (una malla, en cualquier vista, con sus triángulos).
+  std::vector<pb::CP3> plan_tris(const pb::CadPlan& pl, const std::vector<int>& ids, double k) {
+    std::vector<pb::CP3> o;
+    pb::Scene3 sc = pb::cad_scene(pl);
+    std::set<int> want(ids.begin(), ids.end()), meshes;
+    for (int id : ids)
+      if (const pb::CadEnt* x = pl.find(id))
+        if (x->type == pb::CE_MESH) {
+          meshes.insert(id);
+          for (auto& q : x->m) o.push_back({q.x, q.y, q.z + (x->view == pb::MV_TOP ? x->elev : 0)});
+        }
+    for (auto& f : sc.f)
+      if (ids.empty() || (want.count(f.owner) && !meshes.count(f.owner))) pb::tri_face(f, o);
+    for (auto& q : o) { q.x *= k; q.y *= k; q.z *= k; }
+    return o;
+  }
+  bool export_stl(const std::string& p, const std::vector<int>& ids, const std::string& units, bool ascii, size_t* count = nullptr) {
+    const pb::CadPlan* pl = cad_plan();
+    if (!pl) return false;
+    auto tris = plan_tris(*pl, ids, pl->unit_m() / pb::stl_unit_m(units));
+    if (count) *count = tris.size() / 3;
+    if (tris.empty()) { fail(tx::ERR_STL_EMPTY); return false; }
+    if (!pb::write_file(p, pb::stl_write(tris, ascii, pl->name))) { fail(pb::fmt(tx::ERR_WRITE, {p})); return false; }
+    message = pb::fmt(tx::MSG_STL_SAVED, {pb::base_name(p), pb::number((double)(tris.size() / 3), 0)});
+    status();
+    return true;
+  }
+  // Unos sólidos de un STL en el plano abierto, como un cambio que se deshace; quedan elegidos.
+  bool stl_into_plan(const std::vector<pb::StlSolid>& ss, const pb::StlImport& o, std::vector<int>& ids, std::string& err) {
+    pb::CadPlan copy = *cad_plan();
+    if (!pb::cad_add_stl(copy, ss, o, ids, err)) return false;
+    bool was_empty = cad_plan()->e.empty();
+    before();
+    *cad_plan() = std::move(copy);
+    cadv->sel = std::set<int>(ids.begin(), ids.end());
+    sync_cad_lines();
+    mode = M_CAD;
+    if (!rt_plan(ribbon->cur)) ribbon->cur = RT_CAD;
+    if (was_empty) cadv->sc = 0;
+    return true;
+  }
+  // Importar un STL al plano abierto (o a uno nuevo): una malla en planta, que se elige.
+  bool import_stl(const std::string& p) {
+    std::string raw, err;
+    if (!pb::read_file(p, raw)) { fail(pb::fmt(tx::ERR_READ, {p})); return false; }
+    std::vector<pb::StlSolid> ss;
+    if (!pb::stl_parse(raw, ss, err)) { fail(tx::ERR_STL); return false; }
+    if (!has_doc()) new_doc();
+    if (!cad_plan()) new_plan();
+    pb::StlImport o;
+    o.name = pb::strip_ext(pb::base_name(p));
+    pb::CBox b = pb::cad_extents(*cad_plan(), false);
+    if (b.ok()) o.at = {b.x1 + std::max(b.x1 - b.x0, b.y1 - b.y0) * 0.1, b.y0};   // a la derecha de lo que hay
+    std::vector<int> ids;
+    if (!stl_into_plan(ss, o, ids, err)) { fail(err); return false; }
+    size_t nt = 0;
+    double vol = 0, u = cad_plan()->unit_m();
+    for (int id : ids)
+      if (const pb::CadEnt* x = cad_plan()->find(id)) { nt += pb::mesh_tris(*x); vol += pb::mesh_volume_u(*x) * u * u * u; }
+    after(pb::fmt(tx::MSG_STL_OPENED, {pb::base_name(p), pb::number((double)nt, 0), pb::number(vol * 1e6, 1)}));
     return true;
   }
   void pick_plan(int i) {
@@ -26964,6 +27045,23 @@ public:
             if (!x->bim.empty()) info.push_back({tx::CAD_K_BIM, x->bim});
             if (x->height != 0) info.push_back({tx::CAD_K_HEIGHT, pb::number(x->height * pl->unit_m(), 2) + " m"});
             if (!x->mat.empty()) info.push_back({tx::CAD_K_MAT, cad_mat_name(x->mat)});
+            if (x->type == pb::CE_MESH) {   // la malla: su vista, sus triángulos, lo que ocupa y su volumen
+              double u = pl->unit_m();
+              pb::V3 lo, hi;
+              pb::mesh_bounds(*x, lo, hi);
+              auto views = pb::split(tx::CAD_MESH_VIEWS, '|');
+              info.push_back({tx::CAD_K_VIEW, x->view >= 0 && x->view < (int)views.size() ? views[(size_t)x->view] : ""});
+              info.push_back({tx::CAD_K_TRIS, pb::number((double)pb::mesh_tris(*x), 0)});
+              if (pl->units != 0) {   // una pieza en un plano en mm o cm: en mm y cm³
+                auto mm = [&](double v) { return pb::number(v * u * 1000, 1); };
+                info.push_back({tx::CAD_K_SIZE, mm(hi.x - lo.x) + " \xc3\x97 " + mm(hi.y - lo.y) + " \xc3\x97 " + mm(hi.z - lo.z) + " mm"});
+                if (x->closed) info.push_back({tx::CAD_K_VOLUME, pb::number(pb::mesh_volume_u(*x) * u * u * u * 1e6, 1) + " cm\xc2\xb3"});
+              } else {
+                info.push_back({tx::CAD_K_SIZE, pb::cad_size((hi.x - lo.x) * u) + " \xc3\x97 " + pb::cad_size((hi.y - lo.y) * u) + " \xc3\x97 " + pb::cad_size((hi.z - lo.z) * u)});
+                if (x->closed) info.push_back({tx::CAD_K_VOLUME, pb::number(pb::mesh_volume_u(*x) * u * u * u, 4) + " m\xc2\xb3"});
+              }
+              if (!x->closed) info.push_back({tx::CAD_K_VOLUME, tx::CAD_MESH_OPEN});
+            }
             if (x->type == pb::CE_WALL) {   // el muro: su espesor, sus huecos y el elegido
               double u = pl->unit_m();
               info.push_back({tx::CAD_K_THICK, pb::number(x->wt * u, 2) + " m"});
@@ -31068,6 +31166,110 @@ public:
     if (j.a.size() > k + 3 && j.a[k + 3].t == pb::Json::NUM) p.zd = j.a[k + 3].n;
     return true;
   }
+  // La malla de un plano para la API: su vista, sus triángulos, lo que ocupa, su superficie y su volumen.
+  pb::Json api_mesh(const pb::CadPlan& pl, const pb::CadEnt& x) {
+    auto rd = [](double v) { return jN(std::round(v * 1e4) / 1e4); };
+    double u = pl.unit_m();
+    pb::V3 lo, hi;
+    pb::mesh_bounds(x, lo, hi);
+    pb::Json j = pb::Json::object();
+    j.set("id", jN(x.id));
+    j.set("name", jS(x.bim));
+    j.set("layer", jS(x.layer));
+    j.set("view", jS(pb::mesh_view_key(x.view)));
+    j.set("triangles", jN((double)pb::mesh_tris(x)));
+    j.set("closed", pb::Json::boolean(x.closed));
+    pb::Json sz = pb::Json::array();
+    for (double d : {hi.x - lo.x, hi.y - lo.y, hi.z - lo.z}) sz.push(rd(d * u));
+    j.set("size_m", sz);
+    j.set("area_m2", rd(pb::mesh_area_u(x) * u * u));
+    if (x.closed) j.set("volume_m3", jN(std::round(pb::mesh_volume_u(x) * u * u * u * 1e9) / 1e9));
+    if (x.view == pb::MV_TOP) j.set("z", rd(x.elev * u));
+    pb::CBox b;
+    for (auto& q : x.p) b.add(q);
+    pb::Json bx = pb::Json::array();
+    for (double d : {b.x0, b.y0, b.x1, b.y1}) bx.push(rd(d));
+    j.set("drawing_box", bx);
+    return j;
+  }
+  // GET /plans/{n}/stl: sus mallas; POST: importar un STL (path, data en base64 o text) en una o
+  // varias vistas; POST /plans/{n}/stl/export: escribir un STL de todo lo que hay en 3D o de unos objetos.
+  int api_stl_route(const std::string& method, const std::string& what, int i, const pb::Json& in, std::map<std::string, std::string>& q, pb::Json& out) {
+    auto P = [&](const char* k, double& v) { return in[k].t == pb::Json::NUM ? (v = in[k].n, true) : false; };
+    if (what.empty() && method == "GET") {
+      const pb::CadPlan& pl = B().plans[(size_t)i];
+      pb::Json arr = pb::Json::array();
+      for (auto& x : pl.e)
+        if (x.type == pb::CE_MESH) arr.push(api_mesh(pl, x));
+      out.set("meshes", arr);
+      return 200;
+    }
+    if (what.empty() && method == "POST") {
+      std::string raw, err;
+      if (!in["path"].str().empty()) {
+        if (!pb::read_file(in["path"].str(), raw)) return api_fail(out, 404, "not_found", "Cannot read " + in["path"].str() + ".");
+      } else if (!in["data"].str().empty()) {
+        if (!pb::b64_dec(in["data"].str(), raw)) return api_fail(out, 400, "bad_data", "\"data\" is not base64.");
+      } else if (!in["text"].str().empty()) raw = in["text"].str();
+      else return api_fail(out, 400, "missing", "Send \"path\" (a .stl file), \"data\" (base64) or \"text\" (ASCII STL).");
+      std::vector<pb::StlSolid> ss;
+      if (!pb::stl_parse(raw, ss, err)) return api_fail(out, 400, "bad_stl", err);
+      pb::StlImport o;
+      if (!in["units"].str().empty()) o.units = in["units"].str();
+      o.views.clear();
+      for (auto& v : in["views"].a) o.views.push_back(pb::mesh_view_from(v.str()));
+      if (o.views.empty()) o.views.push_back(pb::mesh_view_from(in["view"].str()));
+      if (in["at"].t == pb::Json::ARR && in["at"].a.size() >= 2) o.at = {api_num(in["at"].a[0], 0), api_num(in["at"].a[1], 0)};
+      P("z", o.z);
+      P("gap", o.gap);
+      o.keep = in["keep_position"].b;
+      if (in["merge"].t == pb::Json::BOOL) o.merge = in["merge"].b;
+      if (in["layer"].t == pb::Json::STR) o.layer = in["layer"].str();
+      o.name = in["name"].str();
+      o.mat = in["material"].str();
+      double c;
+      if (P("color", c)) o.color = std::max(1, std::min(256, (int)c));
+      if (i == (int)B().plans.size()) {
+        new_plan();
+        cad_plan()->units = in["plan_units"].str() == "m" ? 0 : in["plan_units"].str() == "cm" ? 1 : 2;   // un plano nuevo para piezas: en mm
+      } else D().cplan = i;
+      if (!pb::trim(in["plan_name"].str()).empty()) cad_plan()->name = pb::trim(in["plan_name"].str());
+      double z_m = o.z;
+      o.z = z_m / cad_plan()->unit_m();
+      std::vector<int> ids;
+      if (!stl_into_plan(ss, o, ids, err)) return api_fail(out, 400, "bad_stl", err);
+      message = pb::fmt(tx::API_MSG_CHANGED, {cad_plan()->name});
+      status();
+      pb::Json arr = pb::Json::array();
+      for (int id : ids)
+        if (const pb::CadEnt* x = cad_plan()->find(id)) arr.push(api_mesh(*cad_plan(), *x));
+      out.set("index", jN(D().cplan));
+      out.set("solids", jN((double)ss.size()));
+      out.set("objects", arr);
+      return 201;
+    }
+    if (what == "export" && method == "POST") {
+      std::string path = in["path"].str();
+      if (path.empty()) return api_fail(out, 400, "missing", "Send \"path\" (where to write the .stl).");
+      D().cplan = i;
+      const pb::CadPlan& pl = *cad_plan();
+      std::vector<int> ids;
+      for (auto& v : in["ids"].a) { double d; if (pb::jnum(v, d) && pl.find((int)d)) ids.push_back((int)d); }
+      std::string layer = pb::fold(in["layer"].str()), bim = pb::fold(in["bim"].str());
+      for (auto& x : pl.e)
+        if ((!layer.empty() && pb::fold(x.layer) == layer) || (!bim.empty() && pb::fold(x.bim) == bim)) ids.push_back(x.id);
+      if ((!layer.empty() || !bim.empty() || in["ids"].t == pb::Json::ARR) && ids.empty()) return api_fail(out, 404, "not_found", "No objects match.");
+      std::string units = in["units"].str().empty() ? "mm" : in["units"].str();
+      size_t n = 0;
+      if (!export_stl(path, ids, units, in["ascii"].b, &n)) return api_fail(out, n ? 500 : 409, n ? "write_failed" : "nothing_3d", message);
+      out.set("path", jS(path));
+      out.set("triangles", jN((double)n));
+      out.set("units", jS(units));
+      return 200;
+    }
+    q.size();
+    return api_fail(out, 405, "method_not_allowed", "GET or POST /plans/{n}/stl, POST /plans/{n}/stl/export.");
+  }
   int api_earth_route(const std::string& method, const std::string& what, int i, const pb::Json& in, std::map<std::string, std::string>& q, pb::Json& out) {
     if (i >= (int)B().plans.size()) return api_fail(out, 404, "not_found", "No plan with that index.");
     bool get = method == "GET";
@@ -31401,7 +31603,7 @@ public:
       for (const char* e : {"GET /projects", "POST /projects", "POST /projects/{id}/select", "GET /project", "GET /tree?depth=3", "GET /items?q=&limit=50",
                             "GET /items/{code}", "POST /items", "PATCH /items/{code}", "DELETE /items/{code}?chapter=", "POST /items/{code}/resources",
                             "POST /items/{code}/measurements", "POST /chapters", "GET /resources?kind=&q=", "PATCH /resources/{code}", "GET /plans",
-                            "GET /plans/{index}", "POST /plans/{index}/draw", "GET /plans/{index}/structure", "PUT /plans/{index}/structure", "GET /plans/{index}/analyze", "POST /plans/{index}/analyze", "GET /plans/{index}/earth", "PUT /plans/{index}/earth", "POST /plans/{index}/earth/section", "GET /plans/{index}/earth/road", "POST /plans/{index}/earth/items", "GET /price-databases?q=", "POST /price-databases/copy", "GET /schedule", "PATCH /schedule",
+                            "GET /plans/{index}", "POST /plans/{index}/draw", "GET /plans/{index}/structure", "PUT /plans/{index}/structure", "GET /plans/{index}/analyze", "POST /plans/{index}/analyze", "GET /plans/{index}/earth", "PUT /plans/{index}/earth", "POST /plans/{index}/earth/section", "GET /plans/{index}/earth/road", "POST /plans/{index}/earth/items", "GET /plans/{index}/stl", "POST /plans/{index}/stl", "POST /plans/{index}/stl/export", "GET /price-databases?q=", "POST /price-databases/copy", "GET /schedule", "PATCH /schedule",
                             "PATCH /schedule/{code}", "POST /export", "POST /documents", "POST /render", "GET /render", "POST /screenshot", "POST /save", "POST /undo"})
         eps.push(jS(e));
       out.set("endpoints", eps);
@@ -31777,12 +31979,14 @@ public:
       if (seg.size() < 2) return bad_method();
       int i = std::atoi(seg[1].c_str());
       bool draw = seg.size() == 3 && seg[2] == "draw" && method == "POST";
-      if (i < 0 || i > (int)B().plans.size() || (i == (int)B().plans.size() && !draw)) return api_fail(out, 404, "not_found", "No plan with that index.");
+      bool stl_new = seg.size() == 3 && seg[2] == "stl" && method == "POST";   // un STL puede empezar un plano nuevo
+      if (i < 0 || i > (int)B().plans.size() || (i == (int)B().plans.size() && !draw && !stl_new)) return api_fail(out, 404, "not_found", "No plan with that index.");
       if (seg.size() == 2 && get) {
         bool ok = false;
-        out = pb::parse_json(pb::cad_to_json(B().plans[(size_t)i]), &ok);
+        out = pb::parse_json(pb::cad_to_json(B().plans[(size_t)i], q.count("mesh") > 0 && q["mesh"] == "1"), &ok);   // las mallas, sin sus vértices (mesh=1: con ellos)
         return 200;
       }
+      if ((seg.size() == 3 || seg.size() == 4) && seg[2] == "stl") return api_stl_route(method, seg.size() == 4 ? seg[3] : "", i, in, q, out);
       if (seg.size() == 3 && (seg[2] == "structure" || seg[2] == "analyze")) return api_structure_route(method, seg[2], i, in, out);
       if ((seg.size() == 3 || seg.size() == 4) && seg[2] == "earth") return api_earth_route(method, seg.size() == 4 ? seg[3] : "", i, in, q, out);
       if (draw) {
@@ -31872,9 +32076,9 @@ public:
       std::string f = pb::fold(in["format"].str());
       static const std::map<std::string, std::string> ext = {{"pdf", "pdf"}, {"report-xlsx", "xlsx"}, {"apu-pdf", "pdf"}, {"apu-xlsx", "xlsx"}, {"xlsx", "xlsx"},
                                                             {"bc3", "bc3"}, {"docx", "docx"}, {"pptx", "pptx"}, {"schedule-xml", "xml"}, {"dxf", "dxf"},
-                                                            {"plans-pdf", "pdf"}, {"plan-png", "png"}};
+                                                            {"plans-pdf", "pdf"}, {"plan-png", "png"}, {"stl", "stl"}};
       auto e = ext.find(f);
-      if (e == ext.end()) return api_fail(out, 400, "bad_format", "\"format\": pdf, report-xlsx, apu-pdf, apu-xlsx, xlsx, bc3, docx, pptx, schedule-xml, dxf, plans-pdf or plan-png.");
+      if (e == ext.end()) return api_fail(out, 400, "bad_format", "\"format\": pdf, report-xlsx, apu-pdf, apu-xlsx, xlsx, bc3, docx, pptx, schedule-xml, dxf, stl, plans-pdf or plan-png.");
       std::string p = api_out_path(in, e->second);
       if (p.empty()) return api_fail(out, 400, "missing", "Send \"path\" (the project was never saved, so there is no folder to use).");
       bool ok = false;
@@ -31906,7 +32110,7 @@ public:
         }
         ok = export_sheet_png(i, p, (int)api_num(in["scale"], 0), std::max(50.0, std::min(300.0, api_num(in["dpi"], 150))), in["number"].str(), hl);
       }
-      else if (f == "dxf") {
+      else if (f == "dxf" || f == "stl") {
         if (in["plan"].t != pb::Json::NUL) {
           int i = (int)api_num(in["plan"], -1);
           if (i < 0 || i >= (int)B().plans.size()) return api_fail(out, 404, "not_found", "No plan with that index.");
@@ -32405,6 +32609,10 @@ public:
          R"J({"type":"object","properties":{"index":{"type":"integer"},"axis":{"type":"integer","description":"The road's axis id (default the first road)"},"every":{"type":"number","description":"Only the stations every m (and the last)"}},"required":["index"]})J", false},
         {"earth_items", "Create a chapter with the earthworks items of a CAD plan (clearing, cut, fill, and haul of the surplus or borrow of the shortfall), each measured from the terrain.",
          R"J({"type":"object","properties":{"index":{"type":"integer"},"parent":{"type":"string","description":"Parent chapter code (default the root)"},"name":{"type":"string","description":"Chapter name"}},"required":["index"]})J", true},
+        {"import_stl", "Import an STL file (a part for 3D printing, a machine, furniture...) into a CAD plan as meshes: one per view (top: on the plan and in the 3D view; front, side, iso: drawings with hidden edges removed, side by side for the sheets). Returns each mesh's triangles, size, surface and volume. Use index = number of plans to start a new plan (in mm).",
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"path":{"type":"string","description":"The .stl file"},"data":{"type":"string","description":"Or the file in base64"},"text":{"type":"string","description":"Or an ASCII STL"},"units":{"type":"string","enum":["mm","cm","m","in","ft"],"description":"The STL's units (mm)"},"views":{"type":"array","items":{"type":"string","enum":["top","front","side","iso"]}},"at":{"type":"array","items":{"type":"number"},"description":"[x, y] in plan units: lower-left corner of the first view"},"z":{"type":"number","description":"Level of the top view's base in m"},"gap":{"type":"number","description":"Space between views in plan units"},"keep_position":{"type":"boolean","description":"Keep the file's coordinates"},"merge":{"type":"boolean","description":"All solids in one mesh (true)"},"layer":{"type":"string"},"name":{"type":"string","description":"BIM name of the meshes"},"material":{"type":"string"},"color":{"type":"integer","description":"ACI color 1-255"},"plan_name":{"type":"string"},"plan_units":{"type":"string","enum":["mm","cm","m"],"description":"Units of a new plan (mm)"}},"required":["index"]})J", true},
+        {"export_stl", "Write an STL file (binary, or ASCII) of a CAD plan's 3D model or of some objects: walls, extrusions, roofs, terrain and meshes, in mm by default (for 3D printing).",
+         R"J({"type":"object","properties":{"index":{"type":"integer"},"path":{"type":"string"},"ids":{"type":"array","items":{"type":"integer"}},"layer":{"type":"string"},"bim":{"type":"string"},"units":{"type":"string","enum":["mm","cm","m","in","ft"]},"ascii":{"type":"boolean"}},"required":["index","path"]})J", true},
         {"search_price_databases", "Search the open price databases (BC3 or projects) by code or description.",
          R"J({"type":"object","properties":{"q":{"type":"string"},"limit":{"type":"integer"}},"required":["q"]})J", false},
         {"copy_from_price_database", "Copy an item (with its breakdown), chapter or resource from a price database into the current project.",
@@ -32416,7 +32624,7 @@ public:
         {"update_task", "Change an item's task in the schedule: duration in working days (or auto to compute it from the labor yield), predecessors and progress.",
          R"J({"type":"object","properties":{"code":{"type":"string"},"duration":{"description":"Working days, or the text auto"},"predecessors":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"type":{"type":"string","enum":["FS","SS","FF","SF"]},"lag":{"type":"number","description":"Days"}},"required":["code"]}},"progress":{"type":"number","description":"0-100 %"},"crew":{"type":"number"}},"required":["code"]})J", true},
         {"export", "Export the project: pdf (budget report), report-xlsx, apu-pdf, apu-xlsx, xlsx (BIM30 Excel), bc3, docx (budget in Word), pptx (budget slides), schedule-xml or dxf (a plan). Without path it goes next to the project file.",
-         R"J({"type":"object","properties":{"format":{"type":"string","enum":["pdf","report-xlsx","apu-pdf","apu-xlsx","xlsx","bc3","docx","pptx","schedule-xml","dxf","plans-pdf","plan-png"]},"path":{"type":"string"},"suffix":{"type":"string","description":"Added to the project's file name when there is no path"},"plan":{"type":"integer","description":"For dxf and plan-png: the plan index"},"plans":{"type":"array","items":{"type":"integer"},"description":"For plans-pdf: which plans, in order (default all)"},"scale":{"type":"integer","description":"For plans-pdf and plan-png: 100 means 1:100 (default: the largest that fits A3)"},"dpi":{"type":"number"},"item":{"type":"string","description":"For plan-png: highlight in orange the plan objects that measure this item"}},"required":["format"]})J", true},
+         R"J({"type":"object","properties":{"format":{"type":"string","enum":["pdf","report-xlsx","apu-pdf","apu-xlsx","xlsx","bc3","docx","pptx","schedule-xml","dxf","stl","plans-pdf","plan-png"]},"path":{"type":"string"},"suffix":{"type":"string","description":"Added to the project's file name when there is no path"},"plan":{"type":"integer","description":"For dxf, stl and plan-png: the plan index"},"plans":{"type":"array","items":{"type":"integer"},"description":"For plans-pdf: which plans, in order (default all)"},"scale":{"type":"integer","description":"For plans-pdf and plan-png: 100 means 1:100 (default: the largest that fits A3)"},"dpi":{"type":"number"},"item":{"type":"string","description":"For plan-png: highlight in orange the plan objects that measure this item"}},"required":["format"]})J", true},
         {"create_word_document", "Write a Word document (.docx) from Markdown (# headings, paragraphs, **bold**, - lists and | tables |), for example the project report, and open it in BIM30.",
          R"J({"type":"object","properties":{"markdown":{"type":"string"},"path":{"type":"string"},"suffix":{"type":"string"},"open":{"type":"boolean"}},"required":["markdown"]})J", true},
         {"create_excel_document", "Write an Excel workbook (.xlsx) with one sheet: a title, column headers and rows (numbers stay numbers), and open it in BIM30.",
@@ -32477,6 +32685,8 @@ public:
       return api_route("GET", {"plans", S("index"), "earth", "road"}, q, a, ro, out);
     }
     if (n == "earth_items") return api_route("POST", {"plans", S("index"), "earth", "items"}, q, a, ro, out);
+    if (n == "import_stl") return api_route("POST", {"plans", S("index"), "stl"}, q, a, ro, out);
+    if (n == "export_stl") return api_route("POST", {"plans", S("index"), "stl", "export"}, q, a, ro, out);
     if (n == "set_structure") return api_route("PUT", {"plans", S("index"), "structure"}, q, a, ro, out);
     if (n == "analyze_structure") return api_route(a["draw"].t == pb::Json::NUL ? "GET" : "POST", {"plans", S("index"), "analyze"}, q, a, ro, out);
     if (n == "search_price_databases") return api_route("GET", {"price-databases"}, q, a, ro, out);
@@ -32614,12 +32824,15 @@ public:
     o += "| POST | /api/v1/plans/{index}/earth/section | `{\"road\":12,\"every\":500,\"v_scale\":2,\"columns\":3}` or `{\"road\":12,\"profile\":true,\"from\":0,\"to\":2500}` | A road's cross sections, or its long profile with the grade line, vertices and grades |\n";
     o += "| GET | /api/v1/plans/{index}/earth/road | `?axis=12&every=100` | A road's stations: levels, cut and fill areas, slope ends, volumes and mass haul |\n";
     o += "| POST | /api/v1/plans/{index}/earth/items | `{\"parent\":\"01#\"}` | A chapter with the earthworks items measured from the terrain |\n";
+    o += "| GET | /api/v1/plans/{index}/stl | | The plan's meshes: view, triangles, size, surface and volume |\n";
+    o += "| POST | /api/v1/plans/{index}/stl | `{\"path\":\"/parts/arm.stl\",\"units\":\"mm\",\"views\":[\"top\",\"front\",\"side\"],\"at\":[0,0],\"layer\":\"PARTS\",\"name\":\"Arm\",\"material\":\"metal\"}` | Import an STL (`path`, `data` in base64 or `text`) as meshes, one per view (index = count: new plan in mm) |\n";
+    o += "| POST | /api/v1/plans/{index}/stl/export | `{\"path\":\"/out/robot.stl\",\"layer\":\"PARTS\",\"units\":\"mm\",\"ascii\":false}` | Write an STL of everything in 3D or of some objects (`ids`, `layer`, `bim`) |\n";
     o += "| GET | /api/v1/price-databases | `?q=footing` | Open price databases and matches |\n";
     o += "| POST | /api/v1/price-databases/copy | `{\"db\":0,\"code\":\"02.001\",\"to\":\"03\"}` | Copy into the project |\n";
     o += "| GET | /api/v1/schedule | | Gantt: start, finish, durations, links, critical path |\n";
     o += "| PATCH | /api/v1/schedule | `{\"start\":\"2027-03-01\",\"week\":\"1111100\",\"hours_per_day\":8,\"crew\":2,\"holidays\":[...]}` | Schedule settings |\n";
     o += "| PATCH | /api/v1/schedule/{code} | `{\"duration\":5 or \"auto\",\"predecessors\":[{\"code\":\"01.001\",\"type\":\"FS\",\"lag\":0}],\"progress\":0}` | An item's task |\n";
-    o += "| POST | /api/v1/export | `{\"format\":\"pdf|report-xlsx|apu-pdf|apu-xlsx|xlsx|bc3|docx|pptx|schedule-xml|dxf|plans-pdf|plan-png\",\"path\"}` | Export (no path: next to the .b30); `plans-pdf` takes `plans` and `scale`, `plan-png` takes `plan`, `scale`, `dpi` |\n";
+    o += "| POST | /api/v1/export | `{\"format\":\"pdf|report-xlsx|apu-pdf|apu-xlsx|xlsx|bc3|docx|pptx|schedule-xml|dxf|stl|plans-pdf|plan-png\",\"path\"}` | Export (no path: next to the .b30); `plans-pdf` takes `plans` and `scale`, `plan-png` takes `plan`, `scale`, `dpi` |\n";
     o += "| POST | /api/v1/documents | `{\"format\":\"docx\",\"markdown\",\"path\"}` or `{\"format\":\"xlsx\",\"title\",\"columns\",\"rows\",\"path\"}` | Write a Word or Excel document and open it in BIM30 |\n";
     o += "| POST | /api/v1/items/{code}/measurements | `{\"plan\":0,\"layer\":\"Walls\",\"measure\":\"side\",\"chapter\"}` | Measure on a plan (linked: it updates with the plan) |\n";
     o += "| POST | /api/v1/render | `{\"plan\":0,\"provider\":\"openai\",\"mood\":\"sunny\",\"yaw\":-135,\"pitch\":20}` | AI render of the 3D view (about a minute) |\n";
@@ -32641,6 +32854,12 @@ public:
          "without objects it is the whole terrain; with the `ids` (or `layer`/`bim`) of pads it is those pads and their slopes; with other closed polylines, what falls inside. "
          "`earth_sections` draws profiles along polylines (vertical exaggeration `v_scale`, 10 by default) for the sheets; `earth_items` creates the usual chapter at once. "
          "The plan shows the cut (oranges) and fill (greens) by depth, contours, the points and the triangles (`show`); the screenshot view `earth` shows it with its totals.\n\n";
+    o += "## Meshes and STL (import_stl, export_stl)\n\nAn STL file (binary or ASCII; usually millimetres, say `units`) becomes one mesh per solid, or one for all "
+         "(`merge`, the default). Each view in `views` adds a mesh: `top` is placed on the plan at `at` (its lowest corner) and is also in the 3D view at `z` metres; "
+         "`front`, `side` and `iso` are drawings (visible edges only, hidden ones removed) placed one after another to the right, for the sheets. A mesh measures "
+         "its surface (`area`, also `side`) and, when closed, its volume (`volume`), so items can be measured from it with `POST /items/{code}/measurements`. "
+         "`export_stl` writes the plan's 3D (walls, extrusions, roofs, terrain and meshes) or the chosen objects, in `mm` unless told otherwise; "
+         "`GET /plans/{index}` lists meshes without their vertices (`?mesh=1` includes them).\n\n";
     o += "## CAD JSON (draw_plan)\n\nCoordinates in metres. A plan is changed with a list of operations; `wall` takes its thickness (`th`), height (`hz`) and "
          "openings (`ops`: doors and windows at a distance `at` along the wall). Example:\n\n```json\n" + cad_json_template() + "\n```\n\n";
     o += "## Errors\n\nErrors come as `{\"error\":{\"code\":\"...\",\"message\":\"...\"}}` with HTTP 400 (bad input), 401 (token), 403 (read-only token), "
@@ -33254,7 +33473,7 @@ public:
       case A_AI_NEW: return !D().ai_job && !D().chat.empty();
       case A_AI_STOP: return (bool)D().ai_job;
       case A_AI_COPY: return ai_last() != nullptr;
-      case A_CAD_SAVE: case A_CAD_FIT: case A_CAD_3D: case A_CAD_CUT: case A_CAD_SHEETS: return cad_plan() != nullptr;
+      case A_CAD_SAVE: case A_CAD_FIT: case A_CAD_3D: case A_CAD_CUT: case A_CAD_SHEETS: case A_CAD_STL_OUT: return cad_plan() != nullptr;
       case A_CAD_MAT: return cad_plan() != nullptr && mode == M_CAD && !cadv->sel.empty();
       case A_CAD_RENDER: return cad_plan() != nullptr && !rnd_busy;
       case A_ST_CALC: case A_ST_N: case A_ST_V: case A_ST_M: case A_ST_DEF: case A_ST_REAC: return cad_plan() != nullptr;
@@ -33374,6 +33593,24 @@ public:
         DlgOpen.filter(tx::FILTER_CAD);
         std::string p = DlgOpen.execute();
         if (!p.empty()) open_plan(p);
+        break;
+      }
+      case A_CAD_STL_IN: {
+        DlgOpen.title(tx::DLG_STL_OPEN);
+        DlgOpen.filter(tx::FILTER_STL);
+        std::string p = DlgOpen.execute();
+        if (!p.empty()) import_stl(p);
+        break;
+      }
+      case A_CAD_STL_OUT: {
+        if (!cad_plan()) break;
+        DlgSave.title(tx::DLG_STL_SAVE);
+        DlgSave.filter(tx::FILTER_STL);
+        DlgSave.filename(cad_plan()->name + ".stl");
+        std::string p = DlgSave.execute();
+        if (p.empty()) break;
+        if (pb::upper(pb::ext_of(p)) != "STL") p += ".stl";
+        export_stl(p, std::vector<int>(cadv->sel.begin(), cadv->sel.end()), "mm", false);   // lo elegido o, si no hay nada, todo
         break;
       }
       case A_CAD_SAVE: {
@@ -34905,6 +35142,57 @@ public:
         message.clear();
         act(A_UNDO);
         ribbon->cur = RT_CAD;
+      }
+      // STL: una pieza (una placa con un tetón y un nervio) importada en planta, alzado, lateral e isométrica
+      {
+        new_plan();
+        cad_plan()->units = 2;
+        cad_plan()->name = "STL";
+        pb::StlSolid s;
+        s.name = "Soporte";
+        auto tri = [&](pb::CP3 a, pb::CP3 b, pb::CP3 c) { s.m.push_back(a); s.m.push_back(b); s.m.push_back(c); };
+        auto box = [&](double x0, double y0, double z0, double x1, double y1, double z1) {
+          pb::CP3 v[8] = {{x0, y0, z0}, {x1, y0, z0}, {x1, y1, z0}, {x0, y1, z0}, {x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1}};
+          static const int F[12][3] = {{0, 2, 1}, {0, 3, 2}, {4, 5, 6}, {4, 6, 7}, {0, 1, 5}, {0, 5, 4}, {1, 2, 6}, {1, 6, 5}, {2, 3, 7}, {2, 7, 6}, {3, 0, 4}, {3, 4, 7}};
+          for (auto& f : F) tri(v[f[0]], v[f[1]], v[f[2]]);
+        };
+        box(0, 0, 0, 90, 50, 8);
+        box(40, 21, 8, 82, 29, 24);
+        const int N = 40;
+        const double cx = 22, cy = 25, r = 14, z0 = 8, z1 = 40;
+        for (int k = 0; k < N; k++) {
+          double a0 = 2 * 3.14159265358979 * k / N, a1 = 2 * 3.14159265358979 * (k + 1) / N;
+          pb::CP3 p0{cx + r * std::cos(a0), cy + r * std::sin(a0), z0}, p1{cx + r * std::cos(a1), cy + r * std::sin(a1), z0};
+          pb::CP3 q0{p0.x, p0.y, z1}, q1{p1.x, p1.y, z1};
+          tri({cx, cy, z1}, q0, q1);
+          tri({cx, cy, z0}, p1, p0);
+          tri(p0, p1, q1);
+          tri(p0, q1, q0);
+        }
+        pb::StlImport o;
+        o.views = {pb::MV_TOP, pb::MV_FRONT, pb::MV_SIDE, pb::MV_ISO};
+        o.name = s.name;
+        o.layer = "PIEZAS";
+        o.color = 30;
+        std::vector<int> ids;
+        std::string err;
+        ribbon->cur = RT_CAD;
+        if (stl_into_plan({s}, o, ids, err)) {
+          open_cad();
+          cadv->pl = cad_plan();
+          if (!ids.empty()) cadv->sel = {ids[0]};
+          cadv->sc = 0;
+          refresh(false);
+          fill_cad_side();
+          size_t nt = pb::mesh_tris(*cad_plan()->find(ids[0]));
+          double vol = pb::mesh_volume_u(*cad_plan()->find(ids[0])) * 1e-9;
+          message = pb::fmt(tx::MSG_STL_OPENED, {"soporte.stl", pb::number((double)nt, 0), pb::number(vol * 1e6, 1)});
+          status();
+          render_to(dir + "/cad-stl.png");
+          message.clear();
+          act(A_UNDO);   // la importación
+        }
+        act(A_UNDO);     // el plano nuevo
       }
       ribbon->cur = 1;
       set_mode(M_BUDGET);
@@ -37790,6 +38078,86 @@ public:
         chk(clip && sh.scale == 500, "carretera: la lámina de un tramo, recortada a su ventana");
         auto r5 = J(call("POST", "/mcp", "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"get_road\",\"arguments\":{\"index\":" + ir + ",\"every\":100}}}", tro));
         chk(!r5["result"]["isError"].b && r5["result"]["content"].a[0]["text"].str().find("\"mass\"") != std::string::npos, "carretera: por MCP");
+      }
+      {   // STL: un cubo de 10 mm (en texto) en tres vistas; medir, guardar, exportar y volver a leer
+        const double C8[8][3] = {{0, 0, 0}, {10, 0, 0}, {10, 10, 0}, {0, 10, 0}, {0, 0, 10}, {10, 0, 10}, {10, 10, 10}, {0, 10, 10}};
+        const int F12[12][3] = {{0, 2, 1}, {0, 3, 2}, {4, 5, 6}, {4, 6, 7}, {0, 1, 5}, {0, 5, 4}, {1, 2, 6}, {1, 6, 5}, {2, 3, 7}, {2, 7, 6}, {3, 0, 4}, {3, 4, 7}};
+        std::string cube = "solid cubo\n";
+        for (auto& f : F12) {
+          cube += " facet normal 0 0 0\n  outer loop\n";
+          for (int k = 0; k < 3; k++) cube += "   vertex " + pb::plain(C8[f[k]][0], 3) + " " + pb::plain(C8[f[k]][1], 3) + " " + pb::plain(C8[f[k]][2], 3) + "\n";
+          cube += "  endloop\n endfacet\n";
+        }
+        cube += "endsolid cubo\n";
+        std::vector<pb::StlSolid> ss;
+        std::string err;
+        chk(pb::stl_parse(cube, ss, err) && ss.size() == 1 && ss[0].m.size() == 36 && ss[0].name == "cubo", "stl: leer un STL en texto");
+        std::vector<pb::StlSolid> sb;
+        chk(pb::stl_parse(pb::stl_write(ss[0].m, false, "cubo"), sb, err) && sb.size() == 1 && sb[0].m.size() == 36 && std::abs(sb[0].m[5].z - ss[0].m[5].z) < 1e-6,
+            "stl: binario de ida y vuelta");
+        size_t np0 = B().plans.size();
+        auto im = J(call("POST", "/api/v1/plans/" + std::to_string(np0) + "/stl",
+                         "{\"text\":" + pb::jstr(cube) + ",\"views\":[\"top\",\"front\",\"iso\"],\"name\":\"Cubo\",\"plan_name\":\"Piezas\",\"layer\":\"PIEZAS\"}"));
+        chk(im["objects"].a.size() == 3 && B().plans.size() == np0 + 1 && B().plans[np0].units == 2 && B().plans[np0].name == "Piezas" &&
+                im["objects"].a[0]["triangles"].n == 12 && im["objects"].a[0]["closed"].b && std::abs(im["objects"].a[0]["volume_m3"].n - 1e-6) < 1e-12 &&
+                std::abs(im["objects"].a[0]["area_m2"].n - 6e-4) < 1e-9 && std::abs(im["objects"].a[0]["size_m"].a[2].n - 0.01) < 1e-9,
+            "stl: un cubo de 10 mm en tres vistas, con su volumen y su superficie");
+        const pb::CadPlan& sp = B().plans[np0];
+        int top = (int)im["objects"].a[0]["id"].n, front = (int)im["objects"].a[1]["id"].n, iso = (int)im["objects"].a[2]["id"].n;
+        const pb::CadEnt* xt = sp.find(top);
+        const pb::CadEnt* xf = sp.find(front);
+        const pb::CadEnt* xi = sp.find(iso);
+        pb::CBox bf;
+        for (auto& q : xf->ml) bf.add(q);
+        chk(xt && xf && xi && xt->view == pb::MV_TOP && xf->view == pb::MV_FRONT && xf->ml.size() >= 8 && std::abs(bf.x1 - bf.x0 - 10) < 1e-6 &&
+                std::abs(bf.y1 - bf.y0 - 10) < 1e-6 && bf.x0 > 10 && xi->ml.size() / 2 >= 9 && xi->ml.size() / 2 <= 14,
+            "stl: el alzado (un cuadrado de 10 × 10, a la derecha de la planta) y la isométrica (9 aristas vistas)");
+        pb::Scene3 sc3 = pb::cad_scene(sp);
+        chk(sc3.f.size() == 12 && std::abs(sc3.hi.z - 10) < 1e-9, "stl: en 3D solo la planta, a su cota");
+        chk(std::abs(pb::cad_measure(sp, {top}, pb::CQ_VOL) - 1e-6) < 1e-9 && std::abs(pb::cad_measure(sp, {top}, pb::CQ_AREA) - 6e-4) < 1e-7,
+            "stl: lo que mide para una partida (m³ y m²)");
+        pb::CadPlan rt;
+        chk(pb::cad_from_text(pb::cad_to_text(sp), rt) && rt.e.size() == 3 && rt.find(top)->m.size() == 36 && rt.find(front)->ml.size() == xf->ml.size() &&
+                rt.find(iso)->view == pb::MV_ISO && rt.find(top)->closed && rt.find(top)->me.size() == 12,
+            "stl: las mallas se guardan con el plano");
+        pb::CadPlan rj;
+        std::set<int> sj;
+        std::string mj;
+        chk(pb::cad_json_apply(rj, pb::cad_to_json(sp), sj, mj) == 3 && rj.e.size() == 3 && rj.e[0].m.size() == 36 && rj.e[1].ml.size() == xf->ml.size(),
+            "stl: y en el JSON del plano");
+        chk(pb::write_dxf(sp).find("3DFACE") != std::string::npos, "stl: la planta sale en el DXF como 3DFACE");
+        std::string so = tmp + "/cubo.stl";
+        auto ex = J(call("POST", "/api/v1/plans/" + std::to_string(np0) + "/stl/export", "{\"path\":" + pb::jstr(so) + ",\"ids\":[" + std::to_string(top) + "]}"));
+        std::string rb;
+        std::vector<pb::StlSolid> se;
+        chk(ex["triangles"].n == 12 && pb::read_file(so, rb) && rb.size() == 84 + 12 * 50 && pb::stl_parse(rb, se, err) && se[0].m.size() == 36,
+            "stl: exportar la pieza (binario, en mm)");
+        J(call("POST", "/api/v1/export", "{\"format\":\"stl\",\"plan\":" + std::to_string(np0) + ",\"path\":" + pb::jstr(tmp + "/todo.stl") + "}"));
+        chk(pb::read_file(tmp + "/todo.stl", rb) && pb::stl_parse(rb, se, err) && se[0].m.size() == 36, "stl: exportar todo el 3D del plano");
+        pb::CadEnt mm = *xt;
+        pb::cad_mirror(mm, {0, 0}, {0, 1});
+        double sv = 0;
+        for (size_t t = 0; t + 2 < mm.m.size(); t += 3) sv += pb::vdot(pb::mesh_v(mm.m[t]), pb::vcross(pb::mesh_v(mm.m[t + 1]), pb::mesh_v(mm.m[t + 2]))) / 6;
+        chk(sv > 999 && sv < 1001 && mm.ml.size() == xt->ml.size(), "stl: la simetría deja las normales hacia fuera");
+        pb::Face3 lf;   // una tapa en L: en triángulos, con su área
+        lf.p = {{0, 0, 0}, {2, 0, 0}, {2, 1, 0}, {1, 1, 0}, {1, 2, 0}, {0, 2, 0}};
+        lf.n = {0, 0, 1};
+        std::vector<pb::CP3> lt;
+        pb::tri_face(lf, lt);
+        double la = 0;
+        for (size_t t = 0; t + 2 < lt.size(); t += 3) {
+          pb::V3 n = pb::vcross(pb::mesh_v(lt[t + 1]) - pb::mesh_v(lt[t]), pb::mesh_v(lt[t + 2]) - pb::mesh_v(lt[t]));
+          la += n.z / 2;
+        }
+        chk(lt.size() == 12 && std::abs(la - 3) < 1e-9, "stl: una cara cóncava, en triángulos hacia su normal");
+        auto mi = J(call("POST", "/mcp", "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\",\"params\":{\"name\":\"import_stl\",\"arguments\":{\"index\":" +
+                                             std::to_string(np0) + ",\"text\":" + pb::jstr(cube) + ",\"units\":\"cm\",\"view\":\"side\"}}}"));
+        chk(!mi["result"]["isError"].b && B().plans[np0].e.size() == 4 && std::abs(pb::mesh_volume_u(B().plans[np0].e.back()) - 1e6) < 1e-3,
+            "stl: por MCP (en cm: un cubo de 100 mm)");
+        chk(call("POST", "/api/v1/plans/" + std::to_string(np0) + "/stl", "{\"text\":\"hola\"}").status == 400 &&
+                call("POST", "/api/v1/plans/" + std::to_string(np0) + "/stl", "{}").status == 400 &&
+                call("POST", "/api/v1/plans/" + std::to_string(np0) + "/stl/export", "{\"path\":" + pb::jstr(so) + ",\"layer\":\"NADA\"}").status == 404,
+            "stl: sin triángulos o sin archivo, 400; sin objetos, 404");
       }
       if (cur_book >= 0) leave_to_budget();
       if (cur != sample_doc) switch_doc(sample_doc);

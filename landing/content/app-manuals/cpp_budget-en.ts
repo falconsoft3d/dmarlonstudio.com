@@ -580,6 +580,47 @@ export const budgetEn: Manual = {
           ],
         },
         {
+          id: "plan-stl",
+          title: "STL parts: import, draw their views and export",
+          blocks: [
+            {
+              type: "p",
+              text: "**Import STL** (on the **Plan** tab) brings in a 3D model in **STL**, text or binary, the format every CAD program writes and every 3D printer reads. The part comes in as a **mesh**: a plan object with its triangles. In the **top view** it is the part itself: it shows in the **3D view** at its level and it can be measured (volume and surface). The **front**, **side** and **isometric** views draw it with **hidden edges removed**, as lines, for the sheets. **Export STL** does the opposite: it writes the selection (or the whole plan) as binary STL, in millimeters.",
+            },
+            {
+              type: "img",
+              src: shot("cad-stl"),
+              alt: "An STL part in four views: top, front, side and isometric, with the mesh panel",
+              caption: "A bracket imported in top, front, side and isometric views, on a plan in millimeters. The panel gives the view, the triangles, the size and the volume of the selected mesh.",
+            },
+            {
+              type: "table",
+              head: ["Field", "What it is"],
+              rows: [
+                ["**View**", "Top (and 3D), front, side or isometric. Only the top view goes to the 3D view; the other views are drawing, though they keep the part and measure too."],
+                ["**Triangles**", "The mesh's triangles, as they come in the STL (up to 2 million)."],
+                ["**Size**", "Length × width × height of the part, in the plan's units."],
+                ["**Volume**", "The part's volume if the mesh is closed; if it has holes, the app says **open (no volume)**."],
+              ],
+            },
+            {
+              type: "ul",
+              items: [
+                "**Units**: an STL does not state them; the app reads it in **millimeters**, unless you ask for centimeters, meters, inches or feet. **File → Open** on an `.stl` makes a new plan in millimeters with the part in top view; **Import STL** puts it to the right of what is already there.",
+                "**Editing**: move, rotate, scale and mirror work on meshes (mirroring flips the triangles so they keep facing outwards).",
+                "**Measuring**: an item linked to a mesh measures its **volume** (m³) or its **surface** (m²), and with a factor, anything else: the kilos of filament of a printed part, for example.",
+                "**Sheets**: on plans in millimeters the scales start at 1:1, 1:2 and 1:5, the title block says **Millimeters** and the scale bar is in mm.",
+                "**DXF**: the top-view mesh is written as `3DFACE` faces and the other views as lines. **Export STL** also writes walls, slabs and the other objects with height, as the 3D view shows them.",
+                "Through the **API**, `GET /plans/{n}/stl` lists the meshes (view, triangles, size, surface and volume); `POST /plans/{n}/stl` imports an STL (`path`, `data` in base64 or `text`) with its `views` (`top`, `front`, `side`, `iso`), `units`, `at`, `gap`, `keep_position`, `layer`, `name` and `color`, and with a new index and `plan_name` it makes the plan; `POST /plans/{n}/stl/export` writes it, and `POST /export` takes `stl`. For an AI, the MCP tools `import_stl` and `export_stl`.",
+              ],
+            },
+            {
+              type: "note",
+              text: "The visible edges come from the borders, the outline of the part and the creases over 25°; curved faces made of many triangles are drawn smooth. bim30.com has a 3D-printable robot arm made entirely through the API: its parts as STL, nine sheets, the budget with the filament measured from the model, and the schedule.",
+            },
+          ],
+        },
+        {
           id: "plan-3d",
           title: "The 3D view",
           blocks: [

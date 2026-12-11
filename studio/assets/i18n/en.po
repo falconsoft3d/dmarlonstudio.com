@@ -5016,6 +5016,11 @@ msgstr "Center"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Centímetros"
+msgstr "Centimeters"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Cerrar"
 msgstr "Close"
 
@@ -6647,6 +6652,11 @@ msgstr "Exported to {0}"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Exportado a {0}: {1} triángulos (en mm)."
+msgstr "Exported to {0}: {1} triangles (in mm)."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Exportado en Plantilla 2000: {0}"
 msgstr "Exported as Template 2000: {0}"
 
@@ -6676,6 +6686,15 @@ msgid ""
 msgstr ""
 "Export\n"
 "Excel"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Exportar\n"
+"STL"
+msgstr ""
+"Export\n"
+"STL"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -6715,6 +6734,11 @@ msgstr "Export to Excel (Template 2000)"
 msgctxt "obra"
 msgid "Exportar a Excel…"
 msgstr "Export to Excel…"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Exportar a STL"
+msgstr "Export to STL"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7265,6 +7289,15 @@ msgstr ""
 msgctxt "obra"
 msgid ""
 "Importar\n"
+"STL"
+msgstr ""
+"Import\n"
+"STL"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid ""
+"Importar\n"
 "XML"
 msgstr ""
 "Import\n"
@@ -7303,6 +7336,11 @@ msgstr "Import terrain points"
 msgctxt "obra"
 msgid "Importar un BC3 o un Excel en el capítulo"
 msgstr "Import a BC3 or Excel file into the chapter"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Importar un STL"
+msgstr "Import an STL"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -7805,8 +7843,8 @@ msgstr "Line: first point:"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Línea|Polilínea|Círculo|Arco|Texto|Cota|Punto|Muro"
-msgstr "Line|Polyline|Circle|Arc|Text|Dimension|Point|Wall"
+msgid "Línea|Polilínea|Círculo|Arco|Texto|Cota|Punto|Muro|Malla"
+msgstr "Line|Polyline|Circle|Arc|Text|Dimension|Point|Wall|Mesh"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8000,6 +8038,11 @@ msgstr "Meters"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Milímetros"
+msgstr "Millimeters"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Modelo"
 msgstr "Model"
 
@@ -8007,6 +8050,11 @@ msgstr "Model"
 msgctxt "obra"
 msgid "Modelo (vacío: el de siempre)"
 msgstr "Model (empty: the usual one)"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Modelo 3D (STL)|*.stl;*.STL"
+msgstr "3D model (STL)|*.stl;*.STL"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8194,6 +8242,11 @@ msgstr "There are no certifications: press «New certification» on the Certific
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "No hay nada en 3D que exportar: el plano no tiene objetos con altura ni mallas."
+msgstr "There is nothing 3D to export: the plan has no objects with height and no meshes."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "No hay ningún presupuesto abierto"
 msgstr "No budget is open"
 
@@ -8306,6 +8359,11 @@ msgstr "Could not read the Excel file: it is not a valid .xlsx."
 msgctxt "obra"
 msgid "No se pudo leer el PDF."
 msgstr "Could not read the PDF."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "No se pudo leer el STL: no tiene triángulos válidos."
+msgstr "Could not read the STL: it has no valid triangles."
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8868,8 +8926,8 @@ msgstr "Plan"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Plano (DXF o JSON)|*.dxf;*.json"
-msgstr "Plan (DXF or JSON)|*.dxf;*.json"
+msgid "Plano (DXF, JSON o STL)|*.dxf;*.json;*.stl"
+msgstr "Plan (DXF, JSON or STL)|*.dxf;*.json;*.stl"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -8923,8 +8981,13 @@ msgstr "Drawings"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
-msgid "Planos (DXF, DWG o JSON)|*.dxf;*.DXF;*.dwg;*.DWG;*.json;*.JSON"
-msgstr "Plans (DXF, DWG or JSON)|*.dxf;*.DXF;*.dwg;*.DWG;*.json;*.JSON"
+msgid "Planos (DXF, DWG, JSON o STL)|*.dxf;*.DXF;*.dwg;*.DWG;*.json;*.JSON;*.stl;*.STL"
+msgstr "Plans (DXF, DWG, JSON or STL)|*.dxf;*.DXF;*.dwg;*.DWG;*.json;*.JSON;*.stl;*.STL"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "Planta (y 3D)|Alzado|Lateral|Isométrica"
+msgstr "Top (and 3D)|Front|Side|Isometric"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
@@ -9807,6 +9870,11 @@ msgstr "SPI (TIME)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "STL «{0}» importado: {1} triángulos, {2} cm³."
+msgstr "STL “{0}” imported: {1} triangles, {2} cm³."
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "SUBCONT."
 msgstr "SUBCON."
 
@@ -10289,6 +10357,11 @@ msgstr "Section;Length (m);Width (m);Depth (m);Volume (m3)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Triángulos"
+msgstr "Triangles"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Título 1"
 msgstr "Heading 1"
 
@@ -10605,6 +10678,11 @@ msgstr "Flip vertical"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"
+msgid "Volumen"
+msgstr "Volume"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
 msgid "Válida hasta"
 msgstr "Valid until"
 
@@ -10647,6 +10725,11 @@ msgstr "Zone|Panels|Price|Amount"
 msgctxt "obra"
 msgid "abajo|arriba|izquierda|derecha|antihorario|horario"
 msgstr "down|up|left|right|ccw|cw"
+
+#: lib/code/tk_showcase_cpp_budget.dart
+msgctxt "obra"
+msgid "abierta (sin volumen)"
+msgstr "open (no volume)"
 
 #: lib/code/tk_showcase_cpp_budget.dart
 msgctxt "obra"

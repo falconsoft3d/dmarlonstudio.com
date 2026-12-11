@@ -167,6 +167,7 @@ def publish(src, lang, slug):
         "electrical": meta.get("electrical"),
         "earthworks": meta.get("earthworks"),
         "road": meta.get("road"),
+        "robot": meta.get("robot"),
         "built": meta["built"],
         "budget": {"currency": prj["currency"], "cost": tree["amount"], "sale": prj["sale"],
                    "items": prj["items"], "resources": prj["resources"],
